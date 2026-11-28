@@ -102,6 +102,9 @@ export function landCover(plots, lines, { seed = 4242 } = {}) {
     });
   }
   for (const [a, b] of lanes) shapes.push(shape(strip(a, b, 3.2), 'track', 1, 1));
+  // Street verges: rank, lush grass from the track to the fences on both sides (the street
+  // imagery shows a green sward, not the grazed steppe of the open fields).
+  for (const line of lines) for (let i = 1; i < line.length; i++) shapes.push(shape(strip(line[i - 1], line[i], 26), 'rough', .8, 3));
   return { shapes, fences, stacks, trees, lanes, rows };
 }
 

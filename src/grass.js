@@ -81,7 +81,7 @@ function grassMaterial(weeds = false) {
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 1 });
   const h = positionGeometry.y;
   const variation = hash(instanceIndex).mul(.35).add(.8);
-  m.colorNode = weeds ? attribute('color', 'vec3').mul(variation) : (season.summer ? mix(color('#2c3a16'), color('#8a9a4a'), smoothstep(0, .45, h)) : mix(color('#4d4130'), color('#cdb67f'), smoothstep(0, .45, h))).mul(variation);
+  m.colorNode = weeds ? attribute('color', 'vec3').mul(variation) : (season.summer ? mix(color('#3d5220'), color('#93a455'), smoothstep(0, .4, h)) : mix(color('#4d4130'), color('#cdb67f'), smoothstep(0, .45, h))).mul(variation);
   const phase = attribute('phase', 'float');
   const gust = sin(time.mul(.55).add(phase.mul(.35))).mul(.5).add(.5);
   const sway = sin(time.mul(1.9).add(phase)).mul(.06).add(gust.mul(.09));
@@ -122,6 +122,44 @@ export function createGrass({ plots, buildings, ground, lines = [], nearPath }) 
         const x = ax + (bx - ax) * d / len + nx * off * side, z = az + (bz - az) * d / len + nz * off * side;
         if (!blocked(x, z)) push(x, z, 1.1);
         if (random() < .5) pushWeed(x + nx * side * (1 + random() * 3), z + nz * side * (1 + random() * 3), .2);
+      }
+    }
+  }
+  // Summer main street: a continuous band of tall grass and weeds along the road side of the
+  // street fences, and a dense sward of tufts over the verge (the street imagery shows grass
+  // from the track to the boards, rank along the fences). Gates and drives stay clear.
+  if (season.summer) {
+    const gates = [];
+    for (const plot of plots) for (const f of plot.fences) for (const g of f.gates) {
+      const [x, z] = fencePoint(f, g.t); gates.push([x, z, g.width / 2 + 1.2]);
+    }
+    const atGate = (x, z) => gates.some(([gx, gz, r]) => Math.abs(gx - x) < r + 4 && Math.abs(gz - z) < r + 4 && Math.hypot(gx - x, gz - z) < r + 2.5);
+    for (const plot of plots) {
+      if (!plot.passport) continue;
+      for (const f of plot.fences) {
+        if (f.role === 'side' || f.role === 'back' || f.role === 'return') continue;
+        const dx = f.b[0] - f.a[0], dz = f.b[1] - f.a[1], len = Math.hypot(dx, dz) || 1;
+        for (let d = f.t0; d < f.t1; d += .4 + random() * .35) {
+          if (f.gates.some(g => Math.abs(g.t - d) < g.width / 2 + .4)) continue;
+          const [x, z] = fencePoint(f, d);
+          for (const side of [-1, 1]) {
+            const off = .15 + random() * .7, px = x - dz / len * off * side, pz = z + dx / len * off * side;
+            if (random() < .3) pushWeed(px, pz, .08); else if (!blocked(px, pz)) push(px, pz, 1.35);
+          }
+        }
+      }
+    }
+    for (const line of lines) {
+      if (line.kind !== 'road' || line.name !== 'улица Толстихина') continue;
+      for (let i = 1; i < line.points.length; i++) {
+        const [ax, az] = line.points[i - 1], [bx, bz] = line.points[i], len = Math.hypot(bx - ax, bz - az) || 1;
+        const nx = -(bz - az) / len, nz = (bx - ax) / len;
+        for (let d = 0; d < len; d += .2 + random() * .25) {
+          const side = random() < .5 ? -1 : 1, off = line.width / 2 + .4 + random() ** 1.4 * 6;
+          const x = ax + (bx - ax) * d / len + nx * off * side, z = az + (bz - az) * d / len + nz * off * side;
+          if (atGate(x, z) || blocked(x, z)) continue;
+          if (random() < .08) pushWeed(x, z, .06); else push(x, z, 1 + random() * .6);
+        }
       }
     }
   }

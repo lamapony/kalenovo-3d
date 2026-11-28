@@ -363,8 +363,8 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     const gx = Math.floor((x + meta.halfSizeM) / mcell), gz = Math.floor((z + meta.halfSizeM) / mcell);
     return gx >= 0 && gz >= 0 && gx < mn && gz < mn && mask[gz * mn + gx] === 1;
   };
-  // Thin the forest near улица Толстихина: the street imagery shows open ground and only the
-  // odd pine near the houses, the woods start further out.
+  // Keep the street itself clear of wood-polygon forest (the first 45 m), otherwise plant it as
+  // mapped: the street imagery shows a green corridor of yard and garden trees, not open steppe.
   const streetPts = new Map(), scell = 100;
   for (const line of wayLines(features, meta)) {
     if (line.name !== 'улица Толстихина') continue;
@@ -381,7 +381,7 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) for (const [px, pz] of streetPts.get(`${gx + i},${gz + j}`) || []) best = Math.min(best, Math.hypot(px - x, pz - z));
     return best;
   };
-  const keepNearStreet = (x, z) => { const d = streetDist(x, z); return d > 350 || random() < (d < 150 ? .25 : .55); };
+  const keepNearStreet = (x, z) => { const d = streetDist(x, z); return d > 45 || random() < .35; };
   const clearingAt = (x, z) => Math.sin(x * .011 + Math.sin(z * .007) * 2) + Math.cos(z * .013 - x * .004);
   const spacing = 10.5;
   for (let z = -half; z < half; z += spacing) for (let x = -half; x < half; x += spacing) {
@@ -404,6 +404,19 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     const v = villageAt(x, z);
     if (v.blocked || v.inPlot || !keepNearStreet(x, z)) continue;
     trees.push({ x, y, z, scale: .65 + random() * .6, angle: random() * Math.PI * 2, birch: random() < .38 });
+  }
+  // Young pine belts in the middle ground, 220-480 m off the street in patchy clumps (the owner's
+  // 2013 photo: pasture, a dense band of young pines, then the village and the hazy hills).
+  const belt = randomGenerator(2711);
+  const clump = (x, z) => Math.sin(x * .0062 + Math.sin(z * .0047) * 1.7) + Math.cos(z * .0081 - x * .0023) + Math.sin((x + z) * .019) * .35;
+  for (let z = -half; z < half; z += 8) for (let x = -half; x < half; x += 8) {
+    const c = clump(x, z) + Math.sin(x * .0021 - z * .0017) * .9;
+    if (c < 1.15 || belt() > .55 + (c - 1.15) * .6) continue;
+    const px = x + belt() * 8, pz = z + belt() * 8, d = streetDist(px, pz);
+    if (d < 200 + Math.sin(x * .004) * 60 || d > 480 || inWood(px, pz) || nearPath(px, pz, 3)) continue;
+    const v = villageAt(px, pz);
+    if (v.blocked || v.inPlot) continue;
+    trees.push({ x: px, y: ground(px, pz), z: pz, scale: .45 + belt() * .4, angle: belt() * Math.PI * 2, birch: belt() < .06 });
   }
   // Village trees: birches (some pines) in gardens and front yards and along streets,
   // never on roads, houses or fence lines.
@@ -432,6 +445,16 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     if (pr() < .72) for (let k = 0; k < 1 + Math.floor(pr() * 3); k++) {
       const [x, z] = at((pr() - .5) * (r.w - 3), -r.d / 2 + 2 + pr() * r.d * .35);
       villageTree(x, z, .55 + pr() * .5, pr);
+    }
+    if (plot.passport?.house && plot.frame && pr() < .78) {
+      // Main street: one or two tall trees close behind or beside the house (birch, poplar-like
+      // birch, the odd pine), rising over the roofs as in the street imagery.
+      const h = plot.passport.house;
+      for (let k = 0; k < 1 + (pr() < .4 ? 1 : 0); k++) {
+        const lx = plot.s0 + 1.5 + pr() * Math.max(.5, plot.s1 - plot.s0 - 3), lz = -h.depthM / 2 - 2.5 - pr() * 9;
+        const [x, z] = plot.frame.world(lx, lz);
+        villageTree(x, z, .8 + pr() * .35, pr, .3);
+      }
     }
     if (pr() < .55 && !plot.passport) {
       // Front yard, between the house and the street fence (passport plots keep what the photos show).
