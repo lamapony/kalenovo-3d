@@ -61,7 +61,7 @@ export function buildPoles(B, lines, plan, ground, { spacing = 42 } = {}) {
     // Wires: sagging catenary-like polylines between consecutive poles, as line segments
     // (always one pixel wide and continuous, unlike thin tubes that break up into dashes).
     for (let i = 1; i < tops.length; i++) for (let k = 0; k < 3; k++) {
-      const a = tops[i - 1][k], c = tops[i][k], segs = 14, sag = .45 + random() * .25 + a.distanceTo(c) * .006;
+      const a = tops[i - 1][k], c = tops[i][k], segs = 6, sag = .45 + random() * .25 + a.distanceTo(c) * .006;
       let prev = a;
       for (let s = 1; s <= segs; s++) {
         const t = s / segs, p = a.clone().lerp(c, t); p.y -= sag * 4 * t * (1 - t);
@@ -105,18 +105,19 @@ export function buildStreetPoles(B, layout, ground, { spacing = 32 } = {}) {
     if (a.run !== c.run || Math.hypot(a.x - c.x, a.z - c.z) > spacing * 1.9) continue;
     tops[i].forEach((q, k) => {
       const p = tops[i - 1][k], span = p.distanceTo(q);
-      push(catenary([p.x, p.y, p.z], [q.x, q.y, q.z], .35 + span * .012 + random() * .2));
+      push(catenary([p.x, p.y, p.z], [q.x, q.y, q.z], .35 + span * .012 + random() * .2, 6));
     });
   }
   for (const d of layout.drops) {
     const p = tops[d.pole][tops[d.pole].length - 1], y = ground(d.to[0], d.to[1]) + 3.1;
     const span = Math.hypot(p.x - d.to[0], p.z - d.to[1]);
-    push(catenary([p.x, p.y, p.z], [d.to[0], y, d.to[1]], .25 + span * .015, 10));
+    push(catenary([p.x, p.y, p.z], [d.to[0], y, d.to[1]], .25 + span * .015, 4));
   }
   return { count: layout.poles.length, wires };
 }
 
 // Concrete curb strips and black metal railing sections (sidewalkRuns in street.js).
+const BAR_FACES = ['pz', 'nz'];
 export function buildSidewalks(B, { curbs, railings }, ground) {
   const concrete = lin('#ece8de'), metal = lin('#232527');
   const seg = (b, a, c, y0, w, h, yOff = 0) => {
@@ -141,7 +142,8 @@ export function buildSidewalks(B, { curbs, railings }, ground) {
       // Vertical bars every ~0.17 m.
       const dx = c[0] - a[0], dz = c[1] - a[1], len = Math.hypot(dx, dz) || 1;
       b.setMatrix(new THREE.Matrix4().makeTranslation(a[0], y, a[1]).multiply(new THREE.Matrix4().makeRotationY(Math.atan2(-dz, dx))));
-      for (let t = .085; t < len; t += .17) b.box(.018, .78, .018, t, .1 + .39, 0);
+      // Bars: only the two faces seen from the street and the yard (4 triangles each).
+      for (let t = .1; t < len; t += .2) b.box(.02, .78, .02, t, .1 + .39, 0, { faces: BAR_FACES });
       pieces++;
     }
     // Posts at both ends and every ~2.5 m.

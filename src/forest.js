@@ -411,12 +411,12 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
   const clump = (x, z) => Math.sin(x * .0062 + Math.sin(z * .0047) * 1.7) + Math.cos(z * .0081 - x * .0023) + Math.sin((x + z) * .019) * .35;
   for (let z = -half; z < half; z += 8) for (let x = -half; x < half; x += 8) {
     const c = clump(x, z) + Math.sin(x * .0021 - z * .0017) * .9;
-    if (c < 1.15 || belt() > .55 + (c - 1.15) * .6) continue;
+    if (c < 1.4 || belt() > .5 + (c - 1.4) * .6) continue;
     const px = x + belt() * 8, pz = z + belt() * 8, d = streetDist(px, pz);
     if (d < 200 + Math.sin(x * .004) * 60 || d > 480 || inWood(px, pz) || nearPath(px, pz, 3)) continue;
     const v = villageAt(px, pz);
     if (v.blocked || v.inPlot) continue;
-    trees.push({ x: px, y: ground(px, pz), z: pz, scale: .45 + belt() * .4, angle: belt() * Math.PI * 2, birch: belt() < .06 });
+    trees.push({ x: px, y: ground(px, pz), z: pz, scale: .45 + belt() * .4, angle: belt() * Math.PI * 2, birch: belt() < .06, belt: true });
   }
   // Village trees: birches (some pines) in gardens and front yards and along streets,
   // never on roads, houses or fence lines.
@@ -446,11 +446,11 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
       const [x, z] = at((pr() - .5) * (r.w - 3), -r.d / 2 + 2 + pr() * r.d * .35);
       villageTree(x, z, .55 + pr() * .5, pr);
     }
-    if (plot.passport?.house && plot.frame && pr() < .78) {
+    if (plot.passport?.house && plot.frame && pr() < .6) {
       // Main street: one or two tall trees close behind or beside the house (birch, poplar-like
       // birch, the odd pine), rising over the roofs as in the street imagery.
       const h = plot.passport.house;
-      for (let k = 0; k < 1 + (pr() < .4 ? 1 : 0); k++) {
+      for (let k = 0; k < 1 + (pr() < .2 ? 1 : 0); k++) {
         const lx = plot.s0 + 1.5 + pr() * Math.max(.5, plot.s1 - plot.s0 - 3), lz = -h.depthM / 2 - 2.5 - pr() * 9;
         const [x, z] = plot.frame.world(lx, lz);
         villageTree(x, z, .8 + pr() * .35, pr, .3);
@@ -501,8 +501,14 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
   // Crown width matches the near pine (whorls reach ~3.5 m from the trunk), so the
   // distant canopy closes into a forest mass instead of separate dots.
   const pineImpostor = impostorGeometry(8.5, 15), birchImpostor = impostorGeometry(6.4, 11.5);
-  const chunks = new Map();
+  const chunks = new Map(), beltChunks = new Map();
   trees.forEach((t, i) => {
+    if (t.belt) {
+      // Belt trees stand 200+ m off the street: impostors only, in large chunks (few draws).
+      const key = `${Math.floor(t.x / 800)},${Math.floor(t.z / 800)}`;
+      let list = beltChunks.get(key); if (!list) beltChunks.set(key, list = []);
+      list.push(t); return;
+    }
     const key = `${Math.floor(t.x / CHUNK)},${Math.floor(t.z / CHUNK)}`;
     let list = chunks.get(key); if (!list) chunks.set(key, list = []);
     t.variant = t.birch ? i % birches.length : i % pines.length;
@@ -542,6 +548,15 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     lod.position.copy(centre);
     lod.addLevel(near, 0); lod.addLevel(far, NEAR_DISTANCE);
     group.add(lod);
+  }
+  for (const [key, list] of beltChunks) {
+    const [cx, cz] = key.split(',').map(Number);
+    const centre = new THREE.Vector3((cx + .5) * 800, 0, (cz + .5) * 800);
+    const holder = new THREE.Group(); holder.position.copy(centre);
+    const bp = list.filter(t => !t.birch), bb = list.filter(t => t.birch);
+    if (bp.length) holder.add(makeMesh(pineImpostor, imp.pine, bp, centre, false));
+    if (bb.length) holder.add(makeMesh(birchImpostor, imp.birch, bb, centre, false));
+    group.add(holder);
   }
   if (options.grass !== false) group.add(createGrass({ plots, buildings, ground, lines: wayLines(features, meta), nearPath }));
   const pineCount = trees.filter(t => !t.birch).length;

@@ -139,7 +139,7 @@ export function createGrass({ plots, buildings, ground, lines = [], nearPath }) 
       for (const f of plot.fences) {
         if (f.role === 'side' || f.role === 'back' || f.role === 'return') continue;
         const dx = f.b[0] - f.a[0], dz = f.b[1] - f.a[1], len = Math.hypot(dx, dz) || 1;
-        for (let d = f.t0; d < f.t1; d += .4 + random() * .35) {
+        for (let d = f.t0; d < f.t1; d += .5 + random() * .4) {
           if (f.gates.some(g => Math.abs(g.t - d) < g.width / 2 + .4)) continue;
           const [x, z] = fencePoint(f, d);
           for (const side of [-1, 1]) {
@@ -154,11 +154,11 @@ export function createGrass({ plots, buildings, ground, lines = [], nearPath }) 
       for (let i = 1; i < line.points.length; i++) {
         const [ax, az] = line.points[i - 1], [bx, bz] = line.points[i], len = Math.hypot(bx - ax, bz - az) || 1;
         const nx = -(bz - az) / len, nz = (bx - ax) / len;
-        for (let d = 0; d < len; d += .2 + random() * .25) {
+        for (let d = 0; d < len; d += .32 + random() * .3) {
           const side = random() < .5 ? -1 : 1, off = line.width / 2 + .4 + random() ** 1.4 * 6;
           const x = ax + (bx - ax) * d / len + nx * off * side, z = az + (bz - az) * d / len + nz * off * side;
           if (atGate(x, z) || blocked(x, z)) continue;
-          if (random() < .08) pushWeed(x, z, .06); else push(x, z, 1 + random() * .6);
+          if (random() < .08) pushWeed(x, z, .06); else push(x, z, 1.15 + random() * .7);
         }
       }
     }
