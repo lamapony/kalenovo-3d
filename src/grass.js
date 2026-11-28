@@ -1,30 +1,37 @@
 // Dry winter grass tufts poking through the snow along fences, roadsides and house plinths.
 // Instanced per chunk, hidden beyond ~170 m, with a TSL wind sway (no onBeforeCompile).
 import * as THREE from 'three/webgpu';
-import { vec3, float, mix, sin, cos, time, positionLocal, positionGeometry, attribute, hash, instanceIndex, color, smoothstep } from 'three/tsl';
+import { vec3, float, mix, sin, cos, time, positionLocal, positionGeometry, attribute, hash, instanceIndex, color, smoothstep, normalViewGeometry } from 'three/tsl';
 import { randomGenerator } from './geo.js';
 import { inRect, fencePoint } from './village/plan.js';
 import { season } from './season.js';
 
 const CHUNK = 120, VISIBLE = 175;
 
-// sward: a low, wide mat of many short blades for the summer verge (reads as continuous grass).
+// A tussock: many arched blades, upright in the middle and drooping at the rim, so a clump reads
+// as a soft mound of grass instead of a star of spikes. sward: lower and wider, for the summer
+// verge mat (reads as continuous grass).
 function tuftGeometry(seed, sward = false) {
   const random = randomGenerator(seed), pos = [], nor = [], idx = [];
-  const blades = sward ? 16 + Math.floor(random() * 5) : 7 + Math.floor(random() * 4);
+  const blades = sward ? 18 + Math.floor(random() * 5) : 20 + Math.floor(random() * 6);
   for (let b = 0; b < blades; b++) {
-    const a = random() * Math.PI * 2, h = sward ? .2 + random() * .2 : .28 + random() * .38, w = sward ? .02 + random() * .012 : .018 + random() * .012;
-    const lean = .15 + random() * .35, dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx;
-    const r0 = random() * (sward ? .22 : .06), base = pos.length / 3;
-    const ring = [[0, w], [.5, w * .65], [1, 0]];
-    for (const [t, ww] of ring) {
-      const off = r0 + lean * h * t * t, y = h * t * (1 - lean * .25 * t);
+    const a = random() * Math.PI * 2, rim = Math.sqrt(random());
+    const h = (sward ? .16 + random() * .16 : .26 + random() * .3) * (1 - rim * .4);
+    const w = sward ? .013 + random() * .008 : .015 + random() * .01;
+    const lean = .12 + rim * .75 + random() * .15, dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx;
+    const r0 = rim * (sward ? .28 : .1), base = pos.length / 3;
+    // Sward blades are a few cm on screen: two segments are enough there.
+    const levels = sward ? [[0, w], [.5, w * .75], [1, 0]] : [[0, w], [.35, w * .9], [.7, w * .6], [1, 0]];
+    for (const [t, ww] of levels) {
+      // Arch: the blade climbs, then bends over and droops toward its tip.
+      const off = r0 + lean * h * t * (.4 + .6 * t), y = h * t * (1 - lean * .5 * t * t);
       if (ww > 0) {
         pos.push(dx * off + px * ww, y, dz * off + pz * ww, dx * off - px * ww, y, dz * off - pz * ww);
         nor.push(0, 1, 0, 0, 1, 0);
       } else { pos.push(dx * off, y, dz * off); nor.push(0, 1, 0); }
     }
-    idx.push(base, base + 1, base + 3, base, base + 3, base + 2, base + 2, base + 3, base + 4);
+    if (sward) idx.push(base, base + 1, base + 3, base, base + 3, base + 2, base + 2, base + 3, base + 4);
+    else idx.push(base, base + 1, base + 3, base, base + 3, base + 2, base + 2, base + 3, base + 5, base + 2, base + 5, base + 4, base + 4, base + 5, base + 6);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -47,11 +54,37 @@ function weedGeometry(seed, thistle) {
     }
     idx.push(base, base + 1, base + 3, base, base + 3, base + 2, base + 2, base + 3, base + 5, base + 2, base + 5, base + 4);
   };
+  // Leaf: a diamond (base, two shoulders, tip) leaning out and drooping, lit from above.
+  const leaf = (x, y, z, a, len, wid, droop, c0, c1) => {
+    const dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx, base = pos.length / 3;
+    const sx = x + dx * len * .45, sz = z + dz * len * .45, sy = y + len * (.12 - droop * .1);
+    const tip = [x + dx * len, y - droop * len * .45, z + dz * len];
+    pos.push(x, y, z, sx + px * wid, sy, sz + pz * wid, sx - px * wid, sy, sz - pz * wid, ...tip);
+    for (let i = 0; i < 4; i++) nor.push(0, 1, 0);
+    col.push(...c0, ...c1, ...c1, ...c1.map(v => v * 1.1));
+    idx.push(base, base + 1, base + 3, base, base + 3, base + 2);
+  };
   if (!thistle) {
-    const n = 9 + Math.floor(random() * 5);
-    for (let b = 0; b < n; b++) {
-      const a = random() * Math.PI * 2, h = .55 + random() * .55;
-      blade(Math.cos(a), Math.sin(a), h, .012 + random() * .01, .1 + random() * .3, [.16, .2, .07], random() < .4 ? [.62, .56, .3] : [.36, .44, .16]);
+    // Rank weeds along fences and verges (the street imagery: dense leafy dark-green clumps,
+    // wormwood/nettle height, not bare spikes): leafy stems plus a few seeding grass stalks.
+    const stems = 4 + Math.floor(random() * 3);
+    for (let k = 0; k < stems; k++) {
+      const a = random() * Math.PI * 2, h = .4 + random() * .4, r = .04 + random() * .1;
+      const bx = Math.cos(a) * r, bz = Math.sin(a) * r, tx = bx * 1.8, tz = bz * 1.8;
+      blade(Math.cos(a), Math.sin(a), h, .007, .05, [.12, .17, .06], [.2, .27, .1]);
+      const pairs = 4 + Math.floor(random() * 3);
+      for (let l = 0; l < pairs; l++) {
+        const t = .12 + .82 * l / pairs, s = 1 - t * .55, la = random() * Math.PI * 2;
+        const x = bx + (tx - bx) * t, z = bz + (tz - bz) * t, y = h * t;
+        const dark = [.07 + random() * .03, .12 + random() * .04, .035], lite = [.13 + random() * .05, .21 + random() * .06, .07];
+        leaf(x, y, z, la, (.17 + random() * .1) * s, (.055 + random() * .03) * s, .3 + random() * .5, dark, lite);
+        leaf(x, y, z, la + Math.PI + (random() - .5) * .6, (.17 + random() * .1) * s, (.055 + random() * .03) * s, .3 + random() * .5, dark, lite);
+      }
+    }
+    const stalks = 3 + Math.floor(random() * 3);
+    for (let b = 0; b < stalks; b++) {
+      const a = random() * Math.PI * 2;
+      blade(Math.cos(a), Math.sin(a), .6 + random() * .45, .01, .15 + random() * .25, [.16, .2, .07], random() < .5 ? [.6, .55, .32] : [.38, .44, .2]);
     }
   } else {
     const stems = 3 + Math.floor(random() * 2);
@@ -82,7 +115,10 @@ function grassMaterial(weeds = false, sward = false) {
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 1 });
   const h = positionGeometry.y;
   const variation = hash(instanceIndex).mul(.35).add(.8);
-  m.colorNode = weeds ? attribute('color', 'vec3').mul(variation) : sward ? mix(color('#2c4518'), color('#6b8f35'), smoothstep(0, .3, h)).mul(variation) : (season.summer ? mix(color('#3d5220'), color('#93a455'), smoothstep(0, .4, h)) : mix(color('#4d4130'), color('#cdb67f'), smoothstep(0, .45, h))).mul(variation);
+  m.colorNode = weeds ? attribute('color', 'vec3').mul(variation) : sward ? mix(color('#355220'), color('#78993f'), smoothstep(0, .22, h)).mul(variation) : (season.summer ? mix(color('#3a5420'), color('#86a04a'), smoothstep(0, .3, h)) : mix(color('#4d4130'), color('#cdb67f'), smoothstep(0, .45, h))).mul(variation);
+  // DoubleSide would flip the normal of back faces downward and leave half the blades black
+  // (the 'dark spikes'); every face keeps the geometry normal (up), lit like the ground.
+  m.normalNode = normalViewGeometry;
   const phase = attribute('phase', 'float');
   const gust = sin(time.mul(.55).add(phase.mul(.35))).mul(.5).add(.5);
   const sway = sin(time.mul(1.9).add(phase)).mul(.06).add(gust.mul(.09));
@@ -145,7 +181,7 @@ export function createGrass({ plots, buildings, ground, lines = [], nearPath }) 
           const [x, z] = fencePoint(f, d);
           for (const side of [-1, 1]) {
             const off = .15 + random() * .7, px = x - dz / len * off * side, pz = z + dx / len * off * side;
-            if (random() < .12) pushWeed(px, pz, .08); else if (!blocked(px, pz)) push(px, pz, .9 + random() * .3);
+            if (random() < .3) pushWeed(px, pz, .06); else if (!blocked(px, pz)) push(px, pz, 1.05 + random() * .4);
           }
         }
       }
@@ -159,7 +195,7 @@ export function createGrass({ plots, buildings, ground, lines = [], nearPath }) 
           const side = random() < .5 ? -1 : 1, off = line.width / 2 + .3 + random() ** 1.2 * 4.5;
           const x = ax + (bx - ax) * d / len + nx * off * side, z = az + (bz - az) * d / len + nz * off * side;
           if (atGate(x, z) || blocked(x, z)) continue;
-          if (random() < .03) pushWeed(x, z, .06); else push(x, z, .5 + random() * .35, true);
+          if (random() < .03) pushWeed(x, z, .06); else push(x, z, .65 + random() * .4, true);
         }
       }
     }
