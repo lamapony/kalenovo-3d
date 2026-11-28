@@ -68,3 +68,21 @@ test('camera: ll: heading bias and walker eye height', () => {
   assert.ok(Math.abs(a.yaw - b.yaw - 3) < 1e-9, 'positive bias turns right (yaw decreases)');
   assert.match(fs.readFileSync(new URL('../src/controls.js', import.meta.url), 'utf8'), /eye=1\.6\b/);
 });
+
+test('power line: poles in the verge on both sides, outside plots and fences, a drop to every house', async () => {
+  const { powerLineLayout, catenary } = await import('../src/village/powerLines.js');
+  const { inRect } = await import('../src/village/plan.js');
+  const houses = main.plots.filter(p => p.house).map(p => p.house);
+  const L = powerLineLayout(lines, { fences: main.colliders, rects: main.rects, houses, roadHalf: MAIN_STREET_WIDTH / 2 });
+  assert.ok(L.poles.length > 150, `${L.poles.length} poles`);
+  assert.ok(L.poles.some(p => p.side > 0) && L.poles.some(p => p.side < 0));
+  for (const p of L.poles) {
+    const d = nearestOnLines(p.x, p.z, lines).distance;
+    assert.ok(d > MAIN_STREET_WIDTH / 2 + .9 && d < 13, `pole ${d.toFixed(1)} m from the centreline`);
+    assert.ok(!main.rects.some(r => inRect(p.x, p.z, r, .4)), 'pole inside a house or yard item');
+  }
+  assert.ok(L.drops.length > houses.length * .9);
+  const w = catenary([0, 8, 0], [30, 8, 0], 1, 10);
+  assert.equal(w.length, 60);
+  assert.ok(Math.abs(w[5 * 6 - 2] - 7) < 1e-9, 'mid-span sag');
+});

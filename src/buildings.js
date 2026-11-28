@@ -4,7 +4,11 @@ import { TiledBuilders } from './village/builder.js';
 import { createVillageMaterials } from './village/materials.js';
 import { buildHouse, buildOutbuilding } from './village/house.js';
 import { createFences } from './fences.js';
-import { buildPoles } from './village/poles.js';
+import { buildPoles, buildStreetPoles } from './village/poles.js';
+import { powerLineLayout } from './village/powerLines.js';
+import { MAIN_STREET_WIDTH } from './village/plan.js';
+import { LineSegments2 } from 'three/addons/lines/webgpu/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { createSmoke } from './village/smoke.js';
 import { loadPassports, streetLines } from './village/passports.js';
 import { layoutMainStreet } from './village/kit/layout.js';
@@ -54,7 +58,7 @@ export function mainStreetLayout(osm, meta) {
 export function createBuildings(osm, gba, meta, ground, options = {}) {
   const t0 = performance.now();
   const lines = wayLines(osm, meta);
-  const { passports, main } = options.street ?? mainStreetLayout(osm, meta);
+  const { passports, main, lines: mainLines } = options.street ?? mainStreetLayout(osm, meta);
   const skipGba = new Set(passports.map(p => p.footprintIndex).filter(i => i !== null));
   const plan = planVillage({
     footprints: collectFootprints(osm, gba, meta), lines, halfSize: meta.halfSizeM, seed: options.seed ?? 83,
@@ -73,7 +77,7 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
   }
   for (const ob of plan.standalone) place(ob, buildOutbuilding(B, ground, ob));
   const fences = createFences(plan.plots, ground, B, { tileSize: TILE });
-  const poleBuild = options.poles === false ? { count: 0, wires: [] } : buildPoles(B, lines, plan, ground), poles = poleBuild.count;
+  const poleBuild = options.poles === false ? { count: 0, wires: [] } : buildPoles(B, lines, plan, ground);
 
   // Main street from passports.
   const mainRects = [...main.rects];
@@ -90,6 +94,15 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
   if (!options.noYardSmoke) chimneys.push(...yards.chimneys);
   const kitFences = buildKitFences(B, ground, main.plots);
   const cars = buildCars(B, ground, main.plots);
+  // Power line of the main street: poles in the verge in front of the fences, both sides.
+  if (options.poles !== false) {
+    const layout = powerLineLayout(mainLines, {
+      fences: main.colliders, rects: [...main.rects, ...plan.rects, ...mainRects], roadHalf: MAIN_STREET_WIDTH / 2,
+      houses: main.plots.filter(p => p.house).map(p => p.house),
+    });
+    const street = buildStreetPoles(B, layout, ground);
+    poleBuild.count += street.count; poleBuild.wires = poleBuild.wires.concat(street.wires);
+  }
 
   // Land cover around the street (landCover.js): pole fences on the strip boundaries, hay
   // stacks, field trees; kept clear of every house, outbuilding and yard item.
@@ -130,13 +143,15 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
   }
   group.add(fences.group);
   if (poleBuild.wires.length) {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(poleBuild.wires, 3));
-    const wireMat = new THREE.LineBasicNodeMaterial({ color: '#2a2b2d' });
-    const wires = new THREE.LineSegments(g, wireMat);
+    // Screen-space wide lines: a steady 1.6 px dark wire at any distance (1 px lines vanish
+    // against the bright overcast sky; real wires read as a canopy in every street photo).
+    const g = new LineSegmentsGeometry().setPositions(poleBuild.wires);
+    const wireMat = new THREE.Line2NodeMaterial({ color: '#25272a', linewidth: 1.6, worldUnits: false });
+    const wires = new LineSegments2(g, wireMat);
     wires.name = 'power line wires';
     group.add(wires);
   }
+  const poles = poleBuild.count;
   const smoke = createSmoke(chimneys);
   group.add(smoke.object);
   const mainHouses = main.plots.filter(p => p.house).length;

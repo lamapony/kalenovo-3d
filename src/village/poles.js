@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { randomGenerator } from '../geo.js';
 import { inRect } from './plan.js';
 import { lin } from './materials.js';
+import { catenary } from './powerLines.js';
 
 export function buildPoles(B, lines, plan, ground, { spacing = 42 } = {}) {
   const random = randomGenerator(7311), poles = [];
@@ -11,7 +12,7 @@ export function buildPoles(B, lines, plan, ground, { spacing = 42 } = {}) {
     !plots.some(p => Math.abs(p.rect.x - x) < 40 && Math.abs(p.rect.z - z) < 40 && inRect(x, z, p.rect, .4));
   const nearHouses = (x, z) => plots.some(p => Math.abs(p.house.x - x) < 70 && Math.abs(p.house.z - z) < 70);
   for (const line of lines) {
-    if (line.kind !== 'road' || line.foot) continue;
+    if (line.kind !== 'road' || line.foot || line.name === 'улица Толстихина') continue;
     const side = random() < .5 ? -1 : 1, off = line.width / 2 + 2.6;
     let run = [], carry = random() * spacing;
     const flush = () => { if (run.length > 1) poles.push(run); run = []; };
@@ -70,4 +71,47 @@ export function buildPoles(B, lines, plan, ground, { spacing = 42 } = {}) {
     }
   }
   return { count, wires };
+}
+
+// Power line of улица Толстихина from powerLineLayout (src/village/powerLines.js): taller
+// north line with a three-insulator crossarm and a lower wire, a lower south line, wires along
+// each side and service drops to the houses. Returns the pole count and wire segments.
+export function buildStreetPoles(B, layout, ground, { spacing = 32 } = {}) {
+  const random = randomGenerator(9127), wood = lin('#5f5245'), white = lin('#e9edf0');
+  const tops = layout.poles.map(p => {
+    const north = p.side > 0, H = north ? 8.8 : 7.8, arms = north ? [-.75, 0, .75] : [-.45, .45];
+    const y = ground(p.x, p.z), lean = (random() - .5) * .07, lean2 = (random() - .5) * .05;
+    const m = new THREE.Matrix4().makeTranslation(p.x, y - .7, p.z)
+      .multiply(new THREE.Matrix4().makeRotationY(p.yaw))
+      .multiply(new THREE.Matrix4().makeRotationZ(lean)).multiply(new THREE.Matrix4().makeRotationX(lean2));
+    const b = B.get('logs', p.x, p.z);
+    b.setColor(wood).setMatrix(m);
+    b.cylinder(.14, .1, 0, H, 0, 0, 7);
+    const arm = m.clone().multiply(new THREE.Matrix4().makeTranslation(0, H - .45, 0));
+    b.setMatrix(arm); b.box(.1, .1, arms.length > 2 ? 1.8 : 1.1);
+    const ins = B.get('painted', p.x, p.z, 'detail');
+    ins.setColor(white).setMatrix(arm);
+    for (const k of arms) ins.cylinder(.04, .03, .05, .22, 0, k, 6);
+    // Lower wire on a hook, a metre and a half under the crossarm (street lighting / neutral).
+    const low = new THREE.Vector3(0, H - 1.9, north ? .2 : -.2).applyMatrix4(m);
+    const pts = arms.map(k => new THREE.Vector3(0, H - .45 + .24, k).applyMatrix4(m));
+    pts.push(low);
+    return pts;
+  });
+  const wires = [];
+  const push = arr => { for (let i = 0; i < arr.length; i++) wires.push(arr[i]); };
+  for (let i = 1; i < layout.poles.length; i++) {
+    const a = layout.poles[i - 1], c = layout.poles[i];
+    if (a.run !== c.run || Math.hypot(a.x - c.x, a.z - c.z) > spacing * 1.9) continue;
+    tops[i].forEach((q, k) => {
+      const p = tops[i - 1][k], span = p.distanceTo(q);
+      push(catenary([p.x, p.y, p.z], [q.x, q.y, q.z], .35 + span * .012 + random() * .2));
+    });
+  }
+  for (const d of layout.drops) {
+    const p = tops[d.pole][tops[d.pole].length - 1], y = ground(d.to[0], d.to[1]) + 3.1;
+    const span = Math.hypot(p.x - d.to[0], p.z - d.to[1]);
+    push(catenary([p.x, p.y, p.z], [d.to[0], y, d.to[1]], .25 + span * .015, 10));
+  }
+  return { count: layout.poles.length, wires };
 }
