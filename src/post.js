@@ -14,7 +14,8 @@ import { season } from './season.js';
 export const GRADES = {
   afternoon: { lift: [-.01, .0, .03], gamma: [1.0, 1.0, 1.02], gain: [1.03, 1.0, .97], saturation: 1.12, split: .035, contrast: 1.1 },
   sunset: { lift: [-.005, -.01, .035], gamma: [1.02, .99, 1.0], gain: [1.06, .99, .92], saturation: 1.1, split: .05, contrast: 1.1 },
-  summer: { lift: [0, .003, .01], gamma: [1.0, 1.0, 1.0], gain: [1.0, 1.0, 1.0], saturation: 1.06, split: .01, contrast: 1.1 },
+  // Overcast August photo: no S-curve, a warm milky lift in the shadows, mild saturation.
+  summer: { lift: [.03, .026, .018], gamma: [1.0, 1.0, .99], gain: [1.0, .99, .97], saturation: 1.04, split: .015, contrast: 1.0 },
   night: { lift: [-.004, .004, .03], gamma: [.97, 1.0, 1.06], gain: [1.05, 1.0, 1.0], saturation: .95, split: .03, contrast: 1.05 },
 };
 

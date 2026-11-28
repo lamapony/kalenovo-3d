@@ -31,12 +31,15 @@ export const LOOKS = {
   // ?season=summer: a hazy, softly overcast August day as in the street imagery and the
   // owner's 2013 photo: pale grey-blue sky, strong blue-grey aerial haze over the hills,
   // diffuse light with soft shadows.
+  // Measured on the imagery: the hills are only 11-16% darker than the sky and nearly its hue,
+  // so the aerial in-scatter is a milky blue-grey (the 2013 photo) about three quarters of the horizon sky (a far
+  // ridge at ~85% haze lands 15-20% under the sky), and 1 km is already a third hazed. Softer key and stronger sky fill: the shadows are soft.
   summer: {
-    light: '#fff0d8', intensity: 4.3,
-    zenith: [.84, .99, 1.26], mid: [1.12, 1.22, 1.38], horizonCool: [1.42, 1.48, 1.56], horizonWarm: [1.55, 1.52, 1.46],
-    glow: [.3, .27, .22], cloudLit: [1.4, 1.44, 1.5], cloudShade: [1.2, 1.26, 1.36], coverage: .42,
-    aerial: [.36, .46, .72], fogDensity: 1 / 3000, valleyMist: .06, envIntensity: .8, hemi: ['#dfe8f5', '#8f9278', .6],
-    exposure: .64, flakes: [1, 1, 1], sunDisc: 4, smoke: [.5, .5, .5],
+    light: '#fff0d8', intensity: 3.3,
+    zenith: [.9, 1.02, 1.24], mid: [1.16, 1.24, 1.36], horizonCool: [1.44, 1.47, 1.52], horizonWarm: [1.6, 1.54, 1.44],
+    glow: [.42, .37, .3], cloudLit: [1.42, 1.44, 1.48], cloudShade: [1.22, 1.26, 1.33], coverage: .42,
+    aerial: [.86, .98, 1.17], fogDensity: 1 / 2000, valleyMist: .08, envIntensity: 1, hemi: ['#e4eaf2', '#8f9278', .95],
+    exposure: .66, flakes: [1, 1, 1], sunDisc: 3, sunHalo: .9, smoke: [.5, .5, .5],
   },
   night: {
     light: '#c2d0ff', intensity: .7, moon: { azimuth: 130, elevation: 32 },
@@ -157,6 +160,8 @@ export function createAtmosphere(scene, camera, { quality = 'high', tod = 'after
     const mu = dot(dir, lightDirNode);
     const disc = smoothstep(.99994, .99997, mu).mul(float(1).sub(cloud.a.mul(.9)));
     sky = sky.add(color(look.light).mul(disc).mul(look.sunDisc));
+    // Summer haze: a soft, wide sun disc seen through the milky sky.
+    if (look.sunHalo) sky = sky.add(color(look.light).mul(smoothstep(.9988, .99975, mu).mul(look.sunHalo).mul(float(1).sub(cloud.a.mul(.6)))));
     if (tod === 'night') {
       const cell = mx_cell_noise_float(dir.mul(520));
       const twinkle = sin(clock.mul(1.7).add(cell.mul(80))).mul(.3).add(.7);

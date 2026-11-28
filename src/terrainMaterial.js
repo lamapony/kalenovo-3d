@@ -134,7 +134,8 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
   const summer = season.summer;
   let summerGround = null, summerN = null;
   if (summer) {
-    const sg = far ? vec3(.11, .16, .04) : sample(tex.sgrass, 'map').rgb.mul(vec3(1.7, 3.5, 11));
+    // Far ring: flat dry-green pasture (no texture contrast, the haze does the rest).
+    const sg = far ? vec3(.13, .15, .06) : sample(tex.sgrass, 'map').rgb.mul(vec3(1.7, 3.5, 11));
     const sgN = far ? vec3(0, 0, 1) : decode(sample(tex.sgrass, 'normal'));
     const tone = mid.mul(.8).add(breakup.mul(.45)).add(large.mul(.6)).add(slope.mul(3));
     const dryK = smoothstep(-.1, .6, tone), lushK = smoothstep(.05, -.55, tone);
@@ -148,7 +149,7 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
     field = field.mul(float(1).sub(tussock.mul(.28)));
     // Land cover: rough grass (darker, lush, weedy), mown hay swaths (straw over stubble, light
     // and dark swaths), potato rows (dark-green haulm over soil ridges, rows along the strip).
-    const rough = field.mul(vec3(.72, .9, .62)).mul(mix(float(1), float(.78), weeds));
+    const rough = field.mul(vec3(.78, .98, .6)).mul(mix(float(1), float(.8), weeds));
     field = mix(field, rough, roughK);
     const hay = mix(field.mul(vec3(1.25, 1.12, .8)), vec3(.3, .27, .14), mix(float(.12), float(.34), hayV)).mul(mix(float(.93), float(1.05), hayV)).mul(fine.mul(.1).add(1));
     field = mix(field, hay, hayK);

@@ -55,7 +55,7 @@ function roofMaterial(kind) {
     ao = sin(ph).mul(.5).add(.5).mul(.18).add(.82);
     const rust = smoothstep(.45, .8, mx_noise_float(vec2(u.mul(.6), v.mul(.25)).add(3.3)));
     albedo = mix(tint.mul(weather(u, v, .9)), vec3(.32, .2, .12), rust.mul(.45));
-    rough = mix(float(.42), float(.85), rust); metal = mix(float(.55), float(.1), rust);
+    rough = mix(float(season.summer ? .32 : .42), float(.85), rust); metal = mix(float(season.summer ? .75 : .55), float(.1), rust); // summer: bright galvanised sheet that mirrors the sky
   } else if (kind === 'profiled') {
     // Trapezoid profiled sheet (профнастил С20): narrow raised ribs every 0.275 m.
     const P = .275, f = fract(u.div(P));
@@ -64,7 +64,7 @@ function roofMaterial(kind) {
     dv = float(0);
     ao = mix(float(1), float(.86), smoothstep(.3, .27, f).mul(smoothstep(.2, .23, f)).add(smoothstep(.07, .0, f).mul(.5)));
     albedo = tint.mul(weather(u, v, .55));
-    rough = float(.5); metal = float(.3);
+    rough = float(season.summer ? .42 : .5); metal = float(season.summer ? .42 : .3);
   } else if (kind === 'metal-tile') {
     // Metal tile (металлочерепица "Монтеррей"): 0.35 m step courses with a dark shadow line
     // under each step, and a 0.37 m wave across.
@@ -73,7 +73,7 @@ function roofMaterial(kind) {
     dv = smoothstep(.0, .08, fv).mul(-.9).add(.45);
     ao = smoothstep(.0, .14, fv).mul(.45).add(.55).mul(sin(ph).mul(.5).add(.5).mul(.15).add(.85));
     albedo = tint.mul(weather(u, v, .45));
-    rough = float(.38); metal = float(.32);
+    rough = float(season.summer ? .34 : .38); metal = float(season.summer ? .42 : .32);
   } else if (kind === 'seam') {
     // Standing seam: a narrow raised seam every 0.5 m, slight oil-canning between.
     const f = fract(u.div(.5));
@@ -82,7 +82,7 @@ function roofMaterial(kind) {
     dv = float(0);
     ao = float(1).sub(edge.mul(.08));
     albedo = tint.mul(weather(u, v, .5));
-    rough = float(.42); metal = float(.4);
+    rough = float(season.summer ? .36 : .42); metal = float(season.summer ? .5 : .4);
   } else {
     // Soft (bitumen) shingle: staggered 0.33 m tabs with dark gaps and per-tab colour.
     const row = floor(v.div(.2)), uu = u.add(row.mul(.165)), cell = vec2(floor(uu.div(.33)), row);
