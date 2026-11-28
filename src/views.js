@@ -16,7 +16,7 @@ export function yawTowards(from, to) {
 
 // Eye level on the named street where it crosses x = anchorX, looking east
 // along it towards the first vertex at least `ahead` metres down the road.
-export function streetView(features, meta, { name = STREET_NAME, anchorX = STREET_ANCHOR_X, ahead = 300, height = 1.7, pitch = -1.5 } = {}) {
+export function streetView(features, meta, { name = STREET_NAME, anchorX = STREET_ANCHOR_X, ahead = 300, height = 1.6, pitch = -1.5 } = {}) {
   const lines = features
     .filter(f => f.properties?.name === name && f.geometry?.type === 'LineString')
     .map(f => f.geometry.coordinates.map(c => toLocal(c[0], c[1], meta)));
@@ -55,13 +55,14 @@ export function birdView(farHeights, { gridSize: n, halfSizeM: half }, { height 
 // Street imagery framing (?cam=ll:lat,lon,N|S,pitch,height): the camera stands at
 // (lat, lon) and looks perpendicular to the nearest segment of the named street,
 // towards its north (N) or south (S) side. A numeric yaw is used as is.
-export function refCamera(features, meta, { lat, lon, side = null, yaw = 0, pitch = 0, height = 1.7 }, { name = STREET_NAME } = {}) {
+// yawOffset (degrees, positive turns right) biases the perpendicular heading.
+export function refCamera(features, meta, { lat, lon, side = null, yaw = 0, pitch = 0, height = 1.7, yawOffset = 0 }, { name = STREET_NAME } = {}) {
   const [x, z] = toLocal(lon, lat, meta);
   if (!side) return { x, z, yaw, pitch, height };
   const lines = streetLines(features, meta, name);
   const { dir } = nearestOnLines(x, z, lines);
-  if (!dir) return { x, z, yaw: side === 'N' ? 0 : 180, pitch, height };
+  if (!dir) return { x, z, yaw: (side === 'N' ? 0 : 180) - yawOffset, pitch, height };
   let nx = -dir[1], nz = dir[0];
   if ((side === 'N') !== (nz < 0)) { nx = -nx; nz = -nz; }
-  return { x, z, yaw: Math.atan2(-nx, -nz) * DEG, pitch, height };
+  return { x, z, yaw: Math.atan2(-nx, -nz) * DEG - yawOffset, pitch, height };
 }

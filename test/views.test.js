@@ -19,7 +19,7 @@ test('street view stands on улица Толстихина at x = 0 and looks e
   assert.ok(v, 'street found');
   assert.equal(v.x, 0);
   assert.ok(Math.abs(v.z - 172.4) < 1, `z ${v.z}`);
-  assert.equal(v.height, 1.7);
+  assert.equal(v.height, 1.6);
   // The first vertex 300 m or more down the road is the bend at about (482, 415).
   assert.ok(Math.abs(v.target[0] - 482) < 1 && Math.abs(v.target[1] - 415.3) < 1, `target ${v.target}`);
   const rad = v.yaw * Math.PI / 180, dir = [-Math.sin(rad), -Math.cos(rad)];

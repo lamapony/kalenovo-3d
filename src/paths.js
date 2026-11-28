@@ -10,6 +10,8 @@ import { season } from './season.js';
 function profile(o, hw, bank, water) {
   const a = Math.abs(o);
   if (water) return a > hw ? .1 * Math.sin(Math.PI * Math.min(1, (a - hw) / bank)) : -.02;
+  // Just outside the track: a low grass lip, then the ribbon settles back onto the ground.
+  if (a > hw && season.summer) return .08 * Math.sin(Math.PI * Math.min(1, (a - hw) / bank));
   if (a > hw) return .17 * Math.sin(Math.PI * Math.min(1, (a - hw) / bank)) * (1 - .25 * Math.min(1, (a - hw) / bank));
   return .02 * (1 - (a / hw) ** 2);
 }
@@ -109,15 +111,22 @@ function roadMaterial(layer, textures = null) {
     const rutDirt = mix(dirt, dirt.mul(vec3(.66, .62, .58)), rut.mul(.75)).mul(float(1).sub(rutCore.mul(.15)));
     // Crown strip between the inner ruts carries a thin line of grass on quiet roads.
     const crown = smoothstep(c1.mul(.55), float(0), ar).mul(smoothstep(-.1, .4, n2)).mul(.5);
-    const grassy = smoothstep(hw.mul(.6), hw.add(.3), a.add(n2.mul(.5))).mul(.7).max(crown);
+    const grassy = smoothstep(hw.mul(.8), hw.add(.3), a.add(n2.mul(.5))).mul(.7).max(crown);
     m.colorNode = mix(rutDirt, vec3(.1, .13, .045).mul(n2.mul(.3).add(1)), grassy);
     if (trail) m.normalNode = normalMap(texture(trail.normal, pw.div(2)), vec2(.45, .45));
     m.roughnessNode = float(.95);
     if (layer === 'bank') {
-      // Trampled verge: bare earth breaking up into sparse grass away from the road.
-      const verge = mix(dirt.mul(.92), vec3(.12, .15, .05), smoothstep(hw.add(bank.mul(.25)), hw.add(bank), a.add(n2.mul(1.4))).mul(.85));
-      m.colorNode = verge;
-      m.opacityNode = float(1).sub(smoothstep(hw.add(bank.mul(.6)), hw.add(bank), a.add(n1.mul(.9)))).mul(smoothstep(-.8, -.1, n2.add(.25))).mul(fade);
+      // Verge: a thin crumbling dirt lip, then continuous August sward right beside the track,
+      // with a damp, lusher ditch line just outside it (the ditch is painted, the terrain mesh
+      // is too coarse to carve it). Muddy wheel scars break the lip here and there.
+      const out = a.sub(hw);
+      const sward = vec3(.085, .125, .032).mul(n2.mul(.25).add(1)).mul(mx_noise_float(pw.mul(.9)).mul(.18).add(1));
+      const lip = smoothstep(-.15, .45, out.add(n2.mul(.35)));
+      const scar = smoothstep(.55, .85, mx_noise_float(vec2(d.mul(.09), float(8.1)))).mul(smoothstep(1.3, .2, out));
+      const ditch = exp(out.sub(bank.mul(.55)).div(bank.mul(.2)).pow(2).negate()).mul(smoothstep(-.4, .3, n1));
+      const verge = mix(mix(dirt.mul(.9), sward, lip), dirt.mul(vec3(.62, .58, .52)), scar.mul(.8));
+      m.colorNode = mix(verge, sward.mul(vec3(.62, .8, .66)), ditch.mul(.75));
+      m.opacityNode = float(1).sub(smoothstep(hw.add(bank.mul(.75)), hw.add(bank), a.add(n1.mul(.3)))).mul(fade);
       m.name = 'road verge (summer)';
     } else {
       m.opacityNode = onRoad.mul(fade);
@@ -173,7 +182,7 @@ export function createPaths(features, meta, ground, { textures = null } = {}) {
   for (const line of lines) {
     const water = line.kind === 'water';
     for (let i = 1; i < line.points.length; i++) exclusions.push({ a: line.points[i - 1], b: line.points[i], radius: line.width / 2 + (water ? 4 : 3) });
-    const bank = water ? (line.waterway === 'river' ? 4 : 1.6) : line.foot ? .6 : season.summer ? 5 : 1.9;
+    const bank = water ? (line.waterway === 'river' ? 4 : 1.6) : line.foot ? .6 : season.summer ? 1.5 : 1.9;
     const fadeLen = Math.max(3, line.width * .8);
     const geo = ribbonGeometry(line.points, line.width, bank, ground, {
       water, columns: water ? 12 : line.foot ? 6 : 16, lift: water ? .14 : .1,

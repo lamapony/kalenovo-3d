@@ -1,9 +1,10 @@
 // Pure ground mask for the main street (no three.js): where the ground is trodden dirt (R),
 // gravel (G), tilled soil (B) and concrete paving tiles (A), as feathered world rectangles rasterised into an
 // RGBA8 grid that the terrain shader samples. Driven by the passport layout: yards beside the
-// houses, worn strips outside the street fences, driveways from each gate to the road, paths
+// houses, driveways from each gate to the road, paths
 // from wickets, beds, and the trampled ground around sheds, banyas and woodpiles.
 import { nearestOnLines } from '../passports.js';
+import { MAIN_STREET_WIDTH } from '../plan.js';
 
 export const MASK_RES = .7; // metres per texel (coarser if the street would not fit maxSize)
 const CH = { dirt: 0, gravel: 1, soil: 2, paving: 3 };
@@ -20,7 +21,7 @@ function strip(a, b, w) {
   return { x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, w: len, d: w, angle: Math.atan2(dz, dx) };
 }
 
-export function groundShapes(plots, lines, { roadHalf = 4.5 } = {}) {
+export function groundShapes(plots, lines, { roadHalf = MAIN_STREET_WIDTH / 2 } = {}) {
   const out = [];
   for (const plot of plots) {
     if (plot.filler || !plot.frame) continue;
@@ -34,19 +35,13 @@ export function groundShapes(plots, lines, { roadHalf = 4.5 } = {}) {
     }
     for (const f of plot.fences) {
       if (f.role === 'side' || f.role === 'back' || f.role === 'return') continue;
-      // Worn strip outside the street fence (the path along the fences).
       const dx = f.b[0] - f.a[0], dz = f.b[1] - f.a[1], len = Math.hypot(dx, dz) || 1;
       const mid = [(f.a[0] + f.b[0]) / 2, (f.a[1] + f.b[1]) / 2];
       let nx = -dz / len, nz = dx / len;
       const toRoad = nearestOnLines(mid[0], mid[1], lines);
       if (toRoad.point && (toRoad.point[0] - mid[0]) * nx + (toRoad.point[1] - mid[1]) * nz < 0) { nx = -nx; nz = -nz; }
-      // Trodden sandy front apron from just outside the fence (a thin line of grass stays
-      // along the boards) right out to the road, as in the street imagery.
-      const reach = toRoad.point ? Math.max(1.5, toRoad.distance - roadHalf + 1) : 3.2;
-      // Extended 2 m past both ends so neighbouring aprons overlap (no grass seams between plots).
-      const ux = dx / len * 2, uz = dz / len * 2, o = .55 + reach / 2;
-      const r = strip([f.a[0] - ux + nx * o, f.a[1] - uz + nz * o], [f.b[0] + ux + nx * o, f.b[1] + uz + nz * o], reach);
-      out.push(shape(r, 'dirt', .95, 1));
+      // Outside the street fences the verge stays grass (the street imagery shows continuous
+      // sward from the track to the boards); bare ground only at the gates and wickets below.
       for (const g of f.gates) {
         const gx = f.a[0] + dx * g.t / len, gz = f.a[1] + dz * g.t / len;
         const near = nearestOnLines(gx, gz, lines);

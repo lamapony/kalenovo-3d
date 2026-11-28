@@ -10,10 +10,14 @@ const ROAD_WIDTHS = {
 };
 export const FOOT_HIGHWAYS = new Set(['footway', 'path', 'cycleway', 'bridleway', 'steps', 'pedestrian']);
 
+// Bare carriageway of улица Толстихина, measured in the street imagery at pitch 0 and 2.5 m eye
+// height: from the capture car the dirt reaches 4.5-5.4 m into north views and 6-7.4 m into
+// south views, then grass to the fences. The verge beyond it is grass (paths.js), not dirt.
+export const MAIN_STREET_WIDTH = 9.5;
+
 export function wayWidth(props) {
   if (props.layer === 'waterway') return props.waterway === 'river' ? 17 : 3.2;
-  // The main street is a wide dirt road (about 9 m between the verges in the street imagery).
-  if (props.name === 'улица Толстихина') return 9;
+  if (props.name === 'улица Толстихина') return MAIN_STREET_WIDTH;
   return ROAD_WIDTHS[props.highway] ?? 4.5;
 }
 

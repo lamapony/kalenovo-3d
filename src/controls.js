@@ -5,7 +5,7 @@ import { segmentDistanceSq } from './geo.js';
 export function createWalkControls(camera, canvas, meta, ground, buildings, { onReset, inspect, fences = [] } = {}) {
   const keys=new Set(), euler=new THREE.Euler(0,0,0,'YXZ');
   const spawn=meta.defaultSpawn, limit=meta.halfSizeM-12;
-  let dragging=false, pointerId=null, yaw=0, pitch=0, eye=1.7;
+  let dragging=false, pointerId=null, yaw=0, pitch=0, eye=1.6; // walker eye height (m)
   function applyLook(){ euler.set(pitch,yaw,0); camera.quaternion.setFromEuler(euler); }
   function reset(){
     keys.clear();

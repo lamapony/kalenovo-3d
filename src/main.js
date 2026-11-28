@@ -16,6 +16,8 @@ import { loadTerrainTextures } from './terrainMaterial.js';
 import { keyLightDirection, prepareEnvironment } from './atmosphere.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { setSeason } from './season.js';
+import { alignStreet } from './village/street.js';
+import passportDoc from '../data/main-street-houses.json';
 
 const canvas = document.querySelector('#scene');
 const status = document.querySelector('#status');
@@ -61,6 +63,8 @@ async function start() {
     // CC0 HDRI (public/env/CREDITS.md), float data so the sun can be clamped out.
     new HDRLoader().setDataType(THREE.FloatType).loadAsync(`${base}env/stierberg_sunrise_1k.hdr`).then(prepareEnvironment),
   ]);
+  // улица Толстихина follows the road the street imagery was captured on (src/village/street.js).
+  osm.features = alignStreet(osm.features, meta, passportDoc.centreline);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(params.fov ?? 64, 1, .2, 16000);
   const street = mainStreetLayout(osm.features, meta);

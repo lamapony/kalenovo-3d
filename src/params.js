@@ -7,7 +7,8 @@
 // ?fov=deg sets the vertical camera field of view (default 64).
 // Inspection camera: ?cam=x,z,yawDeg,pitchDeg,heightAboveGround in local metres, or
 // ?cam=ll:lat,lon,yaw,pitch,height in degrees, where yaw may be N or S to look
-// perpendicular to улица Толстихина at its north or south side (street imagery framing).
+// perpendicular to улица Толстихина at its north or south side (street imagery framing);
+// ?cam=ll:lat,lon,N|S,pitch,height,yawOffset adds a heading bias (degrees, + turns right).
 // Pure so it can be unit tested.
 export const TODS = ['afternoon', 'sunset', 'night'];
 export const VIEWS = ['street', 'bird'];
@@ -24,6 +25,10 @@ function parseCamera(raw) {
     const pitch = Number(parts[3] ?? 0), height = Number(parts[4] ?? 1.7);
     if (!side && !Number.isFinite(yaw)) return null;
     if (!Number.isFinite(pitch) || !Number.isFinite(height)) return null;
+    // Optional 6th field with N|S: heading bias in degrees (positive turns right), for
+    // per-photo corrections on top of the perpendicular framing.
+    const yawOffset = Number(parts[5]);
+    if (side && parts[5] !== undefined && Number.isFinite(yawOffset)) return { lat, lon, side, yaw, pitch, height, yawOffset };
     return { lat, lon, side, yaw, pitch, height };
   }
   const cam = raw.split(',').map(Number);
