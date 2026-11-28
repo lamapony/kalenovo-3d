@@ -49,8 +49,8 @@ export function chainageRange(points, ends, maxOffset = 10) {
   return a.d > maxOffset || b.d > maxOffset ? null : [Math.min(a.s, b.s), Math.max(a.s, b.s)];
 }
 
-// Curb and railing runs along both edges of the street between the two observed ends (east
-// part: a concrete curb, a walkway and black metal railing sections on both sides, broken at
+// Curb and railing runs along the south edge of the street between the two observed ends (east
+// part: a concrete curb, a walkway and black metal railing sections on the south side, broken at
 // every gate and drive and now and then). lines: local polylines; ends: two [x, z] points;
 // gates: [{ x, z, w }] gate centres (world). Returns { curbs, railings }: [{ side, pts }].
 export function sidewalkRuns(lines, ends, { roadHalf = 5, gates = [], seed = 5, step = 1 } = {}) {
@@ -74,7 +74,9 @@ export function sidewalkRuns(lines, ends, { roadHalf = 5, gates = [], seed = 5, 
         samples.push({ s, x: p[0] + tx * (s - acc), z: p[1] + tz * (s - acc), nx, nz });
       acc += len;
     }
-    for (const side of [1, -1]) {
+    // South side only: the south-facing frames show the curb, walkway and railing in front of
+    // the south houses; the north edge has none.
+    for (const side of [-1]) {
       const off = side * (roadHalf + .3);
       const gateAt = gates.map(g => ({ ...project([g.x, g.z], line), g }))
         .filter(o => o.d < roadHalf + 25 && sideOf(o.g, line, o.s) === side);

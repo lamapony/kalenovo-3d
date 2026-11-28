@@ -21,38 +21,71 @@ function segDist(x, z, a, b) {
 // lines: local polylines of the street; fences: [{ a, b }] street-side fence segments;
 // rects: houses, outbuildings, yard items; houses: [{ x, z, w, d, angle }] passport houses.
 // Returns poles [{ x, z, yaw, side: 1 north | -1 south, run }] and drops [{ pole, to: [x, z] }].
-export function powerLineLayout(lines, { fences = [], rects = [], houses = [], roadHalf = 4.75, spacing = 32, maxDrop = 34 } = {}) {
+// gates: [{ x, z, w }] gate centres; no pole on the drive between a gate and the road.
+export function powerLineLayout(lines, { fences = [], rects = [], houses = [], gates = [], roadHalf = 4.75, spacing = 32, maxDrop = 34 } = {}) {
   const near = (x, z, r) => fences.filter(f => x > Math.min(f.a[0], f.b[0]) - r && x < Math.max(f.a[0], f.b[0]) + r && z > Math.min(f.a[1], f.b[1]) - r && z < Math.max(f.a[1], f.b[1]) + r);
+  // Facades and front gardens: a pole may not stand between a house front (plus 3 m each side)
+  // and the street centre, so it never covers a facade or a палисадник in a street view.
+  const centreDist = (x, z) => {
+    let best = Infinity;
+    for (const line of lines) for (let i = 1; i < line.length; i++) best = Math.min(best, segDist(x, z, line[i - 1], line[i]));
+    return best;
+  };
+  const fronts = houses.map(h => ({ h, c: Math.cos(h.angle), s: Math.sin(h.angle), reach: centreDist(h.x, h.z) }));
+  const blocksFacade = (x, z) => fronts.some(({ h, c, s, reach }) => {
+    const dx = x - h.x, dz = z - h.z;
+    if (Math.abs(dx) > 60 || Math.abs(dz) > 60) return false;
+    const u = dx * c + dz * s, v = -dx * s + dz * c;
+    return Math.abs(u) < h.w / 2 + 3 && v > -h.d / 2 && v < reach;
+  });
+  const nearestPoint = (x, z) => {
+    let best = { d: Infinity, p: null };
+    for (const line of lines) for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1], b = line[i], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2)), px = a[0] + dx * t, pz = a[1] + dz * t;
+      const d = Math.hypot(x - px, z - pz); if (d < best.d) best = { d, p: [px, pz] };
+    }
+    return best.p;
+  };
+  const drives = gates.map(g => ({ a: [g.x, g.z], b: nearestPoint(g.x, g.z), r: g.w / 2 + .8 })).filter(d => d.b);
+  const onDrive = (x, z) => drives.some(d => Math.abs(d.a[0] - x) < 30 && Math.abs(d.a[1] - z) < 30 && segDist(x, z, d.a, d.b) < d.r);
   const poles = [];
   let run = 0;
   for (const line of lines) {
+    // Chainage sampler: point, unit tangent and north normal at s.
+    const cum = [0];
+    for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
+    const total = cum[cum.length - 1];
+    const at = s => {
+      let i = 1; while (i < line.length - 1 && cum[i] < s) i++;
+      const a = line[i - 1], b = line[i], len = cum[i] - cum[i - 1] || 1, t = (s - cum[i - 1]) / len;
+      const tx = (b[0] - a[0]) / len, tz = (b[1] - a[1]) / len;
+      let nx = -tz, nz = tx; if (nz > 0) { nx = -nx; nz = -nz; }
+      return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, tx, tz, nx, nz };
+    };
     for (const side of [1, -1]) {
-      // Stagger the two sides by half a span.
-      let carry = side > 0 ? spacing * .3 : spacing * .8;
-      for (let i = 1; i < line.length; i++) {
-        const [ax, az] = line[i - 1], [bx, bz] = line[i], len = Math.hypot(bx - ax, bz - az);
-        if (!len) continue;
-        const tx = (bx - ax) / len, tz = (bz - az) / len;
-        // Normal towards the north (z is south) for side 1.
-        let nx = -tz, nz = tx; if (nz > 0) { nx = -nx; nz = -nz; }
-        nx *= side; nz *= side;
-        let d = carry;
-        for (; d < len; d += spacing) {
-          const px = ax + tx * d, pz = az + tz * d;
-          const cand = near(px, pz, 25);
+      // Place poles one after another, about `spacing` apart (spans 24-44 m), sliding each along
+      // the line until it is clear of houses, yard items, fences and facade fronts.
+      let s = side > 0 ? spacing * .3 : spacing * .8, last = -Infinity;
+      while (s < total) {
+        let placed = null;
+        for (const delta of [0, -2, 2, -4, 4, -6, 6, 8, 10, 12]) {
+          const q = s + delta, span = q - last;
+          if (q < 0 || q > total || (last > -Infinity && (span < 24 || span > 44))) continue;
+          const p = at(q), nx = p.nx * side, nz = p.nz * side;
+          const cand = near(p.x, p.z, 25);
           let hit = Infinity;
-          for (const f of cand) hit = Math.min(hit, rayHit(px, pz, nx, nz, f.a, f.b));
+          for (const f of cand) hit = Math.min(hit, rayHit(p.x, p.z, nx, nz, f.a, f.b));
           const off = hit < 25 ? Math.max(roadHalf + 1, Math.min(12, hit - .8)) : roadHalf + 3.5;
-          let placed = null;
-          for (const shift of [0, 2, -2, 4, -4]) {
-            const x = px + nx * off + tx * shift, z = pz + nz * off + tz * shift;
-            if (rects.some(r => Math.abs(r.x - x) < 20 && Math.abs(r.z - z) < 20 && inRect(x, z, r, .5))) continue;
-            if (cand.some(f => segDist(x, z, f.a, f.b) < .35)) continue;
-            placed = [x, z]; break;
-          }
-          if (placed) poles.push({ x: placed[0], z: placed[1], yaw: Math.atan2(-tz, tx), side, run });
+          const x = p.x + nx * off, z = p.z + nz * off;
+          if (rects.some(r => Math.abs(r.x - x) < 20 && Math.abs(r.z - z) < 20 && inRect(x, z, r, .5))) continue;
+          if (cand.some(f => segDist(x, z, f.a, f.b) < .35) || blocksFacade(x, z) || onDrive(x, z)) continue;
+          placed = { x, z, yaw: Math.atan2(-p.tz, p.tx), side, run, s: q }; break;
         }
-        carry = d - len;
+        if (placed) { poles.push(placed); last = placed.s; s = last + spacing; } else {
+          s += 14;
+          if (s - last > 58) last = -Infinity; // no room: break the line and start a new section
+        }
       }
       run++;
     }

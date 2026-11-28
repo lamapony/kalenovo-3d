@@ -82,12 +82,23 @@ test('power line: poles in the verge on both sides, outside plots and fences, a 
     assert.ok(!main.rects.some(r => inRect(p.x, p.z, r, .4)), 'pole inside a house or yard item');
   }
   assert.ok(L.drops.length > houses.length * .9);
+  // No pole between a house front (plus 3 m each side) and the street centre.
+  for (const p of L.poles) for (const h of houses) {
+    const c = Math.cos(h.angle), s = Math.sin(h.angle), dx = p.x - h.x, dz = p.z - h.z;
+    const u = dx * c + dz * s, v = -dx * s + dz * c, reach = nearestOnLines(h.x, h.z, lines).distance;
+    assert.ok(!(Math.abs(u) < h.w / 2 + 3 && v > -h.d / 2 && v < reach), `pole in front of ${h.id}`);
+  }
+  // Spans along each run stay 24-44 m where the line is continuous.
+  for (let i = 1; i < L.poles.length; i++) {
+    const a = L.poles[i - 1], b = L.poles[i], span = b.s - a.s;
+    if (a.run === b.run && span < 58) assert.ok(span >= 24 - 1e-9 && span <= 44 + 1e-9, `span ${span}`);
+  }
   const w = catenary([0, 8, 0], [30, 8, 0], 1, 10);
   assert.equal(w.length, 60);
   assert.ok(Math.abs(w[5 * 6 - 2] - 7) < 1e-9, 'mid-span sag');
 });
 
-test('east sidewalks: curbs on both sides over the observed stretch, railing broken at the gates', async () => {
+test('east sidewalks: south curb over the observed stretch, railing broken at the gates', async () => {
   const { sidewalkRuns, chainageRange } = await import('../src/village/street.js');
   const ends = doc.sidewalkEnds.map(([lat, lon]) => toLocal(lon, lat, meta));
   const gates = main.plots.flatMap(p => p.fences.flatMap(f => f.gates.map(g => {
@@ -95,12 +106,13 @@ test('east sidewalks: curbs on both sides over the observed stretch, railing bro
     return { x: f.a[0] + (f.b[0] - f.a[0]) * g.t / len, z: f.a[1] + (f.b[1] - f.a[1]) * g.t / len, w: g.width + 1.5 };
   })));
   const { curbs, railings } = sidewalkRuns(lines, ends, { roadHalf: MAIN_STREET_WIDTH / 2, gates });
-  assert.equal(curbs.length, 2);
+  assert.equal(curbs.length, 1);
+  assert.ok(curbs.every(c => c.side === -1) && railings.every(r => r.side === -1), 'south side only');
   const range = lines.map(l => chainageRange(l, ends)).find(Boolean);
   assert.ok(range[1] - range[0] > 700, `stretch ${range[1] - range[0]} m`);
   assert.ok(curbs.every(c => c.pts.length > 700));
   const railLen = railings.reduce((a, r) => a + r.pts.length - 1, 0);
-  assert.ok(railLen > 400 && railLen < 1400, `railing ${railLen} m`);
+  assert.ok(railLen > 200 && railLen < 800, `railing ${railLen} m`);
   for (const r of railings) for (const p of r.pts) {
     const d = nearestOnLines(p[0], p[1], lines).distance;
     assert.ok(Math.abs(d - (MAIN_STREET_WIDTH / 2 + .3)) < .4, 'railing on the curb line');

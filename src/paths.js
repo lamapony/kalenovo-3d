@@ -35,7 +35,7 @@ function ribbonGeometry(points, width, bank, ground, { water = false, lift = .1,
   const smooth = t => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c); };
   const fadeAt = d => Math.min(fadeStart > 0 ? smooth(d / fadeStart) : 1, fadeEnd > 0 ? smooth((total - d) / fadeEnd) : 1);
   const pos = [], uvs = [], uv1 = [], fades = [], walks = [], idx = [];
-  // walk: chainage range with a curb and walkway along both edges (attribute 1 inside).
+  // walk: chainage range with a curb and walkway along the south edge (attribute 1 inside).
   const walkAt = d => walk ? smooth((d - walk[0] + 2) / 4) * smooth((walk[1] + 2 - d) / 4) : 0;
   let dist = 0;
   for (let i = 0; i < samples.length; i++) {
@@ -53,7 +53,7 @@ function ribbonGeometry(points, width, bank, ground, { water = false, lift = .1,
       const o = -W2 + 2 * W2 * j / columns;
       const x = p[0] + nx * o, z = p[1] + nz * o;
       pos.push(x, ground(x, z) + lift + profile(o, hw, bank, water), z);
-      uvs.push(dist, o); uv1.push(hw, bank); fades.push(fadeAt(dist)); walks.push(walkAt(dist));
+      uvs.push(dist, o); uv1.push(hw, bank); fades.push(fadeAt(dist)); walks.push(tx * o > 0 ? walkAt(dist) : 0); // south side only (normal z = tx * o)
     }
     if (i > 0) for (let j = 0; j < columns; j++) {
       const a = (i - 1) * (columns + 1) + j, b = a + columns + 1;
