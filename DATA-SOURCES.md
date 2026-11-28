@@ -102,7 +102,7 @@ distance from the ground line against the horizon (camera about 2.5 m up), so
 expect errors of a metre or two (several metres for satellite passports).
 The street itself follows the same camera positions: `centreline` in that file is
 the lateral offset of each imagery capture position from the OSM way (position
-metadata only), smoothed and shifted 1 m south (the capture car drove on the
+metadata only), smoothed and shifted 0.5 m south (the capture car drove on the
 north half), and replaces the OSM way of улица Толстихина between its ends
 (`src/village/street.js`). The OSM way sits up to 4 m off that track.
 Colours are medians of photo pixels under overcast light, not paint codes.

@@ -12,8 +12,8 @@ export const FOOT_HIGHWAYS = new Set(['footway', 'path', 'cycleway', 'bridleway'
 
 // Bare carriageway of улица Толстихина, measured in the street imagery at pitch 0 and 2.5 m eye
 // height: from the capture car the dirt reaches 4.5-5.4 m into north views and 6-7.4 m into
-// south views, then grass to the fences. The verge beyond it is grass (paths.js), not dirt.
-export const MAIN_STREET_WIDTH = 9.5;
+// south views (the car drove north of the centre), then grass to the fences. The verge beyond it is grass (paths.js), not dirt.
+export const MAIN_STREET_WIDTH = 10;
 
 export function wayWidth(props) {
   if (props.layer === 'waterway') return props.waterway === 'river' ? 17 : 3.2;

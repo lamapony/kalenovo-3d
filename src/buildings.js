@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { attribute, cameraPosition, smoothstep } from 'three/tsl';
 import { collectFootprints, wayLines, planVillage, fitRectangle, inRect, fenceColliders } from './village/plan.js';
 import { TiledBuilders } from './village/builder.js';
 import { createVillageMaterials } from './village/materials.js';
@@ -146,7 +147,9 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
     // Screen-space wide lines: a steady 1.6 px dark wire at any distance (1 px lines vanish
     // against the bright overcast sky; real wires read as a canopy in every street photo).
     const g = new LineSegmentsGeometry().setPositions(poleBuild.wires);
-    const wireMat = new THREE.Line2NodeMaterial({ color: '#25272a', linewidth: 1.6, worldUnits: false });
+    const wireMat = new THREE.Line2NodeMaterial({ color: '#25272a', linewidth: 1.6, worldUnits: false, transparent: true, depthWrite: false });
+    // Fade with distance (per segment), so distant spans do not sum into black bundles.
+    wireMat.opacityNode = smoothstep(380, 70, attribute('instanceStart', 'vec3').sub(cameraPosition).length());
     const wires = new LineSegments2(g, wireMat);
     wires.name = 'power line wires';
     group.add(wires);
