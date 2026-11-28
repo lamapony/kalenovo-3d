@@ -149,7 +149,10 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
     field = field.mul(float(1).sub(tussock.mul(.28)));
     // Land cover: rough grass (darker, lush, weedy), mown hay swaths (straw over stubble, light
     // and dark swaths), potato rows (dark-green haulm over soil ridges, rows along the strip).
-    const rough = field.mul(vec3(.78, .98, .6)).mul(mix(float(1), float(.8), weeds));
+    // Rough / verge grass: lush green with a fine blade-scale speckle near the camera (reads as a
+    // continuous sward under the sparse 3D tufts), darker weedy clumps.
+    const blades = mx_noise_float(vec3(p.mul(5.5), 6.1)).mul(smoothstep(40, 8, distance));
+    const rough = mix(field.mul(vec3(.78, .98, .6)), vec3(.07, .115, .03).mul(blades.mul(.35).add(1)), .55).mul(mix(float(1), float(.8), weeds));
     field = mix(field, rough, roughK);
     const hay = mix(field.mul(vec3(1.25, 1.12, .8)), vec3(.3, .27, .14), mix(float(.12), float(.34), hayV)).mul(mix(float(.93), float(1.05), hayV)).mul(fine.mul(.1).add(1));
     field = mix(field, hay, hayK);

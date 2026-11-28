@@ -42,6 +42,13 @@ export function groundShapes(plots, lines, { roadHalf = MAIN_STREET_WIDTH / 2 } 
       if (toRoad.point && (toRoad.point[0] - mid[0]) * nx + (toRoad.point[1] - mid[1]) * nz < 0) { nx = -nx; nz = -nz; }
       // Outside the street fences the verge stays grass (the street imagery shows continuous
       // sward from the track to the boards); bare ground only at the gates and wickets below.
+      // Unless the passport records a trodden mud apron in front of the fence (fence.apronM).
+      const apron = plot.passport?.fence?.apronM;
+      if (apron && toRoad.point) {
+        const reach = Math.max(1, Math.min(apron, toRoad.distance - roadHalf + .5)), o = .45 + reach / 2;
+        const ux = dx / len * .8, uz = dz / len * .8;
+        out.push(shape(strip([f.a[0] - ux + nx * o, f.a[1] - uz + nz * o], [f.b[0] + ux + nx * o, f.b[1] + uz + nz * o], reach), 'dirt', .95, 1.2));
+      }
       for (const g of f.gates) {
         const gx = f.a[0] + dx * g.t / len, gz = f.a[1] + dz * g.t / len;
         const near = nearestOnLines(gx, gz, lines);

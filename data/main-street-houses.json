@@ -1943,7 +1943,8 @@
      "patternColor": "#e3e3dc"
     },
     "gateSide": "left",
-    "gardenM": 3.7
+    "gardenM": 3.7,
+    "apronM": 12
    },
    "outbuildings": [
     {

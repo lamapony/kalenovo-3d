@@ -8,13 +8,14 @@ import { season } from './season.js';
 
 const CHUNK = 120, VISIBLE = 175;
 
-function tuftGeometry(seed) {
+// sward: a low, wide mat of many short blades for the summer verge (reads as continuous grass).
+function tuftGeometry(seed, sward = false) {
   const random = randomGenerator(seed), pos = [], nor = [], idx = [];
-  const blades = 7 + Math.floor(random() * 4);
+  const blades = sward ? 16 + Math.floor(random() * 5) : 7 + Math.floor(random() * 4);
   for (let b = 0; b < blades; b++) {
-    const a = random() * Math.PI * 2, h = .28 + random() * .38, w = .018 + random() * .012;
+    const a = random() * Math.PI * 2, h = sward ? .2 + random() * .2 : .28 + random() * .38, w = sward ? .02 + random() * .012 : .018 + random() * .012;
     const lean = .15 + random() * .35, dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx;
-    const r0 = random() * .06, base = pos.length / 3;
+    const r0 = random() * (sward ? .22 : .06), base = pos.length / 3;
     const ring = [[0, w], [.5, w * .65], [1, 0]];
     for (const [t, ww] of ring) {
       const off = r0 + lean * h * t * t, y = h * t * (1 - lean * .25 * t);
@@ -77,11 +78,11 @@ function weedGeometry(seed, thistle) {
   return geo;
 }
 
-function grassMaterial(weeds = false) {
+function grassMaterial(weeds = false, sward = false) {
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 1 });
   const h = positionGeometry.y;
   const variation = hash(instanceIndex).mul(.35).add(.8);
-  m.colorNode = weeds ? attribute('color', 'vec3').mul(variation) : (season.summer ? mix(color('#3d5220'), color('#93a455'), smoothstep(0, .4, h)) : mix(color('#4d4130'), color('#cdb67f'), smoothstep(0, .45, h))).mul(variation);
+  m.colorNode = weeds ? attribute('color', 'vec3').mul(variation) : sward ? mix(color('#2c4518'), color('#6b8f35'), smoothstep(0, .3, h)).mul(variation) : (season.summer ? mix(color('#3d5220'), color('#93a455'), smoothstep(0, .4, h)) : mix(color('#4d4130'), color('#cdb67f'), smoothstep(0, .45, h))).mul(variation);
   const phase = attribute('phase', 'float');
   const gust = sin(time.mul(.55).add(phase.mul(.35))).mul(.5).add(.5);
   const sway = sin(time.mul(1.9).add(phase)).mul(.06).add(gust.mul(.09));
@@ -94,7 +95,7 @@ function grassMaterial(weeds = false) {
 export function createGrass({ plots, buildings, ground, lines = [], nearPath }) {
   const random = randomGenerator(4401), items = [];
   const blocked = (x, z) => buildings.some(r => Math.abs(r.x - x) < 14 && Math.abs(r.z - z) < 14 && inRect(x, z, r, .15));
-  const push = (x, z, s = 1) => { items.push({ x, z, y: ground(x, z), s: s * (.7 + random() * .6), a: random() * 6.28 }); };
+  const push = (x, z, s = 1, sward = false) => { items.push({ x, z, y: ground(x, z), s: s * (.7 + random() * .6), a: random() * 6.28, sward }); };
   // Summer: tall steppe grass and мордовник along fences, verges and field edges.
   const weeds = [];
   const pushWeed = (x, z, thistleChance = .25) => { if (season.summer && !blocked(x, z)) weeds.push({ x, z, y: ground(x, z), s: .8 + random() * .5, a: random() * 6.28, thistle: random() < thistleChance }); };
@@ -144,7 +145,7 @@ export function createGrass({ plots, buildings, ground, lines = [], nearPath }) 
           const [x, z] = fencePoint(f, d);
           for (const side of [-1, 1]) {
             const off = .15 + random() * .7, px = x - dz / len * off * side, pz = z + dx / len * off * side;
-            if (random() < .3) pushWeed(px, pz, .08); else if (!blocked(px, pz)) push(px, pz, 1.35);
+            if (random() < .12) pushWeed(px, pz, .08); else if (!blocked(px, pz)) push(px, pz, .9 + random() * .3);
           }
         }
       }
@@ -154,11 +155,11 @@ export function createGrass({ plots, buildings, ground, lines = [], nearPath }) 
       for (let i = 1; i < line.points.length; i++) {
         const [ax, az] = line.points[i - 1], [bx, bz] = line.points[i], len = Math.hypot(bx - ax, bz - az) || 1;
         const nx = -(bz - az) / len, nz = (bx - ax) / len;
-        for (let d = 0; d < len; d += .32 + random() * .3) {
-          const side = random() < .5 ? -1 : 1, off = line.width / 2 + .4 + random() ** 1.4 * 6;
+        for (let d = 0; d < len; d += .17 + random() * .14) {
+          const side = random() < .5 ? -1 : 1, off = line.width / 2 + .3 + random() ** 1.2 * 4.5;
           const x = ax + (bx - ax) * d / len + nx * off * side, z = az + (bz - az) * d / len + nz * off * side;
           if (atGate(x, z) || blocked(x, z)) continue;
-          if (random() < .08) pushWeed(x, z, .06); else push(x, z, 1.15 + random() * .7);
+          if (random() < .03) pushWeed(x, z, .06); else push(x, z, .5 + random() * .35, true);
         }
       }
     }
@@ -190,14 +191,15 @@ export function createGrass({ plots, buildings, ground, lines = [], nearPath }) 
     const key = `${Math.floor(it.x / CHUNK)},${Math.floor(it.z / CHUNK)}`;
     let l = chunks.get(key); if (!l) chunks.set(key, l = []); l.push(it);
   }
-  const material = grassMaterial(), variants = [11, 23, 37].map(tuftGeometry);
+  const material = grassMaterial(), variants = [11, 23, 37].map(v => tuftGeometry(v));
+  const swardMat = grassMaterial(false, true), swardVariants = [13, 29].map(v => tuftGeometry(v, true));
   const weedMat = grassMaterial(true), tall = [weedGeometry(51, false)], thistles = [weedGeometry(71, true)];
   const group = new THREE.Group(), dummy = new THREE.Object3D();
   for (const [key, list] of chunks) {
     const [cx, cz] = key.split(',').map(Number), centre = new THREE.Vector3((cx + .5) * CHUNK, 0, (cz + .5) * CHUNK);
     const holder = new THREE.Group();
-    const tufts = list.filter(it => !it.weed), tallList = list.filter(it => it.weed && !it.thistle), thistleList = list.filter(it => it.thistle);
-    const sets = [[variants, tufts, material], [tall, tallList, weedMat], [thistles, thistleList, weedMat]];
+    const tufts = list.filter(it => !it.weed && !it.sward), swardList = list.filter(it => it.sward), tallList = list.filter(it => it.weed && !it.thistle), thistleList = list.filter(it => it.thistle);
+    const sets = [[variants, tufts, material], [swardVariants, swardList, swardMat], [tall, tallList, weedMat], [thistles, thistleList, weedMat]];
     for (const [vars, items2, mat] of sets) vars.forEach((geo, vi) => {
       const sub = items2.filter((_, i) => i % vars.length === vi);
       if (!sub.length) return;

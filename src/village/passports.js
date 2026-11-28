@@ -173,6 +173,7 @@ export function validatePassport(p) {
     opt(f.gardenM, v => num(v, 'fence.gardenM', 0, 12));
     opt(f.yardLengthM, v => num(v, 'fence.yardLengthM', 1, 30));
     opt(f.drive, v => oneOf(v, ['gravel', 'paving'], 'fence.drive'));
+    opt(f.apronM, v => num(v, 'fence.apronM', 0, 20));
     opt(f.pillarColor, v => hex(v, 'fence.pillarColor'));
     opt(f.gate, g => {
       oneOf(g.type, ENUMS.gate, 'gate.type');
