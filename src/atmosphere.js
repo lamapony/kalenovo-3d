@@ -39,7 +39,7 @@ export const LOOKS = {
     light: '#fff0d8', intensity: 3.3,
     zenith: [.9, 1.02, 1.24], mid: [1.16, 1.24, 1.36], horizonCool: [1.44, 1.47, 1.52], horizonWarm: [1.6, 1.54, 1.44],
     glow: [.42, .37, .3], cloudLit: [1.42, 1.44, 1.48], cloudShade: [1.22, 1.26, 1.33], coverage: .42,
-    aerial: [.8, .92, 1.12], fogDensity: 1 / 2600, valleyMist: .08, envIntensity: 1, hemi: ['#e4eaf2', '#8f9278', .95],
+    aerial: [.72, .86, 1.12], fogDensity: 1 / 2600, valleyMist: .04, fogGlow: .25, envIntensity: 1, hemi: ['#e4eaf2', '#8f9278', .95],
     exposure: .66, flakes: [1, 1, 1], sunDisc: 3, sunHalo: .9, smoke: [.5, .5, .5],
   },
   night: {
@@ -197,7 +197,7 @@ export function createAtmosphere(scene, camera, { quality = 'high', tod = 'after
   });
   const fogColor = Fn(() => {
     const dir = normalize(positionWorld.sub(cameraPosition));
-    const inscatter = v3(look.aerial).add(glow(dir).mul(.7));
+    const inscatter = v3(look.aerial).add(glow(dir).mul(look.fogGlow ?? .7));
     return mix(inscatter, haze(dir), edge);
   });
   scene.fogNode = fog(fogColor(), fogFactor());
