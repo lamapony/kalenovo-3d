@@ -5,7 +5,9 @@ import { TiledBuilders } from './village/builder.js';
 import { createVillageMaterials } from './village/materials.js';
 import { buildHouse, buildOutbuilding } from './village/house.js';
 import { createFences } from './fences.js';
-import { buildPoles, buildStreetPoles } from './village/poles.js';
+import { buildPoles, buildStreetPoles, buildSidewalks } from './village/poles.js';
+import { sidewalkRuns } from './village/street.js';
+import { toLocal } from './geo.js';
 import { powerLineLayout } from './village/powerLines.js';
 import { MAIN_STREET_WIDTH } from './village/plan.js';
 import { LineSegments2 } from 'three/addons/lines/webgpu/LineSegments2.js';
@@ -96,12 +98,20 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
   const kitFences = buildKitFences(B, ground, main.plots);
   const cars = buildCars(B, ground, main.plots);
   // Power line of the main street: poles in the verge in front of the fences, both sides.
+  let sidewalkPieces = 0;
   if (options.poles !== false) {
     const layout = powerLineLayout(mainLines, {
       fences: main.colliders, rects: [...main.rects, ...plan.rects, ...mainRects], roadHalf: MAIN_STREET_WIDTH / 2,
       houses: main.plots.filter(p => p.house).map(p => p.house),
     });
     const street = buildStreetPoles(B, layout, ground);
+    // East part: curbs and railing sections on both sides (observed east002-east042).
+    const ends = passportDoc.sidewalkEnds?.map(([lat, lon]) => toLocal(lon, lat, meta));
+    const gates = main.plots.flatMap(p => p.fences.flatMap(f => f.gates.map(g => {
+      const len = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]) || 1;
+      return { x: f.a[0] + (f.b[0] - f.a[0]) * g.t / len, z: f.a[1] + (f.b[1] - f.a[1]) * g.t / len, w: g.type === 'wicket' ? 1.2 : g.width + 1.5 };
+    })));
+    sidewalkPieces = buildSidewalks(B, sidewalkRuns(mainLines, ends, { roadHalf: MAIN_STREET_WIDTH / 2, gates }), ground);
     poleBuild.count += street.count; poleBuild.wires = poleBuild.wires.concat(street.wires);
   }
 
@@ -161,7 +171,7 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
   group.name = `Village: ${plan.plots.length} generic + ${mainHouses} passport houses`;
   const stats = {
     houses: plan.plots.length, passportHouses: mainHouses, passportPlots: main.plots.length, rects: plan.rects.length + mainRects.length,
-    pickets: fences.pickets, kitFencePieces: kitFences.pieces, fieldFences, stacks, cars, poles, chimneys: chimneys.length, triangles, drawCalls, ms: Math.round(performance.now() - t0),
+    pickets: fences.pickets, kitFencePieces: kitFences.pieces, fieldFences, stacks, cars, poles, sidewalkPieces, chimneys: chimneys.length, triangles, drawCalls, ms: Math.round(performance.now() - t0),
   };
   console.info('Kalenovo village', stats);
   return {

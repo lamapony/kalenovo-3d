@@ -105,6 +105,9 @@ the lateral offset of each imagery capture position from the OSM way (position
 metadata only), smoothed and shifted 0.5 m south (the capture car drove on the
 north half), and replaces the OSM way of улица Толстихина between its ends
 (`src/village/street.js`). The OSM way sits up to 4 m off that track.
+`sidewalkEnds` marks the observed east stretch (imagery east002 to east042) with a
+concrete curb, a walkway and black metal railing sections on both sides; where the
+railing breaks (at gates, drives and now and then) is generic, not observed.
 Colours are medians of photo pixels under overcast light, not paint codes.
 The houses are rebuilt with a procedural kit (`src/village/kit/`); details the
 photos do not show (backs of houses, yards, interiors) are generic. The yards behind

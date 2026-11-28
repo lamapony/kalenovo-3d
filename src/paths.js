@@ -5,6 +5,7 @@ import {
 import { wayLines } from './village/plan.js';
 import { textureSet } from './textures.js';
 import { season } from './season.js';
+import { chainageRange } from './village/street.js';
 
 // Cross-section height profile (metres above the sampled ground) for offset o.
 function profile(o, hw, bank, water) {
@@ -20,7 +21,7 @@ function profile(o, hw, bank, water) {
 // uv1 = (half width, bank width) so the shader can place ruts and soft edges in metres.
 // fade (0..1) dissolves a free end over fadeStart / fadeEnd metres, so a way that stops
 // (dead end, or a T junction inside another road) has no hard cut across the snow.
-function ribbonGeometry(points, width, bank, ground, { water = false, lift = .1, columns = 14, step = 2.2, fadeStart = 0, fadeEnd = 0 } = {}) {
+function ribbonGeometry(points, width, bank, ground, { water = false, lift = .1, columns = 14, step = 2.2, fadeStart = 0, fadeEnd = 0, walk = null } = {}) {
   const hw = width / 2, W2 = hw + bank;
   const samples = [];
   for (let i = 1; i < points.length; i++) {
@@ -33,7 +34,9 @@ function ribbonGeometry(points, width, bank, ground, { water = false, lift = .1,
   for (let i = 1; i < samples.length; i++) total += Math.hypot(samples[i][0] - samples[i - 1][0], samples[i][1] - samples[i - 1][1]);
   const smooth = t => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c); };
   const fadeAt = d => Math.min(fadeStart > 0 ? smooth(d / fadeStart) : 1, fadeEnd > 0 ? smooth((total - d) / fadeEnd) : 1);
-  const pos = [], uvs = [], uv1 = [], fades = [], idx = [];
+  const pos = [], uvs = [], uv1 = [], fades = [], walks = [], idx = [];
+  // walk: chainage range with a curb and walkway along both edges (attribute 1 inside).
+  const walkAt = d => walk ? smooth((d - walk[0] + 2) / 4) * smooth((walk[1] + 2 - d) / 4) : 0;
   let dist = 0;
   for (let i = 0; i < samples.length; i++) {
     const p = samples[i], prev = samples[Math.max(0, i - 1)], next = samples[Math.min(samples.length - 1, i + 1)];
@@ -50,7 +53,7 @@ function ribbonGeometry(points, width, bank, ground, { water = false, lift = .1,
       const o = -W2 + 2 * W2 * j / columns;
       const x = p[0] + nx * o, z = p[1] + nz * o;
       pos.push(x, ground(x, z) + lift + profile(o, hw, bank, water), z);
-      uvs.push(dist, o); uv1.push(hw, bank); fades.push(fadeAt(dist));
+      uvs.push(dist, o); uv1.push(hw, bank); fades.push(fadeAt(dist)); walks.push(walkAt(dist));
     }
     if (i > 0) for (let j = 0; j < columns; j++) {
       const a = (i - 1) * (columns + 1) + j, b = a + columns + 1;
@@ -62,6 +65,7 @@ function ribbonGeometry(points, width, bank, ground, { water = false, lift = .1,
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   g.setAttribute('uv1', new THREE.Float32BufferAttribute(uv1, 2));
   g.setAttribute('fade', new THREE.Float32BufferAttribute(fades, 1));
+  g.setAttribute('walk', new THREE.Float32BufferAttribute(walks, 1));
   g.setIndex(idx);
   g.computeVertexNormals();
   // Triangle winding above gives downward normals when offsets run left->right; flip if needed.
@@ -125,7 +129,11 @@ function roadMaterial(layer, textures = null) {
       const scar = smoothstep(.55, .85, mx_noise_float(vec2(d.mul(.09), float(8.1)))).mul(smoothstep(1.3, .2, out));
       const ditch = exp(out.sub(bank.mul(.55)).div(bank.mul(.2)).pow(2).negate()).mul(smoothstep(-.4, .3, n1));
       const verge = mix(mix(dirt.mul(.9), sward, lip), dirt.mul(vec3(.62, .58, .52)), scar.mul(.8));
-      m.colorNode = mix(verge, sward.mul(vec3(.62, .8, .66)), ditch.mul(.75));
+      const grassVerge = mix(verge, sward.mul(vec3(.62, .8, .66)), ditch.mul(.75));
+      // East part: a dusty packed walkway behind the curb (the curb itself is geometry).
+      const walkBand = smoothstep(.2, .45, out).mul(float(1).sub(smoothstep(1.5, 1.9, out.add(n2.mul(.3)))));
+      const walkway = mix(dirt.mul(vec3(1.05, 1.03, 1.0)), sward, smoothstep(.45, .8, n2.mul(.5).add(mx_noise_float(pw.mul(.7))).mul(.5).add(.3)).mul(.35));
+      m.colorNode = mix(grassVerge, walkway, walkBand.mul(attribute('walk', 'float')));
       m.opacityNode = float(1).sub(smoothstep(hw.add(bank.mul(.75)), hw.add(bank), a.add(n1.mul(.3)))).mul(fade);
       m.name = 'road verge (summer)';
     } else {
@@ -171,7 +179,7 @@ function iceMaterial() {
   return m;
 }
 
-export function createPaths(features, meta, ground, { textures = null } = {}) {
+export function createPaths(features, meta, ground, { textures = null, walkway = null } = {}) {
   const group = new THREE.Group(), exclusions = [];
   const lines = wayLines(features, meta);
   const bankMat = roadMaterial('bank', textures), surfaceMat = roadMaterial('surface', textures), iceMat = iceMaterial();
@@ -182,12 +190,14 @@ export function createPaths(features, meta, ground, { textures = null } = {}) {
   for (const line of lines) {
     const water = line.kind === 'water';
     for (let i = 1; i < line.points.length; i++) exclusions.push({ a: line.points[i - 1], b: line.points[i], radius: line.width / 2 + (water ? 4 : 3) });
-    const bank = water ? (line.waterway === 'river' ? 4 : 1.6) : line.foot ? .6 : season.summer ? 1.5 : 1.9;
+    const main = line.name === 'улица Толстихина';
+    const bank = water ? (line.waterway === 'river' ? 4 : 1.6) : line.foot ? .6 : season.summer ? (main ? 2 : 1.5) : 1.9;
     const fadeLen = Math.max(3, line.width * .8);
     const geo = ribbonGeometry(line.points, line.width, bank, ground, {
       water, columns: water ? 12 : line.foot ? 6 : 16, lift: water ? .14 : .1,
       fadeStart: continued(line, line.points[0]) ? 0 : fadeLen,
       fadeEnd: continued(line, line.points[line.points.length - 1]) ? 0 : fadeLen,
+      walk: main && season.summer ? chainageRange(line.points, walkway) : null,
     });
     if (!geo) continue;
     const name = `${water ? line.waterway : line.highway} ${line.name || ''}`.trim();

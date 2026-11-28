@@ -17,6 +17,7 @@ import { keyLightDirection, prepareEnvironment } from './atmosphere.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { setSeason } from './season.js';
 import { alignStreet } from './village/street.js';
+import { toLocal } from './geo.js';
 import passportDoc from '../data/main-street-houses.json';
 
 const canvas = document.querySelector('#scene');
@@ -75,7 +76,8 @@ async function start() {
   const landMask = rasterizeMask(land.shapes, maskBounds(land.shapes), LAND_RES);
   const terrain = createTerrain(meta, dem, nearHeights, farHeights, { textures, lightDirection: keyLightDirection(params.tod), groundMask, landMask }); scene.add(terrain.mesh);
   const ground = terrain.getGroundHeight;
-  const paths = createPaths(osm.features, meta, ground, { textures }); scene.add(paths.group);
+  const walkway = passportDoc.sidewalkEnds?.map(([lat, lon]) => toLocal(lon, lat, meta));
+  const paths = createPaths(osm.features, meta, ground, { textures, walkway }); scene.add(paths.group);
   const houses = createBuildings(osm.features, gba.features, meta, ground, { street, land }); scene.add(houses.group);
   scene.add(createForest(osm.features, meta, ground, paths.exclusions, houses.rects, { plots: houses.plots, trees: houses.gardenBirches, fieldTrees: houses.fieldTrees }));
   const family = createFamilyMarker(houses.family);

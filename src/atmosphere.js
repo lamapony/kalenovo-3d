@@ -33,12 +33,13 @@ export const LOOKS = {
   // diffuse light with soft shadows.
   // Measured on the imagery: the hills are only 11-16% darker than the sky and nearly its hue,
   // so the aerial in-scatter is a milky blue-grey (the 2013 photo) about three quarters of the horizon sky (a far
-  // ridge at ~85% haze lands 15-20% under the sky), and 1 km is already a third hazed. Softer key and stronger sky fill: the shadows are soft.
+  // ridge at ~85% haze lands 15-20% under the sky), 1 km is a third hazed. Softer key and
+  // stronger sky fill: the shadows are soft.
   summer: {
     light: '#fff0d8', intensity: 3.3,
     zenith: [.9, 1.02, 1.24], mid: [1.16, 1.24, 1.36], horizonCool: [1.44, 1.47, 1.52], horizonWarm: [1.6, 1.54, 1.44],
     glow: [.42, .37, .3], cloudLit: [1.42, 1.44, 1.48], cloudShade: [1.22, 1.26, 1.33], coverage: .42,
-    aerial: [.86, .98, 1.17], fogDensity: 1 / 2000, valleyMist: .08, envIntensity: 1, hemi: ['#e4eaf2', '#8f9278', .95],
+    aerial: [.8, .92, 1.12], fogDensity: 1 / 2600, valleyMist: .08, envIntensity: 1, hemi: ['#e4eaf2', '#8f9278', .95],
     exposure: .66, flakes: [1, 1, 1], sunDisc: 3, sunHalo: .9, smoke: [.5, .5, .5],
   },
   night: {

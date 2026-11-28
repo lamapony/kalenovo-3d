@@ -41,3 +41,71 @@ export function alignStreet(features, meta, centreline, { name = 'улица Т�
     return { ...f, geometry: { ...f.geometry, coordinates: coords } };
   });
 }
+
+// Chainage range [s0, s1] of the two ends on a polyline, or null if either is off it.
+export function chainageRange(points, ends, maxOffset = 10) {
+  if (!ends || ends.length < 2) return null;
+  const a = project(ends[0], points), b = project(ends[1], points);
+  return a.d > maxOffset || b.d > maxOffset ? null : [Math.min(a.s, b.s), Math.max(a.s, b.s)];
+}
+
+// Curb and railing runs along both edges of the street between the two observed ends (east
+// part: a concrete curb, a walkway and black metal railing sections on both sides, broken at
+// every gate and drive and now and then). lines: local polylines; ends: two [x, z] points;
+// gates: [{ x, z, w }] gate centres (world). Returns { curbs, railings }: [{ side, pts }].
+export function sidewalkRuns(lines, ends, { roadHalf = 5, gates = [], seed = 5, step = 1 } = {}) {
+  const curbs = [], railings = [];
+  if (!ends || ends.length < 2) return { curbs, railings };
+  let state = seed >>> 0 || 1;
+  const random = () => ((state = (state * 1664525 + 1013904223) >>> 0) / 4294967296);
+  for (const line of lines) {
+    const a = project(ends[0], line), b = project(ends[1], line);
+    if (a.d > 10 || b.d > 10) continue;
+    const s0 = Math.min(a.s, b.s), s1 = Math.max(a.s, b.s);
+    // Sample the polyline every `step` metres between s0 and s1: point, tangent, north normal.
+    const samples = [];
+    let acc = 0;
+    for (let i = 1; i < line.length; i++) {
+      const p = line[i - 1], q = line[i], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (!len) continue;
+      const tx = (q[0] - p[0]) / len, tz = (q[1] - p[1]) / len;
+      let nx = -tz, nz = tx; if (nz > 0) { nx = -nx; nz = -nz; }
+      for (let s = Math.ceil(Math.max(acc, s0) / step) * step; s <= Math.min(acc + len, s1); s += step)
+        samples.push({ s, x: p[0] + tx * (s - acc), z: p[1] + tz * (s - acc), nx, nz });
+      acc += len;
+    }
+    for (const side of [1, -1]) {
+      const off = side * (roadHalf + .3);
+      const gateAt = gates.map(g => ({ ...project([g.x, g.z], line), g }))
+        .filter(o => o.d < roadHalf + 25 && sideOf(o.g, line, o.s) === side);
+      const pts = samples.map(q => [q.x + q.nx * off, q.z + q.nz * off]);
+      curbs.push({ side, pts });
+      let run = [], left = 6 + random() * 18, gap = 0;
+      for (let k = 0; k < samples.length; k++) {
+        const q = samples[k];
+        const blocked = gap > 0 || gateAt.some(o => Math.abs(o.s - q.s) < o.g.w / 2 + 1.2);
+        if (gap > 0) gap -= step;
+        if (blocked) { if (run.length > 2) railings.push({ side, pts: run }); run = []; continue; }
+        run.push(pts[k]); left -= step;
+        if (left <= 0) { if (run.length > 2) railings.push({ side, pts: run }); run = []; left = 6 + random() * 18; gap = 2 + random() * 6; }
+      }
+      if (run.length > 2) railings.push({ side, pts: run });
+    }
+  }
+  return { curbs, railings };
+}
+
+// Which side (1 north, -1 south) of the polyline a point lies on, at chainage s.
+function sideOf(p, line, s) {
+  let acc = 0;
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1], b = line[i], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (acc + len >= s || i === line.length - 1) {
+      const tx = (b[0] - a[0]) / (len || 1), tz = (b[1] - a[1]) / (len || 1);
+      let nx = -tz, nz = tx; if (nz > 0) { nx = -nx; nz = -nz; }
+      return (p.x - a[0]) * nx + (p.z - a[1]) * nz >= 0 ? 1 : -1;
+    }
+    acc += len;
+  }
+  return 1;
+}

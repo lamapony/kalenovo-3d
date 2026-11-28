@@ -115,3 +115,43 @@ export function buildStreetPoles(B, layout, ground, { spacing = 32 } = {}) {
   }
   return { count: layout.poles.length, wires };
 }
+
+// Concrete curb strips and black metal railing sections (sidewalkRuns in street.js).
+export function buildSidewalks(B, { curbs, railings }, ground) {
+  const concrete = lin('#ece8de'), metal = lin('#232527');
+  const seg = (b, a, c, y0, w, h, yOff = 0) => {
+    const dx = c[0] - a[0], dz = c[1] - a[1], len = Math.hypot(dx, dz);
+    if (!len) return;
+    const mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2;
+    b.setMatrix(new THREE.Matrix4().makeTranslation(mx, y0, mz).multiply(new THREE.Matrix4().makeRotationY(Math.atan2(-dz, dx))));
+    b.box(len + .02, h, w, 0, yOff + h / 2, 0);
+  };
+  let pieces = 0;
+  for (const run of curbs) for (let i = 1; i < run.pts.length; i++) {
+    const a = run.pts[i - 1], c = run.pts[i], y = ground((a[0] + c[0]) / 2, (a[1] + c[1]) / 2) + .04;
+    const b = B.get('concrete', a[0], a[1]);
+    b.setColor(concrete); seg(b, a, c, y, .24, .2); pieces++;
+  }
+  for (const run of railings) {
+    for (let i = 1; i < run.pts.length; i++) {
+      const a = run.pts[i - 1], c = run.pts[i], y = ground((a[0] + c[0]) / 2, (a[1] + c[1]) / 2) + .2;
+      const b = B.get('darkMetal', a[0], a[1], 'detail');
+      b.setColor(metal);
+      seg(b, a, c, y, .03, .03, .08); seg(b, a, c, y, .035, .04, .86);
+      // Vertical bars every ~0.17 m.
+      const dx = c[0] - a[0], dz = c[1] - a[1], len = Math.hypot(dx, dz) || 1;
+      b.setMatrix(new THREE.Matrix4().makeTranslation(a[0], y, a[1]).multiply(new THREE.Matrix4().makeRotationY(Math.atan2(-dz, dx))));
+      for (let t = .085; t < len; t += .17) b.box(.018, .78, .018, t, .1 + .39, 0);
+      pieces++;
+    }
+    // Posts at both ends and every ~2.5 m.
+    const b = B.get('darkMetal', run.pts[0][0], run.pts[0][1]);
+    b.setColor(metal);
+    for (let i = 0; i < run.pts.length; i += 3) {
+      const p = run.pts[i], y = ground(p[0], p[1]) + .2;
+      b.setMatrix(new THREE.Matrix4().makeTranslation(p[0], y, p[1]));
+      b.box(.06, .98, .06, 0, .45, 0);
+    }
+  }
+  return pieces;
+}
