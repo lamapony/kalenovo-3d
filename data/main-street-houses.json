@@ -518,6 +518,7 @@
   },
   {
    "id": "tolstikhina-n-2477",
+   "verge": [{"kind": "slab", "offsetM": [-12.7, 1.4], "lengthM": 3.6, "widthM": 0.3, "heightM": 0.1, "yawDeg": 3}, {"kind": "slab", "offsetM": [-2.8, 0.45], "lengthM": 2.8, "widthM": 0.3, "heightM": 0.1, "yawDeg": -3}, {"kind": "slab", "offsetM": [1.65, 2.2], "lengthM": 2.5, "widthM": 0.3, "heightM": 0.1}, {"kind": "slab", "offsetM": [-9.6, 3.0], "lengthM": 1.2, "widthM": 0.25, "heightM": 0.08, "yawDeg": 40}],
    "refs": [
     "east/005"
    ],
@@ -1869,6 +1870,7 @@
   },
   {
    "id": "tolstikhina-n-2267",
+   "verge": [{"kind": "heap", "offsetM": [12.3, 1.9], "lengthM": 4.2, "widthM": 3, "heightM": 0.5}, {"kind": "board", "offsetM": [14.55, 5.1], "lengthM": 1.6, "yawDeg": 80}, {"kind": "board", "offsetM": [14.8, 5.0], "lengthM": 1.5, "yawDeg": 76}],
    "refs": [
     "east/015"
    ],
@@ -2436,6 +2438,7 @@
   },
   {
    "id": "tolstikhina-n-2193",
+   "verge": [{"kind": "slab", "offsetM": [0.4, 1.2], "lengthM": 4.2, "widthM": 0.45, "heightM": 0.3}, {"kind": "slab", "offsetM": [-1.0, 2.15], "lengthM": 6, "widthM": 0.35, "heightM": 0.18}, {"kind": "slab", "offsetM": [4.05, 2.15], "lengthM": 4.1, "widthM": 0.35, "heightM": 0.18, "yawDeg": -2}, {"kind": "slab", "offsetM": [-1.3, 3.25], "lengthM": 5.4, "widthM": 0.35, "heightM": 0.2}, {"kind": "slab", "offsetM": [3.6, 3.25], "lengthM": 4.4, "widthM": 0.35, "heightM": 0.2, "yawDeg": 2}],
    "refs": [
     "east/019"
    ],
@@ -7662,6 +7665,7 @@
   },
   {
    "id": "tolstikhina-s-0894",
+   "verge": [{"kind": "slab", "offsetM": [-8.7, 3.4], "lengthM": 3.9, "widthM": 0.3, "heightM": 0.1}, {"kind": "board", "offsetM": [-6.75, 1.7], "lengthM": 1.2, "yawDeg": 45}, {"kind": "stone", "offsetM": [0.45, 2.4], "lengthM": 0.45, "widthM": 0.35, "heightM": 0.22}, {"kind": "stone", "offsetM": [1.2, 3.3], "lengthM": 0.4, "widthM": 0.3, "heightM": 0.16}, {"kind": "stone", "offsetM": [-3.3, 4.1], "lengthM": 0.35, "widthM": 0.3, "heightM": 0.14}, {"kind": "stone", "offsetM": [-5.1, 2.9], "lengthM": 0.3, "widthM": 0.25, "heightM": 0.12}],
    "refs": [
     "west/027"
    ],

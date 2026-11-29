@@ -286,6 +286,11 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
     // Parked vehicles seen in the street imagery: nose to the yard gate, on the verge.
     plot.cars = carPlacements(p, runs, Math.max(zFront, zFacade)).map((c, k) => ({ ...c, ...localRect(frame, c.lx - c.w / 2, c.lx + c.w / 2, c.lz - c.l / 2, c.lz + c.l / 2, { kind: 'car', vehicle: c.kind, id: `${p.id}-car${k}` }), angle: frame.angle + Math.PI + (c.yawDeg * Math.PI) / 180 }));
     rects.push(...plot.cars);
+    // Verge items seen in the ref (slabs, stones, boards, a gravel heap) in front of the fence line.
+    plot.verge = vergePlacements(p, Math.max(zFront, zFacade)).map((v, k) => {
+      const [x, z] = frame.world(v.lx, v.lz);
+      return { ...v, x, z, id: `${p.id}-verge${k}`, angle: frame.angle + (v.yawDeg * Math.PI) / 180 };
+    });
     // Reserved: the whole plot from the street-side fence line to the back of the yard.
     plot.rect = localRect(frame, s0, s1, zBack, Math.max(zFront, zFacade) + .8);
     // Generic content also keeps out of the strip between the plot and the road.
@@ -356,6 +361,18 @@ export function carPlacements(p, runs, zLine) {
 // plot edge inwards, `lengthM` long). Street-line runs (front/yard, parallel to the facade)
 // are cut back where the extra run stands, never through a gate; the extra run sits on the
 // line of the run it replaces (else zLine), moved `offsetM` toward the street. Pure; mutates runs.
+// Verge items from passport.verge ({ kind, offsetM: [along, out], lengthM?, widthM?, heightM?,
+// yawDeg? }) in the house frame: l along the item's own axis (the street unless yawDeg), w across.
+export const VERGE_DEFAULTS = {
+  slab: { l: 3, w: .35, h: .14 }, stone: { l: .4, w: .32, h: .22 }, board: { l: 1.8, w: .2, h: .04 }, heap: { l: 3, w: 2.4, h: .5 },
+};
+export function vergePlacements(p, zLine) {
+  return (p.verge || []).map((v, k) => {
+    const d = VERGE_DEFAULTS[v.kind];
+    return { kind: v.kind, lx: v.offsetM[0], lz: zLine + v.offsetM[1], l: v.lengthM ?? d.l, w: v.widthM ?? d.w, h: v.heightM ?? d.h, yawDeg: v.yawDeg ?? 0, seed: hashString(`${p.id}-verge${k}`) };
+  });
+}
+
 export function applyExtraRuns(runs, extras, { s0, s1, zLine }) {
   for (const x of extras) {
     const right = x.side === 'right';

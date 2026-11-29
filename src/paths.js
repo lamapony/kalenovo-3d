@@ -3,7 +3,7 @@ import {
   texture, uv, vec2, vec3, float, mix, smoothstep, exp, abs, max, normalMap, mx_noise_float, positionWorld, attribute,
   positionLocal, sign,
 } from 'three/tsl';
-import { wayLines } from './village/plan.js';
+import { wayLines, MAIN_STREET_WIDTH } from './village/plan.js';
 import { textureSet } from './textures.js';
 import { season } from './season.js';
 import { chainageRange } from './village/street.js';
@@ -18,6 +18,13 @@ function profile(o, hw, bank, water) {
   if (a > hw && season.summer) return .08 * Math.sin(Math.PI * Math.min(1, (a - hw) / bank));
   if (a > hw) return .17 * Math.sin(Math.PI * Math.min(1, (a - hw) / bank)) * (1 - .25 * Math.min(1, (a - hw) / bank));
   return .02 * (1 - (a / hw) ** 2);
+}
+
+// Height of the main street ribbon above the sampled ground at distance a from its centreline
+// (0 outside it), for things that lie on the verge (verge.js): lift + cross-section profile.
+export function mainStreetLift(a, width = MAIN_STREET_WIDTH) {
+  const hw = width / 2, bank = season.summer ? 2 : 1.9;
+  return a < hw + bank ? .1 + profile(a, hw, bank, false) : 0;
 }
 
 // Continuous ribbon along a polyline, resampled to follow the terrain. uv = (distance, offset) metres,

@@ -39,6 +39,7 @@ export const ENUMS = {
   picketTop: ['pointed', 'flat', 'rounded', 'fan'],
   gatePattern: ['vertical', 'chevron', 'x', 'diamond', 'frame', 'rails'],
   outbuildingMaterial: ['boards', 'metal', 'siding', 'log'],
+  vergeItem: ['slab', 'stone', 'board', 'heap'],
   // Round 4b: наличник library (src/village/kit/nalichniki.js) and shutter panels.
   nalichnikType: ['east-003', 'east-004', 'east-005', 'east-007', 'east-012', 'east-016', 'east-027', 'east-030', 'west-024'],
   shutterPanels: ['raised', 'outlined', 'inset', 'plain'],
@@ -217,6 +218,21 @@ export function validatePassport(p) {
       oneOf(t.kind, ['leafy', 'birch', 'spruce'], 'tree.kind');
       if (!Array.isArray(t.offsetM) || t.offsetM.length !== 2 || !t.offsetM.every(Number.isFinite)) err('tree.offsetM must be [along, back]');
       num(t.scale, 'tree.scale', .5, 3.5);
+    }
+  });
+  // Things lying in the verge in front of the street fence, as seen in the ref: concrete
+  // slabs / kerb beams, stones, boards, a gravel heap. offsetM = [along, out]: along as for
+  // trees, out = metres in front of the street fence line toward the road.
+  opt(p.verge, items => {
+    if (!Array.isArray(items)) return err('verge must be an array');
+    for (const v of items) {
+      oneOf(v.kind, ENUMS.vergeItem, 'verge.kind');
+      if (!Array.isArray(v.offsetM) || v.offsetM.length !== 2 || !v.offsetM.every(Number.isFinite)) err('verge.offsetM must be [along, out]');
+      else num(v.offsetM[1], 'verge.offsetM[1]', 0, 8);
+      opt(v.lengthM, x => num(x, 'verge.lengthM', .2, 12));
+      opt(v.widthM, x => num(x, 'verge.widthM', .1, 5));
+      opt(v.heightM, x => num(x, 'verge.heightM', .03, 1.5));
+      opt(v.yawDeg, x => num(x, 'verge.yawDeg', -90, 90));
     }
   });
   if (!Array.isArray(p.outbuildings)) err('outbuildings must be an array');

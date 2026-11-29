@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import {
   resolveHouse, roofGeometry, windowSlots, wallHeight, ridgeToHouse, clipPolygon, polygonArea, boardPolygons, MANSARD_UPPER_PITCH, PLATE_LIFT,
 } from '../src/village/kit/spec.js';
-import { layoutMainStreet, fencePlan, chainage, frameOf, GATE_WIDTH, pillarStations, carPlacements } from '../src/village/kit/layout.js';
-import { loadPassports, streetLines, passportLocal, validatePassports } from '../src/village/passports.js';
+import { layoutMainStreet, fencePlan, chainage, frameOf, GATE_WIDTH, pillarStations, carPlacements, vergePlacements } from '../src/village/kit/layout.js';
+import { loadPassports, streetLines, passportLocal, validatePassports, nearestOnLines } from '../src/village/passports.js';
 import { collectFootprints, wayLines, planVillage, rectsOverlap, inRect, fitRectangle } from '../src/village/plan.js';
 
 const readPublic = f => JSON.parse(fs.readFileSync(new URL(`../public/data/${f}`, import.meta.url)));
@@ -383,4 +383,18 @@ test('east/021: gate kept after a left extra run; spanPlot fence covers the whol
   // Both street fences on one line (the ref shows them flush).
   const line = f => chainage((f.a[0] + f.b[0]) / 2, (f.a[1] + f.b[1]) / 2, lines).distance;
   assert.ok(Math.abs(line(yard) - line(run)) < .5);
+});
+
+test('verge items: in front of the street fence line, toward the road, from the refs only', () => {
+  const [slab, heap] = vergePlacements({ id: 'x', verge: [{ kind: 'slab', offsetM: [1, 2], lengthM: 4 }, { kind: 'heap', offsetM: [-3, 1.5] }] }, 5);
+  assert.deepEqual([slab.lx, slab.lz, slab.l], [1, 7, 4]);
+  assert.ok(heap.l > 1 && heap.w > 1 && heap.h > .2 && heap.lz === 6.5);
+  assert.deepEqual(vergePlacements({ id: 'y' }, 5), []);
+  assert.ok(validatePassports({ ...doc, houses: [{ ...doc.houses[0], verge: [{ kind: 'barrel', offsetM: [0, 1] }] }] }).some(e => /verge.kind/.test(e)));
+  // east/019: three rows of concrete beams in front of n-2193, each row nearer the road than the fence.
+  const plot = main.plots.find(p => p.id === 'tolstikhina-n-2193');
+  assert.equal(plot.verge.length, 5);
+  const dRoad = ([x, z]) => nearestOnLines(x, z, lines).distance;
+  const fenceD = dRoad(plot.frame.world(0, Math.max(plot.zFront, plot.zFacade)));
+  for (const v of plot.verge) assert.ok(dRoad([v.x, v.z]) < fenceD - .8, 'verge item between fence and road');
 });

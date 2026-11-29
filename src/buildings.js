@@ -13,7 +13,8 @@ import { MAIN_STREET_WIDTH } from './village/plan.js';
 import { LineSegments2 } from 'three/addons/lines/webgpu/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { createSmoke } from './village/smoke.js';
-import { loadPassports, streetLines } from './village/passports.js';
+import { loadPassports, streetLines, nearestOnLines } from './village/passports.js';
+import { mainStreetLift } from './paths.js';
 import { layoutMainStreet } from './village/kit/layout.js';
 import { buildKitHouse, buildKitOutbuilding } from './village/kit/house.js';
 import { buildKitFences } from './village/kit/fences.js';
@@ -22,6 +23,7 @@ import { buildYards, buildPavedDrives } from './village/kit/yardBuild.js';
 import { pavedDrives } from './village/kit/groundMask.js';
 import { season } from './season.js';
 import { buildCars } from './village/kit/cars.js';
+import { buildVerge } from './village/kit/verge.js';
 import { clearFences, FIELD_FENCE_COLOR } from './village/kit/landCover.js';
 import { buildStacks } from './village/kit/yardBuild.js';
 import passportDoc from '../data/main-street-houses.json';
@@ -110,6 +112,9 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
   if (!options.noYardSmoke) chimneys.push(...yards.chimneys);
   const kitFences = buildKitFences(B, ground, main.plots);
   const cars = buildCars(B, ground, main.plots);
+  // Verge items lie on the main street ribbon where it overlaps the verge (it floats up to 18 cm).
+  const mainWays = lines.filter(l => l.name === 'улица Толстихина').map(l => l.points);
+  const vergeItems = buildVerge(B, (x, z) => ground(x, z) + mainStreetLift(nearestOnLines(x, z, mainWays).distance), main.plots);
   // Power line of the main street: poles in the verge in front of the fences, both sides.
   let sidewalkPieces = 0;
   if (options.poles !== false) {
@@ -186,7 +191,7 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
   group.name = `Village: ${plan.plots.length} generic + ${mainHouses} passport houses`;
   const stats = {
     houses: plan.plots.length, passportHouses: mainHouses, passportPlots: main.plots.length, rects: plan.rects.length + mainRects.length,
-    pickets: fences.pickets, kitFencePieces: kitFences.pieces, fieldFences, stacks, cars, poles, sidewalkPieces, chimneys: chimneys.length, triangles, drawCalls, ms: Math.round(performance.now() - t0),
+    pickets: fences.pickets, kitFencePieces: kitFences.pieces, fieldFences, stacks, cars, vergeItems, poles, sidewalkPieces, chimneys: chimneys.length, triangles, drawCalls, ms: Math.round(performance.now() - t0),
   };
   console.info('Kalenovo village', stats);
   return {
