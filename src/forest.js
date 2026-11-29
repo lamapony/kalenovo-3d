@@ -13,6 +13,8 @@ import { createGrass } from './grass.js';
 import { season } from './season.js';
 import { REF_WOODS, REF_WOOD_BIRCH } from './refWoods.js';
 
+// Where the owner's 2013 meadow photo was taken (south hillocks), matched by eye to the view.
+const PHOTO_2013 = { x: -560, z: 820 };
 const CHUNK = 200, NEAR_DISTANCE = 240, GROVE_NEAR = 260;
 // Far impostors are batched per SUPER x SUPER chunks (800 m): a super-chunk LOD shows its
 // per-chunk LODs up close and one impostor draw per tree kind once every chunk in it is
@@ -608,6 +610,43 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
       trees.push({ x: sx, y: ground(sx, sz), z: sz, scale: .3 + grove() * .35, angle: grove() * Math.PI * 2, birch: false, grove: true });
     }
   }
+  // Hillside meadow on the same hillocks (the owner's 2013 photo, taken there in August): rough
+  // steppe grass in patches, мордовник (blue globe thistle) colonies in the open between the
+  // pine clumps, and yellow bedstraw. Instanced by the grass pass (visible within ~175 m).
+  const meadow = [];
+  if (season.summer) {
+    const mr = randomGenerator(5113), mcellM = 4;
+    const patch = (x, z) => Math.sin(x * .05 + Math.sin(z * .037) * 1.6) + Math.cos(z * .043 - x * .019) + Math.sin((x + z) * .11) * .3;
+    const colony = (x, z) => Math.sin(x * .021 - Math.cos(z * .017) * 1.3) + Math.cos(z * .026 + x * .011);
+    for (let z = -half; z < half; z += mcellM) for (let x = -half; x < half; x += mcellM) {
+      const p = patch(x, z);
+      if (p < -.4) continue;
+      const near = streetNearest(x, z);
+      if (near.d < 470 || near.d > 1320 || z - near.z < near.d * .5) continue;
+      const y = ground(x, z);
+      if (y < 12 + Math.sin(x * .013 + z * .007) * 4 || inWood(x, z) || nearPath(x, z, 1.5) || villageAt(x, z).blocked) continue;
+      const at = () => { const px = x + mr() * mcellM, pz = z + mr() * mcellM; return { x: px, z: pz, y: ground(px, pz) }; };
+      for (let k = 0, n = p > .5 ? 6 : 4; k < n; k++) meadow.push({ ...at(), kind: 'tuft', s: .85 + mr() * .4 });
+      if (mr() < .25 + p * .1) for (let k = 0, n = 1 + Math.floor(mr() * 2); k < n; k++) meadow.push({ ...at(), kind: 'flower', s: .8 + mr() * .5 });
+      const c = colony(x, z);
+      if (c > .5 && groveClump(x, z) < .6 && mr() < .4 + (c - .5) * .5) {
+        const cx = x + mr() * mcellM, cz = z + mr() * mcellM;
+        for (let k = 0, n = 3 + Math.floor(mr() * 6); k < n; k++) {
+          const px = cx + (mr() - .5) * 3, pz = cz + (mr() - .5) * 3;
+          meadow.push({ x: px, z: pz, y: ground(px, pz), kind: 'thistle', s: .85 + mr() * .4 });
+        }
+      }
+    }
+    // The photo itself was taken in a мордовник colony on the open slope above a pine clump
+    // (camera matched in the compare tool at -560, 820, looking north): plant that colony.
+    const fx = -Math.sin(6 * Math.PI / 180), fz = -Math.cos(6 * Math.PI / 180);
+    for (let k = 0; k < 46; k++) {
+      const ahead = 1.2 + mr() ** .8 * 11, side = (mr() - .5) * (4 + ahead * .9);
+      const px = PHOTO_2013.x + fx * ahead - fz * side, pz = PHOTO_2013.z + fz * ahead + fx * side;
+      meadow.push({ x: px, z: pz, y: ground(px, pz), kind: 'thistle', s: .9 + mr() * .35 });
+      if (k % 3 === 0) meadow.push({ x: px + mr() - .5, z: pz + mr() - .5, y: ground(px, pz), kind: 'flower', s: .8 + mr() * .4 });
+    }
+  }
   // Village trees: birches (some pines) in gardens and front yards and along streets,
   // never on roads, houses or fence lines.
   const fcell = 4, fenceCells = new Map();
@@ -814,7 +853,7 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     if (bb.length) holder.add(makeMesh(birchImpostor, imp.birch, bb, centre, false));
     group.add(holder);
   }
-  if (options.grass !== false) group.add(createGrass({ plots, buildings, ground, lines: wayLines(features, meta), nearPath }));
+  if (options.grass !== false) group.add(createGrass({ plots, buildings, ground, lines: wayLines(features, meta), nearPath, meadow }));
   const pineCount = trees.filter(t => !t.birch).length;
   group.name = `${trees.length - pineCount} birches, ${pineCount} ${season.summer ? '' : 'snow-topped '}pines`;
   return group;

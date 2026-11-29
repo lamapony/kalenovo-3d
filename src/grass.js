@@ -11,15 +11,17 @@ const CHUNK = 120, VISIBLE = 175;
 // A tussock: many arched blades, upright in the middle and drooping at the rim, so a clump reads
 // as a soft mound of grass instead of a star of spikes. sward: lower and wider, for the summer
 // verge mat (reads as continuous grass).
-function tuftGeometry(seed, sward = false) {
+// meadow: the hillside steppe grass of the 2013 photo, a loose clump of many fine, mostly upright
+// blades plus a few taller seed stalks (straw-coloured tips via the meadow material).
+function tuftGeometry(seed, sward = false, meadow = false) {
   const random = randomGenerator(seed), pos = [], nor = [], idx = [];
-  const blades = sward ? 18 + Math.floor(random() * 5) : 20 + Math.floor(random() * 6);
+  const blades = meadow ? 34 + Math.floor(random() * 8) : sward ? 18 + Math.floor(random() * 5) : 20 + Math.floor(random() * 6);
   for (let b = 0; b < blades; b++) {
-    const a = random() * Math.PI * 2, rim = Math.sqrt(random());
-    const h = (sward ? .16 + random() * .16 : .26 + random() * .3) * (1 - rim * .4);
-    const w = sward ? .013 + random() * .008 : .015 + random() * .01;
-    const lean = .12 + rim * .75 + random() * .15, dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx;
-    const r0 = rim * (sward ? .28 : .1), base = pos.length / 3;
+    const a = random() * Math.PI * 2, rim = Math.sqrt(random()), stalk = meadow && b < 5;
+    const h = stalk ? .55 + random() * .3 : (meadow ? .22 + random() * .3 : sward ? .16 + random() * .16 : .26 + random() * .3) * (1 - rim * .4);
+    const w = stalk ? .004 : meadow ? .006 + random() * .004 : sward ? .013 + random() * .008 : .015 + random() * .01;
+    const lean = stalk ? .05 + random() * .1 : meadow ? .08 + rim * .45 + random() * .15 : .12 + rim * .75 + random() * .15, dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx;
+    const r0 = rim * (meadow ? .22 : sward ? .28 : .1), base = pos.length / 3;
     // Sward blades are a few cm on screen: two segments are enough there.
     const levels = sward ? [[0, w], [.5, w * .75], [1, 0]] : [[0, w], [.35, w * .9], [.7, w * .6], [1, 0]];
     for (const [t, ww] of levels) {
@@ -87,18 +89,24 @@ function weedGeometry(seed, thistle) {
       blade(Math.cos(a), Math.sin(a), .6 + random() * .45, .01, .15 + random() * .25, [.16, .2, .07], random() < .5 ? [.6, .55, .32] : [.38, .44, .2]);
     }
   } else {
-    const stems = 3 + Math.floor(random() * 2);
+    // Мордовник as in the owner's 2013 photo: pale felted stems 0.6-1 m, a few grey-green spiny
+    // leaves low down, one deep blue-violet globe head per branch (spiky, so a lumpy ball).
+    const stems = 2 + Math.floor(random() * 3);
     for (let k = 0; k < stems; k++) {
-      const a = random() * Math.PI * 2, h = .55 + random() * .4, lx = Math.cos(a) * .08, lz = Math.sin(a) * .08;
-      blade(Math.cos(a), Math.sin(a), h, .008, .05, [.3, .36, .3], [.45, .5, .45]);
-      // Spiny leaves near the base.
-      for (let l = 0; l < 2; l++) { const b = a + (l - .5) * 1.4; blade(Math.cos(b), Math.sin(b), .22 + random() * .1, .035, .9, [.25, .32, .24], [.5, .56, .48]); }
-      // Globe head: a low-poly ball of blue.
-      const g = new THREE.IcosahedronGeometry(.038 + random() * .012, 0), gp = g.attributes.position, base = pos.length / 3;
-      const hx = lx * h * .6, hz = lz * h * .6;
+      const a = (k + random() * .7) / stems * Math.PI * 2, h = .5 + random() * .5, lean = .1 + random() * .14;
+      blade(Math.cos(a), Math.sin(a), h, .007, lean, [.26, .31, .24], [.42, .47, .4]);
+      for (let l = 0; l < 3; l++) {
+        const t = .08 + l * .12, la = a + l * 2.4 + random() * .5;
+        leaf(Math.cos(a) * lean * h * t * t, h * t, Math.sin(a) * lean * h * t * t, la, .2 - l * .04, .045, .4, [.12, .17, .1], [.26, .33, .22]);
+      }
+      const r = .036 + random() * .012, g = new THREE.IcosahedronGeometry(r, 1), gp = g.attributes.position, base = pos.length / 3;
+      const hx = Math.cos(a) * lean * h, hz = Math.sin(a) * lean * h, bump = new Map();
       for (let i = 0; i < gp.count; i++) {
-        const x = gp.getX(i), y = gp.getY(i), z = gp.getZ(i), l = Math.hypot(x, y, z);
-        pos.push(hx + x, h + y, hz + z); nor.push(x / l, y / l, z / l); col.push(.22, .33, .62);
+        const x = gp.getX(i), y = gp.getY(i), z = gp.getZ(i), l = Math.hypot(x, y, z), key = `${x.toFixed(4)},${y.toFixed(4)},${z.toFixed(4)}`;
+        if (!bump.has(key)) bump.set(key, .94 + random() * .12);
+        const s = bump.get(key), lite = s > 1.03;
+        pos.push(hx + x * s, h + r * .8 + y * s, hz + z * s); nor.push(x / l, y / l, z / l);
+        col.push(...(lite ? [.16, .2, .6] : [.05, .07, .4]));
       }
       for (let i = 0; i < gp.count; i++) idx.push(base + i);
     }
@@ -111,11 +119,44 @@ function weedGeometry(seed, thistle) {
   return geo;
 }
 
-function grassMaterial(weeds = false, sward = false) {
+// Yellow bedstraw clumps of the hillside meadow (the 2013 photo): thin stems with a loose golden
+// panicle of tiny flowers on the upper third.
+function flowerGeometry(seed) {
+  const random = randomGenerator(seed), pos = [], nor = [], col = [], idx = [];
+  const stems = 4 + Math.floor(random() * 4);
+  for (let k = 0; k < stems; k++) {
+    const a = random() * Math.PI * 2, h = .3 + random() * .3, lean = .1 + random() * .2, dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx;
+    let base = pos.length / 3;
+    for (const [t, w] of [[0, .006], [1, .002]]) {
+      const off = lean * h * t; pos.push(dx * off + px * w, h * t, dz * off + pz * w, dx * off - px * w, h * t, dz * off - pz * w);
+      nor.push(0, 1, 0, 0, 1, 0); col.push(.2, .3, .1, .2, .3, .1);
+    }
+    idx.push(base, base + 1, base + 3, base, base + 3, base + 2);
+    const florets = 7 + Math.floor(random() * 6);
+    for (let f = 0; f < florets; f++) {
+      const t = .65 + random() * .35, cx = dx * lean * h * t + (random() - .5) * .07, cz = dz * lean * h * t + (random() - .5) * .07, cy = h * t;
+      const fa = random() * Math.PI, ux = Math.cos(fa) * .022, uz = Math.sin(fa) * .022;
+      base = pos.length / 3;
+      pos.push(cx - ux, cy, cz - uz, cx, cy + .02, cz, cx + ux, cy, cz + uz, cx, cy - .016, cz);
+      for (let i = 0; i < 4; i++) nor.push(0, 1, 0);
+      const c = random() < .3 ? [.85, .7, .12] : [.7, .52, .05];
+      col.push(...c, ...c, ...c, ...c);
+      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  return geo;
+}
+
+function grassMaterial(weeds = false, sward = false, meadow = false) {
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 1 });
   const h = positionGeometry.y;
   const variation = hash(instanceIndex).mul(.35).add(.8);
-  m.colorNode = weeds ? attribute('color', 'vec3').mul(variation) : sward ? mix(color('#355220'), color('#78993f'), smoothstep(0, .22, h)).mul(variation) : (season.summer ? mix(color('#3a5420'), color('#86a04a'), smoothstep(0, .3, h)) : mix(color('#4d4130'), color('#cdb67f'), smoothstep(0, .45, h))).mul(variation);
+  m.colorNode = weeds ? attribute('color', 'vec3').mul(variation) : meadow ? mix(mix(color('#33481c'), color('#7d9440'), smoothstep(0, .3, h)), color('#b0a468'), smoothstep(.4, .75, h)).mul(variation) : sward ? mix(color('#355220'), color('#78993f'), smoothstep(0, .22, h)).mul(variation) : (season.summer ? mix(color('#3a5420'), color('#86a04a'), smoothstep(0, .3, h)) : mix(color('#4d4130'), color('#cdb67f'), smoothstep(0, .45, h))).mul(variation);
   // DoubleSide would flip the normal of back faces downward and leave half the blades black
   // (the 'dark spikes'); every face keeps the geometry normal (up), lit like the ground.
   m.normalNode = normalViewGeometry;
@@ -128,7 +169,7 @@ function grassMaterial(weeds = false, sward = false) {
   return m;
 }
 
-export function createGrass({ plots, buildings, ground, lines = [], nearPath }) {
+export function createGrass({ plots, buildings, ground, lines = [], nearPath, meadow = [] }) {
   const random = randomGenerator(4401), items = [];
   const blocked = (x, z) => buildings.some(r => Math.abs(r.x - x) < 14 && Math.abs(r.z - z) < 14 && inRect(x, z, r, .15));
   const push = (x, z, s = 1, sward = false) => { items.push({ x, z, y: ground(x, z), s: s * (.7 + random() * .6), a: random() * 6.28, sward }); };
@@ -221,6 +262,13 @@ export function createGrass({ plots, buildings, ground, lines = [], nearPath }) 
       if (!blocked(x, z) && !(nearPath && nearPath(x, z, -2.6))) push(x, z, .9);
     }
   }
+  // Hillside meadow from the forest pass (already clear of paths, woods and buildings).
+  for (const m of meadow) {
+    const it = { x: m.x, z: m.z, y: m.y, s: m.s, a: random() * 6.28 };
+    if (m.kind === 'tuft') { it.meadow = true; items.push(it); }
+    else if (m.kind === 'flower') { it.weed = it.flower = true; weeds.push(it); }
+    else { it.thistle = true; weeds.push(it); }
+  }
   const chunks = new Map();
   for (const it of weeds) it.weed = true;
   for (const it of [...items, ...weeds]) {
@@ -229,13 +277,14 @@ export function createGrass({ plots, buildings, ground, lines = [], nearPath }) 
   }
   const material = grassMaterial(), variants = [11, 23, 37].map(v => tuftGeometry(v));
   const swardMat = grassMaterial(false, true), swardVariants = [13, 29].map(v => tuftGeometry(v, true));
-  const weedMat = grassMaterial(true), tall = [weedGeometry(51, false)], thistles = [weedGeometry(71, true)];
+  const meadowMat = grassMaterial(false, false, true), meadowVariants = [17, 41].map(v => tuftGeometry(v, false, true));
+  const weedMat = grassMaterial(true), tall = [weedGeometry(51, false)], thistles = [weedGeometry(71, true), weedGeometry(83, true)], flowers = [flowerGeometry(97)];
   const group = new THREE.Group(), dummy = new THREE.Object3D();
   for (const [key, list] of chunks) {
     const [cx, cz] = key.split(',').map(Number), centre = new THREE.Vector3((cx + .5) * CHUNK, 0, (cz + .5) * CHUNK);
     const holder = new THREE.Group();
-    const tufts = list.filter(it => !it.weed && !it.sward), swardList = list.filter(it => it.sward), tallList = list.filter(it => it.weed && !it.thistle), thistleList = list.filter(it => it.thistle);
-    const sets = [[variants, tufts, material], [swardVariants, swardList, swardMat], [tall, tallList, weedMat], [thistles, thistleList, weedMat]];
+    const tufts = list.filter(it => !it.weed && !it.sward && !it.meadow), meadowList = list.filter(it => it.meadow), swardList = list.filter(it => it.sward), tallList = list.filter(it => it.weed && !it.thistle && !it.flower), thistleList = list.filter(it => it.thistle), flowerList = list.filter(it => it.flower);
+    const sets = [[variants, tufts, material], [swardVariants, swardList, swardMat], [meadowVariants, meadowList, meadowMat], [tall, tallList, weedMat], [thistles, thistleList, weedMat], [flowers, flowerList, weedMat]];
     for (const [vars, items2, mat] of sets) vars.forEach((geo, vi) => {
       const sub = items2.filter((_, i) => i % vars.length === vi);
       if (!sub.length) return;
