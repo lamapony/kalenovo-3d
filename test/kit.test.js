@@ -201,9 +201,12 @@ test('passport trees: observed large garden trees become dense crown clusters in
   assert.ok(withTrees.length >= 6);
   for (const p of withTrees) {
     const parts = p.yard.filter(y => y.id.includes('-tree'));
+    if (p.passport.trees.every(t => t.kind === 'spruce')) { assert.ok(parts.length >= 1 && parts.every(y => y.kind === 'spruce'), p.id); continue; }
     assert.ok(parts.length >= 5 && parts.some(y => y.kind === 'shrub') && parts.some(y => y.kind === 'appleTree'), p.id);
     for (const y of parts) assert.ok(y.local.scale > 1, `${p.id} part too small`);
   }
+  // east/033: the spruce in front of n-1914.
+  assert.ok(main.plots.find(p => p.id === 'tolstikhina-n-1914').yard.some(y => y.kind === 'spruce'), 'no spruce at n-1914');
   const bad = { ...passports[0], trees: [{ kind: 'oak', offsetM: [0], scale: 9 }] };
   assert.ok(validatePassports({ ...doc, houses: [bad] }).length >= 3);
 });
@@ -251,12 +254,15 @@ import { yardLayout, rectOverlap, rectInside, SOLID_YARD } from '../src/village/
 import { groundShapes, maskBounds, rasterizeMask, sampleMask, pavedDrives } from '../src/village/kit/groundMask.js';
 import { annexFootprint } from '../src/village/kit/spec.js';
 
-test('yard layout: items stay inside the plot, clear of the house and of each other, deterministic', () => {
+test('yard layout: only observed footprints become barns, inside the plot, clear of the house, deterministic', () => {
   const plot = { s0: -12, s1: 14, zBack: -26, zFacade: 4, garden: 2, yardSide: 1, seed: 12345 };
   const house = { kind: 'house', x: 0, z: 0, w: 9, d: 10 };
-  const a = yardLayout(plot, [house]), b = yardLayout(plot, [house]);
+  // Nothing at random: without a source the yard stays empty.
+  for (let s = 1; s < 40; s++) assert.deepEqual(yardLayout({ ...plot, seed: s }, [house]), []);
+  const observed = [{ x: 6, z: -16, w: 6, d: 4 }, { x: -6, z: -20, w: 5, d: 8 }, { x: 0, z: -2, w: 7, d: 6 }];
+  const a = yardLayout(plot, [house], { observed }), b = yardLayout(plot, [house], { observed });
   assert.deepEqual(a, b);
-  assert.ok(a.length >= 3, `only ${a.length} items`);
+  assert.ok(a.length >= 2 && a.every(i => i.kind === 'barn' && i.observed), `${a.length} barns`);
   const box = { x0: plot.s0, x1: plot.s1, z0: plot.zBack, z1: plot.zFacade };
   for (const it of a) {
     assert.ok(rectInside(it, box), `${it.kind} outside the plot`);
@@ -264,16 +270,16 @@ test('yard layout: items stay inside the plot, clear of the house and of each ot
   }
   for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++)
     if (SOLID_YARD.has(a[i].kind) && SOLID_YARD.has(a[j].kind)) assert.ok(!rectOverlap(a[i], a[j]), `${a[i].kind} overlaps ${a[j].kind}`);
-  // A passport shed means no generic shed.
-  for (let s = 1; s < 40; s++) assert.ok(!yardLayout({ ...plot, seed: s }, [house], { kinds: ['shed'] }).some(i => i.kind === 'shed'));
+  // A passport barn means no footprint barns.
+  assert.deepEqual(yardLayout(plot, [house], { kinds: ['barn'], observed }), []);
   // Too small a plot gets nothing.
   assert.deepEqual(yardLayout({ ...plot, s0: -2, s1: 2 }, [house]), []);
 });
 
-test('main street yards: every passport house gets lived-in content, solid items collide', () => {
+test('main street yards: no random content on passport plots, solid items collide', () => {
   const houses = main.plots.filter(p => p.house);
-  const withBeds = houses.filter(p => p.yard.some(y => y.kind === 'beds')).length;
-  assert.ok(withBeds > houses.length * .6, `${withBeds} of ${houses.length} plots have beds`);
+  const RANDOM = new Set(['beds', 'greenhouse', 'banya', 'shed', 'woodpile', 'outhouse']);
+  for (const p of houses) assert.ok(!p.yard.some(y => RANDOM.has(y.kind) || (!y.id.includes('-tree') && /appleTree|shrub|birch/.test(y.kind))), `${p.id} has invented yard content`);
   for (const p of houses) for (const y of p.yard) {
     assert.ok(inRect(y.x, y.z, p.rect), `${y.id} outside its plot`);
     assert.ok(!rectsOverlap(y, p.house, .3) || y.kind === 'birch', `${y.id} overlaps its house`);
@@ -304,13 +310,10 @@ test('ground mask: feathered rectangles rasterise into the right channels', () =
   assert.deepEqual(sampleMask(m, 100, 100), [0, 0, 0, 0]);
 });
 
-test('main street ground shapes: drives at gates, yards beside houses, soil under beds', () => {
+test('main street ground shapes: drives at gates, yards beside houses', () => {
   const shapes = groundShapes(main.plots, lines);
   assert.ok(shapes.some(s => s.ch === 1), 'gravel drives');
-  assert.ok(shapes.some(s => s.ch === 2), 'tilled soil');
   const m = rasterizeMask(shapes, maskBounds(shapes));
-  const bed = main.plots.flatMap(p => p.yard).find(y => y.kind === 'beds');
-  assert.ok(sampleMask(m, bed.x, bed.z)[2] > .9, 'soil under a bed');
   assert.ok(m.width <= 4096 && m.height <= 4096);
   // Толстихина 45: the paved drive stops at the front-garden kerb, bare earth beyond it to the track.
   const p45 = main.plots.find(p => p.id === 'tolstikhina-45');

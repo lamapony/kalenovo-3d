@@ -246,7 +246,7 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
     for (const [k, t] of (p.trees || []).entries()) {
       const tz = Math.max(zFront, zFacade) - t.offsetM[1], R = t.scale * .75;
       const tr = randomGenerator(it.seed + 101 * (k + 1));
-      const parts = t.kind === 'birch' ? [['birch', 0, 0, t.scale]]
+      const parts = t.kind === 'birch' ? [['birch', 0, 0, t.scale]] : t.kind === 'spruce' ? [['spruce', 0, 0, t.scale]]
         : [['appleTree', 0, 0, t.scale * .72],
           ...[0, 1, 2].map(i => { const a = i * 2.1 + tr() * .8; return ['appleTree', Math.cos(a) * R * .8, Math.sin(a) * R * .5, t.scale * (.5 + tr() * .12)]; }),
           ...[0, 1, 2, 3].map(i => { const a = i * 1.57 + tr() * .9; return ['shrub', Math.cos(a) * R, Math.sin(a) * R * .55, t.scale * (.75 + tr() * .2)]; })];

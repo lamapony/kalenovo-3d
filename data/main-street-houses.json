@@ -4014,6 +4014,7 @@
   },
   {
    "id": "tolstikhina-n-1914",
+   "trees": [{"kind": "spruce", "offsetM": [-0.5, 4.5], "scale": 1}],
    "refs": [
     "east/033"
    ],

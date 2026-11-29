@@ -11,7 +11,7 @@ export function createCanopyGrid(meta) {
 export function fillCanopy(grid, trees) {
   const { width: n, cell, x0, z0 } = grid, sum = new Float32Array(n * n);
   for (const t of trees) {
-    if (t.garden) continue;
+    if (t.garden || t.spruce) continue;
     const gx = Math.floor((t.x - x0) / cell), gz = Math.floor((t.z - z0) / cell);
     if (gx < 0 || gz < 0 || gx >= n || gz >= n) continue;
     sum[gz * n + gx] += (t.grove ? .45 : t.belt ? .6 : 1) * t.scale * t.scale;

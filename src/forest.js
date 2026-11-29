@@ -308,6 +308,36 @@ function youngPineVariant(seed) {
   return { bark, crown, far: null, H };
 }
 
+// Siberian spruce in a front garden (Street View east/033): ~12 m, a narrow dense cone
+// (base width ~0.4 of the height) of drooping needle tiers from ~1 m up to a thin spire; the
+// trunk only shows at the foot. Mature pine needle cards, many whorls, no see-through gaps.
+function spruceVariant(seed) {
+  const random = randomGenerator(seed);
+  const H = 12;
+  const trunk = new THREE.CylinderGeometry(.04, .16, H - 1.5, 7, 4);
+  trunk.translate(0, (H - 1.5) / 2, 0);
+  const clumps = [], limbs = [];
+  const crownBase = .5;
+  const whorls = Math.round((H - crownBase) / .4);
+  for (let i = 0; i < whorls; i++) {
+    const t = i / (whorls - 1), y = crownBase + t * (H - crownBase - .6) + (random() - .5) * .15;
+    const nb = t > .85 ? 4 : 6 + Math.floor(random() * 3), spin = random() * Math.PI * 2;
+    for (let k = 0; k < nb; k++) {
+      const a = spin + k / nb * Math.PI * 2 + (random() - .5) * .5;
+      // Cone outline with ragged jitter; spruce branches sweep down and lift at the tip.
+      const reach = (1 - t) ** 1.1 * 3.4 * (.75 + random() * .45) + .3;
+      const ca = Math.cos(a), sa = Math.sin(a), size = .5 + reach * .17;
+      // Three small tufts along the branch (tip, middle, inner) sagging to the tip: fine layered
+      // tiers, not big fronds.
+      for (const [f, n, lift] of [[.9, 6, -.25], [.62, 5, -.15], [.36, 4, -.05], [.14, 3, 0]])
+        clumps.push(needleCluster(random, [ca * reach * f, y - reach * .2 * f, sa * reach * f], a + (random() - .5) * .5, size * (.7 + f * .35), n, false, lift));
+      if (reach > .8) limbs.push(stripTo(limb(new THREE.Vector3(0, y, 0), new THREE.Vector3(ca * reach * .75, y - reach * .2, sa * reach * .75), .04, .015, 3), ['position', 'normal', 'uv']));
+    }
+  }
+  clumps.push(needleCluster(random, [0, H - .5, 0], random() * 6.28, .7, 6, true));
+  return { bark: mergeGeometries([stripTo(trunk, ['position', 'normal', 'uv']), ...limbs]), crown: mergeGeometries(clumps), H };
+}
+
 // Birch: white trunk, upward bare branches, twig haze.
 function birchVariant(seed) {
   const random = randomGenerator(seed);
@@ -513,6 +543,11 @@ function materials() {
   needles.normalNode = normalViewGeometry;
   needles.roughnessNode = mix(float(.9), float(.8), snowK);
   needles.name = 'pine needles + snow';
+  // Siberian spruce (east/033): darker, bluer green than the pines, a little snow in winter.
+  const spruceNeedles = needles.clone();
+  const spruceCol = needleCol.mul(vec3(.62, .7, .78));
+  spruceNeedles.colorNode = season.summer ? spruceCol : mix(spruceCol, color(SNOW_COLOR), snowK.mul(.75));
+  spruceNeedles.name = 'spruce needles + snow';
   // Young pines on the hillocks are a fresh mid green, a touch yellower than the old street
   // pines (owner photo 2013).
   const youngNeedles = needles.clone();
@@ -558,7 +593,7 @@ function materials() {
   const far = new THREE.MeshStandardNodeMaterial({ roughness: 1, flatShading: true });
   far.colorNode = snowCap(attribute('color', 'vec3').mul(variation), { threshold: .45 });
   far.name = 'tree far LOD';
-  return { pineBark, youngBark, needles, youngNeedles, birch, haze, leaves, far };
+  return { pineBark, youngBark, needles, spruceNeedles, youngNeedles, birch, haze, leaves, far };
 }
 
 // --------------------------------------------------------------- forest ----
@@ -849,7 +884,8 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
   // Garden birches chosen by the main-street yard layout.
   // Garden tree / shrub crowns (summer; trunks and limbs are in the yard geometry).
   for (const t of options.trees || []) {
-    if (t.garden) trees.push({ x: t.x, y: t.y + .15, z: t.z, scale: t.scale, angle: t.angle, garden: true, shrub: t.shrub, birch: true });
+    if (t.spruce) trees.push({ x: t.x, y: ground(t.x, t.z), z: t.z, scale: t.scale, angle: t.angle ?? random() * 6.28, spruce: true });
+    else if (t.garden) trees.push({ x: t.x, y: t.y + .15, z: t.z, scale: t.scale, angle: t.angle, garden: true, shrub: t.shrub, birch: true });
     else trees.push({ x: t.x, y: ground(t.x, t.z), z: t.z, scale: t.scale, angle: random() * 6.28, birch: true });
   }
   if (options.canopy) fillCanopy(options.canopy, trees);
@@ -866,7 +902,9 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
   const gardenCrown = trees.some(t => t.garden) ? gardenCrownVariant(4000) : null;
   const gardenImpostor = impostorGeometry(3.6, 4.4, .7, 3);
   const chunks = new Map(), beltChunks = new Map(), groveChunks = new Map(), gardenChunks = new Map();
+  const spruces = [];
   trees.forEach((t, i) => {
+    if (t.spruce) { spruces.push(t); return; }
     if (t.garden) {
       const key = `${Math.floor(t.x / CHUNK)},${Math.floor(t.z / CHUNK)}`;
       let list = gardenChunks.get(key); if (!list) gardenChunks.set(key, list = []);
@@ -973,6 +1011,11 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     near.add(makeMesh(gardenCrown, mats.leaves, list, centre, false));
     return { near, far: gardenFar(list, centre) };
   }, gardenFar);
+  // Passport spruces (a handful): real geometry at any distance, one bark + one crown draw.
+  if (spruces.length) {
+    const v = spruceVariant(5100), o = new THREE.Vector3();
+    group.add(makeMesh(v.bark, mats.youngBark, spruces, o), makeMesh(v.crown, mats.spruceNeedles, spruces, o));
+  }
   for (const [key, list] of beltChunks) {
     const [cx, cz] = key.split(',').map(Number);
     const centre = new THREE.Vector3((cx + .5) * 800, 0, (cz + .5) * 800);

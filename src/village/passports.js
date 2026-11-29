@@ -212,7 +212,7 @@ export function validatePassport(p) {
   opt(p.trees, trees => {
     if (!Array.isArray(trees)) return err('trees must be an array');
     for (const t of trees) {
-      oneOf(t.kind, ['leafy', 'birch'], 'tree.kind');
+      oneOf(t.kind, ['leafy', 'birch', 'spruce'], 'tree.kind');
       if (!Array.isArray(t.offsetM) || t.offsetM.length !== 2 || !t.offsetM.every(Number.isFinite)) err('tree.offsetM must be [along, back]');
       num(t.scale, 'tree.scale', .5, 3.5);
     }
