@@ -144,8 +144,10 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
       if (!h) {
         // fence.spanPlot: the ref shows this fence running on along the whole plot frontage
         // (up to the neighbours), not only the observed length around the passport point.
-        if (fence.spanPlot) run(s0, 0, s1, 0, fence.type, fence.color, fence.color2, fence.heightM, 'yard');
-        else run(-it.half, 0, it.half, 0, fence.type, fence.color, fence.color2, fence.heightM, 'yard');
+        // Gates start at the run's x0 end: gateSide 'right' runs it from the +x end.
+        const [a, b] = fence.spanPlot ? [s0, s1] : [-it.half, it.half];
+        if (gateSide === 'right') run(b, 0, a, 0, fence.type, fence.color, fence.color2, fence.heightM, 'yard');
+        else run(a, 0, b, 0, fence.type, fence.color, fence.color2, fence.heightM, 'yard');
       } else if (plan.kind === 'palisade') {
         // Front garden across the house front; it runs on to the far plot edge only when the
         // observed fence is longer than the house front plus its returns.

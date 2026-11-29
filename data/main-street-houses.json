@@ -3732,12 +3732,13 @@
   {
    "id": "tolstikhina-n-1981",
    "refs": [
-    "east/029"
+    "east/029",
+    "east/031"
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7559217,
-   "lon": 107.1143111,
+   "lat": 51.7560472,
+   "lon": 107.1142116,
    "side": "N",
    "setbackM": 12.6,
    "facadeYawDeg": -26.7,
@@ -3785,7 +3786,7 @@
    },
    "fence": null,
    "outbuildings": [],
-   "notes": "seen at the frame edge"
+   "notes": "seen at the frame edge: east/029 N left (teal carved crowns behind the grey garage of n-1990) and east/031 N right (weathered corrugated roof, teal window frames); both views put the facade ~22 m off the camera"
   },
   {
    "id": "tolstikhina-s-1979",
@@ -3883,6 +3884,7 @@
     "color": "#59432a",
     "heightM": 1.6,
     "lengthM": 7.3,
+    "gateSide": "right",
     "gate": {
      "type": "swing",
      "color": "#59432a",
@@ -4012,45 +4014,48 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7560691,
-   "lon": 107.1138263,
+   "lat": 51.7561535,
+   "lon": 107.113778,
    "side": "N",
    "setbackM": 10.6,
    "facadeYawDeg": -26.7,
    "footprintIndex": 320,
    "mergedFootprint": false,
    "house": {
-    "widthM": 6.9,
-    "depthM": 8.6,
+    "widthM": 8.6,
+    "depthM": 9.6,
     "floors": 1.5,
     "wall": {
-     "material": "log",
-     "color": "#5a4636",
-     "logDiameterCm": 24,
-     "cornerJoint": "saddle"
+     "material": "planks",
+     "color": "#3b84ad",
+     "cornerJoint": "boxed"
     },
     "roof": {
      "shape": "gable",
      "ridge": "perpendicular",
-     "pitchDeg": 38,
+     "pitchDeg": 40,
      "material": "profiled",
-     "color": "#9f5854",
+     "color": "#93484c",
      "overhangM": 0.4,
      "gableFinish": "planks",
-     "gableColor": "#3d748b"
+     "gableColor": "#8fb3c2",
+     "gableBoards": "vertical"
     },
     "windows": {
-     "street": 3,
+     "street": 4,
      "side": 2,
-     "frameColor": "#bab8b2",
+     "frameColor": "#d9dcd8",
      "nalichnik": {
       "style": "carved-crown",
-      "color": "#2a6e74",
-      "type": "east-012"
+      "color": "#2f7f95",
+      "type": "east-030",
+      "crownColor": "#2f7f95",
+      "insertColor": "#e6e6e0"
      },
      "shutters": {
       "type": "wooden",
-      "color": "#3b532d"
+      "color": "#2a6a52",
+      "closed": true
      }
     },
     "chimney": true,
@@ -4061,19 +4066,27 @@
     "chimneyType": "metal-pipe"
    },
    "fence": {
-    "type": "plank",
-    "color": "#e8e4d8",
-    "heightM": 1.7,
-    "lengthM": 2,
+    "type": "picket",
+    "color": "#e8e6de",
+    "heightM": 1.1,
+    "lengthM": 8.6,
+    "gardenM": 5.5,
+    "gateSide": "right",
+    "yardType": "plank",
+    "yardColor": "#8db4c6",
+    "yardLengthM": 8.5,
     "gate": {
      "type": "double",
-     "color": "#7fb2c8",
+     "color": "#8db4c6",
      "roofed": false,
-     "wicket": false
+     "wicket": true,
+     "pattern": "chevron",
+     "patternColor": "#a6c6d2",
+     "material": "wood"
     }
    },
    "outbuildings": [],
-   "notes": "attic window in the gable; part of the roof re-covered in grey sheet",
+   "notes": "light blue painted board house (east/031 N left): pale blue vertical-board street gable with attic window, bright blue walls, 4 street windows with closed green shutters and blue-white carved crowns, maroon-red profiled roof; seen from east/033 N (right edge) the west slope is patched with grey sheet and has a metal chimney pipe; white picket front garden, light blue vertical-plank yard fence and chevron board gate east of the house (truck in front)",
    "cars": [
     {
      "kind": "truck",

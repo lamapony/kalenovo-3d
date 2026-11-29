@@ -385,6 +385,18 @@ test('east/021: gate kept after a left extra run; spanPlot fence covers the whol
   assert.ok(Math.abs(line(yard) - line(run)) < .5);
 });
 
+test('east/029-033 N: blue house n-1944 west of the slab fence, house-less gateSide right puts the gate at the east end', () => {
+  const slab = main.plots.find(p => p.id === 'tolstikhina-n-1957');
+  const run = slab.fences.find(f => f.role === 'yard');
+  const len = Math.hypot(run.b[0] - run.a[0], run.b[1] - run.a[1]);
+  const gx = run.a[0] + (run.b[0] - run.a[0]) * run.gates[0].t / len;
+  assert.ok(gx > slab.frame.x + 1, 'gate east of the plot centre (east/031 N: wicket at the east end of the log-slab fence)');
+  const blue = main.plots.find(p => p.id === 'tolstikhina-n-1944');
+  assert.ok(blue.house && blue.frame.x < slab.frame.x - 10, 'blue house stands west of the slab fence');
+  const grey = main.plots.find(p => p.id === 'tolstikhina-n-1981');
+  assert.ok(grey.frame.x > slab.frame.x + 8, 'n-1981 east of the slab fence (east/031 N right edge)');
+});
+
 test('verge items: in front of the street fence line, toward the road, from the refs only', () => {
   const [slab, heap] = vergePlacements({ id: 'x', verge: [{ kind: 'slab', offsetM: [1, 2], lengthM: 4 }, { kind: 'heap', offsetM: [-3, 1.5] }] }, 5);
   assert.deepEqual([slab.lx, slab.lz, slab.l], [1, 7, 4]);
