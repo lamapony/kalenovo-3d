@@ -56,3 +56,23 @@ test('real data: garden strips behind the plots stay off roads, houses and each 
     for (const [j, o] of rects.entries()) if (j > i) assert.ok(!rectsOverlap(rects[i], o), 'strips overlap');
   }
 });
+
+test('real data: trodden-earth dvors sit inside their plots and keep off the house', async () => {
+  const { dvorShapes } = await import('../src/village/kit/landCover.js');
+  const shapes = dvorShapes(plan);
+  assert.ok(shapes.length >= plan.plots.length * 2, `dvor shapes=${shapes.length}`);
+  assert.deepEqual(shapes, dvorShapes(plan), 'deterministic');
+  for (const s of shapes) {
+    assert.equal(s.ch, 2, 'track channel');
+    assert.ok(s.w > 0 && s.d > 0 && s.w < 80 && s.d < 80, `size ${s.w}x${s.d}`);
+  }
+  // The yard-side dvor rect never covers the house centre.
+  for (const p of plan.plots.slice(0, 50)) {
+    const near = shapes.filter(s => Math.hypot(s.x - p.house.x, s.z - p.house.z) < 30 && s.v === .9);
+    for (const s of near) {
+      const c = Math.cos(s.angle), sn = Math.sin(s.angle), dx = p.house.x - s.x, dz = p.house.z - s.z;
+      const u = dx * c + dz * sn, v = -dx * sn + dz * c;
+      assert.ok(Math.abs(u) > s.w / 2 || Math.abs(v) > s.d / 2 || Math.hypot(dx, dz) > 4, 'dvor over a house centre');
+    }
+  }
+});

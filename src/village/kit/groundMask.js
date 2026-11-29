@@ -29,9 +29,12 @@ export function groundShapes(plots, lines, { roadHalf = MAIN_STREET_WIDTH / 2 } 
     if (h) {
       const w = h.widthM, d = h.depthM, ys = plot.yardSide ?? 1;
       const edge = ys > 0 ? plot.s1 : plot.s0;
-      // Yard beside the house on the gate side, and an apron behind it.
-      out.push(shape(worldRect(F, ys * (w / 2 + .2), edge, plot.zFacade, -d / 2 - 5), 'dirt', .9, 1.8));
-      out.push(shape(worldRect(F, -w / 2 - .5, w / 2 + .5, -d / 2 - 3.5, -d / 2 + .2), 'dirt', .55, 1.2));
+      // Dvor: the gate side of the house and the whole width behind it down to the barn row are
+      // packed earth (aerials air-initial / air-steep-dir314, Street View east/015 through the
+      // gate); the vegetable beds and grass stay only at the back of the 20 m plot.
+      const back = Math.max(plot.zBack ?? -Infinity, -d / 2 - 10);
+      out.push(shape(worldRect(F, ys * (w / 2 + .2), edge, plot.zFacade, back), 'dirt', .9, 1.8));
+      out.push(shape(worldRect(F, plot.s0 + .3, plot.s1 - .3, back + 1, -d / 2 + .2), 'dirt', .7, 1.6));
     }
     for (const f of plot.fences) {
       if (f.role === 'side' || f.role === 'back' || f.role === 'return') continue;

@@ -55,6 +55,41 @@ function stripContent(F, x0, x1, z0, z1, use, r, shapes, stacks) {
   else shapes.push(shape(worldRect(F, x0, x1, z1, z0), 'rough', .85, 2.5));
 }
 
+// Trodden-earth dvors of the generic village plots (plan.js), after the aerial balloon shots
+// (air-initial, air-steep-dir314: every dvor between the house and the outbuilding row is bare
+// packed earth, the green is only in the gardens behind and the small front gardens): the yard
+// side of the house from the street fence back to the end of the outbuilding row, the strip
+// between the house and the outbuildings, a patch round each garden banya / shed, and the drive
+// through each gate. Track channel of the land mask (shaded as trodden dirt). Pure.
+export function dvorShapes(plan) {
+  const out = [];
+  const fOf = (frame, o) => frame.f[0] * (o.x - frame.cx) + frame.f[1] * (o.z - frame.cz);
+  const sOf = (frame, o) => frame.s[0] * (o.x - frame.cx) + frame.s[1] * (o.z - frame.cz);
+  for (const plot of plan.plots) {
+    const { frame, bounds: b, house } = plot;
+    if (!b || !house) continue;
+    const F = { world: (x, z) => frameLocal(frame, x, z), angle: frame.angle };
+    const hs = sOf(frame, house), hf = fOf(frame, house), ys = house.yardSide || 1;
+    const houseBack = hf - house.d / 2 - (house.annex ? house.annex.d : 0);
+    // Outbuildings of the homestead row (inside the footprint) close the dvor at the back.
+    const row = plot.outbuildings.filter(o => fOf(frame, o) + o.d / 2 > -frame.Lf / 2 - .5);
+    const back = Math.min(houseBack - 3, ...row.map(o => fOf(frame, o) - o.d / 2 - 1));
+    const s0 = b.s0 + .3, s1 = b.s1 - .3;
+    const yardEdge = hs + ys * (house.w / 2 + .2), slotEdge = ys > 0 ? s1 : s0;
+    if (Math.abs(slotEdge - yardEdge) > 1.2) out.push(shape(worldRect(F, yardEdge, slotEdge, back, b.f1 - .3), 'track', .9, 1.6));
+    out.push(shape(worldRect(F, s0, s1, back, houseBack + .4), 'track', .75, 1.4));
+    for (const o of plot.outbuildings) if (!row.includes(o)) out.push({ x: o.x, z: o.z, w: o.w + 2.4, d: o.d + 2.4, angle: o.angle, ch: CH.track, v: .6, f: 1 });
+    for (const f of plot.fences) {
+      if (f.side !== 'front') continue;
+      for (const g of f.gates) {
+        const gs = b.s0 + g.t, w = g.type === 'wicket' ? 1.1 : g.width + .4;
+        out.push(shape(worldRect(F, gs - w / 2, gs + w / 2, b.f1 - 3, b.f1 + 3.5), 'track', g.type === 'wicket' ? .8 : .95, .6));
+      }
+    }
+  }
+  return out;
+}
+
 // plan + halfSize: the generic village (plan.js) gets garden strips behind its plots too
 // (gardenStrips), clear of the main-street strips.
 export function landCover(plots, lines, { seed = 4242, plan = null, halfSize = Infinity } = {}) {
@@ -131,6 +166,7 @@ export function landCover(plots, lines, { seed = 4242, plan = null, halfSize = I
       fences.push({ a: F.world(s0, f1), b: F.world(s1, f1), kind: 'end' });
     }
   }
+  if (plan) shapes.push(...dvorShapes(plan));
   for (const [a, b] of lanes) shapes.push(shape(strip(a, b, 3.2), 'track', 1, 1));
   // Street verges: rank, lush grass from the track to the fences on both sides (the street
   // imagery shows a green sward, not the grazed steppe of the open fields).
