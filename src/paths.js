@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
   texture, uv, vec2, vec3, float, mix, smoothstep, exp, abs, max, normalMap, mx_noise_float, positionWorld, attribute,
-  positionLocal, sign,
+  cameraPosition,
 } from 'three/tsl';
 import { wayLines, MAIN_STREET_WIDTH } from './village/plan.js';
 import { textureSet } from './textures.js';
@@ -34,7 +34,7 @@ export function mainStreetLift(a, width = MAIN_STREET_WIDTH) {
 function ribbonGeometry(points, width, bank, ground, { water = false, lift = .1, columns = 14, step = 2.2, fadeStart = 0, fadeEnd = 0, walk = null, bare = null, dense = null } = {}) {
   const hw = width / 2, W2 = hw + bank;
   // Cross-section offsets: uniform, or dense = [bank columns per side, track columns] so the
-  // displaced ruts of the main street have vertices every ~0.28 m across the track only.
+  // track has denser vertices than its banks.
   const offsets = [];
   if (dense) {
     const [nb, nr] = dense;
@@ -97,31 +97,10 @@ function ribbonGeometry(points, width, bank, ground, { water = false, lift = .1,
   return g;
 }
 
-// Displaced rut profile of the summer main street (metres, along the ribbon offset o): two tyre
-// ruts pressed ~7 cm into the mud with low pushed-up berms either side, a second pair on wide
-// roads. Same rut centres and wobble as the colour ruts in roadMaterial. rutHeight is used in
-// positionNode (the ribbon is dense across the track), rutSlope = dh/do for the normal.
-const RUT_DEPTH = .07, RUT_W = .28, BERM_W = .2, BERM_OFF = .42, BERM_H = .35;
-function rutTerms(o, d, hw) {
-  const wobble = mx_noise_float(vec2(d.mul(.05), float(3.7))).mul(.18);
-  const ar = abs(o.add(wobble));
-  const c1 = hw.mul(.36).min(.85), c2 = hw.sub(.95), wide = smoothstep(2.6, 3.1, hw);
-  // Gaussian bump and its derivative w.r.t. ar.
-  const g = (c, w) => exp(ar.sub(c).div(w).pow(2).negate());
-  const dg = (c, w) => ar.sub(c).mul(-2 / (w * w)).mul(g(c, w));
-  const terms = (fn) => {
-    const one = c => fn(c, RUT_W).negate().add(fn(c.sub(BERM_OFF), BERM_W).add(fn(c.add(BERM_OFF), BERM_W)).mul(BERM_H));
-    return one(c1).add(one(c2).mul(wide)).mul(RUT_DEPTH);
-  };
-  return { h: terms(g), dh: terms(dg).mul(sign(o.add(wobble))), inside: smoothstep(hw.add(.1), hw.sub(.4), abs(o)) };
-}
-const rutHeight = (o, d, hw) => { const t = rutTerms(o, d, hw); return t.h.mul(t.inside); };
-const rutSlope = (o, d, hw) => { const t = rutTerms(o, d, hw); return t.dh.mul(t.inside); };
-
 // Two layers per road: 'bank' (snow shoulder, whole ribbon) and 'surface' (packed
 // track, alpha = onRoad). Every bank draws before every surface (renderOrder), so
 // where ways meet, one road's snow shoulder never paints over another's track.
-function roadMaterial(layer, textures = null, { displace = false } = {}) {
+function roadMaterial(layer, textures = null, { asphalt = false } = {}) {
   const road = textureSet('road'), ruts = textureSet('ruts'), snow = textureSet('snow');
   const m = new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const fade = attribute('fade', 'float');
@@ -171,7 +150,8 @@ function roadMaterial(layer, textures = null, { displace = false } = {}) {
     const pool = smoothstep(.5, .62, mx_noise_float(pw.mul(.12)).add(blot.mul(.25))).mul(rut.mul(1.3).clamp(0, 1));
     const lows = smoothstep(.232, .185, H).mul(rut.mul(.9).add(damp.mul(.5)).add(.25).clamp(0, 1));
     // Crown strip between the inner ruts carries a thin line of grass on quiet roads.
-    const crown = smoothstep(c1.mul(.55), float(0), ar).mul(smoothstep(-.1, .4, n2)).mul(.5);
+    // (Not on the asphalt of the main street.)
+    const crown = asphalt ? float(0) : smoothstep(c1.mul(.55), float(0), ar).mul(smoothstep(-.1, .4, n2)).mul(.5);
     // No grassy fringe where the yard mask has bare ground at the verge (attribute bare).
     // The fringe is broken tufts of mid-green grass with mud between (refs), not a smooth band.
     const tufts = smoothstep(-.15, .35, mx_noise_float(pw.mul(1.7)).add(n2.mul(.4)));
@@ -193,15 +173,59 @@ function roadMaterial(layer, textures = null, { displace = false } = {}) {
     // Wet mud: dark, smoother and slightly glossy, no open sky reflection.
     const wet = pool.max(lows.mul(.85)).mul(float(1).sub(grassy));
     const clods = dirt.mul(vec3(.52, .46, .4)).mul(mix(float(1), relief.mul(1.4), .6));
-    m.colorNode = mix(mix(mix(rutDirt, clods, clodBank), fringe, grassy), rutDirt.mul(vec3(.42, .39, .36)), wet.mul(.85));
-    // Relief: the mud normal map (tracks along the chainage: texture u = offset, v = chainage, so
-    // its x/y swap into the ribbon's uv frame) plus the slope of the displaced rut profile.
-    if (hex) {
-      const tn = hex.sample(mudSet.normal).xy.mul(2).sub(1).mul(float(1).sub(wet.mul(.7)));
-      const slope = displace ? rutSlope(o, d, hw).mul(float(1).sub(grassy)) : float(0);
-      m.normalNode = normalMap(vec3(vec2(tn.y, tn.x.sub(slope)).mul(.5).add(.5), 1));
+    let asph = float(0), sealed = float(0);
+    if (asphalt && layer === 'surface') {
+      // Main street: worn village asphalt (Dima 29.11.2026; Street View east/001 N looks down at
+      // it: light warm-grey bleached asphalt, dark sealed crack repairs, darker patches, sand
+      // drifted over the edges; west/001-017 show the same pale lane), about 7 m wide with dirt
+      // shoulders out to the verge. No ruts, no puddles on it.
+      const near = smoothstep(70, 15, positionWorld.distance(cameraPosition));
+      const ae = hw.sub(1.55).add(n1.mul(.3)).add(mx_noise_float(pw.mul(.9)).mul(.12));
+      asph = float(1).sub(smoothstep(ae.sub(.05), ae.add(.05), a));
+      const grain = mx_noise_float(pw.mul(11)).add(mx_noise_float(pw.mul(29))).mul(.5);
+      const tone = mx_noise_float(pw.mul(.13)).add(mx_noise_float(pw.mul(.55)).mul(.5));
+      const base = vec3(.27, .215, .15).mul(grain.mul(near.mul(.06)).add(1)).mul(tone.mul(.07).add(1))
+        .mul(mix(float(1), mudLum.clamp(.4, 1.8), .18));
+      // Darker smudges (oil, damp) and rectangular repair patches of newer, darker asphalt.
+      const smudge = smoothstep(.35, .85, mx_noise_float(pw.mul(.4)).add(mx_noise_float(pw.mul(1.6)).mul(.4)));
+      let col = mix(base, base.mul(vec3(.74, .73, .72)), smudge.mul(.55));
+      // Repair patches: rare, a few metres long, ragged edges, a bit darker than the old surface.
+      const cs = vec2(d.div(4.3), o.div(2.4)), cell = cs.floor();
+      const f = cs.fract().add(vec2(mx_noise_float(pw.mul(1.9)), mx_noise_float(pw.mul(1.9).add(5.1))).mul(.05));
+      const pick = mx_noise_float(cell.mul(vec2(1.37, 2.71)).add(.31));
+      const box = smoothstep(.12, .15, f.x).mul(smoothstep(.88, .85, f.x)).mul(smoothstep(.16, .19, f.y)).mul(smoothstep(.84, .81, f.y));
+      const patch = smoothstep(.36, .38, pick).mul(box);
+      col = mix(col, base.mul(vec3(.8, .79, .79)), patch.mul(.75));
+      // Cracks: dark sealed repairs meandering mostly along the lane (east/001), in some stretches
+      // only; fine open cracks near the camera.
+      const warp = vec2(mx_noise_float(pw.mul(.23)), mx_noise_float(pw.mul(.23).add(7.3)));
+      const zone = smoothstep(.15, .38, mx_noise_float(pw.mul(.06).add(3.1)));
+      const far = smoothstep(90, 25, positionWorld.distance(cameraPosition));
+      // Line width in metres: the noise value over its finite-difference gradient (so a crack that
+      // turns across the lane does not swell), with a jagged edge.
+      const cn = (oo, dd) => mx_noise_float(vec2(oo.mul(.42), dd.mul(.09)).add(warp.mul(.5)));
+      const c0 = cn(o, d), cgrad = vec2(cn(o.add(.05), d).sub(c0), cn(o, d.add(.05)).sub(c0)).length().div(.05).max(.001);
+      const cdist = abs(c0).div(cgrad).add(mx_noise_float(pw.mul(7)).mul(.012));
+      sealed = smoothstep(.035, .015, cdist).mul(zone).mul(far);
+      const fine = smoothstep(.014, .005, abs(mx_noise_float(vec2(o.mul(1.1), d.mul(.6)).add(warp)))).mul(zone).mul(near);
+      col = mix(col, vec3(.07, .065, .06), sealed.mul(.65)).mul(float(1).sub(fine.mul(.3)));
+      // Sand and dust blown onto the asphalt from the shoulders.
+      const dust = smoothstep(ae.sub(1.3), ae, a.add(n2.mul(.4))).mul(smoothstep(-.3, .3, blot));
+      asph = asph.mul(float(1).sub(dust.mul(.15)));
+      col = mix(col, dirt.mul(vec3(1.25, 1.2, 1.15)), dust.mul(.4));
+      // Shoulder beyond the asphalt: dry packed earth, dark cloddy mud along the east curb.
+      const shoulder = mix(mud, clods, clodBank);
+      m.colorNode = mix(mix(mix(shoulder, col, asph), fringe, grassy.mul(float(1).sub(asph))), mud.mul(vec3(.42, .39, .36)), wet.mul(.6).mul(float(1).sub(asph)));
+    } else {
+      m.colorNode = mix(mix(mix(rutDirt, clods, clodBank), fringe, grassy), rutDirt.mul(vec3(.42, .39, .36)), wet.mul(.85));
     }
-    m.roughnessNode = mix(float(.95), float(.55), wet);
+    // Relief: the mud normal map (tracks along the chainage: texture u = offset, v = chainage, so
+    // its x/y swap into the ribbon's uv frame); flat on asphalt.
+    if (hex) {
+      const tn = hex.sample(mudSet.normal).xy.mul(2).sub(1).mul(float(1).sub(wet.mul(.7))).mul(float(1).sub(asph.mul(.9)));
+      m.normalNode = normalMap(vec3(vec2(tn.y, tn.x).mul(.5).add(.5), 1));
+    }
+    m.roughnessNode = mix(mix(float(.95), float(.55), wet), mix(float(.9), float(.62), sealed), asph);
     if (layer === 'bank') {
       // Verge: a thin crumbling dirt lip, then continuous August sward right beside the track,
       // with a damp, lusher ditch line just outside it (the ditch is painted, the terrain mesh
@@ -232,11 +256,8 @@ function roadMaterial(layer, textures = null, { displace = false } = {}) {
       m.name = 'road verge (summer)';
     } else {
       m.opacityNode = onRoad.mul(fade);
-      m.name = 'dry dirt road';
+      m.name = asphalt ? 'worn asphalt street' : 'dry dirt road';
     }
-    // Main street: the dense ribbon is actually pressed down along the ruts (both layers, so the
-    // verge layer under the track follows the same surface).
-    if (displace) m.positionNode = positionLocal.add(vec3(0, rutHeight(o, d, hw), 0));
     return m;
   }
   if (layer === 'bank') {
@@ -280,9 +301,9 @@ export function createPaths(features, meta, ground, { textures = null, walkway =
   const group = new THREE.Group(), exclusions = [];
   const lines = wayLines(features, meta);
   const bankMat = roadMaterial('bank', textures), surfaceMat = roadMaterial('surface', textures), iceMat = iceMaterial();
-  const displace = season.summer && !!textures?.mud;
-  const mainBankMat = displace ? roadMaterial('bank', textures, { displace }) : bankMat;
-  const mainSurfaceMat = displace ? roadMaterial('surface', textures, { displace }) : surfaceMat;
+  // Summer main street: worn asphalt lane (its verge layer is the shared one).
+  const mainBankMat = bankMat;
+  const mainSurfaceMat = season.summer ? roadMaterial('surface', textures, { asphalt: true }) : surfaceMat;
   // An end shared with another way of the same kind continues the road; any other
   // end is free (dead end or T junction) and fades out.
   const ends = lines.flatMap(l => [l.points[0], l.points[l.points.length - 1]].map(p => ({ p, kind: l.kind })));
@@ -297,7 +318,6 @@ export function createPaths(features, meta, ground, { textures = null, walkway =
     const fadeLen = Math.max(3, line.width * .8);
     const geo = ribbonGeometry(line.points, line.width, bank, ground, {
       water, columns: water ? 12 : line.foot ? 6 : 16, lift: water ? .14 : .1,
-      dense: main && displace ? [4, 36] : null, step: main && displace ? 1.1 : 2.2,
       fadeStart: continued(line, line.points[0]) ? 0 : fadeLen,
       fadeEnd: continued(line, line.points[line.points.length - 1]) ? 0 : fadeLen,
       walk: main && season.summer ? chainageRange(line.points, walkway) : null,
@@ -305,7 +325,8 @@ export function createPaths(features, meta, ground, { textures = null, walkway =
     });
     if (!geo) continue;
     const name = `${water ? line.waterway : line.highway} ${line.name || ''}`.trim();
-    const layers = water ? [[iceMat, -4]] : main ? [[mainBankMat, -3], [mainSurfaceMat, -2]] : [[bankMat, -3], [surfaceMat, -2]];
+    // The main street lane draws after the other tracks, so a joining dirt road ends at its edge.
+    const layers = water ? [[iceMat, -4]] : main ? [[mainBankMat, -3], [mainSurfaceMat, -1.5]] : [[bankMat, -3], [surfaceMat, -2]];
     for (const [material, order] of layers) {
       const mesh = new THREE.Mesh(geo, material);
       mesh.receiveShadow = true;
