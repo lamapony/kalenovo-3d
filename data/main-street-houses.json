@@ -1851,7 +1851,17 @@
     },
     "diamonds": "#e4e2da",
     "picketGapM": 0.035,
-    "yardLengthM": 4.8
+    "yardLengthM": 4.8,
+    "gateSide": "left",
+    "extra": [
+     {
+      "type": "plank",
+      "color": "#3f8a86",
+      "side": "right",
+      "lengthM": 3.7,
+      "heightM": 1.8
+     }
+    ]
    },
    "outbuildings": [
     {
@@ -1866,7 +1876,17 @@
      "doorColor": "#c4952e"
     }
    ],
-   "notes": "green picket with white diamonds; beige garage with ochre doors to the east"
+   "notes": "green picket with white diamonds; beige garage with ochre doors to the east",
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      -6.5,
+      4
+     ],
+     "scale": 2.2
+    }
+   ]
   },
   {
    "id": "tolstikhina-n-2267",
@@ -1971,15 +1991,15 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7545428,
-   "lon": 107.1178088,
+   "lat": 51.7545827,
+   "lon": 107.1176766,
    "side": "S",
    "setbackM": 10.2,
    "facadeYawDeg": 153.3,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": {
-    "widthM": 8.3,
+    "widthM": 13.6,
     "depthM": 6.2,
     "floors": 1,
     "wall": {
@@ -1992,14 +2012,14 @@
      "shape": "gable",
      "ridge": "parallel",
      "pitchDeg": 27,
-     "material": "profiled",
-     "color": "#959386",
+     "material": "corrugated",
+     "color": "#9a9b96",
      "overhangM": 0.4,
      "gableFinish": "planks",
      "gableColor": "#423326"
     },
     "windows": {
-     "street": 3,
+     "street": 5,
      "side": 2,
      "frameColor": "#c2bba9",
      "nalichnik": {
@@ -2019,30 +2039,27 @@
     "notes": ""
    },
    "fence": {
-    "type": "plank",
-    "color": "#306460",
-    "heightM": 1.8,
-    "lengthM": 3.9,
+    "type": "picket",
+    "color": "#e5e3dc",
+    "heightM": 1.1,
+    "lengthM": 13.6,
+    "gardenM": 1.2,
+    "picketTop": "rounded",
+    "gateSide": "left",
+    "yardType": "plank",
+    "yardColor": "#3f8a86",
     "gate": {
      "type": "double",
-     "color": "#306460",
+     "color": "#4f9fa0",
      "roofed": false,
-     "wicket": false,
+     "wicket": true,
      "pattern": "chevron",
-     "patternColor": "#3c7873"
-    },
-    "extra": [
-     {
-      "type": "picket",
-      "color": "#e5e3dc",
-      "side": "right",
-      "lengthM": 5,
-      "heightM": 1.1
-     }
-    ]
+     "patternColor": "#6ab4b4",
+     "material": "wood"
+    }
    },
    "outbuildings": [],
-   "notes": "blue plank gate with a diamond pattern; white picket further west"
+   "notes": "long log house with a grey corrugated roof (east/016 S right, east/018 S left behind the white picket); teal plank yard fence and teal chevron board gate with wicket between it and the green house; white picket front garden along the facade"
   },
   {
    "id": "tolstikhina-n-2244",
@@ -2115,8 +2132,8 @@
    ],
    "source": "street",
    "confidence": "low",
-   "lat": 51.7546853,
-   "lon": 107.1175361,
+   "lat": 51.7546446,
+   "lon": 107.1175736,
    "side": "S",
    "setbackM": 7.6,
    "facadeYawDeg": 153.3,
@@ -2124,10 +2141,10 @@
    "mergedFootprint": false,
    "house": null,
    "fence": {
-    "type": "picket",
+    "type": "none",
     "color": "#dcd9d0",
-    "heightM": 1.2,
-    "lengthM": 2.1,
+    "heightM": 0,
+    "lengthM": 5.4,
     "gate": null
    },
    "outbuildings": [
@@ -2137,14 +2154,14 @@
      "color": "#4a3a2a",
      "approxOffsetM": [
       0,
-      4
+      3
      ],
      "material": "log",
      "doorColor": "#59442d",
      "roofColor": "#c3c3bd"
     }
    ],
-   "notes": "plank garage with double doors attached to a log section, pale grey corrugated roof"
+   "notes": "plank garage with double doors at the west end of the long log house s-2266, under the same pale grey roof, doors on the street line (east/018 S left)"
   },
   {
    "id": "tolstikhina-n-2234",
@@ -2223,40 +2240,40 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7546728,
-   "lon": 107.1173342,
+   "lat": 51.7546869,
+   "lon": 107.1172873,
    "side": "S",
    "setbackM": 11.6,
    "facadeYawDeg": 153.3,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": {
-    "widthM": 5.5,
+    "widthM": 8.4,
     "depthM": 7,
-    "floors": 1,
+    "floors": 1.5,
     "wall": {
      "material": "log",
-     "color": "#2b241c",
+     "color": "#3a2a1e",
      "logDiameterCm": 24,
      "cornerJoint": "saddle"
     },
     "roof": {
-     "shape": "gable",
+     "shape": "mansard",
      "ridge": "perpendicular",
-     "pitchDeg": 35,
+     "pitchDeg": 70,
      "material": "corrugated",
-     "color": "#ac9f9a",
+     "color": "#a7a8a3",
      "overhangM": 0.4,
      "gableFinish": "planks",
-     "gableColor": "#372d25"
+     "gableColor": "#5e412b"
     },
     "windows": {
-     "street": 2,
+     "street": 3,
      "side": 2,
      "frameColor": "#d0c6b6",
      "nalichnik": {
       "style": "plain",
-      "color": "#7fb2c8"
+      "color": "#4fa7a8"
      },
      "shutters": {
       "type": "none",
@@ -2271,18 +2288,54 @@
    },
    "fence": {
     "type": "picket",
-    "color": "#7c8b84",
+    "color": "#8fb8bb",
     "heightM": 1.2,
-    "lengthM": 4.4,
+    "lengthM": 9.5,
+    "gardenM": 3.5,
+    "gateSide": "left",
+    "yardType": "plank",
+    "yardColor": "#3f8f95",
+    "yardLengthM": 12.6,
     "gate": {
      "type": "double",
-     "color": "#084e51",
+     "color": "#0e9196",
      "roofed": false,
-     "wicket": false
-    }
+     "wicket": true,
+     "pattern": "rails",
+     "patternColor": "#1d2321"
+    },
+    "extra": [
+     {
+      "type": "plank",
+      "color": "#5b5247",
+      "side": "right",
+      "lengthM": 8,
+      "heightM": 1.8
+     }
+    ]
    },
-   "outbuildings": [],
-   "notes": "ornamented teal profiled gate"
+   "outbuildings": [
+    {
+     "kind": "shed",
+     "roof": "shed",
+     "color": "#c8a679",
+     "approxOffsetM": [
+      -5.8,
+      2
+     ]
+    }
+   ],
+   "notes": "gambrel (mansard) roof, brown plank gable to the street, behind an old pale-blue picket garden; long teal vertical-plank yard fence east to the garage of s-2242, teal profiled gate with black rail and scroll, wicket on the house side; beige plank shed east of the house (east/018 S)",
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      4.5,
+      0.3
+     ],
+     "scale": 2.6
+    }
+   ]
   },
   {
    "id": "tolstikhina-n-2227",

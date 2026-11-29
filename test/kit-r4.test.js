@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { resolveHouse, chimneyPositions, annexFootprint } from '../src/village/kit/spec.js';
 import { picketHeightFactor, picketLean, diamondStations, gateOverlay, clipSegment } from '../src/village/kit/fencePatterns.js';
-import { applyExtraRuns, layoutMainStreet } from '../src/village/kit/layout.js';
+import { applyExtraRuns, layoutMainStreet, chainage } from '../src/village/kit/layout.js';
 import { validatePassport, loadPassports, streetLines } from '../src/village/passports.js';
 
 const doc = JSON.parse(fs.readFileSync(new URL('../data/main-street-houses.json', import.meta.url), 'utf8'));
@@ -92,9 +92,10 @@ test('the street layout builds the passport extras and gate patterns', () => {
   const meta = JSON.parse(fs.readFileSync(new URL('../public/data/meta.json', import.meta.url)));
   const osm = JSON.parse(fs.readFileSync(new URL('../public/data/osm.geojson', import.meta.url))).features;
   const main = layoutMainStreet(loadPassports(doc), meta, streetLines(osm, meta, doc.street));
+  const green = main.plots.find(p => p.id === 'tolstikhina-s-2274');
+  assert.ok(green.fences.some(f => f.role === 'extra' && f.type === 'plank' && f.color === '#3f8a86'));
   const plot = main.plots.find(p => p.id === 'tolstikhina-s-2266');
-  assert.ok(plot.fences.some(f => f.role === 'extra' && f.type === 'picket'));
-  assert.ok(plot.fences.flatMap(f => f.gates).some(g => g.pattern === 'chevron'));
+  assert.ok(plot.fences.flatMap(f => f.gates).some(g => g.pattern === 'chevron' && g.material === 'wood'));
   const pk = main.plots.find(p => p.id === 'tolstikhina-s-1979').fences.find(f => f.type === 'picket');
   assert.equal(pk.picketTop, 'fan'); assert.equal(pk.postColor, '#3f6fa6');
   const garage = main.outbuildings.find(o => o.id === 'tolstikhina-s-2274-ob0');
@@ -136,4 +137,33 @@ test('land cover: a strip behind every passport house, smooth lane, fences clear
   assert.ok(cut[0].b[0] <= 12 && cut[1].a[0] >= 18);
   // No strip mask over the street itself.
   for (const sh of a.shapes) if (sh.ch !== 2) assert.ok(Math.min(...lines.map(l => l.reduce((m, p) => Math.min(m, Math.hypot(p[0] - sh.x, p[1] - sh.z)), Infinity))) > 8);
+});
+
+// East/016 S and east/018 S, house by house from the green house westward: green log house,
+// teal plank fence and teal chevron board gate, the long grey-roofed log house behind a white
+// picket, its plank garage on the street line, a long teal plank fence and the teal metal gate,
+// then the gambrel-roofed house behind an old pale-blue picket.
+test('east/016-018 S stretch follows the street imagery order', () => {
+  const meta = JSON.parse(fs.readFileSync(new URL('../public/data/meta.json', import.meta.url)));
+  const osm = JSON.parse(fs.readFileSync(new URL('../public/data/osm.geojson', import.meta.url))).features;
+  const lines = streetLines(osm, meta, doc.street);
+  const main = layoutMainStreet(loadPassports(doc), meta, lines);
+  const at = id => { const p = main.plots.find(q => q.id === id); const [x, z] = p.frame.world(0, 0); return chainage(x, z, lines).s; };
+  const ids = ['tolstikhina-s-2274', 'tolstikhina-s-2266', 'tolstikhina-s-2242', 'tolstikhina-s-2230'];
+  const s = ids.map(at);
+  const dir = Math.sign(s[3] - s[0]);
+  for (let i = 1; i < s.length; i++) assert.ok(dir * (s[i] - s[i - 1]) > 0, `${ids[i]} after ${ids[i - 1]}`);
+  const long = main.plots.find(p => p.id === 'tolstikhina-s-2266');
+  assert.ok(long.passport.house.widthM >= 12, 'long house');
+  assert.ok(long.fences.some(f => f.type === 'picket' && f.color === '#e5e3dc'), 'white picket in front');
+  // Gate between the green house and the long house (on the green house side).
+  const gate = long.fences.flatMap(f => f.gates.map(g => long.frame.world(g.lx, g.lz))).map(([x, z]) => chainage(x, z, lines).s);
+  assert.ok(gate.length && gate.every(g => dir * (g - s[0]) > 0 && dir * (g - s[1]) < 0), 'gate between 2274 and 2266');
+  // Garage of s-2242 right after the long house, gambrel roof on s-2230 with its gate on the east.
+  const gap = Math.abs(s[2] - s[1]) - long.passport.house.widthM / 2;
+  assert.ok(gap > 0 && gap < 4.5, `garage next to the long house (${gap.toFixed(1)} m)`);
+  const g30 = main.plots.find(p => p.id === 'tolstikhina-s-2230');
+  assert.equal(g30.passport.house.roof.shape, 'mansard');
+  const g30gates = g30.fences.flatMap(f => f.gates.map(g => g30.frame.world(g.lx, g.lz))).map(([x, z]) => chainage(x, z, lines).s);
+  assert.ok(g30gates.length && g30gates.every(g => dir * (g - s[3]) < 0 && dir * (g - s[2]) > 0), 'gate east of the gambrel house');
 });
