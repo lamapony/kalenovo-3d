@@ -289,6 +289,29 @@ function birchVariant(seed) {
   return { bark: mergeGeometries(parts), haze: mergeGeometries(haze), leaves, far, H };
 }
 
+// Summer crown of a main-street garden tree (apple-like), also used squashed for the
+// bird-cherry shrubs; yardBuild.js draws trunk and limbs. The same alpha-tested leaf cards as
+// the summer birch, laid over an oval dome (golden spiral): flank cards hang along the surface,
+// top cards lie nearly flat, every third card crosses it for depth. Replaces the blob balls.
+function gardenCrownVariant(seed) {
+  const random = randomGenerator(seed), lp = [], ln = [], lu = [];
+  const cy = 2.3, R = 1.45, Ry = 1.1, n = 36;
+  const axis = () => ({ x: 0, z: 0 });
+  for (let k = 0; k < n; k++) {
+    const yN = 1 - (k + .5) / n * 1.75, ring = Math.sqrt(Math.max(0, 1 - yN * yN)) + .15;
+    const a = k * 2.39996 + random() * .6, d = .7 + random() * .35;
+    const t = new THREE.Vector3(Math.cos(a) * ring * R * d, cy + (yN * Ry + .3) * d, Math.sin(a) * ring * R * d);
+    const yaw = a + (k % 3 === 2 ? Math.PI / 2 : 0) + (random() - .5) * .7;
+    const w = 1.05 * (.8 + random() * .4), h = .8 + random() * .4;
+    hangingCard(lp, ln, lu, t, yaw, w, h, .25 + Math.max(0, yN) * 1.6 + random() * .3, axis);
+  }
+  const leaves = new THREE.BufferGeometry();
+  leaves.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));
+  leaves.setAttribute('normal', new THREE.Float32BufferAttribute(ln, 3));
+  leaves.setAttribute('uv', new THREE.Float32BufferAttribute(lu, 2));
+  return leaves;
+}
+
 // Crossed-quad impostor for distant trees; normals point up so both planes light like the canopy.
 function impostorGeometry(width, height) {
   const pos = [], uvs = [], idx = [];
@@ -637,7 +660,11 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     trees.push({ x: t.x, y: ground(t.x, t.z), z: t.z, scale: t.scale, angle: random() * 6.28, birch: true });
   }
   // Garden birches chosen by the main-street yard layout.
-  for (const t of options.trees || []) trees.push({ x: t.x, y: ground(t.x, t.z), z: t.z, scale: t.scale, angle: random() * 6.28, birch: true });
+  // Garden tree / shrub crowns (summer; trunks and limbs are in the yard geometry).
+  for (const t of options.trees || []) {
+    if (t.garden) trees.push({ x: t.x, y: t.y + .15, z: t.z, scale: t.scale, angle: t.angle, garden: true, shrub: t.shrub, birch: true });
+    else trees.push({ x: t.x, y: ground(t.x, t.z), z: t.z, scale: t.scale, angle: random() * 6.28, birch: true });
+  }
   const pines = [0, 1, 2, 3, 4].map(i => pineVariant(1000 + i * 77));
   const youngPines = [0, 1, 2].map(i => pineVariant(3000 + i * 53, true));
   const birches = [0, 1, 2].map(i => birchVariant(2000 + i * 31));
@@ -646,8 +673,18 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
   // distant canopy closes into a forest mass instead of separate dots.
   const pineImpostor = impostorGeometry(8.5, 15), birchImpostor = impostorGeometry(6.4, 11.5);
   const youngImpostor = impostorGeometry(5.4, 7.2);
-  const chunks = new Map(), beltChunks = new Map(), groveChunks = new Map();
+  // One crown geometry for all garden trees and shrubs (a shrub is a squashed, sunk instance):
+  // one leaf draw per chunk and shadow cascade.
+  const gardenCrown = trees.some(t => t.garden) ? gardenCrownVariant(4000) : null;
+  const gardenImpostor = impostorGeometry(3.6, 4.4);
+  const chunks = new Map(), beltChunks = new Map(), groveChunks = new Map(), gardenChunks = new Map();
   trees.forEach((t, i) => {
+    if (t.garden) {
+      const key = `${Math.floor(t.x / CHUNK)},${Math.floor(t.z / CHUNK)}`;
+      let list = gardenChunks.get(key); if (!list) gardenChunks.set(key, list = []);
+      if (t.shrub) { t.sy = .55; t.dy = -.3; t.scale *= .72; }
+      list.push(t); return;
+    }
     if (t.grove) {
       const key = `${Math.floor(t.x / CHUNK)},${Math.floor(t.z / CHUNK)}`;
       let list = groveChunks.get(key); if (!list) groveChunks.set(key, list = []);
@@ -668,9 +705,9 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
   const makeMesh = (geometry, material, list, centre, shadow = true) => {
     const mesh = new THREE.InstancedMesh(geometry, material, list.length);
     list.forEach((t, i) => {
-      dummy.position.set(t.x - centre.x, t.y - .15, t.z - centre.z);
+      dummy.position.set(t.x - centre.x, t.y - .15 + (t.dy ?? 0), t.z - centre.z);
       const squash = .85 + ((t.angle * 7.31) % 1) * .3;
-      dummy.scale.set(t.scale * squash, t.scale, t.scale * squash); dummy.rotation.set(0, t.angle, 0); dummy.updateMatrix();
+      dummy.scale.set(t.scale * squash, t.scale * (t.sy ?? 1), t.scale * squash); dummy.rotation.set(0, t.angle, 0); dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
     });
     mesh.instanceMatrix.needsUpdate = true; mesh.computeBoundingSphere();
@@ -712,6 +749,18 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     const lod = new THREE.LOD();
     lod.position.copy(centre);
     lod.addLevel(near, 0); lod.addLevel(far, GROVE_NEAR);
+    group.add(lod);
+  }
+  // Garden crowns: leaf cards near, one small impostor draw per kind beyond NEAR_DISTANCE.
+  for (const [key, list] of gardenChunks) {
+    const [cx, cz] = key.split(',').map(Number);
+    const centre = new THREE.Vector3((cx + .5) * CHUNK, 0, (cz + .5) * CHUNK);
+    const near = new THREE.Group(), far = new THREE.Group();
+    near.add(makeMesh(gardenCrown, mats.leaves, list, centre, false));
+    far.add(makeMesh(gardenImpostor, imp.birch, list, centre, false));
+    const lod = new THREE.LOD();
+    lod.position.copy(centre);
+    lod.addLevel(near, 0); lod.addLevel(far, NEAR_DISTANCE);
     group.add(lod);
   }
   for (const [key, list] of beltChunks) {

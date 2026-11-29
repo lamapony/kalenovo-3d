@@ -110,9 +110,9 @@ function woodpile(B, ground, r, random) {
   if (!season.summer) { const sn = ctx.b('snow', T(0, h + .14, 0)); sn.setColor([1, 1, 1]); sn.box(r.w + .2, .1, r.d + .25); }
 }
 
-function tree(B, ground, r, random, shrub) {
-  const s = r.local.scale ?? 1, y0 = ground(r.x, r.z) - .05;
-  const M = new THREE.Matrix4().makeRotationY(random() * Math.PI * 2).setPosition(r.x, y0, r.z);
+function tree(B, ground, r, random, shrub, crowns = null) {
+  const s = r.local.scale ?? 1, y0 = ground(r.x, r.z) - .05, rot = random() * Math.PI * 2;
+  const M = new THREE.Matrix4().makeRotationY(rot).setPosition(r.x, y0, r.z);
   const bark = B.get('logs', r.x, r.z);
   bark.setMatrix(M); bark.setColor(lin(shrub ? '#4e4036' : '#5a4a3e'));
   const trunkH = shrub ? .3 : 1.1 * s, lean = (random() - .5) * .3;
@@ -127,6 +127,8 @@ function tree(B, ground, r, random, shrub) {
     bark.cylinder(.045 * s, .015 * s, 0, len, 0, 0, 4, { cap: false });
   }
   if (!season.summer) return;
+  // Summer crown: leaf cards in forest.js (its leaf material), placed over these limbs.
+  if (crowns) { crowns.push({ x: r.x + lean * Math.cos(rot), y: y0, z: r.z - lean * Math.sin(rot), scale: s, angle: random() * Math.PI * 2, garden: true, shrub }); return; }
   const f = B.get('concrete', r.x, r.z, 'near');
   const green = shrub ? lin('#3d5a2a') : lin(random() < .5 ? '#4a6a2c' : '#3f6230');
   const n = shrub ? 4 : 6, B0 = crownBlobs();
@@ -139,8 +141,8 @@ function tree(B, ground, r, random, shrub) {
   }
 }
 
-// Build all yard items of the main-street plots. Returns smoke sources (banyas) and a list of
-// birches for the forest (it owns the birch geometry).
+// Build all yard items of the main-street plots. Returns smoke sources (banyas) and, in summer,
+// the garden tree and shrub crowns for the forest (it owns the leaf-card geometry).
 export function buildYards(B, ground, plots) {
   const birches = [], chimneys = [];
   for (const plot of plots) for (const r of plot.yard || []) {
@@ -149,9 +151,9 @@ export function buildYards(B, ground, plots) {
       case 'beds': beds(B, ground, r, random); break;
       case 'greenhouse': greenhouse(B, ground, r); break;
       case 'woodpile': woodpile(B, ground, r, random); break;
-      case 'appleTree': tree(B, ground, r, random, false); break;
-      case 'shrub': tree(B, ground, r, random, true); break;
-      case 'birch': tree(B, ground, r, random, false); break; // small garden tree (no extra forest draws)
+      case 'appleTree': tree(B, ground, r, random, false, birches); break;
+      case 'shrub': tree(B, ground, r, random, true, birches); break;
+      case 'birch': tree(B, ground, r, random, false, birches); break; // small garden tree
       case 'outhouse': buildKitOutbuilding(B, ground, { ...r, kind: 'outhouse', roof: 'shed', color: random() < .3 ? '#5d7a8a' : '#6e6252', w: 1.2, d: 1.3 }); break;
       case 'banya': case 'shed': {
         const res = buildOutbuilding(B, ground, { x: r.x, z: r.z, w: r.w, d: r.d, angle: r.angle, kind: r.kind, seed: r.local.seed || 11 });
