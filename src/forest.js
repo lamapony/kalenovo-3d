@@ -12,6 +12,7 @@ import { snowCap, SNOW_COLOR } from './village/materials.js';
 import { createGrass } from './grass.js';
 import { season } from './season.js';
 import { REF_WOODS, REF_WOOD_BIRCH } from './refWoods.js';
+import { fillCanopy } from './canopy.js';
 
 // Where the owner's 2013 meadow photo was taken (south hillocks), matched by eye to the view.
 const PHOTO_2013 = { x: -560, z: 820 };
@@ -362,7 +363,10 @@ function gardenCrownVariant(seed) {
 }
 
 // Crossed-quad impostor for distant trees; normals point up so both planes light like the canopy.
-function impostorGeometry(width, height) {
+// A third, horizontal card (uv.y in 2..3) at crown height gives the crown a round top: seen from
+// a balloon the crossed cards alone read as thin asterisks over bare ground, while the aerial
+// refs show closed dark canopy.
+function impostorGeometry(width, height, topY, topSize) {
   const pos = [], uvs = [], idx = [];
   for (const [ax, az] of [[1, 0], [0, 1]]) {
     const b = pos.length / 3;
@@ -371,6 +375,9 @@ function impostorGeometry(width, height) {
     }
     idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
   }
+  const b = pos.length / 3;
+  for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { pos.push((u - .5) * topSize, topY * height, (v - .5) * topSize); uvs.push(u, v + 2); }
+  idx.push(b, b + 2, b + 1, b, b + 3, b + 2);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(pos.length / 3).fill([0, 1, 0]).flat(), 3));
@@ -382,36 +389,51 @@ function impostorGeometry(width, height) {
 function impostorMaterials() {
   const seed = hash(instanceIndex).mul(17);
   const u = uv().x.sub(.5), v = uv().y;
-  const pine = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, alphaTest: .5, roughness: 1 });
+  // Horizontal crown card: a ragged disc, darker towards its rim (crown sides in shade).
+  // The card reuses the crown noises n, n2 (sampled over v = 2..3): no extra noise cost.
   const n = mx_noise_float(vec2(u.mul(7), v.mul(9)).add(seed));
   const n2 = mx_noise_float(vec2(u.mul(19), v.mul(23)).add(seed.mul(1.7)));
+  const top = step(float(1.5), v), tv = v.sub(2.5), tn = n, tn2 = n2;
+  const tr = vec2(u, tv).length().mul(2);
+  const disc = step(tr, float(.82).add(tn.mul(.22)).add(tn2.mul(.1)));
+  const rim = smoothstep(.2, .9, tr).mul(.35);
+  const pine = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, alphaTest: .5, roughness: 1 });
   const crownE = u.div(.34).pow(2).add(v.sub(.75).div(.25).pow(2));
   const crown = float(1).sub(step(float(1).add(n.mul(.75)).add(n2.mul(.25)), crownE));
   const trunk = step(abs(u), float(.024)).mul(step(v, float(.8)));
-  pine.opacityNode = max(crown, trunk);
+  pine.opacityNode = mix(max(crown, trunk), disc, top);
   const needle = mix(color('#263d24'), color('#466338'), n2.mul(.5).add(.5));
   const snowy = smoothstep(.05, .45, n.mul(.6).add(n2.mul(.4)).add(v.sub(.72).mul(2.5)));
-  pine.colorNode = mix(vec3(.42, .24, .14), season.summer ? needle : mix(needle, color(SNOW_COLOR), snowy.mul(.6)), crown);
+  const pineTop = mix(color('#263d24'), color('#466338'), tn2.mul(.5).add(.5)).mul(float(1).sub(rim));
+  pine.colorNode = mix(mix(vec3(.42, .24, .14), season.summer ? needle : mix(needle, color(SNOW_COLOR), snowy.mul(.6)), crown),
+    season.summer ? pineTop : mix(pineTop, color(SNOW_COLOR), smoothstep(-.2, .5, tn).mul(.55)), top);
   pine.name = 'pine impostor';
   // Young pine: a ragged broad cone of needles from almost the ground to the tip.
   const young = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, alphaTest: .5, roughness: 1 });
   const coneW = float(1).sub(v).mul(.3).add(.03).mul(float(1).add(n.mul(.35)).add(n2.mul(.25)));
   const cone = step(abs(u), coneW).mul(step(float(.05), v.add(n2.mul(.04))));
-  young.opacityNode = max(cone, step(abs(u), float(.03)).mul(step(v, float(.1))));
-  young.colorNode = mix(vec3(.4, .26, .16), season.summer ? needle.mul(vec3(.98, 1.02, .86)) : mix(needle, color(SNOW_COLOR), snowy.mul(.6)), cone);
+  young.opacityNode = mix(max(cone, step(abs(u), float(.03)).mul(step(v, float(.1)))), disc, top);
+  const youngTop = pineTop.mul(vec3(.98, 1.02, .86));
+  young.colorNode = mix(mix(vec3(.4, .26, .16), season.summer ? needle.mul(vec3(.98, 1.02, .86)) : mix(needle, color(SNOW_COLOR), snowy.mul(.6)), cone),
+    season.summer ? youngTop : mix(youngTop, color(SNOW_COLOR), smoothstep(-.2, .5, tn).mul(.55)), top);
   young.name = 'young pine impostor';
   const birch = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, alphaTest: .5, roughness: 1 });
-  const bt = step(abs(u.sub(v.mul(.03))), float(.016)).mul(step(v, float(.82)));
+  // Trunk only under the crown (from a balloon a white stripe through the crown reads as a line).
+  const bt = step(abs(u.sub(v.mul(.03))), float(.016)).mul(step(v, float(season.summer ? .5 : .82)));
   const hazeE = u.div(.4).pow(2).add(v.sub(.66).div(.32).pow(2));
-  const twigs = step(float(.15), mx_noise_float(vec2(u.mul(38), v.mul(30)).add(seed))).mul(step(hazeE, float(1).add(n.mul(.4))));
+  const twigNoise = step(float(.15), mx_noise_float(vec2(u.mul(38), v.mul(30)).add(seed)));
+  const twigs = twigNoise.mul(step(hazeE, float(1).add(n.mul(.4))));
   if (season.summer) {
     // Summer crown: a leafy mass instead of the purple-brown winter twig haze.
     const leaves = step(hazeE, float(1).add(n.mul(.45))).mul(step(float(-.25), mx_noise_float(vec2(u.mul(16), v.mul(13)).add(seed))));
-    birch.opacityNode = max(bt, leaves);
-    birch.colorNode = mix(mix(vec3(.1, .16, .05), vec3(.2, .28, .09), n2.mul(.5).add(.5)), vec3(.85, .84, .8), bt);
+    birch.opacityNode = mix(max(bt, leaves), disc.mul(step(float(-.3), tn2)), top);
+    const birchTop = mix(vec3(.1, .16, .05), vec3(.2, .28, .09), tn2.mul(.5).add(.5)).mul(float(1).sub(rim));
+    birch.colorNode = mix(mix(mix(vec3(.1, .16, .05), vec3(.2, .28, .09), n2.mul(.5).add(.5)), vec3(.85, .84, .8), bt), birchTop, top);
   } else {
-    birch.opacityNode = max(bt, twigs);
-    birch.colorNode = mix(vec3(.26, .19, .18), vec3(.85, .84, .8), bt);
+    // Leafless crown from above: a thin purple-brown twig haze.
+    const twigTop = twigNoise.mul(disc);
+    birch.opacityNode = mix(max(bt, twigs), twigTop, top);
+    birch.colorNode = mix(vec3(.26, .19, .18), vec3(.85, .84, .8), bt.mul(float(1).sub(top)));
   }
   birch.name = 'birch impostor';
   // Crossed cards light like the canopy above them on both faces (DoubleSide would flip the
@@ -776,18 +798,19 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     if (t.garden) trees.push({ x: t.x, y: t.y + .15, z: t.z, scale: t.scale, angle: t.angle, garden: true, shrub: t.shrub, birch: true });
     else trees.push({ x: t.x, y: ground(t.x, t.z), z: t.z, scale: t.scale, angle: random() * 6.28, birch: true });
   }
+  if (options.canopy) fillCanopy(options.canopy, trees);
   const pines = [0, 1, 2, 3, 4].map(i => pineVariant(1000 + i * 77));
   const youngPines = [0, 1, 2].map(i => pineVariant(3000 + i * 53, true));
   const birches = [0, 1, 2].map(i => birchVariant(2000 + i * 31));
   const mats = materials(), imp = impostorMaterials();
   // Crown width matches the near pine (whorls reach ~3.5 m from the trunk), so the
   // distant canopy closes into a forest mass instead of separate dots.
-  const pineImpostor = impostorGeometry(8.5, 15), birchImpostor = impostorGeometry(6.4, 11.5);
-  const youngImpostor = impostorGeometry(5.4, 7.2);
+  const pineImpostor = impostorGeometry(8.5, 15, .74, 6.6), birchImpostor = impostorGeometry(6.4, 11.5, .7, 5.2);
+  const youngImpostor = impostorGeometry(5.4, 7.2, .3, 3.2);
   // One crown geometry for all garden trees and shrubs (a shrub is a squashed, sunk instance):
   // one leaf draw per chunk and shadow cascade.
   const gardenCrown = trees.some(t => t.garden) ? gardenCrownVariant(4000) : null;
-  const gardenImpostor = impostorGeometry(3.6, 4.4);
+  const gardenImpostor = impostorGeometry(3.6, 4.4, .7, 3);
   const chunks = new Map(), beltChunks = new Map(), groveChunks = new Map(), gardenChunks = new Map();
   trees.forEach((t, i) => {
     if (t.garden) {

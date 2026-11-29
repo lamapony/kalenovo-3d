@@ -8,6 +8,7 @@ import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 import { randomGenerator } from './geo.js';
 import { SUMMER_TIME, TIMES_OF_DAY, sceneSun, sunDirection } from './sun.js';
 import { season } from './season.js';
+import { hazeDensity } from './haze.js';
 
 // Look presets per time of day (?tod=). Colours are linear radiance before
 // exposure and tone mapping. The sun direction always comes from src/sun.js;
@@ -39,7 +40,7 @@ export const LOOKS = {
     light: '#fff0d8', intensity: 3.3,
     zenith: [.9, 1.02, 1.24], mid: [1.16, 1.24, 1.36], horizonCool: [1.44, 1.47, 1.52], horizonWarm: [1.6, 1.54, 1.44],
     glow: [.42, .37, .3], cloudLit: [1.42, 1.44, 1.48], cloudShade: [1.22, 1.26, 1.33], coverage: .42,
-    aerial: [.72, .86, 1.12], fogDensity: 1 / 1800, valleyMist: .04, fogGlow: .25, envIntensity: 1, hemi: ['#e4eaf2', '#8f9278', .95],
+    aerial: [.72, .86, 1.12], fogDensity: 1 / 1800, fogAloft: 1 / 6500, valleyMist: .04, fogGlow: .25, envIntensity: 1, hemi: ['#e4eaf2', '#8f9278', .95],
     exposure: .66, flakes: [1, 1, 1], sunDisc: 3, sunHalo: .9, smoke: [.5, .5, .5],
   },
   night: {
@@ -97,7 +98,7 @@ export function keyLightDirection(tod = 'afternoon') {
   return new THREE.Vector3(d.x, d.y, d.z).normalize();
 }
 
-export function createAtmosphere(scene, camera, { quality = 'high', tod = 'afternoon', environment = null } = {}) {
+export function createAtmosphere(scene, camera, { quality = 'high', tod = 'afternoon', environment = null, ground = null } = {}) {
   const summerDay = season.summer && tod === 'afternoon';
   const look = summerDay ? LOOKS.summer : LOOKS[tod] ?? LOOKS.afternoon;
   const sun = sceneSun(summerDay ? SUMMER_TIME : TIMES_OF_DAY[tod] ?? TIMES_OF_DAY.afternoon);
@@ -261,6 +262,7 @@ export function createAtmosphere(scene, camera, { quality = 'high', tod = 'after
     tod, look, sun, lightDirection: lightDir, sky, light, hemi, csm, exposure: look.exposure,
     update(dt) {
       elapsed += dt; clock.value = elapsed;
+      if (ground) fogDensity.value = hazeDensity(look, camera.position.y - ground(camera.position.x, camera.position.z));
       if (!csm) followShadow();
       flakes.update(dt);
     },

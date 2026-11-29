@@ -43,7 +43,7 @@ export async function loadTerrainTextures(baseUrl, { anisotropy = 8 } = {}) {
 // visibly. Snow carries wind-drift relief and tiny glints (see below).
 // `far: true` builds the cheap variant for the horizon ring (beyond 1.8 km):
 // maps replaced by their mean albedo, no drift relief, no glints.
-export function createTerrainMaterial(textures, { lightDirection = new THREE.Vector3(0, 1, 0), far = false, groundMask = null, landMask = null } = {}) {
+export function createTerrainMaterial(textures, { lightDirection = new THREE.Vector3(0, 1, 0), far = false, groundMask = null, landMask = null, canopy = null } = {}) {
   const glintLight = uniform(lightDirection.clone().normalize());
   const material = new THREE.MeshStandardNodeMaterial({ roughness: .95, metalness: 0 });
   const p = positionWorld.xz;
@@ -125,6 +125,17 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
     hayK = smoothstep(.2, .45, l.r.add(e)); hayV = smoothstep(.62, .95, l.r);
     potK = smoothstep(.3, .6, l.g.add(e)); trackK = smoothstep(.3, .65, l.b.add(e.mul(1.5))); roughK = smoothstep(.25, .7, l.a.add(e));
   }
+  // Canopy cover (forest.js fillCanopy): beyond the near trees the ground under a stand takes
+  // the dark crown colour, so a wood seen from a balloon closes into a dark mass as in the
+  // aerial refs instead of separate crowns over bright pasture. Up close the real trees and
+  // their shadows do that, so it fades in from 60 m.
+  let canopyK = float(0);
+  if (canopy && !far) {
+    const ct = new THREE.DataTexture(canopy.data, canopy.width, canopy.height, THREE.RGBAFormat);
+    ct.magFilter = THREE.LinearFilter; ct.minFilter = THREE.LinearFilter; ct.needsUpdate = true;
+    const cuv = p.add(vec2(mid, breakup).mul(3)).sub(vec2(canopy.x0, canopy.z0)).div(vec2(canopy.sizeX, canopy.sizeZ));
+    canopyK = texture(ct, cuv).r.mul(smoothstep(60, 280, distance)).mul(large.mul(.15).add(.85));
+  }
   // Winter only needs the dirt colour where wheels wear through the snow: no texture there.
   const trailMap = far || !season.summer ? vec3(...SETS.trail.mean).mul(fine.mul(.25).add(1)) : mix(texture(tex.trail.map, p.div(tex.trail.tile)).rgb, vec3(...SETS.trail.mean), flatten);
   const trailN = far || !season.summer ? vec3(0, 0, 1) : decode(texture(tex.trail.normal, p.div(tex.trail.tile)));
@@ -182,12 +193,14 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
     const tileCol = mix(vec3(.27, .17, .12), vec3(.46, .36, .21), beigeTile).mul(tileTone);
     const paving = mix(vec3(.09, .07, .055), tileCol, joint).mul(fine.mul(.1).add(1));
     summerGround = mix(mix(mix(mix(mix(field, dirt, trod), gravel, maskG), soilC, maskB), paving, maskA), rock, rockMix);
+    summerGround = mix(summerGround, vec3(.035, .06, .028).mul(mid.mul(.2).add(1)), canopyK.mul(.93));
     summerN = mix(mix(sgN, trailN, trod.max(maskG)), rockN, rockMix);
   }
   // Winter: trampled grey snow in yards and paths, wheel-worn dirt showing at the gates.
   const trampled = snow.mul(mix(vec3(1), vec3(.8, .79, .8), maskR.max(trackK.mul(.7)).mul(.85)));
   const worn = mix(trampled, trailMap.mul(.75), maskG.max(maskA).mul(smoothstep(-.3, .5, mid.add(fine)).mul(.55)));
-  material.colorNode = summer ? summerGround : mix(ground, worn, snowCover);
+  // Winter canopy: dark needles with snow caught in the crowns (Yandex November balloon shots).
+  material.colorNode = summer ? summerGround : mix(mix(ground, worn, snowCover), vec3(.05, .065, .05).mul(mid.mul(.25).add(1)), canopyK.mul(.7));
 
   // Normals: tangent-space blend, then into world space for the XZ
   // projection (tangent +x = +u, bitangent +z = +v for OpenGL-style maps).
