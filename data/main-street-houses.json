@@ -747,8 +747,8 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7538174,
-   "lon": 107.120097,
+   "lat": 51.7537139,
+   "lon": 107.1200129,
    "side": "S",
    "setbackM": 11.6,
    "facadeYawDeg": 153.3,
@@ -795,10 +795,18 @@
    },
    "fence": {
     "type": "plank",
-    "color": "#697069",
-    "heightM": 1.8,
-    "lengthM": 8,
-    "gate": null
+    "color": "#554838",
+    "heightM": 1.9,
+    "lengthM": 17,
+    "gate": {
+     "type": "double",
+     "color": "#554838",
+     "roofed": false,
+     "wicket": false
+    },
+    "gateSide": "right",
+    "gardenM": 12,
+    "hidesFacade": true
    },
    "outbuildings": [
     {
@@ -877,15 +885,15 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.753881,
-   "lon": 107.1199359,
+   "lat": 51.7538586,
+   "lon": 107.1199014,
    "side": "S",
    "setbackM": 9.6,
    "facadeYawDeg": 153.3,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": {
-    "widthM": 5.5,
+    "widthM": 5,
     "depthM": 7,
     "floors": 1,
     "wall": {
@@ -926,7 +934,13 @@
     "basementM": 0.3,
     "notes": ""
    },
-   "fence": null,
+   "fence": {
+    "type": "plank",
+    "color": "#554838",
+    "heightM": 1.9,
+    "lengthM": 6,
+    "gate": null
+   },
    "outbuildings": [],
    "notes": ""
   },
@@ -1008,15 +1022,15 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7539065,
-   "lon": 107.1198437,
+   "lat": 51.7538792,
+   "lon": 107.1198021,
    "side": "S",
    "setbackM": 10.6,
    "facadeYawDeg": 153.3,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": {
-    "widthM": 6.9,
+    "widthM": 7.4,
     "depthM": 5.7,
     "floors": 1,
     "wall": {
@@ -1053,10 +1067,12 @@
    },
    "fence": {
     "type": "plank",
-    "color": "#614e3a",
-    "heightM": 1.8,
-    "lengthM": 2.4,
-    "gate": null
+    "color": "#554838",
+    "heightM": 1.9,
+    "lengthM": 9,
+    "gate": null,
+    "gardenM": 2.1,
+    "hidesFacade": true
    },
    "outbuildings": [],
    "notes": "two chimneys"
@@ -1068,15 +1084,15 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7539733,
-   "lon": 107.1195814,
+   "lat": 51.7539343,
+   "lon": 107.1196033,
    "side": "S",
    "setbackM": 11.5,
    "facadeYawDeg": 153.3,
    "footprintIndex": 296,
    "mergedFootprint": true,
    "house": {
-    "widthM": 5.5,
+    "widthM": 6.8,
     "depthM": 7,
     "floors": 1,
     "wall": {
@@ -1090,7 +1106,7 @@
      "ridge": "parallel",
      "pitchDeg": 33,
      "material": "corrugated",
-     "color": "#c4beb4",
+     "color": "#957a62",
      "overhangM": 0.4,
      "gableFinish": "planks",
      "gableColor": "#362a1e"
@@ -1104,8 +1120,9 @@
       "color": "#105021"
      },
      "shutters": {
-      "type": "none",
-      "color": "#bebaaf"
+      "type": "wooden",
+      "color": "#0f5a22",
+      "closed": true
      }
     },
     "chimney": false,
@@ -1115,7 +1132,7 @@
     "notes": "",
     "annex": {
      "side": "right",
-     "widthM": 4,
+     "widthM": 3,
      "depthM": 3.5,
      "color": "#135a22",
      "glazed": true
@@ -1125,16 +1142,21 @@
     "type": "plank",
     "color": "#104f1f",
     "heightM": 1.8,
-    "lengthM": 4.7,
+    "lengthM": 14,
     "gate": {
      "type": "double",
      "color": "#0f4f1f",
      "roofed": false,
-     "wicket": false
-    }
+     "wicket": true
+    },
+    "gateSide": "right",
+    "gardenM": 2.3
+   },
+   "plotExtentM": {
+    "right": 7.4
    },
    "outbuildings": [],
-   "notes": ""
+   "notes": "east/010 S left: rusty corrugated roof, closed green shutters, green glazed annex west, green plank fence about 2.3 m in front with a green double gate and wicket west of the house"
   },
   {
    "id": "tolstikhina-n-2401",
@@ -1234,26 +1256,26 @@
    ],
    "source": "street",
    "confidence": "low",
-   "lat": 51.7540066,
-   "lon": 107.1193537,
+   "lat": 51.7539801,
+   "lon": 107.1193095,
    "side": "S",
    "setbackM": 13.5,
    "facadeYawDeg": 153.3,
    "footprintIndex": 296,
    "mergedFootprint": true,
    "house": {
-    "widthM": 8.5,
+    "widthM": 7,
     "depthM": 10.5,
     "floors": 1,
     "wall": {
      "material": "plaster",
-     "color": "#a39981",
+     "color": "#4f4630",
      "cornerJoint": null
     },
     "roof": {
      "shape": "gable",
      "ridge": "perpendicular",
-     "pitchDeg": 33,
+     "pitchDeg": 40,
      "material": "corrugated",
      "color": "#443c29",
      "overhangM": 0.4,
@@ -1283,21 +1305,39 @@
     "type": "mesh",
     "color": "#273d27",
     "heightM": 1,
-    "lengthM": 6.3,
-    "gate": null
+    "lengthM": 28,
+    "gate": null,
+    "gateSide": "right",
+    "gardenM": 9.4,
+    "capColor": "#1d4a2e"
    },
+   "plotExtentM": {
+    "left": 4.3
+   },
+   "trees": [
+    {
+     "kind": "spruce",
+     "offsetM": [-6.3, 1.4],
+     "scale": 0.78
+    },
+    {
+     "kind": "leafy",
+     "offsetM": [8.4, 12],
+     "scale": 3
+    }
+   ],
    "outbuildings": [
     {
      "kind": "shed",
      "roof": "shed",
-     "color": "#c8c1b9",
+     "color": "#8a9c86",
      "approxOffsetM": [
-      8,
-      -2
+      7.5,
+      -6.5
      ]
     }
    ],
-   "notes": "house largely hidden by a spruce and trees; olive walls; roof shape uncertain"
+   "notes": "east/010 S centre: olive-brown gable-front house about 20 m back, a blue spruce in the green-framed mesh front garden (a rowan in front of the facade is left out: as a low mound it hid the windows), a big leafy tree right, pale mint shed right of the house"
   },
   {
    "id": "tolstikhina-n-2382",

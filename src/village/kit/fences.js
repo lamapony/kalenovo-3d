@@ -241,7 +241,10 @@ function fenceSpan(B, ground, f, o) {
       }
     }
   } else if (f.type === 'mesh') {
-    count += posts(B, f, { s0, s1, P, M, h, size: .05, steel: true });
+    // capColor: painted posts and a broad painted top bar (east/010 s-2388: green frame round the mesh).
+    const cap = f.capColor ? woodTint(f.capColor) : null;
+    count += cap ? posts(B, f, { s0, s1, P, M, h, size: .07, key: 'paintedMetal', tint: cap }) : posts(B, f, { s0, s1, P, M, h, size: .05, steel: true });
+    if (cap) rails(B, f, { s0, s1, P, M, plotSide, key: 'paintedMetal', tint: cap, heights: [h - .03], size: [.12, .05] });
     const b = B.get('meshFence', ...P(s0));
     b.setMatrix(new THREE.Matrix4()); b.setColor(color);
     const n = Math.max(1, Math.ceil(L / 2));

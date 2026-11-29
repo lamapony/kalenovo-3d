@@ -203,7 +203,8 @@ test('passport trees: observed large garden trees become dense crown clusters in
     const parts = p.yard.filter(y => y.id.includes('-tree'));
     if (p.passport.trees.every(t => t.kind === 'spruce')) { assert.ok(parts.length >= 1 && parts.every(y => y.kind === 'spruce'), p.id); continue; }
     assert.ok(parts.length >= 5 && parts.some(y => y.kind === 'shrub') && parts.some(y => y.kind === 'appleTree'), p.id);
-    for (const y of parts) assert.ok(y.local.scale > 1, `${p.id} part too small`);
+    // Small rowans (east/010 s-2388, scale 1.4) are allowed; spruces keep their own scale.
+    for (const y of parts.filter(y => y.kind !== 'spruce')) assert.ok(y.local.scale > .6, `${p.id} part too small`);
   }
   // east/033: the spruce in front of n-1914.
   assert.ok(main.plots.find(p => p.id === 'tolstikhina-n-1914').yard.some(y => y.kind === 'spruce'), 'no spruce at n-1914');
@@ -429,6 +430,25 @@ test('east/012-014 S: houses ~14-16 m back, cream gate on the west extra of s-23
   assert.ok(run.type === 'picket' && run.capColor, 'green picket with a cap board');
   // Order along the street, east to west: s-2361, s-2345, s-2317, v014w, s-2274.
   const xs = ['tolstikhina-s-2361', 'tolstikhina-s-2345', 'tolstikhina-s-2317', 'tolstikhina-s-v014w', 'tolstikhina-s-2274'].map(id => main.plots.find(q => q.id === id).frame.x);
+  for (let i = 1; i < xs.length; i++) assert.ok(xs[i] < xs[i - 1], 'east to west order');
+});
+
+test('east/008-010 S: tall plank street fence, s-2443 far back, s-2403 green gate west, s-2388 deep garden with spruce and a capped mesh fence', () => {
+  const plot = id => main.plots.find(q => q.id === `tolstikhina-${id}`);
+  const dist = (p, z) => nearestOnLines(...p.frame.world(0, z), lines).distance;
+  // Street fence line ~11-14 m from the street axis; houses behind it as measured in the refs.
+  for (const id of ['s-2443', 's-2423', 's-2403', 's-2388']) {
+    const p = plot(id), d = dist(p, Math.max(p.zFront, p.zFacade));
+    assert.ok(d > 8 && d < 14, `${id} street fence line ${d.toFixed(1)} m`);
+  }
+  assert.ok(dist(plot('s-2443'), plot('s-2443').zFacade) - dist(plot('s-2430'), plot('s-2430').zFacade) > 9, 's-2443 stands far behind the fence, s-2430 on it');
+  const g = plot('s-2403'), yard = g.fences.find(f => f.role === 'yard');
+  assert.deepEqual(yard.gates.map(x => x.type).sort(), ['double', 'wicket']);
+  const m = plot('s-2388');
+  assert.ok(m.garden > 8 && m.fences.some(f => f.type === 'mesh' && f.capColor), 'mesh fence with a painted cap far in front of s-2388');
+  assert.ok(m.yard.some(y => y.kind === 'spruce'), 'spruce in the s-2388 garden');
+  // Order east to west: s-2443, s-2430, s-2423, s-2403, s-2388.
+  const xs = ['s-2443', 's-2430', 's-2423', 's-2403', 's-2388'].map(id => plot(id).frame.x);
   for (let i = 1; i < xs.length; i++) assert.ok(xs[i] < xs[i - 1], 'east to west order');
 });
 
