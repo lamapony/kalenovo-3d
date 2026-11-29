@@ -397,6 +397,20 @@ test('east/029-033 N: blue house n-1944 west of the slab fence, house-less gateS
   assert.ok(grey.frame.x > slab.frame.x + 8, 'n-1981 east of the slab fence (east/031 N right edge)');
 });
 
+test('east/029 N: garage west of n-1990, white picket in front, wicket + double gate east of the house', () => {
+  const plot = main.plots.find(p => p.id === 'tolstikhina-n-1990');
+  assert.equal(plot.yardSide, 1);
+  const [garage] = plot.outbuildings;
+  assert.ok(garage.kind === 'garage' && garage.local.x < -4 && garage.local.z + garage.local.d / 2 > plot.zFacade, 'garage left of the house, front ahead of the facade');
+  assert.ok(plot.fences.some(f => f.role === 'front' && f.type === 'picket'));
+  const yard = plot.fences.find(f => f.role === 'yard');
+  assert.deepEqual(yard.gates.map(g => g.type), ['wicket', 'double']);
+  assert.ok(yard.gates.every(g => g.width >= 1), 'gate leaves not truncated');
+  // Facade line ~14 m off the GSV point (gate foot and angular width in the ref).
+  const d = nearestOnLines(...plot.frame.world(0, plot.zFacade), lines).distance;
+  assert.ok(d > 12 && d < 17, `n-1990 facade ${d.toFixed(1)} m from the street`);
+});
+
 test('verge items: in front of the street fence line, toward the road, from the refs only', () => {
   const [slab, heap] = vergePlacements({ id: 'x', verge: [{ kind: 'slab', offsetM: [1, 2], lengthM: 4 }, { kind: 'heap', offsetM: [-3, 1.5] }] }, 5);
   assert.deepEqual([slab.lx, slab.lz, slab.l], [1, 7, 4]);

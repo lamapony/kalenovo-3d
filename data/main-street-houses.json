@@ -3662,15 +3662,15 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7558774,
-   "lon": 107.1144128,
+   "lat": 51.7559067,
+   "lon": 107.1144252,
    "side": "N",
    "setbackM": 10.6,
    "facadeYawDeg": -26.7,
    "footprintIndex": 310,
    "mergedFootprint": true,
    "house": {
-    "widthM": 5.5,
+    "widthM": 5.8,
     "depthM": 7,
     "floors": 1,
     "wall": {
@@ -3681,12 +3681,13 @@
     "roof": {
      "shape": "gable",
      "ridge": "perpendicular",
-     "pitchDeg": 35,
+     "pitchDeg": 47,
      "material": "profiled",
      "color": "#56331a",
      "overhangM": 0.4,
      "gableFinish": "planks",
-     "gableColor": "#6f4522"
+     "gableColor": "#6f4522",
+     "gableBoards": "vertical"
     },
     "windows": {
      "street": 2,
@@ -3705,29 +3706,41 @@
     "notes": ""
    },
    "fence": {
-    "type": "metal-rail",
-    "color": "#b9bab5",
-    "heightM": 1,
-    "lengthM": 3.9,
+    "type": "picket",
+    "color": "#e4e4e0",
+    "heightM": 1.1,
+    "lengthM": 5.8,
+    "gardenM": 0.8,
+    "picketTop": "pointed",
+    "picketGapM": 0.1,
+    "gateSide": "right",
+    "yardType": "plank",
+    "yardColor": "#6f6252",
+    "yardLengthM": 8,
     "gate": {
      "type": "double",
-     "color": "#b8bab5",
+     "color": "#d8d5ce",
      "roofed": false,
-     "wicket": true
+     "wicket": true,
+     "pattern": "frame",
+     "patternColor": "#8a3a44",
+     "material": "metal"
     }
    },
    "outbuildings": [
     {
      "kind": "garage",
      "roof": "shed",
-     "color": "#b5b8b6",
+     "color": "#a9adb0",
+     "material": "metal",
+     "doorColor": "#e0dfda",
      "approxOffsetM": [
-      -6,
-      1
+      -5.9,
+      -2
      ]
     }
    ],
-   "notes": "horizontal brown board walls; white profiled gate with a red frame; grey profiled garage with white doors"
+   "notes": "east/029 N centre: brown block-house siding, steep vertical-board gable, 2 windows with tan shutters, white metal picket with zigzag in front, white sheet gate + wicket in a maroon frame right of the house, weathered plank fence after it, grey profiled garage with white doors left, its front ~1.5 m ahead of the facade; facade ~14.3 m off the camera (gate foot and house angular width)"
   },
   {
    "id": "tolstikhina-n-1981",
@@ -9530,8 +9543,8 @@
    ],
    "source": "street",
    "confidence": "low",
-   "lat": 51.755855,
-   "lon": 107.1145732,
+   "lat": 51.7558722,
+   "lon": 107.1146408,
    "side": "N",
    "setbackM": 13.6,
    "facadeYawDeg": -26.7,
