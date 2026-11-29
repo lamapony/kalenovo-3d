@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { VERTICAL_EXAGGERATION, createGroundSampler, parseHeightmap } from './heightfield.js';
 import { createTerrainMaterial } from './terrainMaterial.js';
+import { createMounds, moundMeshData } from './mounds.js';
 
 export { VERTICAL_EXAGGERATION, createGroundSampler };
 let activeGroundHeight;
@@ -55,10 +56,30 @@ export function createTerrain(meta, dem, nearBuffer, farBuffer, { textures, ligh
   const centerElev = meta.centerElev, ve = VERTICAL_EXAGGERATION;
   const nearN = dem.near.gridSize, nearHalf = dem.near.halfSizeM;
   const near = parseHeightmap(nearBuffer, nearN);
-  activeGroundHeight = createGroundSampler({ gridSize: nearN, halfSizeM: nearHalf, centerElev }, near);
+  const dem30 = createGroundSampler({ gridSize: nearN, halfSizeM: nearHalf, centerElev }, near);
+  // Pit mounds below the 2013 photo spot (src/mounds.js) ride on top of the DEM ground.
+  const mounds = createMounds();
+  activeGroundHeight = (x, z) => dem30(x, z) + mounds.liftAt(x, z);
   const material = createTerrainMaterial(textures, { lightDirection, groundMask, landMask, canopy });
   const group = new THREE.Group();
   group.name = 'Copernicus DEM GLO-30 terrain';
+
+  // The mounds: polar meshes whose rims run under the terrain, with the same ground material
+  // (world-projected, so the colour carries across the seam) plus bare earth from their cover.
+  const md = { positions: [], cover: [], indices: [] };
+  for (const m of mounds.mounds) {
+    const d = moundMeshData(m, dem30), base = md.positions.length / 3;
+    md.positions.push(...d.positions); md.cover.push(...d.cover); md.indices.push(...d.indices.map(i => i + base));
+  }
+  const moundGeometry = new THREE.BufferGeometry();
+  moundGeometry.setAttribute('position', new THREE.Float32BufferAttribute(md.positions, 3));
+  moundGeometry.setAttribute('mound', new THREE.Float32BufferAttribute(md.cover, 1));
+  moundGeometry.setIndex(md.indices);
+  moundGeometry.computeVertexNormals();
+  const moundMesh = new THREE.Mesh(moundGeometry, createTerrainMaterial(textures, { lightDirection, groundMask, landMask, canopy, mound: true }));
+  moundMesh.name = 'Pit mounds (2013 photo)';
+  moundMesh.receiveShadow = moundMesh.castShadow = true;
+  group.add(moundMesh);
 
   // Near tile: one vertex per DEM sample (7 m spacing). The grid is cubic
   // resampled from 30 m, so a denser mesh would not add real relief.
@@ -98,5 +119,5 @@ export function createTerrain(meta, dem, nearBuffer, farBuffer, { textures, ligh
     group.add(farMesh);
   }
 
-  return { mesh: group, getGroundHeight, elevations: near, farElevations: far };
+  return { mesh: group, getGroundHeight, elevations: near, farElevations: far, mounds };
 }

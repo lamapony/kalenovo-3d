@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  cameraPosition, cameraViewMatrix, clamp, float, floor, uniform, mix, mx_cell_noise_float, mx_fractal_noise_float,
+  attribute, cameraPosition, cameraViewMatrix, clamp, float, floor, uniform, mix, mx_cell_noise_float, mx_fractal_noise_float,
   mx_noise_float, normalWorldGeometry, positionWorld, smoothstep, texture, vec2, vec3, vec4,
   step, fract,
 } from 'three/tsl';
@@ -43,7 +43,7 @@ export async function loadTerrainTextures(baseUrl, { anisotropy = 8 } = {}) {
 // visibly. Snow carries wind-drift relief and tiny glints (see below).
 // `far: true` builds the cheap variant for the horizon ring (beyond 1.8 km):
 // maps replaced by their mean albedo, no drift relief, no glints.
-export function createTerrainMaterial(textures, { lightDirection = new THREE.Vector3(0, 1, 0), far = false, groundMask = null, landMask = null, canopy = null } = {}) {
+export function createTerrainMaterial(textures, { lightDirection = new THREE.Vector3(0, 1, 0), far = false, groundMask = null, landMask = null, canopy = null, mound = false } = {}) {
   const glintLight = uniform(lightDirection.clone().normalize());
   const material = new THREE.MeshStandardNodeMaterial({ roughness: .95, metalness: 0 });
   const p = positionWorld.xz;
@@ -80,14 +80,19 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
 
   // Snow holds less on steep slopes and on slopes facing the low southern sun (+z is south).
   const southFacing = n.z.max(0).mul(slope.mul(8).min(1));
-  const snowLine = float(.085).add(large.mul(.045)).add(mid.mul(.02)).sub(southFacing.mul(.035));
+  // Pit mounds (src/mounds.js) are steeper than any DEM slope: first snow still lies on their
+  // tops and gentler flanks, only the steepest faces stay dark.
+  const snowLine = float(.085).add(large.mul(.045)).add(mid.mul(.02)).sub(southFacing.mul(.035))
+    .add(mound ? smoothstep(.1, .4, attribute('mound', 'float')).mul(.13) : 0);
   const onSlope = smoothstep(snowLine.sub(.035), snowLine.add(.03), slope);
   // First snow is thin: grass patches show through even on flat ground, and
   // the snow settles between the tufts first (grass brightness as height).
   const grassHeight = grassAlbedo.g.mul(2.2).sub(.55).mul(detailFade);
   const patch = mid.mul(.55).add(large.mul(.25)).add(fine.mul(.3)).add(.5);
   const thin = smoothstep(.66, .95, patch.add(grassHeight.mul(.22)));
-  const snowCover = clamp(float(1).sub(onSlope).mul(float(1).sub(thin.mul(.55))), 0, 1);
+  let snowCover = clamp(float(1).sub(onSlope).mul(float(1).sub(thin.mul(.55))), 0, 1);
+  // Mound faces: a patchy dusting rather than bare brown rock.
+  if (mound) snowCover = snowCover.max(smoothstep(.1, .4, attribute('mound', 'float')).mul(smoothstep(.2, .7, patch)).mul(.6));
 
   // Albedos normalised to plausible values (texture means measured offline):
   // snow ~0.82, frozen dry grass darker and less orange than the summer photo.
@@ -178,8 +183,17 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
     const ridge = smoothstep(-.3, .5, mx_noise_float(vec3(p.mul(.6), 4.4)).mul(.4).add(fract(rowPhase).sub(.5).abs().mul(-4).add(1)));
     const potato = mix(vec3(.08, .06, .042), vec3(.05, .1, .028).mul(mid.mul(.2).add(1)), mix(float(.62), ridge, smoothstep(220, 50, distance)));
     field = mix(field, potato, potK);
-    const dirt = trailMap.mul(fine.mul(.12).add(1));
-    const bare = clamp(smoothstep(.72, .9, patch.add(breakup.mul(.12))).mul(.6).add(smoothstep(.12, .24, slope)), 0, 1);
+    // Pit mounds: grey-brown sandy spoil (the photo), not the warm trodden dirt of the yards.
+    const dirt = mound ? mix(trailMap, vec3(.2, .19, .16), .5).mul(fine.mul(.2).add(.92)) : trailMap.mul(fine.mul(.12).add(1));
+    let bare = clamp(smoothstep(.72, .9, patch.add(breakup.mul(.12))).mul(.6).add(smoothstep(.12, .24, slope)), 0, 1);
+    // Pit mounds (src/mounds.js, 2013 photo): bare sandy earth on the heaps with patches of
+    // sparse dry grass, fading out towards the rim so the seam with the terrain does not show.
+    if (mound) {
+      const heap = smoothstep(.12, .45, attribute('mound', 'float'));
+      // Dry, sparse grass over the heaps; bare grey spoil on the steep faces and in patches.
+      field = mix(field, vec3(field.dot(vec3(.3, .6, .1))).mul(vec3(1.2, 1.08, .78)), heap.mul(.8));
+      bare = bare.max(heap.mul(smoothstep(.25, .75, breakup.mul(.8).add(fine.mul(.4)).add(slope.mul(4)))).mul(.8));
+    }
     const trod = clamp(maskR.mul(fine.mul(.25).add(.85)).max(bare).max(trackK.mul(.92)), 0, 1);
     const gravel = mix(trailMap, vec3(.32, .26, .19), .3).mul(vec3(1.15, 1.12, 1.08)).mul(fine.mul(.12).add(1));
     const soilC = vec3(.08, .058, .042).mul(fine.mul(.2).add(1));

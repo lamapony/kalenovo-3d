@@ -13,9 +13,15 @@ import { createGrass } from './grass.js';
 import { season } from './season.js';
 import { REF_WOODS, REF_WOOD_BIRCH } from './refWoods.js';
 import { fillCanopy } from './canopy.js';
+import { PHOTO_2013, createMounds } from './mounds.js';
 
-// Where the owner's 2013 meadow photo was taken (south hillocks), matched by eye to the view.
-const PHOTO_2013 = { x: -560, z: 820 };
+// Where the owner's 2013 meadow photo was taken, and the pit mounds seen in it (src/mounds.js).
+const pit = createMounds();
+// The photo looks over ~35 m of open мордовник slope before the first pines: keep that open.
+const photoForeground = (x, z) => {
+  const dx = x - PHOTO_2013.x, dz = z - PHOTO_2013.z, d = Math.hypot(dx, dz), yaw = PHOTO_2013.yawDeg * Math.PI / 180;
+  return d < 38 && (dx * -Math.sin(yaw) + dz * -Math.cos(yaw)) > -d * .5;
+};
 const CHUNK = 200, NEAR_DISTANCE = 240, GROVE_NEAR = 260;
 // Far impostors are batched per SUPER x SUPER chunks (800 m): a super-chunk LOD shows its
 // per-chunk LODs up close and one impostor draw per tree kind once every chunk in it is
@@ -707,22 +713,31 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
   const gcell = 4.5;
   for (let z = -half; z < half; z += gcell) for (let x = -half; x < half; x += gcell) {
     const c = groveClump(x, z), th = thicket(x, z);
-    const pr = th > .35 ? .55 + c * .2 + (th - .35) * .4 : th > -.2 ? .06 + c * .05 : .012;
+    // Below the photo spot the young pines close into one band in the dip in front of the pit.
+    const pitArea = Math.hypot(x - PHOTO_2013.x, z - PHOTO_2013.z) < 240;
+    const pr0 = th > .35 ? .55 + c * .2 + (th - .35) * .4 : th > -.2 ? .06 + c * .05 : .012;
+    const pr = pitArea ? Math.min(1, pr0 * 1.6 + .08) : pr0;
     if (c < -.2 || grove() > pr) continue;
     const px = x + grove() * gcell, pz = z + grove() * gcell, near = streetNearest(px, pz);
     if (near.d < 480 + Math.sin(px * .006) * 40 || near.d > 1300 || pz - near.z < near.d * .5) continue;
     const y = ground(px, pz);
     if (y < 14 + Math.sin(px * .013 + pz * .007) * 4 || inWood(px, pz) || nearPath(px, pz, 3) || villageAt(px, pz).blocked) continue;
-    const age = grove();
+    // Pit mounds: bare heaps with only a pine here and there (the photo).
+    const onMound = pit.coverAt(px, pz);
+    if (photoForeground(px, pz) || (onMound > .15 && grove() > .08)) continue;
+    // Around the pit the photo shows only young pines, 3-6 m: none of the older trees.
+    const age = grove() * (Math.hypot(px - PHOTO_2013.x, pz - PHOTO_2013.z) < 240 ? .55 : 1);
     trees.push({ x: px, y, z: pz, scale: .4 + age ** 1.3 * 1.05, sy: .85 + grove() * .35, angle: grove() * Math.PI * 2, birch: false, grove: true });
     // Thicket cores: saplings and half-grown pines packed between the trees, so the crowns close
     // into one ragged mass like the photo (crowns are narrow, ~0.35 of the height).
     if (th > .6) for (let k = 0, n = Math.floor(.6 + grove() * (th > 1.1 ? 2.2 : 1.2)); k < n; k++) {
       const sx = px + (grove() - .5) * 6, sz = pz + (grove() - .5) * 6;
-      if (nearPath(sx, sz, 3)) continue;
+      if (nearPath(sx, sz, 3) || photoForeground(sx, sz) || pit.coverAt(sx, sz) > .15) continue;
       trees.push({ x: sx, y: ground(sx, sz), z: sz, scale: .3 + grove() * .55, sy: .8 + grove() * .4, angle: grove() * Math.PI * 2, birch: false, grove: true });
     }
   }
+  // The lone pine on top of the left mound in the photo.
+  { const m = pit.mounds[0]; trees.push({ x: m.x - 3, y: ground(m.x - 3, m.z + 2), z: m.z + 2, scale: 1.05, sy: 1.1, angle: 1.3, birch: false, grove: true }); }
   // Hillside meadow on the same hillocks (the owner's 2013 photo, taken there in August): rough
   // steppe grass in patches, мордовник (blue globe thistle) colonies in the open between the
   // pine clumps, and yellow bedstraw. Instanced by the grass pass (visible within ~175 m).
@@ -739,6 +754,9 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
       const y = ground(x, z);
       if (y < 12 + Math.sin(x * .013 + z * .007) * 4 || inWood(x, z) || nearPath(x, z, 1.5) || villageAt(x, z).blocked) continue;
       const at = () => { const px = x + mr() * mcellM, pz = z + mr() * mcellM; return { x: px, z: pz, y: ground(px, pz) }; };
+      // Mound flanks are bare: a sparse tuft or two on the heaps.
+      const heap = pit.coverAt(x + 2, z + 2);
+      if (heap > .15) { if (mr() < .5) meadow.push({ ...at(), kind: 'tuft', s: .7 + mr() * .3 }); continue; }
       for (let k = 0, n = p > .5 ? 6 : 4; k < n; k++) meadow.push({ ...at(), kind: 'tuft', s: .85 + mr() * .4 });
       if (mr() < .25 + p * .1) for (let k = 0, n = 1 + Math.floor(mr() * 2); k < n; k++) meadow.push({ ...at(), kind: 'flower', s: .8 + mr() * .5 });
       const c = colony(x, z);
