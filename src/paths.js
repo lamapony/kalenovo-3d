@@ -6,6 +6,7 @@ import { wayLines } from './village/plan.js';
 import { textureSet } from './textures.js';
 import { season } from './season.js';
 import { chainageRange } from './village/street.js';
+import { sampleMask } from './village/kit/groundMask.js';
 
 // Cross-section height profile (metres above the sampled ground) for offset o.
 function profile(o, hw, bank, water) {
@@ -21,7 +22,7 @@ function profile(o, hw, bank, water) {
 // uv1 = (half width, bank width) so the shader can place ruts and soft edges in metres.
 // fade (0..1) dissolves a free end over fadeStart / fadeEnd metres, so a way that stops
 // (dead end, or a T junction inside another road) has no hard cut across the snow.
-function ribbonGeometry(points, width, bank, ground, { water = false, lift = .1, columns = 14, step = 2.2, fadeStart = 0, fadeEnd = 0, walk = null } = {}) {
+function ribbonGeometry(points, width, bank, ground, { water = false, lift = .1, columns = 14, step = 2.2, fadeStart = 0, fadeEnd = 0, walk = null, bare = null } = {}) {
   const hw = width / 2, W2 = hw + bank;
   const samples = [];
   for (let i = 1; i < points.length; i++) {
@@ -34,7 +35,7 @@ function ribbonGeometry(points, width, bank, ground, { water = false, lift = .1,
   for (let i = 1; i < samples.length; i++) total += Math.hypot(samples[i][0] - samples[i - 1][0], samples[i][1] - samples[i - 1][1]);
   const smooth = t => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c); };
   const fadeAt = d => Math.min(fadeStart > 0 ? smooth(d / fadeStart) : 1, fadeEnd > 0 ? smooth((total - d) / fadeEnd) : 1);
-  const pos = [], uvs = [], uv1 = [], fades = [], walks = [], idx = [];
+  const pos = [], uvs = [], uv1 = [], fades = [], walks = [], bares = [], idx = [];
   // walk: chainage range with a curb and walkway along the south edge (attribute 1 inside).
   const walkAt = d => walk ? smooth((d - walk[0] + 2) / 4) * smooth((walk[1] + 2 - d) / 4) : 0;
   let dist = 0;
@@ -54,6 +55,7 @@ function ribbonGeometry(points, width, bank, ground, { water = false, lift = .1,
       const x = p[0] + nx * o, z = p[1] + nz * o;
       pos.push(x, ground(x, z) + lift + profile(o, hw, bank, water), z);
       uvs.push(dist, o); uv1.push(hw, bank); fades.push(fadeAt(dist)); walks.push(tx * o > 0 ? walkAt(dist) : 0); // south side only (normal z = tx * o)
+      bares.push(bare && Math.abs(o) > hw * .75 ? bare(x, z) : 0);
     }
     if (i > 0) for (let j = 0; j < columns; j++) {
       const a = (i - 1) * (columns + 1) + j, b = a + columns + 1;
@@ -66,6 +68,7 @@ function ribbonGeometry(points, width, bank, ground, { water = false, lift = .1,
   g.setAttribute('uv1', new THREE.Float32BufferAttribute(uv1, 2));
   g.setAttribute('fade', new THREE.Float32BufferAttribute(fades, 1));
   g.setAttribute('walk', new THREE.Float32BufferAttribute(walks, 1));
+  g.setAttribute('bare', new THREE.Float32BufferAttribute(bares, 1));
   g.setIndex(idx);
   g.computeVertexNormals();
   // Triangle winding above gives downward normals when offsets run left->right; flip if needed.
@@ -115,7 +118,8 @@ function roadMaterial(layer, textures = null) {
     const rutDirt = mix(dirt, dirt.mul(vec3(.66, .62, .58)), rut.mul(.75)).mul(float(1).sub(rutCore.mul(.15)));
     // Crown strip between the inner ruts carries a thin line of grass on quiet roads.
     const crown = smoothstep(c1.mul(.55), float(0), ar).mul(smoothstep(-.1, .4, n2)).mul(.5);
-    const grassy = smoothstep(hw.mul(.8), hw.add(.3), a.add(n2.mul(.5))).mul(.7).max(crown);
+    // No grassy fringe where the yard mask has bare ground at the verge (attribute bare).
+    const grassy = smoothstep(hw.mul(.8), hw.add(.3), a.add(n2.mul(.5))).mul(.7).mul(float(1).sub(attribute('bare', 'float'))).max(crown);
     m.colorNode = mix(rutDirt, vec3(.1, .13, .045).mul(n2.mul(.3).add(1)), grassy);
     if (trail) m.normalNode = normalMap(texture(trail.normal, pw.div(2)), vec2(.45, .45));
     m.roughnessNode = float(.95);
@@ -133,7 +137,11 @@ function roadMaterial(layer, textures = null) {
       // East part: a dusty packed walkway behind the curb (the curb itself is geometry).
       const walkBand = smoothstep(.2, .45, out).mul(float(1).sub(smoothstep(1.5, 1.9, out.add(n2.mul(.3)))));
       const walkway = mix(dirt.mul(vec3(1.05, 1.03, 1.0)), sward, smoothstep(.45, .8, n2.mul(.5).add(mx_noise_float(pw.mul(.7))).mul(.5).add(.3)).mul(.35));
-      m.colorNode = mix(grassVerge, walkway, walkBand.mul(attribute('walk', 'float')));
+      // Where the yard ground mask has a trodden apron, drive or wicket path at the verge
+      // (passport fence.apronM, e.g. the bare mud in front of the striped fence in east/015),
+      // the verge is that bare dirt too instead of sward.
+      const bareVerge = mix(grassVerge, dirt.mul(vec3(.9, .88, .85)), smoothstep(.15, .7, attribute('bare', 'float').add(n2.mul(.2))));
+      m.colorNode = mix(bareVerge, walkway, walkBand.mul(attribute('walk', 'float')));
       m.opacityNode = float(1).sub(smoothstep(hw.add(bank.mul(.75)), hw.add(bank), a.add(n1.mul(.3)))).mul(fade);
       m.name = 'road verge (summer)';
     } else {
@@ -179,7 +187,7 @@ function iceMaterial() {
   return m;
 }
 
-export function createPaths(features, meta, ground, { textures = null, walkway = null } = {}) {
+export function createPaths(features, meta, ground, { textures = null, walkway = null, groundMask = null } = {}) {
   const group = new THREE.Group(), exclusions = [];
   const lines = wayLines(features, meta);
   const bankMat = roadMaterial('bank', textures), surfaceMat = roadMaterial('surface', textures), iceMat = iceMaterial();
@@ -187,6 +195,8 @@ export function createPaths(features, meta, ground, { textures = null, walkway =
   // end is free (dead end or T junction) and fades out.
   const ends = lines.flatMap(l => [l.points[0], l.points[l.points.length - 1]].map(p => ({ p, kind: l.kind })));
   const continued = (line, p) => ends.filter(e => e.kind === line.kind && Math.hypot(e.p[0] - p[0], e.p[1] - p[1]) < 1).length > 1;
+  // Trodden ground of the yard mask (R dirt, G gravel drive, A paving drive) under the verge.
+  const bareAt = (x, z) => { const m = sampleMask(groundMask, x, z); return Math.max(m[0], m[1], m[3] * .8); };
   for (const line of lines) {
     const water = line.kind === 'water';
     for (let i = 1; i < line.points.length; i++) exclusions.push({ a: line.points[i - 1], b: line.points[i], radius: line.width / 2 + (water ? 4 : 3) });
@@ -198,6 +208,7 @@ export function createPaths(features, meta, ground, { textures = null, walkway =
       fadeStart: continued(line, line.points[0]) ? 0 : fadeLen,
       fadeEnd: continued(line, line.points[line.points.length - 1]) ? 0 : fadeLen,
       walk: main && season.summer ? chainageRange(line.points, walkway) : null,
+      bare: main && season.summer && groundMask ? bareAt : null,
     });
     if (!geo) continue;
     const name = `${water ? line.waterway : line.highway} ${line.name || ''}`.trim();
