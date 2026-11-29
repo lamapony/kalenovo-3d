@@ -784,20 +784,13 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     const pr = randomGenerator(plot.seed ^ 0x9e3779b9);
     const r = plot.rect, c = Math.cos(r.angle), s = Math.sin(r.angle);
     const at = (u, v) => [r.x + u * c - v * s, r.z + u * s + v * c];
-    if (pr() < .72) for (let k = 0; k < 1 + Math.floor(pr() * 3); k++) {
+    // Passport plots: garden trees come from yard.js and the passport, none here.
+    if (!plot.passport && pr() < .72) for (let k = 0; k < 1 + Math.floor(pr() * 3); k++) {
       const [x, z] = at((pr() - .5) * (r.w - 3), -r.d / 2 + 2 + pr() * r.d * .35);
       villageTree(x, z, .55 + pr() * .5, pr);
     }
-    if (plot.passport?.house && plot.frame && pr() < .6) {
-      // Main street: one or two tall trees close behind or beside the house (birch, poplar-like
-      // birch, the odd pine), rising over the roofs as in the street imagery.
-      const h = plot.passport.house;
-      for (let k = 0; k < 1 + (pr() < .2 ? 1 : 0); k++) {
-        const lx = plot.s0 + 1.5 + pr() * Math.max(.5, plot.s1 - plot.s0 - 3), lz = -h.depthM / 2 - 2.5 - pr() * 9;
-        const [x, z] = plot.frame.world(lx, lz);
-        villageTree(x, z, .8 + pr() * .35, pr, .3);
-      }
-    }
+    // Main street: no tall trees at random behind the passport houses either; the trees seen over
+    // the roofs in the street imagery are passport trees (layout.js).
     if (pr() < .55 && !plot.passport) {
       // Front yard, between the house and the street fence (passport plots keep what the photos show).
       const [x, z] = at((pr() < .5 ? -1 : 1) * (r.w / 2 - 1.5 - pr() * 2), r.d / 2 - 1.2 - pr() * 1.5);

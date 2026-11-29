@@ -8193,6 +8193,7 @@
   },
   {
    "id": "tolstikhina-n-0781",
+   "trees": [{"kind": "leafy", "offsetM": [-6.5, 4], "scale": 2.4}],
    "refs": [
     "west/032"
    ],
