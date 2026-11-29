@@ -1760,6 +1760,7 @@
     "plinthColor": "#8d8b84"
    },
    "fence": {
+    "footWeeds": 0,
     "type": "picket",
     "color": "#dcd9d0",
     "heightM": 1.2,
@@ -1930,6 +1931,7 @@
     "chimneyCount": 2
    },
    "fence": {
+    "footWeeds": 0,
     "type": "stripe",
     "color": "#cb931c",
     "color2": "#2e5630",
@@ -2497,6 +2499,7 @@
     "wallHeightM": 3.1
    },
    "fence": {
+    "footWeeds": 0,
     "type": "concrete",
     "color": "#d8703c",
     "heightM": 1.2,

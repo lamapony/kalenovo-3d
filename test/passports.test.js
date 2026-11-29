@@ -134,3 +134,11 @@ test('validator rejects bad enums, colours, duplicates and missing parts', () =>
   assert.ok(validatePassport(streetUnknownRoof).some(e => e.includes('roof.color')), 'only satellite passports may omit roof colour');
   assert.ok(isHex('#a1B2c3') && !isHex('#abc') && !isHex('a1b2c3'));
 });
+
+test('fence.footWeeds: optional density in [0, 1.5]; east/015 and east/019 fronts are kept clear', () => {
+  const p45 = doc.houses.find(h => h.id === 'tolstikhina-45');
+  assert.deepEqual(validatePassport(p45), []);
+  for (const id of ['tolstikhina-45', 'tolstikhina-n-2267', 'tolstikhina-n-2193']) assert.equal(doc.houses.find(h => h.id === id).fence.footWeeds, 0, id);
+  const bad = structuredClone(p45); bad.fence.footWeeds = 3;
+  assert.ok(validatePassport(bad).some(e => e.includes('fence.footWeeds')));
+});

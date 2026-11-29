@@ -67,7 +67,23 @@ function weedGeometry(seed, thistle) {
     col.push(...c0, ...c1, ...c1, ...c1.map(v => v * 1.1));
     idx.push(base, base + 1, base + 3, base, base + 3, base + 2);
   };
-  if (!thistle) {
+  if (thistle === 'rank') {
+    // Fence-foot rank clump (nettle / wormwood / burdock mass in the street imagery): many
+    // stems with broad drooping leaves that overlap into a dark leafy mound, few bare stalks.
+    const stems = 7 + Math.floor(random() * 3);
+    for (let k = 0; k < stems; k++) {
+      const a = random() * Math.PI * 2, h = .4 + random() * .45, r = .05 + random() * .2;
+      const bx = Math.cos(a) * r, bz = Math.sin(a) * r, tx = bx * 1.5, tz = bz * 1.5;
+      const pairs = 5 + Math.floor(random() * 2);
+      for (let l = 0; l < pairs; l++) {
+        const t = .06 + .9 * l / pairs, s = 1.15 - t * .6, la = random() * Math.PI * 2;
+        const x = bx + (tx - bx) * t, z = bz + (tz - bz) * t, y = h * t;
+        const dark = [.045 + random() * .025, .08 + random() * .035, .02], lite = [.1 + random() * .05, .16 + random() * .06, .045];
+        for (const da of [0, Math.PI + (random() - .5) * .8]) leaf(x, y, z, la + da, (.22 + random() * .14) * s, (.08 + random() * .05) * s, .35 + random() * .45, dark, lite);
+      }
+    }
+    if (random() < .7) { const a = random() * Math.PI * 2; blade(Math.cos(a), Math.sin(a), .75 + random() * .3, .009, .2, [.12, .16, .06], [.42, .44, .24]); }
+  } else if (!thistle) {
     // Rank weeds along fences and verges (the street imagery: dense leafy dark-green clumps,
     // wormwood/nettle height, not bare spikes): leafy stems plus a few seeding grass stalks.
     const stems = 4 + Math.floor(random() * 3);
@@ -222,10 +238,14 @@ export function createGrass({ plots, buildings, ground, lines = [], nearPath, me
     }
     const atGate = (x, z) => gates.some(([gx, gz, r]) => Math.abs(gx - x) < r + 4 && Math.abs(gz - z) < r + 4 && Math.hypot(gx - x, gz - z) < r + 2.5);
     for (const plot of plots) {
-      if (!plot.passport) continue;
+      if (!plot.passport && !plot.filler) continue;
+      const a = plot.frame ? -plot.frame.angle : 0, sx = Math.sin(a), sz = Math.cos(a);
       for (const f of plot.fences) {
         if (f.role === 'side' || f.role === 'back' || f.role === 'return') continue;
         const dx = f.b[0] - f.a[0], dz = f.b[1] - f.a[1], len = Math.hypot(dx, dz) || 1;
+        // +1 = the normal side that faces the street (house frame +z), so the rank band below
+        // grows on the road side of the boards.
+        const roadSide = plot.frame && (-dz * sx + dx * sz) < 0 ? -1 : 1;
         for (let d = f.t0; d < f.t1; d += .5 + random() * .4) {
           if (f.gates.some(g => Math.abs(g.t - d) < g.width / 2 + .4)) continue;
           const [x, z] = fencePoint(f, d);
@@ -233,6 +253,23 @@ export function createGrass({ plots, buildings, ground, lines = [], nearPath, me
             const off = .15 + random() * .7, px = x - dz / len * off * side, pz = z + dx / len * off * side;
             if (random() < .3) pushWeed(px, pz, .06); else if (!blocked(px, pz)) push(px, pz, 1.05 + random() * .4);
           }
+        }
+        // Rank weed band at the fence foot on the street side (Street View west/031, west/027,
+        // east/005: dense dark-green nettle/wormwood clumps knee to hip high against the boards,
+        // thinning out into the verge within ~1.5 m, in patches with gaps; not a mown edge).
+        // Density: passport fence.footWeeds where a ref was checked, else full along old plank
+        // fences and a third along kept picket/profiled/concrete fronts (east/015, east/019).
+        if (!plot.frame) continue;
+        const phase = random() * 50, density = plot.passport?.fence?.footWeeds ?? (f.type === 'plank' ? 1 : .35);
+        for (let d = f.t0; d < f.t1; d += .18 + random() * .16) {
+          if (f.gates.some(g => Math.abs(g.t - d) < g.width / 2 + .5)) continue;
+          const patch = .55 + .3 * Math.sin(d * .55 + phase) + .2 * Math.sin(d * 1.7 + phase * 1.3);
+          if (random() > patch * density) continue;
+          const [x, z] = fencePoint(f, d), off = .08 + random() ** 1.7 * 1.4;
+          const px = x - dz / len * off * roadSide, pz = z + dx / len * off * roadSide;
+          if (nearPath && nearPath(px, pz, .3)) continue;
+          if (random() < .78) { const n = weeds.length; pushWeed(px, pz, 0); if (weeds.length > n) { weeds[n].rank = true; weeds[n].s *= .95 + (1 - off / 1.5) * .45; } }
+          else if (!blocked(px, pz) && !trodden(px, pz)) push(px, pz, 1.4 + random() * .5);
         }
       }
     }
@@ -287,13 +324,13 @@ export function createGrass({ plots, buildings, ground, lines = [], nearPath, me
   const material = grassMaterial(), variants = [11, 23, 37].map(v => tuftGeometry(v));
   const swardMat = grassMaterial(false, true), swardVariants = [13, 29].map(v => tuftGeometry(v, true));
   const meadowMat = grassMaterial(false, false, true), meadowVariants = [17, 41].map(v => tuftGeometry(v, false, true));
-  const weedMat = grassMaterial(true), tall = [weedGeometry(51, false)], thistles = [weedGeometry(71, true), weedGeometry(83, true)], flowers = [flowerGeometry(97)];
+  const weedMat = grassMaterial(true), tall = [weedGeometry(51, false)], thistles = [weedGeometry(71, true), weedGeometry(83, true)], flowers = [flowerGeometry(97)], ranks = [weedGeometry(61, 'rank'), weedGeometry(67, 'rank')];
   const group = new THREE.Group(), dummy = new THREE.Object3D();
   for (const [key, list] of chunks) {
     const [cx, cz] = key.split(',').map(Number), centre = new THREE.Vector3((cx + .5) * CHUNK, 0, (cz + .5) * CHUNK);
     const holder = new THREE.Group();
-    const tufts = list.filter(it => !it.weed && !it.sward && !it.meadow), meadowList = list.filter(it => it.meadow), swardList = list.filter(it => it.sward), tallList = list.filter(it => it.weed && !it.thistle && !it.flower), thistleList = list.filter(it => it.thistle), flowerList = list.filter(it => it.flower);
-    const sets = [[variants, tufts, material], [swardVariants, swardList, swardMat], [meadowVariants, meadowList, meadowMat], [tall, tallList, weedMat], [thistles, thistleList, weedMat], [flowers, flowerList, weedMat]];
+    const tufts = list.filter(it => !it.weed && !it.sward && !it.meadow), meadowList = list.filter(it => it.meadow), swardList = list.filter(it => it.sward), tallList = list.filter(it => it.weed && !it.thistle && !it.flower && !it.rank), rankList = list.filter(it => it.rank), thistleList = list.filter(it => it.thistle), flowerList = list.filter(it => it.flower);
+    const sets = [[variants, tufts, material], [swardVariants, swardList, swardMat], [meadowVariants, meadowList, meadowMat], [tall, tallList, weedMat], [thistles, thistleList, weedMat], [flowers, flowerList, weedMat], [ranks, rankList, weedMat]];
     for (const [vars, items2, mat] of sets) vars.forEach((geo, vi) => {
       const sub = items2.filter((_, i) => i % vars.length === vi);
       if (!sub.length) return;

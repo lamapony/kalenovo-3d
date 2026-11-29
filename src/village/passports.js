@@ -189,6 +189,7 @@ export function validatePassport(p) {
     opt(f.postColor, v => hex(v, 'fence.postColor'));
     opt(f.hidesFacade, v => { if (typeof v !== 'boolean') err('fence.hidesFacade must be boolean'); });
     opt(f.spanPlot, v => { if (typeof v !== 'boolean') err('fence.spanPlot must be boolean'); });
+    opt(f.footWeeds, v => num(v, 'fence.footWeeds', 0, 1.5));
     opt(f.extra, list => {
       if (!Array.isArray(list)) return err('fence.extra must be an array');
       for (const x of list) {
