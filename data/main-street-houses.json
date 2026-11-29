@@ -2960,15 +2960,15 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7553612,
-   "lon": 107.1161586,
+   "lat": 51.7554023,
+   "lon": 107.1161815,
    "side": "N",
-   "setbackM": 13.1,
+   "setbackM": 17.9,
    "facadeYawDeg": -26.7,
    "footprintIndex": 303,
    "mergedFootprint": false,
    "house": {
-    "widthM": 6,
+    "widthM": 6.5,
     "depthM": 7.5,
     "floors": 1,
     "wall": {
@@ -2980,7 +2980,7 @@
     "roof": {
      "shape": "gable",
      "ridge": "perpendicular",
-     "pitchDeg": 35,
+     "pitchDeg": 40,
      "material": "corrugated",
      "color": "#49371c",
      "overhangM": 0.4,
@@ -3014,7 +3014,8 @@
     "gate": null
    },
    "outbuildings": [],
-   "notes": "behind a tree and a crossing sign"
+   "trees": [{"kind": "apple", "offsetM": [-2.3, -3.3], "scale": 1.4}, {"kind": "apple", "offsetM": [1.2, -3.7], "scale": 1.1}],
+   "notes": "east/023 N centre: small log house, steep gable to the street, facade on the weathered plank fence line ~18 m from the cam (log rows and wall width 6.5 m at 350 px); two spreading apple trees on the verge in front (trunks ~15 m off the cam, crowns ~4.8 m high) and a crossing sign"
   },
   {
    "id": "tolstikhina-n-2108",
@@ -3023,15 +3024,15 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7554227,
-   "lon": 107.1159614,
+   "lat": 51.7555121,
+   "lon": 107.1159325,
    "side": "N",
-   "setbackM": 14.1,
+   "setbackM": 22.1,
    "facadeYawDeg": -26.7,
    "footprintIndex": 302,
    "mergedFootprint": false,
    "house": {
-    "widthM": 6.5,
+    "widthM": 9.6,
     "depthM": 5.5,
     "floors": 1,
     "wall": {
@@ -3044,8 +3045,8 @@
      "shape": "gable",
      "ridge": "parallel",
      "pitchDeg": 27,
-     "material": "profiled",
-     "color": "#ccc6bc",
+     "material": "corrugated",
+     "color": "#9b8e78",
      "overhangM": 0.4,
      "gableFinish": "planks",
      "gableColor": "#332c24"
@@ -3072,18 +3073,23 @@
    },
    "fence": {
     "type": "plank",
-    "color": "#4b563c",
-    "heightM": 1.7,
-    "lengthM": 3.6,
+    "color": "#4a5040",
+    "heightM": 1.6,
+    "lengthM": 9.6,
+    "gardenM": 3,
+    "hidesFacade": true,
+    "gateSide": "right",
     "gate": {
      "type": "swing",
-     "color": "#4e583d",
+     "color": "#6f8a74",
      "roofed": false,
      "wicket": false
-    }
+    },
+    "extra": [{"type": "plank", "color": "#4a2c18", "side": "right", "lengthM": 3.8, "heightM": 1.7}]
    },
    "outbuildings": [],
-   "notes": ""
+   "trees": [{"kind": "leafy", "offsetM": [8.2, 1.5], "scale": 1.5}],
+   "notes": "east/023 N left: long low house with a big pale corrugated roof and an open lean-to porch, facade ~22 m from the cam behind a grey-green plank street fence (~19 m) with a teal-green painted part and gate; roof runs on out of frame on the left, right end ~12 m left of the cam; weathered brown plank on to the n-2123 plot"
   },
   {
    "id": "tolstikhina-s-2104",
@@ -3156,10 +3162,10 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7555451,
-   "lon": 107.1156385,
+   "lat": 51.7555518,
+   "lon": 107.11573,
    "side": "N",
-   "setbackM": 15.9,
+   "setbackM": 19.4,
    "facadeYawDeg": -26.7,
    "footprintIndex": 307,
    "mergedFootprint": false,
@@ -3178,7 +3184,7 @@
      "ridge": "parallel",
      "pitchDeg": 28,
      "material": "corrugated",
-     "color": "#b1b2ae",
+     "color": "#a08d77",
      "overhangM": 0.4,
      "gableFinish": "planks",
      "gableColor": "#4d4136"
@@ -3203,15 +3209,26 @@
     "notes": "",
     "chimneyType": "metal-pipe"
    },
+   "plotExtentM": {"left": 12.4},
    "fence": {
     "type": "plank",
-    "color": "#513f2b",
-    "heightM": 1.8,
-    "lengthM": 4.7,
-    "gate": null
+    "color": "#43321f",
+    "heightM": 1.9,
+    "lengthM": 12,
+    "gardenM": 3.9,
+    "hidesFacade": true,
+    "gateSide": "left",
+    "gateOffsetM": 7,
+    "gate": {
+     "type": "double",
+     "color": "#c4c4bf",
+     "roofed": false,
+     "wicket": false,
+     "material": "metal"
+    }
    },
    "outbuildings": [],
-   "notes": "lower pale corrugated lean-to in front of the main roof"
+   "notes": "east/025 N right: house hidden behind a tall weathered plank street fence (~15.6 m from the cam, gate foot) with a white profiled sheet gate at its west end (2.4-6 m right of the cam); only the rust-grey main roof with a pipe chimney and a lower pale corrugated lean-to in front show over the fence, roof west end ~13 m right of the cam"
   },
   {
    "id": "tolstikhina-s-2081",
@@ -3293,35 +3310,31 @@
   },
   {
    "id": "tolstikhina-n-2070",
-   "trees": [{"kind": "leafy", "offsetM": [-3, 3], "scale": 2.4}],
+   "trees": [{"kind": "leafy", "offsetM": [0.9, 1], "scale": 2.4}],
    "refs": [
     "east/025"
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7555143,
-   "lon": 107.1154108,
+   "lat": 51.7555436,
+   "lon": 107.1153973,
    "side": "N",
-   "setbackM": 8.9,
+   "setbackM": 11.4,
    "facadeYawDeg": -26.7,
    "footprintIndex": 308,
    "mergedFootprint": true,
    "house": null,
    "fence": {
     "type": "picket",
-    "color": "#536f60",
-    "heightM": 1.2,
-    "lengthM": 4.1,
-    "gate": {
-     "type": "swing",
-     "color": "#bcbdbb",
-     "roofed": false,
-     "wicket": false
-    },
-    "gateSide": "right"
+    "color": "#4f9a8f",
+    "heightM": 1.1,
+    "lengthM": 6.2,
+    "gardenM": 0,
+    "gate": null,
+    "extra": [{"type": "plank", "color": "#43301b", "side": "left", "lengthM": 8.8, "heightM": 1.8}]
    },
    "outbuildings": [],
-   "notes": "house hidden by a large tree; white and teal picket, white profiled gate"
+   "notes": "east/025 N centre: house hidden by a huge dense leafy tree; grey then teal picket front garden ~11.5 m from the cam (0.3-6 m left of it), old weathered plank street fence on to the west; the white gate stands ~4 m further back on the n-2082 fence line"
   },
   {
    "id": "tolstikhina-s-2064",

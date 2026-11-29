@@ -212,6 +212,18 @@ function hangingCard(pos, nor, uvs, t, a, w, h, tilt, axis) {
   for (const i of [0, 1, 2, 0, 2, 3]) { const q = quad[i]; pos.push(q.p.x, q.p.y, q.p.z); nor.push(q.n.x, q.n.y, q.n.z); uvs.push(q.u, q.v); }
 }
 
+// A leaf card centred on t, facing out along yaw a (tilted up by tilt), rolled by phi about its
+// own normal; normals point out from the crown and up, like hangingCard.
+function rolledCard(pos, nor, uvs, t, a, w, h, tilt, phi) {
+  const out = new THREE.Vector3(Math.cos(a), tilt, Math.sin(a)).normalize();
+  const s0 = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)), u0 = new THREE.Vector3().crossVectors(out, s0).normalize();
+  const side = s0.clone().multiplyScalar(Math.cos(phi)).addScaledVector(u0, Math.sin(phi));
+  const up = u0.clone().multiplyScalar(Math.cos(phi)).addScaledVector(s0, -Math.sin(phi));
+  const n = new THREE.Vector3(out.x, 0, out.z).normalize().multiplyScalar(.7).add(new THREE.Vector3(0, 1, 0)).normalize();
+  const quad = [[0, 1], [1, 1], [1, 0], [0, 0]].map(([u, v]) => ({ p: t.clone().addScaledVector(side, (u - .5) * w).addScaledVector(up, (v - .5) * h), u, v }));
+  for (const i of [0, 1, 2, 0, 2, 3]) { const q = quad[i]; pos.push(q.p.x, q.p.y, q.p.z); nor.push(n.x, n.y, n.z); uvs.push(q.u, q.v); }
+}
+
 // Scots pine: tall bare trunk, crown of needle-card clusters in the top third. Young pines
 // (the owner's 2013 photo of the hillocks south of the village): 5-8 m, bushy, branched almost
 // to the ground, a broad cone of tufts.
@@ -414,15 +426,17 @@ function birchVariant(seed) {
 // top cards lie nearly flat, every third card crosses it for depth. Replaces the blob balls.
 function gardenCrownVariant(seed) {
   const random = randomGenerator(seed), lp = [], ln = [], lu = [];
-  const cy = 2.3, R = 1.45, Ry = 1.1, n = 36;
-  const axis = () => ({ x: 0, z: 0 });
+  const cy = 2.3, R = 1.45, Ry = 1.1, n = 56;
+  // Apple / bird cherry crowns are dense and rounded (east/023, east/025): the twig cards are
+  // rolled at random about the surface normal, so the twigs point every way instead of all
+  // hanging down (that read as a weeping birch), and a second shell fills the inside.
   for (let k = 0; k < n; k++) {
     const yN = 1 - (k + .5) / n * 1.75, ring = Math.sqrt(Math.max(0, 1 - yN * yN)) + .15;
-    const a = k * 2.39996 + random() * .6, d = .7 + random() * .35;
+    const a = k * 2.39996 + random() * .6, d = (k % 4 === 3 ? .45 : .75) + random() * .3;
     const t = new THREE.Vector3(Math.cos(a) * ring * R * d, cy + (yN * Ry + .3) * d, Math.sin(a) * ring * R * d);
     const yaw = a + (k % 3 === 2 ? Math.PI / 2 : 0) + (random() - .5) * .7;
-    const w = 1.05 * (.8 + random() * .4), h = .8 + random() * .4;
-    hangingCard(lp, ln, lu, t, yaw, w, h, .25 + Math.max(0, yN) * 1.6 + random() * .3, axis);
+    const w = .95 * (.8 + random() * .4), h = .75 + random() * .3;
+    rolledCard(lp, ln, lu, t, yaw, w, h, .4 + Math.max(0, yN) * .8, random() * Math.PI * 2);
   }
   const leaves = new THREE.BufferGeometry();
   leaves.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));

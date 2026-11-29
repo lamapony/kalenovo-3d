@@ -174,7 +174,8 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
         const x0 = yardSide > 0 ? s0 : s1, x1 = yardSide > 0 ? s1 : s0;
         run(x0, zFront, x1, zFront, fence.type, fence.color, fence.color2, fence.heightM, 'yard');
         const r = runs[runs.length - 1];
-        if (r) r.gateStart = Math.max(.35, Math.abs(yardEdge - x0) + .5);
+        // fence.gateOffsetM: the ref shows the gate this far past the house's yard-side corner.
+        if (r) r.gateStart = Math.max(.35, Math.abs(yardEdge - x0) + (typeof fence.gateOffsetM === 'number' ? fence.gateOffsetM : .5));
       } else {
         // Flush with the facade on both sides of the house; the yard side carries the gate.
         run(-w / 2, zFacade + .05, s0, zFacade + .05, fence.type, fence.color, fence.color2, fence.heightM, yardSide < 0 ? 'yard' : 'front');
@@ -244,7 +245,8 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
     for (const [k, t] of (p.trees || []).entries()) {
       const tz = Math.max(zFront, zFacade) - t.offsetM[1], R = t.scale * .75;
       const tr = randomGenerator(it.seed + 101 * (k + 1));
-      const parts = t.kind === 'birch' ? [['birch', 0, 0, t.scale]] : t.kind === 'spruce' ? [['spruce', 0, 0, t.scale]]
+      // An apple is one spreading crown on a clear trunk (east/023 verge trees), no shrub mass.
+      const parts = t.kind === 'birch' ? [['birch', 0, 0, t.scale]] : t.kind === 'spruce' ? [['spruce', 0, 0, t.scale]] : t.kind === 'apple' ? [['appleTree', 0, 0, t.scale]]
         : [['appleTree', 0, 0, t.scale * .72],
           ...[0, 1, 2].map(i => { const a = i * 2.1 + tr() * .8; return ['appleTree', Math.cos(a) * R * .8, Math.sin(a) * R * .5, t.scale * (.5 + tr() * .12)]; }),
           ...[0, 1, 2, 3].map(i => { const a = i * 1.57 + tr() * .9; return ['shrub', Math.cos(a) * R, Math.sin(a) * R * .55, t.scale * (.75 + tr() * .2)]; })];

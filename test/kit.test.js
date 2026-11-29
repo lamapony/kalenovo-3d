@@ -202,6 +202,7 @@ test('passport trees: observed large garden trees become dense crown clusters in
   for (const p of withTrees) {
     const parts = p.yard.filter(y => y.id.includes('-tree'));
     if (p.passport.trees.every(t => t.kind === 'spruce')) { assert.ok(parts.length >= 1 && parts.every(y => y.kind === 'spruce'), p.id); continue; }
+    if (p.passport.trees.every(t => t.kind === 'apple')) { assert.ok(parts.length === p.passport.trees.length && parts.every(y => y.kind === 'appleTree'), p.id); continue; }
     assert.ok(parts.length >= 5 && parts.some(y => y.kind === 'shrub') && parts.some(y => y.kind === 'appleTree'), p.id);
     // Small rowans (east/010 s-2388, scale 1.4) are allowed; spruces keep their own scale.
     for (const y of parts.filter(y => y.kind !== 'spruce')) assert.ok(y.local.scale > .6, `${p.id} part too small`);
@@ -282,7 +283,9 @@ test('main street yards: no random content on passport plots, solid items collid
   const RANDOM = new Set(['beds', 'greenhouse', 'banya', 'shed', 'woodpile', 'outhouse']);
   for (const p of houses) assert.ok(!p.yard.some(y => RANDOM.has(y.kind) || (!y.id.includes('-tree') && /appleTree|shrub|birch/.test(y.kind))), `${p.id} has invented yard content`);
   for (const p of houses) for (const y of p.yard) {
-    assert.ok(inRect(y.x, y.z, p.rect), `${y.id} outside its plot`);
+    // Verge trees seen in the ref (negative passport offset) stand a few metres in front of the fence.
+    const verge = y.id.includes('-tree') && y.local.z > p.zFront && y.local.z < p.zFront + 4.5 && y.local.x > p.s0 && y.local.x < p.s1;
+    assert.ok(inRect(y.x, y.z, p.rect) || verge, `${y.id} outside its plot`);
     assert.ok(!rectsOverlap(y, p.house, .3) || y.kind === 'birch', `${y.id} overlaps its house`);
     if (SOLID_YARD.has(y.kind)) assert.ok(main.rects.includes(y), `${y.id} not collidable`);
   }
@@ -479,4 +482,17 @@ test('verge items: in front of the street fence line, toward the road, from the 
   const dRoad = ([x, z]) => nearestOnLines(x, z, lines).distance;
   const fenceD = dRoad(plot.frame.world(0, Math.max(plot.zFront, plot.zFacade)));
   for (const v of plot.verge) assert.ok(dRoad([v.x, v.z]) < fenceD - .8, 'verge item between fence and road');
+});
+
+test('east/023-025 N: n-2123 and n-2108 back on the ~18-19 m fence line, verge apples, white gate on the n-2082 line behind the n-2070 picket', () => {
+  const plot = id => main.plots.find(p => p.id === id);
+  const dist = (p, z) => nearestOnLines(...p.frame.world(0, z), lines).distance;
+  const n2123 = plot('tolstikhina-n-2123'), n2108 = plot('tolstikhina-n-2108'), n2082 = plot('tolstikhina-n-2082'), n2070 = plot('tolstikhina-n-2070');
+  assert.ok(dist(n2108, n2108.zFacade) > dist(n2123, n2123.zFacade) + 2, 'n-2108 facade behind n-2123');
+  assert.equal(n2123.yard.filter(y => y.kind === 'appleTree').length, 2, 'two apples in front of n-2123');
+  assert.ok(n2123.yard.filter(y => y.kind === 'appleTree').every(y => y.local.z > n2123.zFront), 'apples on the verge');
+  // The white gate stands ~4 m behind the n-2070 picket, at the west end of the n-2082 plank fence.
+  const yard = n2082.fences.find(f => f.role === 'yard');
+  assert.ok(yard.gates.length === 1 && yard.gates[0].t > 8, 'gate set off west of the house corner');
+  assert.ok(n2082.passport.fence.hidesFacade && dist(n2082, n2082.zFront) > dist(n2070, 0) + 2.5, 'gate line behind the picket');
 });
