@@ -122,6 +122,38 @@ function needleTexture() {
   return needleTex;
 }
 
+// Young pine brush texture (drawn once): overlapping bursts of short needles radiating from
+// shoot tips along a short twig, so a card reads as a fuzzy round tuft (the owner's 2013
+// photo: young pines are soft olive-green brushes, not flat fern-like fronds).
+let youngNeedleTex = null;
+function youngNeedleTexture() {
+  if (youngNeedleTex) return youngNeedleTex;
+  const S = 256, cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const g = cv.getContext('2d'), random = randomGenerator(1733);
+  g.clearRect(0, 0, S, S);
+  g.lineCap = 'round';
+  g.strokeStyle = '#4e3d2c'; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(8, S / 2); g.lineTo(S * .62, S / 2 - 4); g.stroke();
+  const bursts = [[.3, .5, 44], [.48, .42, 50], [.5, .6, 48], [.66, .5, 58], [.4, .52, 40], [.6, .36, 40], [.6, .66, 40]];
+  for (const [bu, bv, R] of bursts) {
+    const cx = bu * S, cy = bv * S;
+    for (let i = 0; i < 150; i++) {
+      // Needles fan forward (+u) more than back; random length gives a ragged edge.
+      const a = (random() - .5) * Math.PI * 2 * (random() < .7 ? .55 : 1);
+      const r = R * (.45 + random() * .6) * (Math.cos(a) > 0 ? 1 : .7);
+      const l = 75 + random() * 85, yel = random() < .2 ? 1.12 : 1;
+      g.strokeStyle = `rgb(${l * .8 * yel | 0},${l | 0},${l * .58 | 0})`; g.lineWidth = 1.4 + random() * 1.3;
+      const sx = cx + (random() - .5) * 6, sy = cy + (random() - .5) * 6;
+      g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + Math.cos(a) * r, sy + Math.sin(a) * r); g.stroke();
+    }
+  }
+  youngNeedleTex = new THREE.CanvasTexture(cv);
+  youngNeedleTex.colorSpace = THREE.SRGBColorSpace;
+  youngNeedleTex.anisotropy = 4;
+  return youngNeedleTex;
+}
+
 // Birch leaf texture (drawn once): thin twigs hanging down from the top edge (v = 1), curving
 // a little, with small alternate ovate leaves in mixed greens; alpha = twigs + leaves. Cards
 // with it hang from the branches, so the crown reads as drooping lacy curtains, not a ball.
@@ -245,20 +277,22 @@ function youngPineVariant(seed) {
   trunk.computeVertexNormals();
   const clumps = [], limbs = [];
   const crownBase = H * (.06 + random() * .08);
-  // Whorls ~0.45 m apart; each branch ends in a brush of tuft cards and has a second brush
+  // Whorls ~0.55 m apart; each branch ends in a brush of tuft cards and has a second brush
   // closer in, so the cone is filled to the trunk. Reach tapers to the top with ragged jitter
   // (some branches long, some short), which breaks the outline like the photo's pines.
-  const whorls = Math.round((H - crownBase) / .45);
+  const whorls = Math.round((H - crownBase) / .55);
   for (let i = 0; i < whorls; i++) {
     const t = i / (whorls - 1), y = crownBase + t * (H - crownBase - .5) + (random() - .5) * .2;
     const nb = t > .85 ? 3 : 4 + Math.floor(random() * 3), spin = random() * Math.PI * 2;
     for (let k = 0; k < nb; k++) {
       const a = spin + k / nb * Math.PI * 2 + (random() - .5) * .9;
-      const reach = (1 - t * .85) * (.5 + random() * .55) + .1;
+      // Ragged outline: wide reach jitter, now and then a long leader-like branch.
+      const reach = ((1 - t * .85) * (.4 + random() * .75) + .1) * (random() < .12 ? 1.4 : 1);
       const ca = Math.cos(a), sa = Math.sin(a);
-      const size = (.5 + reach * .35) * (.85 + random() * .3);
-      clumps.push(needleCluster(random, [axis(y) + ca * reach, y + reach * .35, sa * reach], a, size, 6 + Math.floor(random() * 3), false, .85, true));
-      clumps.push(needleCluster(random, [axis(y) + ca * reach * .4, y + reach * .15, sa * reach * .4], a + (random() - .5), size * .8, 4, false, .7, true));
+      const size = (.66 + reach * .44) * (.85 + random() * .3), dy = (random() - .5) * .25;
+      clumps.push(needleCluster(random, [axis(y) + ca * reach, y + reach * .35 + dy, sa * reach], a, size, 5 + Math.floor(random() * 2), false, .85, true));
+      clumps.push(needleCluster(random, [axis(y) + ca * reach * .62, y + reach * .25 + dy, sa * reach * .62], a + (random() - .5) * .7, size * .85, 3, false, .75, true));
+      clumps.push(needleCluster(random, [axis(y) + ca * reach * .25, y + reach * .1, sa * reach * .25], a + (random() - .5), size * .7, 2, false, .7, true));
       if (reach > .5) limbs.push(stripTo(limb(new THREE.Vector3(axis(y), y - .1, 0), new THREE.Vector3(axis(y) + ca * reach * .8, y + reach * .2, sa * reach * .8), .03, .015, 3), ['position', 'normal', 'uv']));
     }
   }
@@ -476,7 +510,9 @@ function materials() {
   // Young pines on the hillocks are a fresh mid green, a touch yellower than the old street
   // pines (owner photo 2013).
   const youngNeedles = needles.clone();
-  const youngCol = needleCol.mul(vec3(.8, .87, .72));
+  const ytex = texture(youngNeedleTexture(), uv());
+  const youngCol = ytex.rgb.mul(tint).mul(vec3(.86, .82, .76));
+  youngNeedles.opacityNode = ytex.a;
   youngNeedles.colorNode = season.summer ? youngCol : mix(youngCol, color(SNOW_COLOR), snowK.mul(.4)); // upturned tufts: first snow only dusts them
   youngNeedles.name = 'young pine needles';
 
@@ -665,19 +701,26 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
   // pasture, then the village line). Only where the ground rises above the valley floor.
   const grove = randomGenerator(3307);
   const groveClump = (x, z) => Math.sin(x * .009 + Math.sin(z * .006) * 2.1) + Math.cos(z * .011 + x * .003) * .8 + Math.sin((x - z) * .027) * .4;
-  for (let z = -half; z < half; z += 6) for (let x = -half; x < half; x += 6) {
-    const c = groveClump(x, z);
-    if (c < -.2 || grove() > .35 + c * .35) continue;
-    const px = x + grove() * 6, pz = z + grove() * 6, near = streetNearest(px, pz);
+  // Thicket noise (~40-60 m): within a grove the photo shows closed thickets of mixed ages with
+  // open grass and bare mounds between them, not trees on an even grid.
+  const thicket = (x, z) => Math.sin(x * .12 + Math.sin(z * .09) * 1.8) + Math.cos(z * .14 - x * .05 + Math.sin(x * .07) * 1.2);
+  const gcell = 4.5;
+  for (let z = -half; z < half; z += gcell) for (let x = -half; x < half; x += gcell) {
+    const c = groveClump(x, z), th = thicket(x, z);
+    const pr = th > .35 ? .55 + c * .2 + (th - .35) * .4 : th > -.2 ? .06 + c * .05 : .012;
+    if (c < -.2 || grove() > pr) continue;
+    const px = x + grove() * gcell, pz = z + grove() * gcell, near = streetNearest(px, pz);
     if (near.d < 480 + Math.sin(px * .006) * 40 || near.d > 1300 || pz - near.z < near.d * .5) continue;
     const y = ground(px, pz);
     if (y < 14 + Math.sin(px * .013 + pz * .007) * 4 || inWood(px, pz) || nearPath(px, pz, 3) || villageAt(px, pz).blocked) continue;
-    trees.push({ x: px, y, z: pz, scale: .55 + grove() ** 1.5 * 1.0, angle: grove() * Math.PI * 2, birch: false, grove: true });
-    // Dense thickets: a sapling or two beside the trees in the cores of the clumps.
-    // (Crowns are narrow, ~0.35 of the height, so cores need them to close like the photo.)
-    if (c > .7) for (let k = 0; k < 1 + Math.floor(grove() * 2); k++) {
-      const sx = px + (grove() - .5) * 5, sz = pz + (grove() - .5) * 5;
-      trees.push({ x: sx, y: ground(sx, sz), z: sz, scale: .35 + grove() * .45, angle: grove() * Math.PI * 2, birch: false, grove: true });
+    const age = grove();
+    trees.push({ x: px, y, z: pz, scale: .4 + age ** 1.3 * 1.05, sy: .85 + grove() * .35, angle: grove() * Math.PI * 2, birch: false, grove: true });
+    // Thicket cores: saplings and half-grown pines packed between the trees, so the crowns close
+    // into one ragged mass like the photo (crowns are narrow, ~0.35 of the height).
+    if (th > .6) for (let k = 0, n = Math.floor(.6 + grove() * (th > 1.1 ? 2.2 : 1.2)); k < n; k++) {
+      const sx = px + (grove() - .5) * 6, sz = pz + (grove() - .5) * 6;
+      if (nearPath(sx, sz, 3)) continue;
+      trees.push({ x: sx, y: ground(sx, sz), z: sz, scale: .3 + grove() * .55, sy: .8 + grove() * .4, angle: grove() * Math.PI * 2, birch: false, grove: true });
     }
   }
   // Hillside meadow on the same hillocks (the owner's 2013 photo, taken there in August): rough
@@ -800,7 +843,7 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
   }
   if (options.canopy) fillCanopy(options.canopy, trees);
   const pines = [0, 1, 2, 3, 4].map(i => pineVariant(1000 + i * 77));
-  const youngPines = [0, 1, 2].map(i => pineVariant(3000 + i * 53, true));
+  const youngPines = [0, 1, 2, 3].map(i => pineVariant(3000 + i * 53, true));
   const birches = [0, 1, 2].map(i => birchVariant(2000 + i * 31));
   const mats = materials(), imp = impostorMaterials();
   // Crown width matches the near pine (whorls reach ~3.5 m from the trunk), so the
@@ -903,8 +946,12 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
   superLods(groveChunks, GROVE_NEAR, (list, centre) => {
     const near = new THREE.Group();
     youngPines.forEach((v, vi) => {
-      const sub = list.filter(t => t.variant === vi);
-      if (sub.length) near.add(makeMesh(v.bark, mats.youngBark, sub, centre), makeMesh(v.crown, mats.youngNeedles, sub, centre));
+      // Saplings (small instances in the thickets) stand in their neighbours' shade: no shadow
+      // casting for them, which halves the grove cost in the shadow cascades.
+      for (const cast of [true, false]) {
+        const sub = list.filter(t => t.variant === vi && (t.scale >= .6) === cast);
+        if (sub.length) near.add(makeMesh(v.bark, mats.youngBark, sub, centre, cast), makeMesh(v.crown, mats.youngNeedles, sub, centre, cast));
+      }
     });
     return { near, far: groveFar(list, centre) };
   }, groveFar);
