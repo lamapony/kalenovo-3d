@@ -12,7 +12,7 @@ import { snowCap, SNOW_COLOR } from './village/materials.js';
 import { createGrass } from './grass.js';
 import { season } from './season.js';
 
-const CHUNK = 200, NEAR_DISTANCE = 240;
+const CHUNK = 200, NEAR_DISTANCE = 240, GROVE_NEAR = 260;
 
 // ------------------------------------------------------------ geometry ----
 
@@ -47,13 +47,13 @@ function limb(a, b, r0, r1, segments = 5) {
 // Cluster of needle cards around a branch end at c, branch heading a (radians): n quads of
 // ~size m, rotated about the branch axis (mostly flat), with uv for the needle texture and
 // normals bent away from the cluster centre. top: the leader, cards stand more upright.
-function needleCluster(random, c, a, size, n, top = false) {
+function needleCluster(random, c, a, size, n, top = false, lift = 0) {
   const pos = [], nor = [], uvs = [], idx = [];
   const dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), side = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
   const centre = new THREE.Vector3(...c), q = new THREE.Quaternion(), v = new THREE.Vector3(), nrm = new THREE.Vector3();
   for (let i = 0; i < n; i++) {
     const roll = top ? (i / n) * Math.PI + random() * .3 : (random() - .5) * 1.4 + (i % 3 === 2 ? Math.PI / 2 : 0);
-    const yaw = (random() - .5) * 1.3, droop = -.12 - random() * .25;
+    const yaw = (random() - .5) * 1.3, droop = -.12 - random() * .25 + lift;
     const len = size * (.8 + random() * .45), wid = size * (.55 + random() * .3);
     const d = dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw).applyAxisAngle(side, droop);
     const o = centre.clone().addScaledVector(d, (random() - .4) * size * .5).add(new THREE.Vector3(0, (random() - .5) * size * .25, 0));
@@ -163,42 +163,47 @@ function hangingCard(pos, nor, uvs, t, a, w, h, tilt, axis) {
   for (const i of [0, 1, 2, 0, 2, 3]) { const q = quad[i]; pos.push(q.p.x, q.p.y, q.p.z); nor.push(q.n.x, q.n.y, q.n.z); uvs.push(q.u, q.v); }
 }
 
-// Scots pine: tall bare trunk, crown of needle-card clusters in the top third.
-function pineVariant(seed) {
+// Scots pine: tall bare trunk, crown of needle-card clusters in the top third. Young pines
+// (the owner's 2013 photo of the hillocks south of the village): 5-8 m, bushy, branched almost
+// to the ground, a broad cone of tufts.
+function pineVariant(seed, young = false) {
   const random = randomGenerator(seed);
-  const H = 13 + random() * 3;
-  const trunk = new THREE.CylinderGeometry(.11, .3, H, 8, 6);
-  trunk.translate(0, H / 2, 0);
+  const H = young ? 5.5 + random() * 2.5 : 13 + random() * 3;
+  const TH = young ? H - .8 : H;
+  const trunk = young ? new THREE.CylinderGeometry(.04, .17, TH, 6, 4) : new THREE.CylinderGeometry(.11, .3, H, 8, 6);
+  trunk.translate(0, TH / 2, 0);
   const tp = trunk.attributes.position;
   const bend = (random() - .5) * .5;
   for (let i = 0; i < tp.count; i++) { const y = tp.getY(i) / H; tp.setX(i, tp.getX(i) + Math.sin(y * 2.4) * bend); }
   trunk.computeVertexNormals();
   const limbs = [], clumps = [];
-  const crownBase = H * (.52 + random() * .1);
+  const crownBase = H * (young ? .08 + random() * .08 : .52 + random() * .1);
   const axis = y => Math.sin(y / H * 2.4) * bend;
   // Branch whorls (Scots pine): every ~0.8 m a whorl of 3-5 branches; each branch ends in a
   // cluster of alpha-tested needle cards (tufts on a twig, see needleTexture) fanned around the
   // branch, mostly near-horizontal so the crown reads as layered tufts from the side and as a
   // star of tufts from above. Card normals are bent outward from the cluster centre (soft,
   // volumetric lighting instead of flat cards).
-  const whorls = 6 + Math.floor(random() * 3);
+  const whorls = young ? 9 + Math.floor(random() * 2) : 6 + Math.floor(random() * 3);
   for (let i = 0; i < whorls; i++) {
     const t = i / (whorls - 1), y = crownBase + t * (H - crownBase - .6) + (random() - .5) * .3;
-    const nb = t > .8 ? 3 : 3 + Math.floor(random() * 3), spin = random() * Math.PI * 2;
+    const nb = t > .8 ? 3 : (young ? 4 : 3) + Math.floor(random() * 3), spin = random() * Math.PI * 2;
     for (let k = 0; k < nb; k++) {
-      if (random() < .15 && t < .8) continue;
+      if (random() < (young ? .06 : .15) && t < .8) continue;
       const a = spin + k / nb * Math.PI * 2 + (random() - .5) * .6;
-      const reach = (1 - t * .65) * (1.1 + random() * 1.3);
+      const reach = young ? (1 - t * .8) * (.75 + random() * .6) : (1 - t * .65) * (1.1 + random() * 1.3);
       const ca = Math.cos(a), sa = Math.sin(a);
-      const cx = axis(y) + ca * (reach * .6 + .2), cy = y - reach * .12, cz = sa * (reach * .6 + .2);
-      const size = .95 + reach * .45 + (1 - t) * .3;
-      clumps.push(needleCluster(random, [cx, cy, cz], a, size, 8 + Math.floor(random() * 3)));
-      // A second, smaller tuft cluster halfway along long branches fills the tier.
-      if (reach > 1.1) clumps.push(needleCluster(random, [axis(y) + ca * reach * .3, y - reach * .05, sa * reach * .3], a + (random() - .5) * .8, size * .7, 5));
+      // Young branches turn up toward their tips; old ones droop.
+      const cx = axis(y) + ca * (reach * .6 + .2), cy = y + reach * (young ? .22 : -.12), cz = sa * (reach * .6 + .2);
+      const size = (.95 + reach * .45 + (1 - t) * .3) * (young ? .8 : 1);
+      clumps.push(needleCluster(random, [cx, cy, cz], a, size, 8 + Math.floor(random() * 3), false, young ? .55 : 0));
+      // A second, smaller tuft cluster halfway along long branches fills the tier (always on
+      // young pines: their crowns are dense, no see-through gaps between the whorls).
+      if (reach > 1.1 || young) clumps.push(needleCluster(random, [axis(y) + ca * reach * .3, y + reach * (young ? .12 : -.05), sa * reach * .3], a + (random() - .5) * .8, size * .75, young ? 6 : 5, false, young ? .45 : 0));
       if (reach > .6) limbs.push(stripTo(limb(new THREE.Vector3(axis(y), y - .25, 0), new THREE.Vector3(axis(y) + ca * reach * .8, y - reach * .1, sa * reach * .8), .06, .025, 4), ['position', 'normal', 'uv']));
     }
   }
-  clumps.push(needleCluster(random, [axis(H), H - .45, 0], random() * 6.28, 1.1, 7, true));
+  clumps.push(needleCluster(random, [axis(H), H - (young ? .55 : .45), 0], random() * 6.28, young ? .75 : 1.1, 7, true));
   const bark = mergeGeometries([stripTo(trunk, ['position', 'normal', 'uv']), ...limbs]);
   const crown = mergeGeometries(clumps);
   // Far version: trunk + two cones, vertex-coloured, one draw.
@@ -316,6 +321,13 @@ function impostorMaterials() {
   const snowy = smoothstep(.05, .45, n.mul(.6).add(n2.mul(.4)).add(v.sub(.72).mul(2.5)));
   pine.colorNode = mix(vec3(.42, .24, .14), season.summer ? needle : mix(needle, color(SNOW_COLOR), snowy.mul(.6)), crown);
   pine.name = 'pine impostor';
+  // Young pine: a ragged broad cone of needles from almost the ground to the tip.
+  const young = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, alphaTest: .5, roughness: 1 });
+  const coneW = float(1).sub(v).mul(.44).add(.03).mul(float(1).add(n.mul(.35)).add(n2.mul(.2)));
+  const cone = step(abs(u), coneW).mul(step(float(.05), v.add(n2.mul(.04))));
+  young.opacityNode = max(cone, step(abs(u), float(.03)).mul(step(v, float(.1))));
+  young.colorNode = mix(vec3(.4, .26, .16), season.summer ? needle.mul(vec3(.75, .82, .82)) : mix(needle, color(SNOW_COLOR), snowy.mul(.6)), cone);
+  young.name = 'young pine impostor';
   const birch = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, alphaTest: .5, roughness: 1 });
   const bt = step(abs(u.sub(v.mul(.03))), float(.016)).mul(step(v, float(.82)));
   const hazeE = u.div(.4).pow(2).add(v.sub(.66).div(.32).pow(2));
@@ -333,8 +345,8 @@ function impostorMaterials() {
   // Crossed cards light like the canopy above them on both faces (DoubleSide would flip the
   // normal of back faces downward and leave one card of every tree black).
   const up = cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz.normalize();
-  pine.normalNode = up; birch.normalNode = up;
-  return { pine, birch };
+  pine.normalNode = up; birch.normalNode = up; young.normalNode = up;
+  return { pine, birch, young };
 }
 
 // ------------------------------------------------------------ materials ----
@@ -362,6 +374,11 @@ function materials() {
   needles.normalNode = normalViewGeometry;
   needles.roughnessNode = mix(float(.9), float(.8), snowK);
   needles.name = 'pine needles + snow';
+  // Young pines on the hillocks read darker and bluer than the street pines (owner photo 2013).
+  const youngNeedles = needles.clone();
+  const youngCol = needleCol.mul(vec3(.62, .7, .7));
+  youngNeedles.colorNode = season.summer ? youngCol : mix(youngCol, color(SNOW_COLOR), snowK.mul(.4)); // upturned tufts: first snow only dusts them
+  youngNeedles.name = 'young pine needles';
 
   // Birch bark: chalk-white with black lenticels and a dark cracked base; thin twigs dark.
   const birch = new THREE.MeshStandardNodeMaterial({ roughness: .85 });
@@ -399,7 +416,7 @@ function materials() {
   const far = new THREE.MeshStandardNodeMaterial({ roughness: 1, flatShading: true });
   far.colorNode = snowCap(attribute('color', 'vec3').mul(variation), { threshold: .45 });
   far.name = 'tree far LOD';
-  return { pineBark, needles, birch, haze, leaves, far };
+  return { pineBark, needles, youngNeedles, birch, haze, leaves, far };
 }
 
 // --------------------------------------------------------------- forest ----
@@ -472,6 +489,22 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) for (const [px, pz] of streetPts.get(`${gx + i},${gz + j}`) || []) best = Math.min(best, Math.hypot(px - x, pz - z));
     return best;
   };
+  // Coarse 25 m grid of the nearest street point (distance and its z), for the far groves.
+  const allStreet = [...streetPts.values()].flat(), ncell = 25, nn = Math.ceil(2 * meta.halfSizeM / ncell);
+  let nearGrid = null;
+  const streetNearest = (x, z) => {
+    if (!nearGrid) {
+      nearGrid = new Float32Array(nn * nn * 2);
+      for (let gz = 0; gz < nn; gz++) for (let gx = 0; gx < nn; gx++) {
+        const cx = -meta.halfSizeM + (gx + .5) * ncell, cz = -meta.halfSizeM + (gz + .5) * ncell;
+        let bd = Infinity, bz = 0;
+        for (const [px, pz] of allStreet) { const d = (px - cx) ** 2 + (pz - cz) ** 2; if (d < bd) { bd = d; bz = pz; } }
+        nearGrid[(gz * nn + gx) * 2] = Math.sqrt(bd); nearGrid[(gz * nn + gx) * 2 + 1] = bz;
+      }
+    }
+    const gx = Math.min(nn - 1, Math.max(0, Math.floor((x + meta.halfSizeM) / ncell))), gz = Math.min(nn - 1, Math.max(0, Math.floor((z + meta.halfSizeM) / ncell)));
+    return { d: nearGrid[(gz * nn + gx) * 2], z: nearGrid[(gz * nn + gx) * 2 + 1] };
+  };
   const keepNearStreet = (x, z) => { const d = streetDist(x, z); return d > 45 || random() < .35; };
   const clearingAt = (x, z) => Math.sin(x * .011 + Math.sin(z * .007) * 2) + Math.cos(z * .013 - x * .004);
   const spacing = 10.5;
@@ -508,6 +541,25 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     const v = villageAt(px, pz);
     if (v.blocked || v.inPlot) continue;
     trees.push({ x: px, y: ground(px, pz), z: pz, scale: .45 + belt() * .4, angle: belt() * Math.PI * 2, birch: belt() < .06, belt: true });
+  }
+  // Young pine groves on the sandy hillocks south of the village, 480-1300 m off the street
+  // (the owner's 2013 photo from those hills: dense young pines on the mounds in front, open
+  // pasture, then the village line). Only where the ground rises above the valley floor.
+  const grove = randomGenerator(3307);
+  const groveClump = (x, z) => Math.sin(x * .009 + Math.sin(z * .006) * 2.1) + Math.cos(z * .011 + x * .003) * .8 + Math.sin((x - z) * .027) * .4;
+  for (let z = -half; z < half; z += 6) for (let x = -half; x < half; x += 6) {
+    const c = groveClump(x, z);
+    if (c < -.2 || grove() > .35 + c * .35) continue;
+    const px = x + grove() * 6, pz = z + grove() * 6, near = streetNearest(px, pz);
+    if (near.d < 480 + Math.sin(px * .006) * 40 || near.d > 1300 || pz - near.z < near.d * .5) continue;
+    const y = ground(px, pz);
+    if (y < 14 + Math.sin(px * .013 + pz * .007) * 4 || inWood(px, pz) || nearPath(px, pz, 3) || villageAt(px, pz).blocked) continue;
+    trees.push({ x: px, y, z: pz, scale: .55 + grove() ** 1.5 * 1.0, angle: grove() * Math.PI * 2, birch: false, grove: true });
+    // Dense thickets: a sapling or two beside the trees in the cores of the clumps.
+    if (c > .9) for (let k = 0; k < 1 + Math.floor(grove() * 2); k++) {
+      const sx = px + (grove() - .5) * 5, sz = pz + (grove() - .5) * 5;
+      trees.push({ x: sx, y: ground(sx, sz), z: sz, scale: .3 + grove() * .35, angle: grove() * Math.PI * 2, birch: false, grove: true });
+    }
   }
   // Village trees: birches (some pines) in gardens and front yards and along streets,
   // never on roads, houses or fence lines.
@@ -587,13 +639,20 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
   // Garden birches chosen by the main-street yard layout.
   for (const t of options.trees || []) trees.push({ x: t.x, y: ground(t.x, t.z), z: t.z, scale: t.scale, angle: random() * 6.28, birch: true });
   const pines = [0, 1, 2, 3, 4].map(i => pineVariant(1000 + i * 77));
+  const youngPines = [0, 1, 2].map(i => pineVariant(3000 + i * 53, true));
   const birches = [0, 1, 2].map(i => birchVariant(2000 + i * 31));
   const mats = materials(), imp = impostorMaterials();
   // Crown width matches the near pine (whorls reach ~3.5 m from the trunk), so the
   // distant canopy closes into a forest mass instead of separate dots.
   const pineImpostor = impostorGeometry(8.5, 15), birchImpostor = impostorGeometry(6.4, 11.5);
-  const chunks = new Map(), beltChunks = new Map();
+  const youngImpostor = impostorGeometry(5.4, 7.2);
+  const chunks = new Map(), beltChunks = new Map(), groveChunks = new Map();
   trees.forEach((t, i) => {
+    if (t.grove) {
+      const key = `${Math.floor(t.x / CHUNK)},${Math.floor(t.z / CHUNK)}`;
+      let list = groveChunks.get(key); if (!list) groveChunks.set(key, list = []);
+      t.variant = i % youngPines.length; list.push(t); return;
+    }
     if (t.belt) {
       // Belt trees stand 200+ m off the street: impostors only, in large chunks (few draws).
       const key = `${Math.floor(t.x / 800)},${Math.floor(t.z / 800)}`;
@@ -638,6 +697,21 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     const lod = new THREE.LOD();
     lod.position.copy(centre);
     lod.addLevel(near, 0); lod.addLevel(far, NEAR_DISTANCE);
+    group.add(lod);
+  }
+  // Groves: real young pines near the camera, one impostor draw per chunk beyond GROVE_NEAR.
+  for (const [key, list] of groveChunks) {
+    const [cx, cz] = key.split(',').map(Number);
+    const centre = new THREE.Vector3((cx + .5) * CHUNK, 0, (cz + .5) * CHUNK);
+    const near = new THREE.Group(), far = new THREE.Group();
+    youngPines.forEach((v, vi) => {
+      const sub = list.filter(t => t.variant === vi);
+      if (sub.length) near.add(makeMesh(v.bark, mats.pineBark, sub, centre), makeMesh(v.crown, mats.youngNeedles, sub, centre));
+    });
+    far.add(makeMesh(youngImpostor, imp.young, list, centre, false));
+    const lod = new THREE.LOD();
+    lod.position.copy(centre);
+    lod.addLevel(near, 0); lod.addLevel(far, GROVE_NEAR);
     group.add(lod);
   }
   for (const [key, list] of beltChunks) {
