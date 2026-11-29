@@ -96,6 +96,11 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
       if (gap > 2 * MAX_YARD) continue;
       const m = Math.max(.3, gap / 2);
       a.hi = Math.min(MAX_YARD, m); b.lo = Math.min(MAX_YARD, m);
+      // plotExtentM { left, right }: the ref shows where the plot boundary is (its own fence,
+      // garage or gate run on past the midpoint); the neighbour gets the rest of the gap.
+      const own = (i, towardHigher) => i.p.plotExtentM?.[(i.sign > 0) === towardHigher ? 'right' : 'left'];
+      const eb = own(b, false), ea = own(a, true);
+      if (eb !== undefined) { b.lo = eb; a.hi = Math.max(.3, gap - eb); } else if (ea !== undefined) { a.hi = ea; b.lo = Math.max(.3, gap - ea); }
       a.next = b; b.prev = a;
     }
   }
@@ -131,7 +136,7 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
       const own = type === fence?.type && color === fence?.color;
       runs.push({
         x0, z0, x1, z1, type, color, color2, height, role, gates: [], pattern: type === fence?.type ? fence?.pattern : undefined, pillars: role === 'yard' ? fence?.pillarColor : undefined,
-        ...(own ? { picketTop: fence.picketTop, diamonds: fence.diamonds, postColor: fence.postColor, gapM: fence.picketGapM } : {}),
+        ...(own ? { picketTop: fence.picketTop, diamonds: fence.diamonds, postColor: fence.postColor, capColor: fence.capColor, gapM: fence.picketGapM } : {}),
       });
     };
     if (fence && plan) {
@@ -179,21 +184,9 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
       if (fence.extra?.length) applyExtraRuns(runs, fence.extra, { s0, s1, zLine: plan.kind === 'front' ? zFront : zFacade + .05 });
       // Gate (and wicket) on the yard run, next to the house.
       const yard = runs.find(r => r.role === 'yard') ?? runs[0];
-      if (fence.gate && yard) {
-        const gw = GATE_WIDTH[fence.gate.type] ?? 3;
-        const L = Math.hypot(yard.x1 - yard.x0, yard.z1 - yard.z0);
-        const wants = [];
-        const pat = { pattern: fence.gate.pattern, patternColor: fence.gate.patternColor, material: fence.gate.material ?? 'metal' };
-        if (fence.gate.wicket) wants.push({ type: 'wicket', width: WICKET_WIDTH, color: fence.gate.color, roofed: false, ...pat });
-        wants.push({ type: fence.gate.type, width: gw, color: fence.gate.color, roofed: fence.gate.roofed, ...pat });
-        let t = yard.gateStart ?? .35;
-        for (const g of wants) {
-          if (t + g.width + .2 > L) { g.width = Math.max(0, L - t - .25); if (g.width < .9) break; }
-          const u = (t + g.width / 2) / L;
-          yard.gates.push({ ...g, t: t + g.width / 2, lx: yard.x0 + (yard.x1 - yard.x0) * u, lz: yard.z0 + (yard.z1 - yard.z0) * u });
-          t += g.width + .35;
-        }
-      }
+      if (fence.gate && yard && typeof fence.gateOffsetM === 'number' && yard.gateStart === undefined) yard.gateStart = fence.gateOffsetM;
+      if (fence.gate && yard) placeGates(yard, fence.gate);
+      for (const r of runs) if (r.extraGate) placeGates(r, r.extraGate);
     }
     // Owner's rule (round 4b): street fences do not hide the facade. A solid fence that runs
     // across the front of the house ('front' plan) drops to palisade height in front of it,
@@ -276,7 +269,7 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
     // World segments.
     for (const r of runs) {
       const a = frame.world(r.x0, r.z0), b = frame.world(r.x1, r.z1), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const f = { a, b, t0: 0, t1: len, pattern: r.pattern, type: r.type, color: r.color, color2: r.color2, height: r.height, role: r.role, gates: r.gates, owner: p.id, pillars: r.pillars, picketTop: r.picketTop, diamonds: r.diamonds, postColor: r.postColor, gapM: r.gapM, lowSpans: r.lowSpans };
+      const f = { a, b, t0: 0, t1: len, pattern: r.pattern, type: r.type, color: r.color, color2: r.color2, height: r.height, role: r.role, gates: r.gates, owner: p.id, pillars: r.pillars, picketTop: r.picketTop, diamonds: r.diamonds, postColor: r.postColor, capColor: r.capColor, gapM: r.gapM, lowSpans: r.lowSpans };
       plot.fences.push(f);
       let spans = [[0, len]];
       for (const g of r.gates) {
@@ -375,6 +368,22 @@ export function vergePlacements(p, zLine) {
   });
 }
 
+// Gate (and wicket first) on a run, from its x0 end (or run.gateStart).
+function placeGates(run, gate) {
+  const L = Math.hypot(run.x1 - run.x0, run.z1 - run.z0);
+  const pat = { pattern: gate.pattern, patternColor: gate.patternColor, material: gate.material ?? 'metal' };
+  const wants = [];
+  if (gate.wicket) wants.push({ type: 'wicket', width: WICKET_WIDTH, color: gate.color, roofed: false, ...pat });
+  wants.push({ type: gate.type, width: GATE_WIDTH[gate.type] ?? 3, color: gate.color, roofed: gate.roofed, ...pat });
+  let t = run.gateStart ?? .35;
+  for (const g of wants) {
+    if (t + g.width + .2 > L) { g.width = Math.max(0, L - t - .25); if (g.width < .9) break; }
+    const u = (t + g.width / 2) / L;
+    run.gates.push({ ...g, t: t + g.width / 2, lx: run.x0 + (run.x1 - run.x0) * u, lz: run.z0 + (run.z1 - run.z0) * u });
+    t += g.width + .35;
+  }
+}
+
 export function applyExtraRuns(runs, extras, { s0, s1, zLine }) {
   for (const x of extras) {
     const right = x.side === 'right';
@@ -403,9 +412,11 @@ export function applyExtraRuns(runs, extras, { s0, s1, zLine }) {
       if (forward) { r.x0 = keep[0]; r.x1 = keep[1]; } else { r.x0 = keep[1]; r.x1 = keep[0]; }
     }
     for (let i = runs.length - 1; i >= 0; i--) if (runs[i].dead) runs.splice(i, 1);
+    // A run with a gate starts at the end nearer the house, so the gate sits next to it.
+    const [x0, x1] = right || !x.gate ? [a, b] : [b, a];
     runs.push({
-      x0: a, z0: z, x1: b, z1: z, type: x.type, color: x.color, color2: x.color2 ?? null, height: x.heightM ?? 1.5, role: 'extra', gates: [],
-      picketTop: x.picketTop, diamonds: x.diamonds, postColor: x.postColor,
+      x0, z0: z, x1, z1: z, type: x.type, color: x.color, color2: x.color2 ?? null, height: x.heightM ?? 1.5, role: 'extra', gates: [],
+      picketTop: x.picketTop, diamonds: x.diamonds, postColor: x.postColor, extraGate: x.gate,
     });
   }
   return runs;

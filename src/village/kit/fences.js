@@ -148,6 +148,7 @@ function fenceSpan(B, ground, f, o) {
     rails(B, f, { s0, s1, P, M, plotSide, key, tint: color.map(v => v * .85), heights: fan ? [.25, h * .55] : [.3, h - .3] });
     // Painted stripe palisades carry a flat cap board along the top.
     if (f.type === 'stripe') rails(B, f, { s0, s1, P, M, plotSide: 0, key, tint: color, heights: [h + .07], size: [.04, .14] });
+    else if (f.capColor && f.type === 'picket') rails(B, f, { s0, s1, P, M, plotSide: -plotSide, key: woodKey(f.capColor), tint: woodTint(f.capColor), heights: [h - .1], size: [.15, .03] });
     const postTint = f.postColor ? woodTint(f.postColor) : color.map(v => v * .8);
     count += posts(B, f, { s0, s1, P, M, key: f.postColor ? woodKey(f.postColor) : key, tint: postTint, h: fan ? h * 1.02 : h, size: f.type === 'plank' ? .14 : f.postColor ? .12 : .1 });
     if (f.diamonds && f.type === 'picket') count += diamondInserts(B, f, { s0, s1, P, M, plotSide, h, tint: woodTint(f.diamonds) });

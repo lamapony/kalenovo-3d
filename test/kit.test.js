@@ -411,6 +411,27 @@ test('east/029 N: garage west of n-1990, white picket in front, wicket + double 
   assert.ok(d > 12 && d < 17, `n-1990 facade ${d.toFixed(1)} m from the street`);
 });
 
+test('east/012-014 S: houses ~14-16 m back, cream gate on the west extra of s-2317, diamond gate set off east, green capped picket west', () => {
+  const facade = id => { const p = main.plots.find(q => q.id === id); return nearestOnLines(...p.frame.world(0, p.zFacade), lines).distance; };
+  for (const id of ['tolstikhina-s-2361', 'tolstikhina-s-2345', 'tolstikhina-s-2317']) {
+    const d = facade(id);
+    assert.ok(d > 13 && d < 17.5, `${id} facade ${d.toFixed(1)} m from the street`);
+  }
+  const p = main.plots.find(q => q.id === 'tolstikhina-s-2317');
+  const extra = p.fences.find(f => f.role === 'extra');
+  assert.equal(extra.type, 'profiled');
+  assert.deepEqual(extra.gates.map(g => g.type), ['wicket', 'double'], 'cream gate + wicket on the extra run');
+  assert.ok(extra.gates[0].t < 1.6, 'extra gate starts next to the house corner');
+  const yard = p.fences.find(f => f.role === 'yard');
+  assert.ok(yard.gates[0].t - yard.gates[0].width / 2 > 3, 'diamond gate ~3.6 m off the house corner');
+  const w = main.plots.find(q => q.id === 'tolstikhina-s-v014w');
+  const run = w.fences.find(f => f.role === 'yard');
+  assert.ok(run.type === 'picket' && run.capColor, 'green picket with a cap board');
+  // Order along the street, east to west: s-2361, s-2345, s-2317, v014w, s-2274.
+  const xs = ['tolstikhina-s-2361', 'tolstikhina-s-2345', 'tolstikhina-s-2317', 'tolstikhina-s-v014w', 'tolstikhina-s-2274'].map(id => main.plots.find(q => q.id === id).frame.x);
+  for (let i = 1; i < xs.length; i++) assert.ok(xs[i] < xs[i - 1], 'east to west order');
+});
+
 test('verge items: in front of the street fence line, toward the road, from the refs only', () => {
   const [slab, heap] = vergePlacements({ id: 'x', verge: [{ kind: 'slab', offsetM: [1, 2], lengthM: 4 }, { kind: 'heap', offsetM: [-3, 1.5] }] }, 5);
   assert.deepEqual([slab.lx, slab.lz, slab.l], [1, 7, 4]);

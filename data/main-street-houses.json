@@ -1372,10 +1372,10 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7541539,
-   "lon": 107.1190365,
+   "lat": 51.7540956,
+   "lon": 107.1190655,
    "side": "S",
-   "setbackM": 10.4,
+   "setbackM": 15.3,
    "facadeYawDeg": 153.3,
    "footprintIndex": null,
    "mergedFootprint": false,
@@ -1425,10 +1425,11 @@
    },
    "fence": {
     "type": "mesh",
-    "color": "#32462b",
+    "color": "#4e9278",
     "heightM": 1.2,
     "lengthM": 5,
-    "gate": null
+    "gate": null,
+    "gardenM": 5.5
    },
    "outbuildings": [
     {
@@ -1441,7 +1442,17 @@
      ]
     }
    ],
-   "notes": "plank lean-to with shed roof on the west side"
+   "notes": "plank lean-to with shed roof on the west side; east/012: facade ~16 m from the camera (shutter-window width and 5.5 m facade), teal-green rail and mesh fence ~5.5 m in front, leafy tree in front of its east part",
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      -3.5,
+      1.5
+     ],
+     "scale": 2.2
+    }
+   ]
   },
   {
    "id": "tolstikhina-s-2345",
@@ -1450,10 +1461,10 @@
    ],
    "source": "street",
    "confidence": "low",
-   "lat": 51.7542094,
-   "lon": 107.1188263,
+   "lat": 51.7541894,
+   "lon": 107.1188003,
    "side": "S",
-   "setbackM": 11.4,
+   "setbackM": 14.2,
    "facadeYawDeg": 153.3,
    "footprintIndex": null,
    "mergedFootprint": false,
@@ -1480,11 +1491,12 @@
     "windows": {
      "street": 2,
      "side": 1,
-     "frameColor": "#bfb7a5",
+     "frameColor": "#6e5038",
      "nalichnik": null,
      "shutters": {
-      "type": "none",
-      "color": "#bfb7a5"
+      "type": "wooden",
+      "color": "#7a5b40",
+      "closed": true
      }
     },
     "chimney": false,
@@ -1501,7 +1513,17 @@
     "gate": null
    },
    "outbuildings": [],
-   "notes": "street face boarded with vertical planks; may be a barn"
+   "notes": "gable-end log building, street face boarded with vertical planks (two closed board shutters here); east/012: ~15 m from the camera by log rows; big leafy tree between it and s-2361 behind the plank fence",
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      -6.6,
+      1.5
+     ],
+     "scale": 2.8
+    }
+   ]
   },
   {
    "id": "tolstikhina-n-2343",
@@ -1589,10 +1611,10 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.754339,
-   "lon": 107.1184774,
+   "lat": 51.7543065,
+   "lon": 107.1184591,
    "side": "S",
-   "setbackM": 10.1,
+   "setbackM": 13.9,
    "facadeYawDeg": 153.3,
    "footprintIndex": null,
    "mergedFootprint": false,
@@ -1640,7 +1662,7 @@
     "type": "picket",
     "color": "#788e93",
     "heightM": 1.2,
-    "lengthM": 6.9,
+    "lengthM": 7.5,
     "gate": {
      "type": "double",
      "color": "#987d55",
@@ -1648,10 +1670,64 @@
      "wicket": false,
      "pattern": "diamond",
      "patternColor": "#c8ab78"
-    }
+    },
+    "gardenM": 3,
+    "gateSide": "left",
+    "extra": [
+     {
+      "type": "profiled",
+      "color": "#e2d8b6",
+      "side": "right",
+      "lengthM": 6.5,
+      "heightM": 2,
+      "gate": {
+       "type": "double",
+       "color": "#e2d8b6",
+       "roofed": false,
+       "wicket": true,
+       "material": "metal"
+      }
+     }
+    ],
+    "gateOffsetM": 3.6
    },
    "outbuildings": [],
-   "notes": "red brick chimney; yellow plank gate with diamonds further east"
+   "notes": "red brick chimney; yellow plank gate with diamonds further east; east/014: facade ~15.6 m from the camera (window and wall widths), cream profiled fence with gate and wicket from the west corner, drive to it"
+  },
+  {
+   "id": "tolstikhina-s-v014w",
+   "refs": [
+    "east/014"
+   ],
+   "source": "street",
+   "confidence": "medium",
+   "lat": 51.7544366,
+   "lon": 107.118227,
+   "side": "S",
+   "setbackM": 13,
+   "facadeYawDeg": 153.3,
+   "footprintIndex": null,
+   "mergedFootprint": false,
+   "house": null,
+   "fence": {
+    "type": "picket",
+    "color": "#2c8a4c",
+    "heightM": 1.3,
+    "lengthM": 8,
+    "picketTop": "flat",
+    "capColor": "#b08a4a",
+    "spanPlot": true,
+    "gate": null
+   },
+   "outbuildings": [],
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [-7, 6],
+     "scale": 3.5
+    }
+   ],
+   "notes": "east/014 right: green picket with an ochre cap board west of the cream gate of s-2317, a big leafy tree behind it, house hidden"
   },
   {
    "id": "tolstikhina-n-2314",
@@ -1786,6 +1862,9 @@
    "refs": [
     "east/016"
    ],
+   "plotExtentM": {
+    "left": 15
+   },
    "source": "street",
    "confidence": "high",
    "lat": 51.7544488,
@@ -1862,6 +1941,13 @@
       "color": "#3f8a86",
       "side": "right",
       "lengthM": 3.7,
+      "heightM": 1.8
+     },
+     {
+      "type": "plank",
+      "color": "#22803a",
+      "side": "left",
+      "lengthM": 2,
       "heightM": 1.8
      }
     ]

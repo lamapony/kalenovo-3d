@@ -173,21 +173,26 @@ export function validatePassport(p) {
     opt(f.gateSide, v => oneOf(v, ENUMS.gateSide, 'fence.gateSide'));
     opt(f.gardenM, v => num(v, 'fence.gardenM', 0, 12));
     opt(f.yardLengthM, v => num(v, 'fence.yardLengthM', 1, 30));
+    // Gap (m) along the yard line from the house corner to the first gate, as seen in the ref.
+    opt(f.gateOffsetM, v => num(v, 'fence.gateOffsetM', 0, 20));
     opt(f.drive, v => oneOf(v, ['gravel', 'paving'], 'fence.drive'));
     opt(f.apronM, v => num(v, 'fence.apronM', 0, 20));
     opt(f.pillarColor, v => hex(v, 'fence.pillarColor'));
-    opt(f.gate, g => {
+    const gateCheck = g => {
       oneOf(g.type, ENUMS.gate, 'gate.type');
       hex(g.color, 'gate.color');
       if (typeof g.roofed !== 'boolean' || typeof g.wicket !== 'boolean') err('gate.roofed/wicket must be boolean');
       opt(g.pattern, v => oneOf(v, ENUMS.gatePattern, 'gate.pattern'));
       opt(g.patternColor, v => hex(v, 'gate.patternColor'));
       opt(g.material, v => oneOf(v, ENUMS.gateMaterial, 'gate.material'));
-    });
+    };
+    opt(f.gate, gateCheck);
     opt(f.picketTop, v => oneOf(v, ENUMS.picketTop, 'fence.picketTop'));
     opt(f.picketGapM, v => num(v, 'fence.picketGapM', .01, .3));
     opt(f.diamonds, v => hex(v, 'fence.diamonds'));
     opt(f.postColor, v => hex(v, 'fence.postColor'));
+    // Painted cap board along the top of a picket fence (a different colour in the ref).
+    opt(f.capColor, v => hex(v, 'fence.capColor'));
     opt(f.hidesFacade, v => { if (typeof v !== 'boolean') err('fence.hidesFacade must be boolean'); });
     opt(f.spanPlot, v => { if (typeof v !== 'boolean') err('fence.spanPlot must be boolean'); });
     opt(f.footWeeds, v => num(v, 'fence.footWeeds', 0, 1.5));
@@ -201,11 +206,15 @@ export function validatePassport(p) {
         opt(x.heightM, v => num(v, 'fence.extra.heightM', .3, 3.5));
         opt(x.offsetM, v => num(v, 'fence.extra.offsetM', -10, 10));
         opt(x.picketTop, v => oneOf(v, ENUMS.picketTop, 'fence.extra.picketTop'));
+        // A second gate seen in the ref on this run (from its end nearer the house).
+        opt(x.gate, gateCheck);
       }
     });
   });
   if (p.house === null && p.fence === null) err('passport needs a house or a fence');
 
+  // Plot extent beyond the house half (m) on the house-local left (-x) / right (+x), from the ref.
+  opt(p.plotExtentM, e => { for (const k of Object.keys(e)) { oneOf(k, ['left', 'right'], 'plotExtentM key'); num(e[k], `plotExtentM.${k}`, .3, 30); } });
   opt(p.cars, cars => {
     if (!Array.isArray(cars)) return err('cars must be an array');
     for (const c of cars) { oneOf(c.kind, ['car', 'truck'], 'car.kind'); hex(c.color, 'car.color'); opt(c.yawDeg, v => num(v, 'car.yawDeg', -60, 60)); }
