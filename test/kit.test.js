@@ -5,7 +5,7 @@ import {
   resolveHouse, roofGeometry, windowSlots, wallHeight, ridgeToHouse, clipPolygon, polygonArea, boardPolygons, MANSARD_UPPER_PITCH, PLATE_LIFT,
 } from '../src/village/kit/spec.js';
 import { layoutMainStreet, fencePlan, chainage, frameOf, GATE_WIDTH, pillarStations, carPlacements, vergePlacements } from '../src/village/kit/layout.js';
-import { loadPassports, streetLines, passportLocal, validatePassports, nearestOnLines } from '../src/village/passports.js';
+import { loadPassports, streetLines, passportLocal, validatePassports, validatePassport, nearestOnLines } from '../src/village/passports.js';
 import { collectFootprints, wayLines, planVillage, rectsOverlap, inRect, fitRectangle } from '../src/village/plan.js';
 
 const readPublic = f => JSON.parse(fs.readFileSync(new URL(`../public/data/${f}`, import.meta.url)));
@@ -410,6 +410,21 @@ test('east/029 N: garage west of n-1990, white picket in front, wicket + double 
   // Facade line ~14 m off the GSV point (gate foot and angular width in the ref).
   const d = nearestOnLines(...plot.frame.world(0, plot.zFacade), lines).distance;
   assert.ok(d > 12 && d < 17, `n-1990 facade ${d.toFixed(1)} m from the street`);
+});
+
+test('east/027 N: n-2025 plank yard line runs on to the n-2038 corner, lifted spruce in front of n-2038', () => {
+  const hip = main.plots.find(p => p.id === 'tolstikhina-n-2025');
+  const yard = hip.fences.find(f => f.role === 'yard');
+  assert.equal(yard.type, 'plank');
+  assert.ok(Math.hypot(yard.b[0] - yard.a[0], yard.b[1] - yard.a[1]) > 11, 'gate + ~7.5 m of plank after it');
+  const log = main.plots.find(p => p.id === 'tolstikhina-n-2038');
+  const d = nearestOnLines(...log.frame.world(0, log.zFacade), lines).distance;
+  const d0 = nearestOnLines(...hip.frame.world(0, hip.zFacade), lines).distance;
+  // Both ~17 m off the GSV point; the street bends, so the centreline distances differ by ~2 m.
+  assert.ok(d > 13 && d < 17 && d < d0, `n-2038 facade ${d.toFixed(1)} m (n-2025 ${d0.toFixed(1)} m) from the street`);
+  const spruce = log.yard.find(y => y.kind === 'spruce');
+  assert.ok(spruce && spruce.local.lift > 1.5 && spruce.local.scale > 1, 'big spruce with lower branches gone');
+  assert.ok(validatePassport({ ...log.passport, trees: [{ kind: 'leafy', offsetM: [0, 1], scale: 1, liftM: 2 }] }).length > 0, 'liftM only for spruces');
 });
 
 test('east/012-014 S: houses ~14-16 m back, cream gate on the west extra of s-2317, diamond gate set off east, green capped picket west', () => {

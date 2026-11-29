@@ -250,7 +250,7 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
           ...[0, 1, 2, 3].map(i => { const a = i * 1.57 + tr() * .9; return ['shrub', Math.cos(a) * R, Math.sin(a) * R * .55, t.scale * (.75 + tr() * .2)]; })];
       for (const [kind, dx, dz, s] of parts) {
         const x = t.offsetM[0] + dx, z = tz + dz, w = 1.2 * s;
-        const item = { kind, x, z, w, d: w, scale: s, seed: Math.floor(tr() * 1e6) };
+        const item = { kind, x, z, w, d: w, scale: s, seed: Math.floor(tr() * 1e6), ...(t.liftM ? { lift: t.liftM } : {}) };
         plot.yard.push(localRect(frame, x - w / 2, x + w / 2, z - w / 2, z + w / 2, { kind, id: `${p.id}-tree${k}-${plot.yard.length}`, local: item }));
       }
     }

@@ -3392,16 +3392,16 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7557423,
-   "lon": 107.1151515,
+   "lat": 51.755708,
+   "lon": 107.1151323,
    "side": "N",
-   "setbackM": 21,
+   "setbackM": 17,
    "facadeYawDeg": -26.7,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": {
     "widthM": 7,
-    "depthM": 5.5,
+    "depthM": 10,
     "floors": 1,
     "wall": {
      "material": "log",
@@ -3411,25 +3411,27 @@
     },
     "roof": {
      "shape": "gable",
-     "ridge": "parallel",
-     "pitchDeg": 27,
+     "ridge": "perpendicular",
+     "pitchDeg": 30,
      "material": "corrugated",
-     "color": "#bbbdbe",
+     "color": "#d6c4a8",
      "overhangM": 0.4,
      "gableFinish": "planks",
      "gableColor": "#30281d"
     },
     "windows": {
      "street": 2,
-     "side": 2,
+     "side": 0,
      "frameColor": "#b8bab9",
      "nalichnik": {
       "style": "plain",
-      "color": "#3d5f31"
+      "color": "#2f6a3a"
      },
      "shutters": {
       "type": "wooden",
-      "color": "#32562c"
+      "color": "#2f6a3a",
+      "panelColor": "#dcd8c8",
+      "panels": "inset"
      }
     },
     "chimney": true,
@@ -3441,13 +3443,26 @@
    },
    "fence": {
     "type": "mesh",
-    "color": "#3d592f",
-    "heightM": 1.2,
-    "lengthM": 3.6,
-    "gate": null
+    "color": "#3d8a50",
+    "heightM": 1.1,
+    "lengthM": 9,
+    "gardenM": 3,
+    "gate": null,
+    "capColor": "#3d8a50"
    },
    "outbuildings": [],
-   "notes": "behind a tall spruce"
+   "notes": "east/027 N right: log house (gable to the street, ridge perpendicular, long west wall ~10 m deep) whose west corner meets the end of the n-2025 plank fence (facade ~17 m from the cam, west wall seen above the fence), green window frames and shutters with cream panels, green mesh front garden, a huge old spruce in front of the facade (trunk ~16 m from the cam, crown ~4.5 m radius at 3.5 m, lower branches gone to ~2 m on the west side, top out of frame)",
+   "trees": [
+    {
+     "kind": "spruce",
+     "offsetM": [
+      0.4,
+      1.4
+     ],
+     "scale": 1.25,
+     "liftM": 2.2
+    }
+   ]
   },
   {
    "id": "tolstikhina-s-2036",
@@ -3528,7 +3543,7 @@
    "footprintIndex": 310,
    "mergedFootprint": true,
    "house": {
-    "widthM": 9.2,
+    "widthM": 9.8,
     "depthM": 6.9,
     "floors": 1,
     "wall": {
@@ -3542,13 +3557,13 @@
      "ridge": "parallel",
      "pitchDeg": 25,
      "material": "corrugated",
-     "color": "#c6c3bb",
+     "color": "#dcbd98",
      "overhangM": 0.4,
      "gableFinish": null,
      "gableColor": null
     },
     "windows": {
-     "street": 3,
+     "street": 4,
      "side": 2,
      "frameColor": "#bfc0ba",
      "nalichnik": {
@@ -3588,7 +3603,10 @@
     "gardenM": 0
    },
    "outbuildings": [],
-   "notes": "hipped roof; teal painted plinth"
+   "notes": "hipped roof of light warm-grey corrugated sheet; teal painted plinth; 4 street windows; teal double gate + wicket at the east corner, then a weathered plank fence on the facade line up to the n-2038 corner",
+   "plotExtentM": {
+    "right": 13.5
+   }
   },
   {
    "id": "tolstikhina-s-2021",

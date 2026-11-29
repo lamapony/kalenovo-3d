@@ -311,13 +311,12 @@ function youngPineVariant(seed) {
 // Siberian spruce in a front garden (Street View east/033): ~12 m, a narrow dense cone
 // (base width ~0.4 of the height) of drooping needle tiers from ~1 m up to a thin spire; the
 // trunk only shows at the foot. Mature pine needle cards, many whorls, no see-through gaps.
-function spruceVariant(seed) {
+function spruceVariant(seed, crownBase = .5) {
   const random = randomGenerator(seed);
   const H = 12;
   const trunk = new THREE.CylinderGeometry(.04, .16, H - 1.5, 7, 4);
   trunk.translate(0, (H - 1.5) / 2, 0);
   const clumps = [], limbs = [];
-  const crownBase = .5;
   const whorls = Math.round((H - crownBase) / .4);
   for (let i = 0; i < whorls; i++) {
     const t = i / (whorls - 1), y = crownBase + t * (H - crownBase - .6) + (random() - .5) * .15;
@@ -884,7 +883,7 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
   // Garden birches chosen by the main-street yard layout.
   // Garden tree / shrub crowns (summer; trunks and limbs are in the yard geometry).
   for (const t of options.trees || []) {
-    if (t.spruce) trees.push({ x: t.x, y: ground(t.x, t.z), z: t.z, scale: t.scale, angle: t.angle ?? random() * 6.28, spruce: true });
+    if (t.spruce) trees.push({ x: t.x, y: ground(t.x, t.z), z: t.z, scale: t.scale, angle: t.angle ?? random() * 6.28, spruce: true, lift: t.lift });
     else if (t.garden) trees.push({ x: t.x, y: t.y + .15, z: t.z, scale: t.scale, angle: t.angle, garden: true, shrub: t.shrub, birch: true });
     else trees.push({ x: t.x, y: ground(t.x, t.z), z: t.z, scale: t.scale, angle: random() * 6.28, birch: true });
   }
@@ -1013,8 +1012,19 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
   }, gardenFar);
   // Passport spruces (a handful): real geometry at any distance, one bark + one crown draw.
   if (spruces.length) {
-    const v = spruceVariant(5100), o = new THREE.Vector3();
-    group.add(makeMesh(v.bark, mats.youngBark, spruces, o), makeMesh(v.crown, mats.spruceNeedles, spruces, o));
+    // One variant per crown base: a passport liftM (lower branches gone) raises the crown.
+    const byBase = new Map(), o = new THREE.Vector3();
+    for (const t of spruces) {
+      // Tufts droop ~1 m (model units) below their branch: start the whorls that much higher
+      // so the lowest needles end near liftM.
+      const base = t.lift ? Math.round((t.lift / t.scale + 1) * 10) / 10 : .5;
+      if (!byBase.has(base)) byBase.set(base, []);
+      byBase.get(base).push(t);
+    }
+    for (const [base, list] of byBase) {
+      const v = spruceVariant(5100, base);
+      group.add(makeMesh(v.bark, mats.youngBark, list, o), makeMesh(v.crown, mats.spruceNeedles, list, o));
+    }
   }
   for (const [key, list] of beltChunks) {
     const [cx, cz] = key.split(',').map(Number);
