@@ -5,6 +5,7 @@ import { vec3, float, mix, sin, cos, time, positionLocal, positionGeometry, attr
 import { randomGenerator } from './geo.js';
 import { inRect, fencePoint } from './village/plan.js';
 import { season } from './season.js';
+import { sampleMask } from './village/kit/groundMask.js';
 
 const CHUNK = 120, VISIBLE = 175;
 
@@ -169,8 +170,10 @@ function grassMaterial(weeds = false, sward = false, meadow = false) {
   return m;
 }
 
-export function createGrass({ plots, buildings, ground, lines = [], nearPath, meadow = [] }) {
+export function createGrass({ plots, buildings, ground, lines = [], nearPath, meadow = [], groundMask = null }) {
   const random = randomGenerator(4401), items = [];
+  // Trodden ground of the yard mask (dirt apron, drive, wicket path): no verge sward there.
+  const trodden = (x, z) => { if (!groundMask) return false; const m = sampleMask(groundMask, x, z); return Math.max(m[0], m[1], m[3]) > .45; };
   const blocked = (x, z) => buildings.some(r => Math.abs(r.x - x) < 14 && Math.abs(r.z - z) < 14 && inRect(x, z, r, .15));
   const push = (x, z, s = 1, sward = false) => { items.push({ x, z, y: ground(x, z), s: s * (.7 + random() * .6), a: random() * 6.28, sward }); };
   // Summer: tall steppe grass and мордовник along fences, verges and field edges.
@@ -198,7 +201,7 @@ export function createGrass({ plots, buildings, ground, lines = [], nearPath, me
         if (random() < .4) continue;
         const side = random() < .5 ? -1 : 1, off = line.width / 2 + .9 + random() * 2.6;
         const x = ax + (bx - ax) * d / len + nx * off * side, z = az + (bz - az) * d / len + nz * off * side;
-        if (!blocked(x, z)) push(x, z, 1.1);
+        if (!blocked(x, z) && !trodden(x, z)) push(x, z, 1.1);
         if (random() < .5) pushWeed(x + nx * side * (1 + random() * 3), z + nz * side * (1 + random() * 3), .2);
       }
     }
@@ -235,7 +238,7 @@ export function createGrass({ plots, buildings, ground, lines = [], nearPath, me
         for (let d = 0; d < len; d += .17 + random() * .14) {
           const side = random() < .5 ? -1 : 1, off = line.width / 2 + .3 + random() ** 1.2 * 4.5;
           const x = ax + (bx - ax) * d / len + nx * off * side, z = az + (bz - az) * d / len + nz * off * side;
-          if (atGate(x, z) || blocked(x, z)) continue;
+          if (atGate(x, z) || blocked(x, z) || trodden(x, z)) continue;
           if (random() < .03) pushWeed(x, z, .06); else push(x, z, .65 + random() * .4, true);
         }
       }

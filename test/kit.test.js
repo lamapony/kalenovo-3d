@@ -314,6 +314,17 @@ test('main street ground shapes: drives at gates, yards beside houses, soil unde
   const bed = main.plots.flatMap(p => p.yard).find(y => y.kind === 'beds');
   assert.ok(sampleMask(m, bed.x, bed.z)[2] > .9, 'soil under a bed');
   assert.ok(m.width <= 4096 && m.height <= 4096);
+  // Толстихина 45: the paved drive stops at the front-garden kerb, bare earth beyond it to the track.
+  const p45 = main.plots.find(p => p.id === 'tolstikhina-45');
+  const f = p45.fences.find(x => x.gates.some(g => g.type !== 'wicket'));
+  const g = f.gates.find(x => x.type !== 'wicket');
+  const len = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]);
+  const gx = f.a[0] + (f.b[0] - f.a[0]) * g.t / len, gz = f.a[1] + (f.b[1] - f.a[1]) * g.t / len;
+  const [sx, sz] = p45.frame.world(0, 1), [ox, oz] = p45.frame.world(0, 0), n = [sx - ox, sz - oz];
+  const at = k => sampleMask(m, gx + n[0] * k, gz + n[1] * k);
+  assert.ok(at(p45.garden / 2)[3] > .9, 'paving inside the front garden');
+  const beyond = at(p45.garden + 2.5);
+  assert.ok(beyond[3] < .1 && beyond[0] > .8, 'bare earth past the kerb');
 });
 
 test('parked vehicles: at the vehicle gate, outside the fence line, nose to the yard', () => {

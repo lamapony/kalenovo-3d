@@ -172,11 +172,15 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
     const trod = clamp(maskR.mul(fine.mul(.25).add(.85)).max(bare).max(trackK.mul(.92)), 0, 1);
     const gravel = mix(trailMap, vec3(.32, .26, .19), .3).mul(vec3(1.15, 1.12, 1.08)).mul(fine.mul(.12).add(1));
     const soilC = vec3(.08, .058, .042).mul(fine.mul(.2).add(1));
-    // Concrete paving tiles (0.4 m, dark joints, slight per-tile tone) on paved drives.
+    // Paving tiles (0.4 m, dark joints) on paved drives: reddish-brown pavers with scattered
+    // sand-beige ones, as on the drive of Толстихина 45 (Street View east/015).
     const tile = vec2(fract(p.x.div(.4)), fract(p.y.div(.4)));
     const joint = smoothstep(.0, .04, tile.x).mul(smoothstep(1, .96, tile.x)).mul(smoothstep(0, .04, tile.y)).mul(smoothstep(1, .96, tile.y));
-    const tileTone = mx_cell_noise_float(vec3(floor(p.div(.4)), 5.5)).mul(.18).add(.9);
-    const paving = mix(vec3(.12, .11, .1), vec3(.38, .34, .3).mul(tileTone), joint).mul(fine.mul(.1).add(1));
+    const tileCell = floor(p.div(.4));
+    const tileTone = mx_cell_noise_float(vec3(tileCell, 5.5)).mul(.18).add(.9);
+    const beigeTile = step(.62, mx_cell_noise_float(vec3(tileCell, 9.1)));
+    const tileCol = mix(vec3(.27, .17, .12), vec3(.46, .36, .21), beigeTile).mul(tileTone);
+    const paving = mix(vec3(.09, .07, .055), tileCol, joint).mul(fine.mul(.1).add(1));
     summerGround = mix(mix(mix(mix(mix(field, dirt, trod), gravel, maskG), soilC, maskB), paving, maskA), rock, rockMix);
     summerN = mix(mix(sgN, trailN, trod.max(maskG)), rockN, rockMix);
   }

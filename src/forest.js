@@ -901,7 +901,7 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     if (bb.length) holder.add(makeMesh(birchImpostor, imp.birch, bb, centre, false));
     group.add(holder);
   }
-  if (options.grass !== false) group.add(createGrass({ plots, buildings, ground, lines: wayLines(features, meta), nearPath, meadow }));
+  if (options.grass !== false) group.add(createGrass({ plots, buildings, ground, lines: wayLines(features, meta), nearPath, meadow, groundMask: options.groundMask }));
   const pineCount = trees.filter(t => !t.birch).length;
   group.name = `${trees.length - pineCount} birches, ${pineCount} ${season.summer ? '' : 'snow-topped '}pines`;
   return group;

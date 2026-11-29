@@ -80,7 +80,7 @@ async function start() {
   const walkway = passportDoc.sidewalkEnds?.map(([lat, lon]) => toLocal(lon, lat, meta));
   const paths = createPaths(osm.features, meta, ground, { textures, walkway, groundMask }); scene.add(paths.group);
   const houses = createBuildings(osm.features, gba.features, meta, ground, { street, plan, land }); scene.add(houses.group);
-  scene.add(createForest(osm.features, meta, ground, paths.exclusions, houses.rects, { plots: houses.plots, trees: houses.gardenBirches, fieldTrees: houses.fieldTrees }));
+  scene.add(createForest(osm.features, meta, ground, paths.exclusions, houses.rects, { plots: houses.plots, trees: houses.gardenBirches, fieldTrees: houses.fieldTrees, groundMask }));
   const family = createFamilyMarker(houses.family);
   const atmosphere = createAtmosphere(scene, camera, { quality: params.quality, tod: params.tod, environment });
   renderer.toneMappingExposure = atmosphere.exposure;

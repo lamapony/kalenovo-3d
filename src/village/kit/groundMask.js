@@ -61,7 +61,19 @@ export function groundShapes(plots, lines, { roadHalf = MAIN_STREET_WIDTH / 2 } 
         else {
           // Drive: gravel by default, concrete tiles where the passport says so (fence.drive).
           const ch = plot.passport?.fence?.drive === 'paving' ? 'paving' : 'gravel';
-          out.push(shape(strip([gx, gz], outer, g.width + .6), ch, 1, ch === 'paving' ? .25 : .7));
+          // A paved drive beside a front garden (gate on the facade line) is laid only as deep as
+          // the garden and ends at a kerb; from there to the track the ground is bare trodden
+          // earth, wider than the drive (Street View east/015: Толстихина 45).
+          const kerb = ch === 'paving' && plot.plan?.kind === 'palisade' && plot.garden > 0 ? Math.min(dist, plot.garden + .3) : dist;
+          const end = [gx + nx * kerb, gz + nz * kerb];
+          out.push(shape(strip([gx, gz], end, g.width + .6), ch, 1, ch === 'paving' ? .25 : .7));
+          if (kerb < dist - .5 && h) {
+            // The kerb runs from the front-garden corner across the drive and on past the plot
+            // edge; beyond it the whole strip down to the track is bare earth (the grass stays
+            // between the kerb and the fences only).
+            const ys = plot.yardSide ?? 1, edge = ys > 0 ? plot.s1 : plot.s0;
+            out.push(shape(worldRect(F, ys * (h.widthM / 2 + .4), edge + ys * 3, plot.zFront - .1, plot.zFront + dist - kerb + 1.5), 'dirt', .95, 1.4));
+          }
           out.push(shape(strip(inner, [gx, gz], g.width + .4), ch, .9, ch === 'paving' ? .25 : 1));
         }
       }
