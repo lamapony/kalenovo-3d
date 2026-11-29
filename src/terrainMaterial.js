@@ -17,6 +17,9 @@ const SETS = {
   // Village ground: trodden dirt and gravel (both seasons), patchy summer grass.
   trail: { file: 'rocky_trail', tile: 2, mean: [.298, .222, .147], summerOnly: true },
   sgrass: { file: 'sparse_grass', tile: 2, mean: [.077, .044, .004], summerOnly: true },
+  // Summer street: wet mud with tyre tracks and clods (tracks run along the texture's v axis),
+  // with a height map for the wet lows. Used by the road ribbon in src/paths.js.
+  mud: { file: 'muddy_tracks', tile: 2.25, mean: [.0808, .0296, .0117], summerOnly: true, disp: true },
 };
 
 export async function loadTerrainTextures(baseUrl, { anisotropy = 8 } = {}) {
@@ -29,8 +32,9 @@ export async function loadTerrainTextures(baseUrl, { anisotropy = 8 } = {}) {
     return tex;
   };
   const entries = await Promise.all(Object.entries(SETS).filter(([, set]) => !set.summerOnly || season.summer).map(async ([key, set]) => {
-    const [map, normal] = await Promise.all([load(`${set.file}_diff_1k.jpg`, true), load(`${set.file}_nor_gl_1k.jpg`, false)]);
-    return [key, { map, normal, tile: set.tile, mean: set.mean }];
+    const [map, normal, disp] = await Promise.all([load(`${set.file}_diff_1k.jpg`, true), load(`${set.file}_nor_gl_1k.jpg`, false),
+      set.disp ? load(`${set.file}_disp_1k.jpg`, false) : null]);
+    return [key, { map, normal, disp, tile: set.tile, mean: set.mean }];
   }));
   return Object.fromEntries(entries);
 }
