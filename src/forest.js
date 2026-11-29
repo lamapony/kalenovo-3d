@@ -13,6 +13,11 @@ import { createGrass } from './grass.js';
 import { season } from './season.js';
 
 const CHUNK = 200, NEAR_DISTANCE = 240, GROVE_NEAR = 260;
+// Far impostors are batched per SUPER x SUPER chunks (800 m): a super-chunk LOD shows its
+// per-chunk LODs up close and one impostor draw per tree kind once every chunk in it is
+// past its near distance (chunk centres sit at most 1.5 * sqrt(2) * CHUNK from the
+// super centre). Same impostors, a few hundred fewer draws on wide views.
+const SUPER = 4, SUPER_REACH = 1.5 * Math.SQRT2 * CHUNK;
 
 // ------------------------------------------------------------ geometry ----
 
@@ -714,10 +719,44 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     mesh.castShadow = shadow; mesh.receiveShadow = true;
     return mesh;
   };
-  for (const [key, list] of chunks) {
-    const [cx, cz] = key.split(',').map(Number);
-    const centre = new THREE.Vector3((cx + .5) * CHUNK, 0, (cz + .5) * CHUNK);
-    const near = new THREE.Group(), far = new THREE.Group();
+  // Chunk LODs grouped into super-chunks; farLevel(list, centre) builds the batched impostor level.
+  const superLods = (chunkMap, nearDistance, build, farLevel) => {
+    const supers = new Map();
+    for (const [key, list] of chunkMap) {
+      const [cx, cz] = key.split(',').map(Number);
+      const sk = `${Math.floor(cx / SUPER)},${Math.floor(cz / SUPER)}`;
+      let s = supers.get(sk); if (!s) supers.set(sk, s = []);
+      s.push({ cx, cz, list });
+    }
+    for (const [sk, members] of supers) {
+      const [sx, sz] = sk.split(',').map(Number);
+      const superCentre = new THREE.Vector3((sx + .5) * SUPER * CHUNK, 0, (sz + .5) * SUPER * CHUNK);
+      const close = new THREE.Group();
+      close.position.copy(superCentre).negate();
+      for (const { cx, cz, list } of members) {
+        const centre = new THREE.Vector3((cx + .5) * CHUNK, 0, (cz + .5) * CHUNK);
+        const { near, far } = build(list, centre);
+        const lod = new THREE.LOD();
+        lod.position.copy(centre);
+        lod.addLevel(near, 0); lod.addLevel(far, nearDistance);
+        close.add(lod);
+      }
+      const lod = new THREE.LOD();
+      lod.position.copy(superCentre);
+      lod.addLevel(close, 0);
+      lod.addLevel(farLevel(members.flatMap(m => m.list), superCentre), nearDistance + SUPER_REACH);
+      group.add(lod);
+    }
+  };
+  const forestFar = (list, centre) => {
+    const far = new THREE.Group();
+    const farPines = list.filter(t => !t.birch), farBirches = list.filter(t => t.birch);
+    if (farPines.length) far.add(makeMesh(pineImpostor, imp.pine, farPines, centre, false));
+    if (farBirches.length) far.add(makeMesh(birchImpostor, imp.birch, farBirches, centre, false));
+    return far;
+  };
+  superLods(chunks, NEAR_DISTANCE, (list, centre) => {
+    const near = new THREE.Group();
     pines.forEach((v, vi) => {
       const sub = list.filter(t => !t.birch && t.variant === vi);
       if (!sub.length) return;
@@ -728,41 +767,25 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
       if (!sub.length) return;
       near.add(makeMesh(v.bark, mats.birch, sub, centre), season.summer ? makeMesh(v.leaves, mats.leaves, sub, centre, false) : makeMesh(v.haze, mats.haze, sub, centre, false));
     });
-    const farPines = list.filter(t => !t.birch), farBirches = list.filter(t => t.birch);
-    if (farPines.length) far.add(makeMesh(pineImpostor, imp.pine, farPines, centre, false));
-    if (farBirches.length) far.add(makeMesh(birchImpostor, imp.birch, farBirches, centre, false));
-    const lod = new THREE.LOD();
-    lod.position.copy(centre);
-    lod.addLevel(near, 0); lod.addLevel(far, NEAR_DISTANCE);
-    group.add(lod);
-  }
+    return { near, far: forestFar(list, centre) };
+  }, forestFar);
   // Groves: real young pines near the camera, one impostor draw per chunk beyond GROVE_NEAR.
-  for (const [key, list] of groveChunks) {
-    const [cx, cz] = key.split(',').map(Number);
-    const centre = new THREE.Vector3((cx + .5) * CHUNK, 0, (cz + .5) * CHUNK);
-    const near = new THREE.Group(), far = new THREE.Group();
+  const groveFar = (list, centre) => makeMesh(youngImpostor, imp.young, list, centre, false);
+  superLods(groveChunks, GROVE_NEAR, (list, centre) => {
+    const near = new THREE.Group();
     youngPines.forEach((v, vi) => {
       const sub = list.filter(t => t.variant === vi);
       if (sub.length) near.add(makeMesh(v.bark, mats.pineBark, sub, centre), makeMesh(v.crown, mats.youngNeedles, sub, centre));
     });
-    far.add(makeMesh(youngImpostor, imp.young, list, centre, false));
-    const lod = new THREE.LOD();
-    lod.position.copy(centre);
-    lod.addLevel(near, 0); lod.addLevel(far, GROVE_NEAR);
-    group.add(lod);
-  }
-  // Garden crowns: leaf cards near, one small impostor draw per kind beyond NEAR_DISTANCE.
-  for (const [key, list] of gardenChunks) {
-    const [cx, cz] = key.split(',').map(Number);
-    const centre = new THREE.Vector3((cx + .5) * CHUNK, 0, (cz + .5) * CHUNK);
-    const near = new THREE.Group(), far = new THREE.Group();
+    return { near, far: groveFar(list, centre) };
+  }, groveFar);
+  // Garden crowns: leaf cards near, one small impostor draw beyond NEAR_DISTANCE.
+  const gardenFar = (list, centre) => makeMesh(gardenImpostor, imp.birch, list, centre, false);
+  superLods(gardenChunks, NEAR_DISTANCE, (list, centre) => {
+    const near = new THREE.Group();
     near.add(makeMesh(gardenCrown, mats.leaves, list, centre, false));
-    far.add(makeMesh(gardenImpostor, imp.birch, list, centre, false));
-    const lod = new THREE.LOD();
-    lod.position.copy(centre);
-    lod.addLevel(near, 0); lod.addLevel(far, NEAR_DISTANCE);
-    group.add(lod);
-  }
+    return { near, far: gardenFar(list, centre) };
+  }, gardenFar);
   for (const [key, list] of beltChunks) {
     const [cx, cz] = key.split(',').map(Number);
     const centre = new THREE.Vector3((cx + .5) * 800, 0, (cz + .5) * 800);
