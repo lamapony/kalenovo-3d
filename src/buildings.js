@@ -18,7 +18,9 @@ import { layoutMainStreet } from './village/kit/layout.js';
 import { buildKitHouse, buildKitOutbuilding } from './village/kit/house.js';
 import { buildKitFences } from './village/kit/fences.js';
 import { createKitMaterials } from './village/kit/materials.js';
-import { buildYards } from './village/kit/yardBuild.js';
+import { buildYards, buildPavedDrives } from './village/kit/yardBuild.js';
+import { pavedDrives } from './village/kit/groundMask.js';
+import { season } from './season.js';
 import { buildCars } from './village/kit/cars.js';
 import { clearFences, FIELD_FENCE_COLOR } from './village/kit/landCover.js';
 import { buildStacks } from './village/kit/yardBuild.js';
@@ -103,6 +105,8 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
   }
   for (const ob of main.outbuildings) place(ob, buildKitOutbuilding(B, ground, ob));
   const yards = buildYards(B, ground, main.plots);
+  // Paved drives as crisp slabs with kerbs (summer; in winter they lie under trodden snow).
+  if (season.summer) buildPavedDrives(B, ground, pavedDrives(main.plots, mainLines));
   if (!options.noYardSmoke) chimneys.push(...yards.chimneys);
   const kitFences = buildKitFences(B, ground, main.plots);
   const cars = buildCars(B, ground, main.plots);

@@ -178,7 +178,13 @@ export function createGrass({ plots, buildings, ground, lines = [], nearPath, me
   const push = (x, z, s = 1, sward = false) => { items.push({ x, z, y: ground(x, z), s: s * (.7 + random() * .6), a: random() * 6.28, sward }); };
   // Summer: tall steppe grass and мордовник along fences, verges and field edges.
   const weeds = [];
-  const pushWeed = (x, z, thistleChance = .25) => { if (season.summer && !blocked(x, z)) weeds.push({ x, z, y: ground(x, z), s: .8 + random() * .5, a: random() * 6.28, thistle: random() < thistleChance }); };
+  // Weeds stay off trodden yard ground and drives (one stood in the middle of the paved drive of
+  // 45); the random draws happen either way so the rest of the layout does not reshuffle.
+  const pushWeed = (x, z, thistleChance = .25) => {
+    if (!season.summer || blocked(x, z)) return;
+    const w = { x, z, y: ground(x, z), s: .8 + random() * .5, a: random() * 6.28, thistle: random() < thistleChance };
+    if (!trodden(x, z)) weeds.push(w);
+  };
   // Along fences, both sides, skipping gates.
   for (const plot of plots) for (const f of plot.fences) {
     const dx = f.b[0] - f.a[0], dz = f.b[1] - f.a[1], len = Math.hypot(dx, dz) || 1, nx = -dz / len, nz = dx / len;

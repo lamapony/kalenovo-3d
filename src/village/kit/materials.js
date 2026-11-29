@@ -132,6 +132,24 @@ function euroFenceMaterial() {
   return m;
 }
 
+// Concrete brick pavers on a paved drive (uv metres: u along the drive, v across): 20 x 10 cm
+// bricks in stretcher bond, dusty-red with beige ones in loose patches, sand in the joints
+// (Street View east/015, drive of Толстихина 45).
+function pavingMaterial() {
+  const m = new THREE.MeshStandardNodeMaterial({ roughness: .9 });
+  const u = uv().x, v = uv().y, row = floor(v.div(.1));
+  const uu = u.add(row.mul(.1)), cell = vec2(floor(uu.div(.2)), row);
+  const fu = fract(uu.div(.2)), fv = fract(v.div(.1));
+  const joint = smoothstep(0, .05, fu).mul(smoothstep(1, .95, fu)).mul(smoothstep(0, .1, fv)).mul(smoothstep(1, .9, fv));
+  const beige = step(.6, mx_cell_noise_float(vec3(floor(u.div(.6)), floor(v.div(.4)), 9.1)).mul(.7).add(mx_cell_noise_float(vec3(cell, 4.2)).mul(.3)));
+  const tone = mx_cell_noise_float(vec3(cell, 5.5)).mul(.16).add(.92);
+  const dirt = mx_noise_float(positionWorld.xz.mul(.8)).mul(.08).add(1);
+  const brick = mix(vec3(.34, .2, .16), vec3(.52, .42, .27), beige).mul(tone).mul(dirt);
+  m.colorNode = mix(vec3(.3, .25, .19), brick, joint);
+  m.name = 'brick pavers';
+  return m;
+}
+
 // Painted logs: the log texture under a paint film that is worn on the log crowns.
 export function createKitMaterials() {
   const mats = {};
@@ -143,6 +161,7 @@ export function createKitMaterials() {
   pm.name = 'painted steel';
   mats.paintedMetal = pm;
   mats.euroFence = euroFenceMaterial();
+  mats.paving = pavingMaterial();
   // Roller shutter slats: horizontal ribs every 4 cm.
   const roller = new THREE.MeshStandardNodeMaterial({ roughness: .6, metalness: .1 });
   const fv = fract(uv().y.div(.045));

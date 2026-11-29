@@ -21,7 +21,37 @@ function strip(a, b, w) {
   return { x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, w: len, d: w, angle: Math.atan2(dz, dx) };
 }
 
-export function groundShapes(plots, lines, { roadHalf = MAIN_STREET_WIDTH / 2 } = {}) {
+// Paved drives (passport fence.drive 'paving') as oriented slabs: centre, length along the drive
+// (u, from 3.5 m inside the gate out to the kerb), width across (v), angle of +u in the xz plane
+// (atan2(dz, dx), as the mask rects), and whether a kerb crosses the outer end. The slab mesh
+// (yardBuild buildPavedDrives) lays crisp rectangular pavers with kerbs there (Street View
+// east/015: a rectangular paved apron from the red gate of Толстихина 45 to a kerb).
+export function pavedDrives(plots, lines, { roadHalf = MAIN_STREET_WIDTH / 2 } = {}) {
+  const out = [];
+  for (const plot of plots) {
+    if (plot.filler || !plot.frame || plot.passport?.fence?.drive !== 'paving') continue;
+    for (const f of plot.fences) {
+      if (f.role === 'side' || f.role === 'back' || f.role === 'return') continue;
+      const dx = f.b[0] - f.a[0], dz = f.b[1] - f.a[1], len = Math.hypot(dx, dz) || 1;
+      const mid = [(f.a[0] + f.b[0]) / 2, (f.a[1] + f.b[1]) / 2];
+      let nx = -dz / len, nz = dx / len;
+      const toRoad = nearestOnLines(mid[0], mid[1], lines);
+      if (toRoad.point && (toRoad.point[0] - mid[0]) * nx + (toRoad.point[1] - mid[1]) * nz < 0) { nx = -nx; nz = -nz; }
+      for (const g of f.gates) {
+        if (g.type === 'wicket') continue;
+        const gx = f.a[0] + dx * g.t / len, gz = f.a[1] + dz * g.t / len;
+        const near = nearestOnLines(gx, gz, lines);
+        const dist = near.point ? Math.max(1, near.distance - roadHalf + .5) : 4;
+        const kerb = plot.plan?.kind === 'palisade' && plot.garden > 0 ? Math.min(dist, plot.garden + .3) : dist;
+        const inner = 3.5, length = inner + kerb, c = (kerb - inner) / 2;
+        out.push({ x: gx + nx * c, z: gz + nz * c, length, width: g.width + .6, angle: Math.atan2(nz, nx), gate: [gx, gz], inner, kerb, kerbEnd: kerb < dist - .5 });
+      }
+    }
+  }
+  return out;
+}
+
+export function groundShapes(plots, lines, { roadHalf = MAIN_STREET_WIDTH / 2, pavingMesh = false } = {}) {
   const out = [];
   for (const plot of plots) {
     if (plot.filler || !plot.frame) continue;
@@ -66,7 +96,10 @@ export function groundShapes(plots, lines, { roadHalf = MAIN_STREET_WIDTH / 2 } 
           // earth, wider than the drive (Street View east/015: Толстихина 45).
           const kerb = ch === 'paving' && plot.plan?.kind === 'palisade' && plot.garden > 0 ? Math.min(dist, plot.garden + .3) : dist;
           const end = [gx + nx * kerb, gz + nz * kerb];
-          out.push(shape(strip([gx, gz], end, g.width + .6), ch, 1, ch === 'paving' ? .25 : .7));
+          // With the slab mesh (summer) the ground under it is trodden earth: no blurred mask
+          // pavers bleed past the crisp slab edges and no grass tufts poke through it.
+          const under = ch === 'paving' && pavingMesh ? 'dirt' : ch;
+          out.push(shape(strip([gx, gz], end, g.width + .6), under, 1, ch === 'paving' ? .25 : .7));
           if (kerb < dist - .5 && h) {
             // The kerb runs from the front-garden corner across the drive and on past the plot
             // edge; beyond it the whole strip down to the track is bare earth (the grass stays
@@ -74,7 +107,7 @@ export function groundShapes(plots, lines, { roadHalf = MAIN_STREET_WIDTH / 2 } 
             const ys = plot.yardSide ?? 1, edge = ys > 0 ? plot.s1 : plot.s0;
             out.push(shape(worldRect(F, ys * (h.widthM / 2 + .4), edge + ys * 3, plot.zFront - .1, plot.zFront + dist - kerb + 1.5), 'dirt', .95, 1.4));
           }
-          out.push(shape(strip(inner, [gx, gz], g.width + .4), ch, .9, ch === 'paving' ? .25 : 1));
+          out.push(shape(strip(inner, [gx, gz], g.width + .4), under, .9, ch === 'paving' ? .25 : 1));
         }
       }
     }

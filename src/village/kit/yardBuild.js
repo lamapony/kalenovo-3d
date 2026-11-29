@@ -204,3 +204,35 @@ export function buildStacks(B, ground, stacks) {
   }
   return stacks.length;
 }
+
+// Paved drive slabs (groundMask pavedDrives): a draped grid of pavers 3 cm above the ground,
+// uv in metres along (u) and across (v) the drive so the brick bond follows it, and low grey
+// kerbstones along both sides of the outer part and across its road end (Street View east/015).
+export function buildPavedDrives(B, ground, drives) {
+  const I = new THREE.Matrix4();
+  for (const dr of drives) {
+    const c = Math.cos(dr.angle), s = Math.sin(dr.angle);
+    // Local (u along the drive towards the road, v across) -> world xz.
+    const W = (u, v) => [dr.x + u * c - v * s, dr.z + u * s + v * c];
+    const P = (u, v, lift) => { const [x, z] = W(u, v); return [x, ground(x, z) + lift, z]; };
+    const hl = dr.length / 2, hw = dr.width / 2;
+    const nu = Math.max(2, Math.ceil(dr.length / .5)), nv = Math.max(2, Math.ceil(dr.width / .5));
+    const slab = B.get('paving', dr.x, dr.z).setMatrix(I).setColor([1, 1, 1]);
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+      const u0 = -hl + dr.length * i / nu, u1 = -hl + dr.length * (i + 1) / nu;
+      const v0 = -hw + dr.width * j / nv, v1 = -hw + dr.width * (j + 1) / nv;
+      // Counter-clockwise from above: +u then +v is clockwise in xz (y up), so go u0v1 -> u1v1 -> u1v0 -> u0v0.
+      slab.quad([P(u0, v1, .03), P(u1, v1, .03), P(u1, v0, .03), P(u0, v0, .03)], [[u0, v1], [u1, v1], [u1, v0], [u0, v0]]);
+    }
+    // Kerbstones: 1 m long, 10 cm wide, 8 cm above the pavers, on the outer (street) part.
+    const kerb = B.get('concrete', dr.x, dr.z).setColor([.72, .72, .7]);
+    const stone = (u, v, rot) => {
+      const [x, z] = W(u, v);
+      kerb.setMatrix(mul(T(x, ground(x, z) - .04, z), new THREE.Matrix4().makeRotationY(-(dr.angle + rot))));
+      kerb.box(.98, .15, .1, 0, .075, 0);
+    };
+    const uGate = -hl + dr.inner;
+    for (const side of [-1, 1]) for (let u = uGate + .5; u < hl - .05; u += 1) stone(u, side * (hw + .05), 0);
+    if (dr.kerbEnd) for (let v = -hw - .1 + .5; v < hw + .1; v += 1) stone(hl + .05, Math.min(v, hw + .1 - .5), Math.PI / 2);
+  }
+}

@@ -248,7 +248,7 @@ test('the kit can express the school style: ochre plank siding, turquoise carved
 
 // ---------------------------------------------------------------- round 2 ----
 import { yardLayout, rectOverlap, rectInside, SOLID_YARD } from '../src/village/kit/yard.js';
-import { groundShapes, maskBounds, rasterizeMask, sampleMask } from '../src/village/kit/groundMask.js';
+import { groundShapes, maskBounds, rasterizeMask, sampleMask, pavedDrives } from '../src/village/kit/groundMask.js';
 import { annexFootprint } from '../src/village/kit/spec.js';
 
 test('yard layout: items stay inside the plot, clear of the house and of each other, deterministic', () => {
@@ -323,6 +323,21 @@ test('main street ground shapes: drives at gates, yards beside houses, soil unde
   assert.ok(at(p45.garden / 2)[3] > .9, 'paving inside the front garden');
   const beyond = at(p45.garden + 2.5);
   assert.ok(beyond[3] < .1 && beyond[0] > .8, 'bare earth past the kerb');
+});
+
+test('paved drive slab: Толстихина 45 only, from inside the gate out to the front-garden kerb', () => {
+  const drives = pavedDrives(main.plots, lines);
+  assert.equal(drives.length, 1, 'one passport with fence.drive paving');
+  const [d] = drives, p45 = main.plots.find(p => p.id === 'tolstikhina-45');
+  assert.ok(Math.abs(d.kerb - Math.min(d.kerb, p45.garden + .3)) < 1e-9 && d.kerb > 1, 'ends at the kerb');
+  assert.ok(Math.abs(d.length - d.inner - d.kerb) < 1e-9 && d.kerbEnd);
+  // The outer end lies towards the road: further from the gate along +u than the inner end.
+  const end = [d.x + Math.cos(d.angle) * d.length / 2, d.z + Math.sin(d.angle) * d.length / 2];
+  assert.ok(Math.abs(Math.hypot(end[0] - d.gate[0], end[1] - d.gate[1]) - d.kerb) < 1e-6);
+  // With the mesh the mask under it is trodden earth, not blurred pavers.
+  const m = rasterizeMask(groundShapes(main.plots, lines, { pavingMesh: true }), maskBounds(groundShapes(main.plots, lines)));
+  const mid = sampleMask(m, d.gate[0] + Math.cos(d.angle) * d.kerb / 2, d.gate[1] + Math.sin(d.angle) * d.kerb / 2);
+  assert.ok(mid[3] < .05 && mid[0] > .9);
 });
 
 test('parked vehicles: at the vehicle gate, outside the fence line, nose to the yard', () => {
