@@ -52,10 +52,11 @@ export const FAMILY_HOUSE_ID = 'tolstikhina-45';
 // colliders, and the family house (label anchor).
 // Main-street layout from the passports (pure): computed before the terrain so the ground
 // mask (yards, drives, beds) can follow it.
-export function mainStreetLayout(osm, meta) {
+// gba: GlobalBuildingAtlas features; footprints inside a passport plot become its barns.
+export function mainStreetLayout(osm, meta, gba = []) {
   const passports = loadPassports(passportDoc);
   const lines = streetLines(osm, meta, passportDoc.street);
-  return { passports, lines, main: layoutMainStreet(passports, meta, lines) };
+  return { passports, lines, main: layoutMainStreet(passports, meta, lines, { footprints: collectFootprints(osm, gba, meta) }) };
 }
 
 // Generic village plan (pure), clear of the main-street passport plots; computed before the

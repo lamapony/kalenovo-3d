@@ -3,7 +3,7 @@
 // side fences between plots), outbuildings, and the reserved areas where the generic
 // procedural village must not build. World frame: x east, z south (geo.toLocal).
 import { passportLocal, nearestOnLines } from '../passports.js';
-import { rectsOverlap } from '../plan.js';
+import { rectsOverlap, fitRectangle } from '../plan.js';
 import { hashString, resolveHouse, annexFootprint } from './spec.js';
 import { yardLayout, SOLID_YARD } from './yard.js';
 import { randomGenerator } from '../../geo.js';
@@ -14,7 +14,7 @@ export const SOLID_TYPES = new Set(['plank', 'profiled', 'stripe']);
 export const OUTBUILDING_SIZE = { shed: [3, 3.4], garage: [3.6, 6], barn: [6, 7], banya: [3.4, 3.8], greenhouse: [3, 6] };
 export const GATE_WIDTH = { double: 3.2, swing: 2.8, sliding: 4 };
 export const WICKET_WIDTH = 1;
-const MAX_YARD = 14, BACK_DEPTH = 20, NO_HOUSE_DEPTH = 4, ROAD_CLEAR = 6.2;
+const MAX_YARD = 14, BACK_DEPTH = 20, NO_HOUSE_DEPTH = 4, ROAD_CLEAR = 6.2, MAX_OBSERVED_BARN = 20;
 // Street fences in front of a facade: at most this tall when solid (lowered to FACADE_FENCE_LOW).
 export const FACADE_FENCE_MAX = 1.35, FACADE_FENCE_LOW = 1.2;
 // Weathered board colours for fences between and behind plots (grey timber, a few faded paints).
@@ -69,7 +69,13 @@ export function fencePlan(p) {
 }
 
 // Main-street layout. passports: validated passports; lines: local street polylines.
-export function layoutMainStreet(passports, meta, lines) {
+// footprints: OSM/GBA footprints ({ring, source, index}, plan.collectFootprints) not already
+// represented by a passport house; those inside a house plot become its barns (yard.js).
+export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {}) {
+  const ownGba = new Set(passports.map(p => p.footprintIndex).filter(i => i !== null && i !== undefined));
+  const fits = footprints.filter(f => !(f.source === 'gba' && ownGba.has(f.index))).map(f => fitRectangle(f.ring))
+    // Merged detections longer than a farm barn are ambiguous (several buildings): skipped.
+    .filter(r => r && Math.max(r.w, r.d) <= MAX_OBSERVED_BARN);
   const items = passports.map(p => {
     const [x, z] = passportLocal(p, meta);
     const c = chainage(x, z, lines);
@@ -217,7 +223,16 @@ export function layoutMainStreet(passports, meta, lines) {
       if (af) blockers.push({ kind: 'annex', x: (af.x0 + af.x1) / 2, z: (af.z0 + af.z1) / 2, w: af.w + 1, d: af.d + 1 });
       for (const o of plot.outbuildings) blockers.push({ ...o.local, w: o.local.w + 1, d: o.local.d + 1 });
       for (const r of runs) for (const g of r.gates) if (g.lx !== undefined && g.type !== 'wicket') blockers.push({ kind: 'drive', x: g.lx, z: zFacade - 3.5, w: g.width + 1.2, d: 7 });
-      const items = yardLayout({ s0, s1, zBack, zFacade, garden, yardSide, seed: it.seed }, blockers, { kinds: (p.outbuildings || []).map(o => o.kind) });
+      // Footprints whose centre is in the plot, in the house frame (long side along the frame axis it is closer to).
+      const observed = [];
+      for (const r of fits) {
+        const dx = r.x - frame.x, dz = r.z - frame.z, c = Math.cos(frame.angle), sn = Math.sin(frame.angle);
+        const lx = dx * c + dz * sn, lz = -dx * sn + dz * c;
+        if (lx < s0 || lx > s1 || lz < zBack || lz > Math.max(zFront, zFacade)) continue;
+        const across = Math.abs(Math.sin(r.angle - frame.angle)) > Math.SQRT1_2;
+        observed.push({ x: lx, z: lz, w: across ? r.d : r.w, d: across ? r.w : r.d });
+      }
+      const items = yardLayout({ s0, s1, zBack, zFacade, garden, yardSide, seed: it.seed }, blockers, { kinds: (p.outbuildings || []).map(o => o.kind), observed });
       for (const item of items) {
         const { x: ix, z: iz, w: iw, d: id, ...props } = item;
         const r = localRect(frame, ix - iw / 2, ix + iw / 2, iz - id / 2, iz + id / 2, { ...props, id: `${p.id}-${item.kind}-${plot.yard.length}`, local: item });

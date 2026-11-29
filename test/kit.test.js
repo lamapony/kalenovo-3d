@@ -6,7 +6,7 @@ import {
 } from '../src/village/kit/spec.js';
 import { layoutMainStreet, fencePlan, chainage, frameOf, GATE_WIDTH, pillarStations, carPlacements } from '../src/village/kit/layout.js';
 import { loadPassports, streetLines, passportLocal, validatePassports } from '../src/village/passports.js';
-import { collectFootprints, wayLines, planVillage, rectsOverlap, inRect } from '../src/village/plan.js';
+import { collectFootprints, wayLines, planVillage, rectsOverlap, inRect, fitRectangle } from '../src/village/plan.js';
 
 const readPublic = f => JSON.parse(fs.readFileSync(new URL(`../public/data/${f}`, import.meta.url)));
 const doc = JSON.parse(fs.readFileSync(new URL('../data/main-street-houses.json', import.meta.url), 'utf8'));
@@ -279,10 +279,8 @@ test('main street yards: every passport house gets lived-in content, solid items
     assert.ok(!rectsOverlap(y, p.house, .3) || y.kind === 'birch', `${y.id} overlaps its house`);
     if (SOLID_YARD.has(y.kind)) assert.ok(main.rects.includes(y), `${y.id} not collidable`);
   }
-  // Most yards have a barn row (стайка / сарай) behind the house; a passport barn means no generic one.
-  const withBarn = houses.filter(p => p.yard.some(y => y.kind === 'barn')).length;
-  assert.ok(withBarn > houses.length * .5, `${withBarn} of ${houses.length} plots have a barn`);
-  for (const p of houses) if ((p.passport.outbuildings || []).some(o => o.kind === 'barn')) assert.ok(!p.yard.some(y => y.kind === 'barn'), `${p.id} has two barns`);
+  // No barn without a source: without footprints there are none.
+  for (const p of houses) assert.ok(!p.yard.some(y => y.kind === 'barn'), `${p.id} has a barn without a footprint`);
   // Side fences reach the back of the plot and every house plot has a back fence.
   for (const p of houses) assert.ok(p.fences.some(f => f.role === 'back'), `${p.id} has no back fence`);
 });
@@ -336,4 +334,21 @@ test('parked vehicles: at the vehicle gate, outside the fence line, nose to the 
   assert.deepEqual(carPlacements({}, runs, 3), []);
   const cars = doc.houses.filter(p => p.cars).flatMap(p => p.cars.map(c => ({ ...c, id: p.id })));
   assert.ok(cars.length >= 2 && cars.every(c => ['car', 'truck'].includes(c.kind)));
+});
+
+test('main street yards: barns stand only on OSM/GBA footprints inside the plot', () => {
+  const gba = readPublic('buildings-gba.geojson').features;
+  const footprints = collectFootprints(osm, gba, meta);
+  const withFp = layoutMainStreet(passports, meta, lines, { footprints });
+  const fits = footprints.map(f => fitRectangle(f.ring));
+  let barns = 0;
+  for (const p of withFp.plots) for (const y of p.yard || []) {
+    if (y.kind !== 'barn') continue;
+    barns++;
+    assert.ok(y.observed, `${y.id} is not from a footprint`);
+    assert.ok(fits.some(r => inRect(y.x, y.z, r, .5)), `${y.id} is not on a footprint`);
+    assert.ok(!(p.passport.outbuildings || []).some(o => o.kind === 'barn'), `${p.id} has a passport barn and a footprint barn`);
+    assert.ok(!rectsOverlap(y, p.house, .3), `${y.id} overlaps its house`);
+  }
+  assert.ok(barns > 15 && barns < 80, `${barns} footprint barns`);
 });

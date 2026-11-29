@@ -1,6 +1,6 @@
 // Pure, seeded yard content for the main-street plots (no three.js): what a lived-in Siberian
 // village plot holds behind and beside the house. Generic and illustrative (not observed):
-// a long barn row, vegetable beds, a banya, a shed, a woodpile (поленница), a greenhouse, an outhouse and a few
+// barns where OSM/GBA footprints show buildings, vegetable beds, a banya, a shed, a woodpile (поленница), a greenhouse, an outhouse and a few
 // garden trees and shrubs. Everything is in the plot's house frame (x along the street,
 // +z toward the street) as axis-aligned rects {x, z, w, d}; nothing overlaps the house, its
 // annex, the passport outbuildings, the front garden or another item, and all stays inside
@@ -20,7 +20,8 @@ export const rectInside = (r, box, m = 0) =>
 // plot: { s0, s1, zBack, zFacade, garden, yardSide, seed }
 // blockers: local rects already taken (house incl. a 1 m apron, annex, passport outbuildings).
 // kinds: passport outbuilding kinds present (a shed in the passport means no extra shed).
-export function yardLayout(plot, blockers = [], { kinds = [] } = {}) {
+// observed: local rects {x, z, w, d} of mapped/detected buildings in the plot (become barns).
+export function yardLayout(plot, blockers = [], { kinds = [], observed = [] } = {}) {
   const random = randomGenerator((plot.seed ^ 0x6a09e667) >>> 0 || 1);
   const box = { x0: plot.s0 + .4, x1: plot.s1 - .4, z0: plot.zBack + .4, z1: plot.zFacade - .2 };
   const items = [];
@@ -42,26 +43,29 @@ export function yardLayout(plot, blockers = [], { kinds = [] } = {}) {
   const depth = behind.z1 - behind.z0, width = box.x1 - box.x0;
   if (depth < 3 || width < 4) return items;
 
-  // 0. Barn row (стайка / сарай / сеновал): a long low board barn closing the back of the
-  // dvor, or along its side fence. Nearly every street-imagery yard (east/005, east/015,
-  // east/019, west/027, west/031) shows such grey slate, rusty metal or board roofs behind
-  // the fences, filling the gaps between the houses where the model showed open field.
-  if (!kinds.includes('barn') && depth > 9) {
-    const band = { ...behind, z0: Math.max(behind.z0, behind.z1 - 9), z1: behind.z1 - 1.2 };
-    const extra = () => ({ seed: Math.floor(random() * 1e6), metal: random() < .25, shade: .62 + random() * .2 });
-    if (random() < .85) {
-      // Across the back of the dvor, long axis along the street, toward the yard side first.
-      const len = Math.min(width - 1, 6 + random() * 6), dep = 3.6 + random() * .8;
-      const mid = (box.x0 + box.x1) / 2, ex = { roof: random() < .35 ? 'shed' : 'gable', ...extra() };
-      const sub = plot.yardSide > 0 ? { ...band, x0: Math.min(mid - len / 2, box.x1 - len) } : { ...band, x1: Math.max(mid + len / 2, box.x0 + len) };
-      if (!place('barn', len, dep, sub, 16, ex)) place('barn', len, dep, band, 16, ex);
+  // 0. Barns only where a source shows a building: `observed` are OSM / GlobalBuildingAtlas
+  // footprints inside the plot (local rects, see layout.js). No barn is placed at random. A
+  // footprint over the house is cut back to the part behind or beside it; what does not fit
+  // the dvor is dropped.
+  const house = back;
+  for (const o of kinds.includes('barn') ? [] : observed) {
+    let x0 = Math.max(o.x - o.w / 2, box.x0 + .1), x1 = Math.min(o.x + o.w / 2, box.x1 - .1);
+    let z0 = Math.max(o.z - o.d / 2, box.z0 + .1), z1 = Math.min(o.z + o.d / 2, box.z1 - .1);
+    if (house) {
+      const h0 = house.x - house.w / 2 - .5, h1 = house.x + house.w / 2 + .5, hb = house.z - house.d / 2 - .5, hf = house.z + house.d / 2 + .5;
+      if (x0 < h1 && x1 > h0 && z0 < hf && z1 > hb) {
+        // Keep the largest piece: behind the house, or beside it on either side.
+        const cuts = [[x0, x1, z0, Math.min(z1, hb)], [Math.max(x0, h1), x1, z0, z1], [x0, Math.min(x1, h0), z0, z1]];
+        [x0, x1, z0, z1] = cuts.reduce((a, c) => ((c[1] - c[0]) * (c[3] - c[2]) > (a[1] - a[0]) * (a[3] - a[2]) ? c : a));
+      }
     }
-    if (random() < .45) {
-      // Along the side fence on the yard side (the dvor's L), long axis away from the street.
-      const w = 3.4 + random() * .7, d = Math.min(band.z1 - band.z0, 5 + random() * 4);
-      const sub = plot.yardSide > 0 ? { ...band, x0: box.x1 - w - .1 } : { ...band, x1: box.x0 + w + .1 };
-      place('barn', w, d, sub, 16, { roof: 'gable', ...extra() });
-    }
+    const w = x1 - x0, d = z1 - z0;
+    if (w < 2.4 || d < 2.4) continue;
+    const r = {
+      kind: 'barn', x: (x0 + x1) / 2, z: (z0 + z1) / 2, w, d, observed: true,
+      roof: w * d < 20 ? 'shed' : 'gable', seed: Math.floor(random() * 1e6), metal: random() < .25, shade: .62 + random() * .2,
+    };
+    if (free(r, .4)) items.push(r);
   }
   // 1. Vegetable beds at the back, rows running away from the street (most plots).
   if (random() < .85 && depth > 7) {

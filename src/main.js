@@ -69,7 +69,7 @@ async function start() {
   osm.features = alignStreet(osm.features, meta, passportDoc.centreline);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(params.fov ?? 64, 1, .2, 16000);
-  const street = mainStreetLayout(osm.features, meta);
+  const street = mainStreetLayout(osm.features, meta, gba.features);
   const shapes = groundShapes(street.main.plots, street.lines);
   const groundMask = rasterizeMask(shapes, maskBounds(shapes));
   // Fields, hay strips and tracks around the street (second mask, coarser).
