@@ -70,7 +70,7 @@ async function start() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(params.fov ?? 64, 1, .2, 16000);
   const street = mainStreetLayout(osm.features, meta, gba.features);
-  const shapes = groundShapes(street.main.plots, street.lines, { pavingMesh: season.summer });
+  const shapes = groundShapes(street.main.plots, street.lines, { pavingMesh: season.summer, vergePatches: season.summer });
   const groundMask = rasterizeMask(shapes, maskBounds(shapes));
   // Fields, hay strips and tracks around the street (second mask, coarser).
   const plan = villagePlan(osm.features, gba.features, meta, street);

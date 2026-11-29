@@ -146,7 +146,10 @@ function roadMaterial(layer, textures = null) {
     const sgrass = textures?.sgrass;
     const lawn = sgrass ? mix(texture(sgrass.map, pw.div(2)).rgb, texture(sgrass.map, vec2(pw.x.mul(.8253).sub(pw.y.mul(.5646)), pw.x.mul(.5646).add(pw.y.mul(.8253))).div(7.4)).rgb, .4)
       .mul(vec3(1.7, 3.5, 11)).mul(vec3(.95, 1, .8)) : vec3(.1, .16, .04);
-    const fringe = lawn.mul(n2.mul(.2).add(1));
+    // Verge grass takes only the photo's brightness on an olive colour (its pale straw blades went
+    // blue-grey under the white balance: a grey veil over the verge).
+    const lawnOlive = vec3(.1, .135, .012).mul(mix(float(1), lawn.dot(vec3(.2126, .7152, .0722)).div(.134), .6));
+    const fringe = lawnOlive.mul(n2.mul(.2).add(1));
     // Wet mud in the rut lows after rain: dark, slightly glossy, no open sky reflection.
     const wet = pool.mul(float(1).sub(grassy));
     m.colorNode = mix(mix(rutDirt, fringe, grassy), rutDirt.mul(vec3(.5, .46, .42)), wet.mul(.85));
@@ -159,7 +162,10 @@ function roadMaterial(layer, textures = null) {
       // is too coarse to carve it). Muddy wheel scars break the lip here and there.
       const out = a.sub(hw);
       // Mid-green like the terrain grass beyond it (a darker sward read as a smooth dark band).
-      const sward = lawn.mul(n2.mul(.15).add(1)).mul(mx_noise_float(pw.mul(.9)).mul(.15).add(1));
+      // Olive yellow-green with almost no blue and bright/dark clumps, matching the rough verge
+      // grass of the terrain beside it (Street View east/005, west/027).
+      const swardClump = smoothstep(-.35, .45, mx_noise_float(pw.mul(.85)).add(n2.mul(.25)));
+      const sward = lawnOlive.mul(n2.mul(.15).add(1)).mul(mix(vec3(.7, .78, .85), vec3(1.2, 1.18, .8), swardClump));
       const lip = smoothstep(-.15, .45, out.add(n2.mul(.35)));
       const scar = smoothstep(.55, .85, mx_noise_float(vec2(d.mul(.09), float(8.1)))).mul(smoothstep(1.3, .2, out));
       // Trodden mud patches and dark earth clods in the verge (east/005, west/027).

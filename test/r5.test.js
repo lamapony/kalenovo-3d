@@ -61,6 +61,34 @@ test('ground mask: the verge between the street fences and the road stays grass,
   assert.ok(gates > 20 && bare / gates > .3, `bare ground at ${bare} of ${gates} gate samples`);
 });
 
+test('ground mask: summer verge patches break the grass but leave it mostly grass', () => {
+  const sample = opts => {
+    const shapes = groundShapes(main.plots, lines, opts);
+    const mask = rasterizeMask(shapes, maskBounds(shapes));
+    let verge = 0, dirty = 0;
+    for (const plot of main.plots) for (const f of plot.fences) {
+      if (f.role === 'side' || f.role === 'back' || f.role === 'return' || f.role === 'filler') continue;
+      const dx = f.b[0] - f.a[0], dz = f.b[1] - f.a[1], len = Math.hypot(dx, dz) || 1;
+      for (let t = 1; t < len - 1; t += .5) {
+        if (f.gates.some(g => Math.abs(g.t - t) < g.width / 2 + 2.5)) continue;
+        const x = f.a[0] + dx * t / len, z = f.a[1] + dz * t / len, near = nearestOnLines(x, z, lines);
+        if (!near.point || near.distance < MAIN_STREET_WIDTH / 2 + 3) continue;
+        for (const q of [.25, .5, .75]) {
+          const k = (near.distance - MAIN_STREET_WIDTH / 2) * q / near.distance;
+          verge++; if (sampleMask(mask, x + (near.point[0] - x) * k, z + (near.point[1] - z) * k)[0] > .5) dirty++;
+        }
+      }
+    }
+    return { shapes, share: dirty / verge };
+  };
+  const off = sample({}), on = sample({ vergePatches: true });
+  assert.ok(on.shapes.length > off.shapes.length + 40, `${on.shapes.length - off.shapes.length} patches`);
+  assert.ok(on.share > off.share + .02, `patches show: ${off.share} -> ${on.share}`);
+  assert.ok(on.share < .15, `verge stays mostly grass: ${on.share}`);
+  // Same layout every run.
+  assert.deepEqual(sample({ vergePatches: true }).shapes, on.shapes);
+});
+
 test('camera: ll: heading bias and walker eye height', () => {
   assert.deepEqual(parseParams('?cam=ll:51.75,107.11,N,0,2.5,3').camera, { lat: 51.75, lon: 107.11, side: 'N', yaw: null, pitch: 0, height: 2.5, yawOffset: 3 });
   const a = refCamera(osm, meta, { lat: 51.7546363, lon: 107.1180287, side: 'N', height: 2.5 });

@@ -19,9 +19,10 @@ function worldRect(frame, x0, x1, z0, z1) {
   const [x, z] = frame.world((x0 + x1) / 2, (z0 + z1) / 2);
   return { x, z, w: Math.abs(x1 - x0), d: Math.abs(z1 - z0), angle: frame.angle };
 }
-function strip(a, b, w) {
+// ext: extra length at each end, so soft-edged strips along a polyline overlap at the joints.
+function strip(a, b, w, ext = 0) {
   const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || .01;
-  return { x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, w: len, d: w, angle: Math.atan2(dz, dx) };
+  return { x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, w: len + 2 * ext, d: w, angle: Math.atan2(dz, dx) };
 }
 const shape = (r, ch, v, f) => ({ ...r, ch: CH[ch], v, f });
 
@@ -170,7 +171,9 @@ export function landCover(plots, lines, { seed = 4242, plan = null, halfSize = I
   for (const [a, b] of lanes) shapes.push(shape(strip(a, b, 3.2), 'track', 1, 1));
   // Street verges: rank, lush grass from the track to the fences on both sides (the street
   // imagery shows a green sward, not the grazed steppe of the open fields).
-  for (const line of lines) for (let i = 1; i < line.length; i++) shapes.push(shape(strip(line[i - 1], line[i], 26), 'rough', .8, 3));
+  // Each segment overlaps its neighbours by its 3 m fade: the fades at the joints left a 6 m gap
+  // of bare pasture across the verge at every vertex (east/005).
+  for (const line of lines) for (let i = 1; i < line.length; i++) shapes.push(shape(strip(line[i - 1], line[i], 26, 3.5), 'rough', .8, 3));
   return { shapes, fences, stacks, trees, lanes, rows, strips };
 }
 

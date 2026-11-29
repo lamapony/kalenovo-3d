@@ -5,6 +5,7 @@
 // from wickets, beds, and the trampled ground around sheds, banyas and woodpiles.
 import { nearestOnLines } from '../passports.js';
 import { MAIN_STREET_WIDTH } from '../plan.js';
+import { randomGenerator } from '../../geo.js';
 
 export const MASK_RES = .7; // metres per texel (coarser if the street would not fit maxSize)
 const CH = { dirt: 0, gravel: 1, soil: 2, paving: 3 };
@@ -51,7 +52,7 @@ export function pavedDrives(plots, lines, { roadHalf = MAIN_STREET_WIDTH / 2 } =
   return out;
 }
 
-export function groundShapes(plots, lines, { roadHalf = MAIN_STREET_WIDTH / 2, pavingMesh = false } = {}) {
+export function groundShapes(plots, lines, { roadHalf = MAIN_STREET_WIDTH / 2, pavingMesh = false, vergePatches = false } = {}) {
   const out = [];
   for (const plot of plots) {
     if (plot.filler || !plot.frame) continue;
@@ -81,6 +82,17 @@ export function groundShapes(plots, lines, { roadHalf = MAIN_STREET_WIDTH / 2, p
         const reach = Math.max(1, Math.min(apron, toRoad.distance - roadHalf + .5)), o = .45 + reach / 2;
         const ux = dx / len * .8, uz = dz / len * .8;
         out.push(shape(strip([f.a[0] - ux + nx * o, f.a[1] - uz + nz * o], [f.b[0] + ux + nx * o, f.b[1] + uz + nz * o], reach), 'dirt', .95, 1.2));
+      }
+      // Summer: the rank verge grass is broken by bare trodden patches a metre or two across
+      // (Street View east/005, west/027), seeded per fence so the layout is stable.
+      const gap = toRoad.point ? toRoad.distance - roadHalf : 0;
+      if (vergePatches && gap > 2.2) {
+        const rnd = randomGenerator(1 + Math.round(Math.abs(mid[0] * 7.13 + mid[1] * 13.31)) % 100003);
+        for (let t = f.t0 + rnd() * 6; t < f.t1 - 1; t += 3 + rnd() * 5) {
+          const keep = rnd() < .6, o = .7 + rnd() * (gap - 1.4), w = 1.5 + rnd() * 2, d = 1 + rnd() * 1.2, tilt = (rnd() - .5) * .7, v = .75 + rnd() * .2;
+          if (!keep || f.gates.some(g => Math.abs(g.t - t) < g.width / 2 + 1.5)) continue;
+          out.push({ x: f.a[0] + dx * t / len + nx * o, z: f.a[1] + dz * t / len + nz * o, w, d, angle: Math.atan2(dz, dx) + tilt, ch: CH.dirt, v, f: .6 });
+        }
       }
       for (const g of f.gates) {
         const gx = f.a[0] + dx * g.t / len, gz = f.a[1] + dz * g.t / len;

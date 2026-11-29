@@ -22,7 +22,7 @@ function tuftGeometry(seed, sward = false, meadow = false) {
     const h = stalk ? .55 + random() * .3 : (meadow ? .22 + random() * .3 : sward ? .16 + random() * .16 : .26 + random() * .3) * (1 - rim * .4);
     const w = stalk ? .004 : meadow ? .006 + random() * .004 : sward ? .013 + random() * .008 : .015 + random() * .01;
     const lean = stalk ? .05 + random() * .1 : meadow ? .08 + rim * .45 + random() * .15 : .12 + rim * .75 + random() * .15, dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx;
-    const r0 = rim * (meadow ? .22 : sward ? .28 : .1), base = pos.length / 3;
+    const r0 = rim * (meadow ? .22 : sward ? .36 : .1), base = pos.length / 3;
     // Sward blades are a few cm on screen: two segments are enough there.
     const levels = sward ? [[0, w], [.5, w * .75], [1, 0]] : [[0, w], [.35, w * .9], [.7, w * .6], [1, 0]];
     for (const [t, ww] of levels) {
@@ -157,7 +157,7 @@ function grassMaterial(weeds = false, sward = false, meadow = false) {
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 1 });
   const h = positionGeometry.y;
   const variation = hash(instanceIndex).mul(.35).add(.8);
-  m.colorNode = weeds ? attribute('color', 'vec3').mul(variation) : meadow ? mix(mix(color('#33481c'), color('#7d9440'), smoothstep(0, .3, h)), color('#b0a468'), smoothstep(.4, .75, h)).mul(variation) : sward ? mix(color('#355220'), color('#78993f'), smoothstep(0, .22, h)).mul(variation) : (season.summer ? mix(color('#3a5420'), color('#86a04a'), smoothstep(0, .3, h)) : mix(color('#4d4130'), color('#cdb67f'), smoothstep(0, .45, h))).mul(variation);
+  m.colorNode = weeds ? attribute('color', 'vec3').mul(variation) : meadow ? mix(mix(color('#33481c'), color('#7d9440'), smoothstep(0, .3, h)), color('#b0a468'), smoothstep(.4, .75, h)).mul(variation) : sward ? mix(color('#3b5414'), color('#8da336'), smoothstep(0, .22, h)).mul(variation) : (season.summer ? mix(color('#3d5415'), color('#8fa33a'), smoothstep(0, .3, h)) : mix(color('#4d4130'), color('#cdb67f'), smoothstep(0, .45, h))).mul(variation);
   // DoubleSide would flip the normal of back faces downward and leave half the blades black
   // (the 'dark spikes'); every face keeps the geometry normal (up), lit like the ground.
   m.normalNode = normalViewGeometry;
@@ -241,7 +241,7 @@ export function createGrass({ plots, buildings, ground, lines = [], nearPath, me
       for (let i = 1; i < line.points.length; i++) {
         const [ax, az] = line.points[i - 1], [bx, bz] = line.points[i], len = Math.hypot(bx - ax, bz - az) || 1;
         const nx = -(bz - az) / len, nz = (bx - ax) / len;
-        for (let d = 0; d < len; d += .17 + random() * .14) {
+        for (let d = 0; d < len; d += .1 + random() * .08) {
           const side = random() < .5 ? -1 : 1, off = line.width / 2 + .3 + random() ** 1.2 * 4.5;
           const x = ax + (bx - ax) * d / len + nx * off * side, z = az + (bz - az) * d / len + nz * off * side;
           if (atGate(x, z) || blocked(x, z) || trodden(x, z)) continue;

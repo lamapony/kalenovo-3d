@@ -156,7 +156,10 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
   let summerGround = null, summerN = null;
   if (summer) {
     // Far ring: flat dry-green pasture (no texture contrast, the haze does the rest).
-    const sg = far ? vec3(.13, .15, .06) : sample(tex.sgrass, 'map').rgb.mul(vec3(1.7, 3.5, 11));
+    // Mostly the photo's brightness on its mean colour: under the strong blue white balance its
+    // pale straw blades turned blue-grey, a grey veil over every lawn seen from eye height.
+    const sgRaw = far ? vec3(.13, .15, .06) : sample(tex.sgrass, 'map').rgb.mul(vec3(1.7, 3.5, 11));
+    const sg = far ? sgRaw : mix(sgRaw, vec3(.131, .154, .044).mul(sgRaw.dot(vec3(.2126, .7152, .0722)).div(.141)), .75);
     const sgN = far ? vec3(0, 0, 1) : decode(sample(tex.sgrass, 'normal'));
     const tone = mid.mul(.8).add(breakup.mul(.45)).add(large.mul(.6)).add(slope.mul(3));
     const dryK = smoothstep(-.1, .6, tone), lushK = smoothstep(.05, -.55, tone);
@@ -180,7 +183,15 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
     // Rough / verge grass: lush green with a fine blade-scale speckle near the camera (reads as a
     // continuous sward under the sparse 3D tufts), darker weedy clumps.
     const blades = mx_noise_float(vec3(p.mul(5.5), 6.1)).mul(smoothstep(40, 8, distance));
-    const rough = mix(field.mul(vec3(.78, .98, .6)), vec3(.07, .115, .03).mul(blades.mul(.35).add(1)), .55).mul(mix(float(1), float(.8), weeds));
+    // August verges in Street View (east/005, west/027, east/019) are a saturated olive
+    // yellow-green with almost no blue (measured ~89,106,30 lit, 40,52,25 in the dark clumps),
+    // broken into bright and dark clumps about a metre across, not an even grey-green lawn.
+    const clump = smoothstep(-.35, .45, mx_noise_float(vec3(p.mul(.85), 2.9)).add(blades.mul(.25))).mul(smoothstep(90, 15, distance));
+    // Only the brightness of the grass photo: its pale straw blades turned blue-grey under the
+    // strong blue white balance and laid a grey veil over the verge.
+    const sgL = sg.dot(vec3(.2126, .7152, .0722)).div(.141);
+    const roughBase = mix(vec3(.1, .135, .012).mul(mix(float(1), sgL, .6)), vec3(.075, .108, .008).mul(blades.mul(.35).add(1)), .5);
+    const rough = roughBase.mul(mix(vec3(.7, .78, .85), vec3(1.2, 1.18, .8), clump)).mul(mix(float(1), float(.8), weeds));
     field = mix(field, rough, roughK);
     const hay = mix(field.mul(vec3(1.25, 1.12, .8)), vec3(.3, .27, .14), mix(float(.12), float(.34), hayV)).mul(mix(float(.93), float(1.05), hayV)).mul(fine.mul(.1).add(1));
     field = mix(field, hay, hayK);
