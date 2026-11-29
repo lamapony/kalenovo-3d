@@ -142,7 +142,17 @@ function boxWalls(ctx, spec, H, material) {
   const tint = lin(spec.wall.color);
   const b = ctx.b(material);
   b.setColor(tint);
-  b.box(spec.w, H, spec.d, 0, H / 2, 0, { faces: ['px', 'nx', 'pz', 'nz'] });
+  const faces = { faces: ['px', 'nx', 'pz', 'nz'] }, band = spec.wall.band;
+  if (band) {
+    // Painted band (wall.band): lower wall, upper wall, then the band (ctx.b may hand back the
+    // same builder, so the band colour is set last).
+    const y0 = Math.min(band.fromM, H), y1 = Math.min(band.toM, H);
+    if (y0 > 0) b.box(spec.w, y0, spec.d, 0, y0 / 2, 0, faces);
+    if (y1 < H) b.box(spec.w, H - y1, spec.d, 0, (y1 + H) / 2, 0, faces);
+    const bb = ctx.b(material);
+    bb.setColor(lin(band.color));
+    bb.box(spec.w + .004, y1 - y0, spec.d + .004, 0, (y0 + y1) / 2, 0, faces);
+  } else b.box(spec.w, H, spec.d, 0, H / 2, 0, faces);
   if (material === 'siding') {
     // Vinyl corner trims and a starter strip.
     const t = ctx.b('painted');

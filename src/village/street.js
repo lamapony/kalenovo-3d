@@ -49,6 +49,15 @@ export function chainageRange(points, ends, maxOffset = 10) {
   return a.d > maxOffset || b.d > maxOffset ? null : [Math.min(a.s, b.s), Math.max(a.s, b.s)];
 }
 
+// Observed stretches without railing (doc.railGaps: [{ from: [lat, lon], to: [lat, lon] }], points
+// on the south verge) as wide gate-like breaks { x, z, w } for sidewalkRuns.
+export function railGapBreaks(gaps, meta) {
+  return (gaps || []).map(({ from, to }) => {
+    const a = toLocal(from[1], from[0], meta), b = toLocal(to[1], to[0], meta);
+    return { x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, w: Math.max(0, Math.hypot(b[0] - a[0], b[1] - a[1]) - 2.4) };
+  });
+}
+
 // Curb and railing runs along the south edge of the street between the two observed ends (east
 // part: a concrete curb, a walkway and black metal railing sections on the south side, broken at
 // every gate and drive and now and then). lines: local polylines; ends: two [x, z] points;

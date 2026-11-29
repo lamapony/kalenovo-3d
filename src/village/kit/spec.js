@@ -43,7 +43,7 @@ export function resolveHouse(p) {
   const material = wallIn.material;
   const logD = (wallIn.logDiameterCm ?? 24) / 100;
   const wall = {
-    material, color: wallIn.color, logD,
+    material, color: wallIn.color, logD, band: wallIn.band ?? null,
     corner: wallIn.cornerJoint ?? (material === 'log' ? 'saddle' : material === 'planks' ? 'boxed' : null),
   };
   const wh = wallHeight(material, floors, logD, h.wallHeightM ?? null);

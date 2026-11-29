@@ -511,3 +511,27 @@ test('east/026 S: s-2081 behind its tall green fence with wicket + gate at the c
   assert.ok(Math.abs(shed.local.z + shed.local.d / 2 - s2081.zFront) < .3, 'shed front on the fence line');
   assert.ok(s2064.passport.fence.hidesFacade && s2064.garden > 2, 's-2064 behind its fence');
 });
+
+test('east/024 S: shop s-2144 hipped, grey-blue siding with a green window band, green then blue-grey profiled fence to s-2104, no railing at the shop', async () => {
+  const plot = id => main.plots.find(p => p.id === id);
+  const shop = plot('tolstikhina-s-2144'), s2104 = plot('tolstikhina-s-2104');
+  const spec = resolveHouse(shop.passport);
+  assert.equal(spec.roof.shape, 'hip');
+  assert.ok(spec.wall.band && spec.wall.band.fromM < spec.windows.sill + .3 && spec.wall.band.toM > spec.windows.sill + spec.windows.height - .2, 'band through the window row');
+  assert.ok(roofGeometry(spec).ridges.length === 1, 'short ridge between the hips');
+  const green = s2104.fences.find(f => f.color === '#1f3a2a'), blue = s2104.fences.find(f => f.color === '#2a4048');
+  assert.ok(green && blue, 'green and blue-grey runs');
+  // Band only on box walls.
+  assert.ok(validatePassport({ ...house({ wall: { material: 'log', color: '#443322', cornerJoint: 'saddle', band: { color: '#00ff00', fromM: 1, toM: 2 } } }), side: 'S' }).some(e => /band/.test(e)));
+  const { sidewalkRuns, railGapBreaks } = await import('../src/village/street.js');
+  const { MAIN_STREET_WIDTH } = await import('../src/village/plan.js');
+  const { toLocal } = await import('../src/geo.js');
+  const breaks = railGapBreaks(doc.railGaps, meta);
+  assert.equal(breaks.length, 1);
+  assert.ok(breaks[0].w > 40 && breaks[0].w < 50, `gap ${breaks[0].w}`);
+  const ends = doc.sidewalkEnds.map(([lat, lon]) => toLocal(lon, lat, meta));
+  const { railings } = sidewalkRuns(lines, ends, { roadHalf: MAIN_STREET_WIDTH / 2, gates: breaks });
+  const [sx, sz] = toLocal(107.1161607, 51.7549512, meta); // in front of the shop
+  for (const r of railings) for (const p of r.pts) assert.ok(Math.hypot(p[0] - sx, p[1] - sz) > 15, 'no railing in front of the shop');
+  assert.ok(railings.reduce((a, r) => a + r.pts.length, 0) > 200, 'railing elsewhere');
+});

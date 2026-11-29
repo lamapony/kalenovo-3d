@@ -109,6 +109,14 @@ export function validatePassport(p) {
         hex(h.wall?.color, 'wall.color');
         opt(h.wall?.logDiameterCm, v => num(v, 'wall.logDiameterCm', 10, 45));
         if (h.wall?.cornerJoint !== null) oneOf(h.wall?.cornerJoint, ENUMS.cornerJoint, 'wall.cornerJoint');
+        // wall.band: a horizontal painted band on siding/plaster walls (east/024 S shop: green
+        // siding through the window row between grey-blue upper and lower siding).
+        opt(h.wall?.band, b => {
+          hex(b?.color, 'wall.band.color');
+          num(b?.fromM, 'wall.band.fromM', 0, 6); num(b?.toM, 'wall.band.toM', 0.1, 7);
+          if (!(b.toM > b.fromM)) err('wall.band.toM must be above fromM');
+          if (h.wall.material === 'log' || h.wall.material === 'planks') err('wall.band only on box walls');
+        });
       }
       const r = h.roof;
       if (!r || typeof r !== 'object') err('house.roof required');

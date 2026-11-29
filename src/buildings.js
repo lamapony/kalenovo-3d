@@ -6,7 +6,7 @@ import { createVillageMaterials } from './village/materials.js';
 import { buildHouse, buildOutbuilding } from './village/house.js';
 import { createFences } from './fences.js';
 import { buildPoles, buildStreetPoles, buildSidewalks } from './village/poles.js';
-import { sidewalkRuns } from './village/street.js';
+import { sidewalkRuns, railGapBreaks } from './village/street.js';
 import { toLocal } from './geo.js';
 import { powerLineLayout } from './village/powerLines.js';
 import { MAIN_STREET_WIDTH } from './village/plan.js';
@@ -129,7 +129,8 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
     const street = buildStreetPoles(B, layout, ground);
     // East part: curb and railing sections on the south side (observed east002-east042).
     const ends = passportDoc.sidewalkEnds?.map(([lat, lon]) => toLocal(lon, lat, meta));
-    sidewalkPieces = buildSidewalks(B, sidewalkRuns(mainLines, ends, { roadHalf: MAIN_STREET_WIDTH / 2, gates }), ground);
+    const breaks = [...gates, ...railGapBreaks(passportDoc.railGaps, meta)];
+    sidewalkPieces = buildSidewalks(B, sidewalkRuns(mainLines, ends, { roadHalf: MAIN_STREET_WIDTH / 2, gates: breaks }), ground);
     poleBuild.count += street.count; poleBuild.wires = poleBuild.wires.concat(street.wires);
   }
 
