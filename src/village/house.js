@@ -489,7 +489,8 @@ export function buildOutbuilding(B, ground, ob) {
   const base = gs.max + .12;
   const ctx = context(B, ob.x, ob.z, base, ob.angle);
   const { w, d } = ob;
-  const metal = random() < .45;
+  // ob.metal / ob.shade (optional): force the roof material, darken the boards (weathered).
+  const metal = ob.metal ?? random() < .45;
   const roofMat = metal ? 'metal' : 'slate';
   const roofTint = metal ? lin(pick(random, PALETTE.metal), .85) : lin(pick(random, PALETTE.slate), .92);
   const style = { trim: lin(pick(random, ['#d8d2c4', '#bfb8aa', '#f2efe6'])), door: pick(random, PALETTE.door), crest: 0, crestScale: 1, shutter: [1, 1, 1] };
@@ -512,7 +513,7 @@ export function buildOutbuilding(B, ground, ob) {
     return { base, height: roof.ridgeY, chimneyTop, smoke: random() < .2 };
   }
   const H = ob.kind === 'barn' ? 2.6 + random() * .5 : 2.1 + random() * .35;
-  const tint = lin(pick(random, PALETTE.planks), .85 + random() * .2);
+  const tint = lin(pick(random, PALETTE.planks), (.85 + random() * .2) * (ob.shade ?? 1));
   plinth(ctx, w + .04, d + .04, gs.min - base - .25, .08);
   const body = ctx.b('planks');
   body.setColor(tint);

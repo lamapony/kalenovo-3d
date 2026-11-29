@@ -65,7 +65,7 @@ export function groundShapes(plots, lines, { roadHalf = MAIN_STREET_WIDTH / 2 } 
     }
     for (const y of plot.yard || []) {
       if (y.kind === 'beds') out.push({ x: y.x, z: y.z, w: y.w + .3, d: y.d + .3, angle: y.angle, ch: CH.soil, v: 1, f: .35 });
-      else if (y.kind === 'banya' || y.kind === 'shed' || y.kind === 'woodpile' || y.kind === 'outhouse' || y.kind === 'greenhouse')
+      else if (y.kind === 'barn' || y.kind === 'banya' || y.kind === 'shed' || y.kind === 'woodpile' || y.kind === 'outhouse' || y.kind === 'greenhouse')
         out.push({ x: y.x, z: y.z, w: y.w + 2.4, d: y.d + 2.4, angle: y.angle, ch: CH.dirt, v: .6, f: 1 });
     }
     for (const o of plot.outbuildings || []) out.push({ x: o.x, z: o.z, w: o.w + 2.6, d: o.d + 2.6, angle: o.angle, ch: CH.dirt, v: .65, f: 1.1 });

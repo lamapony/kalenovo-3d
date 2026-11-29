@@ -155,6 +155,10 @@ export function buildYards(B, ground, plots) {
       case 'shrub': tree(B, ground, r, random, true, birches); break;
       case 'birch': tree(B, ground, r, random, false, birches); break; // small garden tree
       case 'outhouse': buildKitOutbuilding(B, ground, { ...r, kind: 'outhouse', roof: 'shed', color: random() < .3 ? '#5d7a8a' : '#6e6252', w: 1.2, d: 1.3 }); break;
+      case 'barn':
+        // Long board barn: gable (generic barn) or single slope falling to the back (generic shed).
+        buildOutbuilding(B, ground, { x: r.x, z: r.z, w: r.w, d: r.d, angle: r.angle, kind: r.local.roof === 'shed' ? 'shed' : 'barn', seed: r.local.seed || 13, metal: r.local.metal, shade: r.local.shade });
+        break;
       case 'banya': case 'shed': {
         const res = buildOutbuilding(B, ground, { x: r.x, z: r.z, w: r.w, d: r.d, angle: r.angle, kind: r.kind, seed: r.local.seed || 11 });
         if (res.chimneyTop && res.smoke) chimneys.push(res.chimneyTop);

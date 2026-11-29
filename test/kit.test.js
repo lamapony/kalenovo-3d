@@ -251,6 +251,10 @@ test('main street yards: every passport house gets lived-in content, solid items
     assert.ok(!rectsOverlap(y, p.house, .3) || y.kind === 'birch', `${y.id} overlaps its house`);
     if (SOLID_YARD.has(y.kind)) assert.ok(main.rects.includes(y), `${y.id} not collidable`);
   }
+  // Most yards have a barn row (стайка / сарай) behind the house; a passport barn means no generic one.
+  const withBarn = houses.filter(p => p.yard.some(y => y.kind === 'barn')).length;
+  assert.ok(withBarn > houses.length * .5, `${withBarn} of ${houses.length} plots have a barn`);
+  for (const p of houses) if ((p.passport.outbuildings || []).some(o => o.kind === 'barn')) assert.ok(!p.yard.some(y => y.kind === 'barn'), `${p.id} has two barns`);
   // Side fences reach the back of the plot and every house plot has a back fence.
   for (const p of houses) assert.ok(p.fences.some(f => f.role === 'back'), `${p.id} has no back fence`);
 });

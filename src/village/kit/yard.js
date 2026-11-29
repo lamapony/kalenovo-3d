@@ -1,6 +1,6 @@
 // Pure, seeded yard content for the main-street plots (no three.js): what a lived-in Siberian
 // village plot holds behind and beside the house. Generic and illustrative (not observed):
-// vegetable beds, a banya, a shed, a woodpile (поленница), a greenhouse, an outhouse and a few
+// a long barn row, vegetable beds, a banya, a shed, a woodpile (поленница), a greenhouse, an outhouse and a few
 // garden trees and shrubs. Everything is in the plot's house frame (x along the street,
 // +z toward the street) as axis-aligned rects {x, z, w, d}; nothing overlaps the house, its
 // annex, the passport outbuildings, the front garden or another item, and all stays inside
@@ -42,6 +42,27 @@ export function yardLayout(plot, blockers = [], { kinds = [] } = {}) {
   const depth = behind.z1 - behind.z0, width = box.x1 - box.x0;
   if (depth < 3 || width < 4) return items;
 
+  // 0. Barn row (стайка / сарай / сеновал): a long low board barn closing the back of the
+  // dvor, or along its side fence. Nearly every street-imagery yard (east/005, east/015,
+  // east/019, west/027, west/031) shows such grey slate, rusty metal or board roofs behind
+  // the fences, filling the gaps between the houses where the model showed open field.
+  if (!kinds.includes('barn') && depth > 9) {
+    const band = { ...behind, z0: Math.max(behind.z0, behind.z1 - 9), z1: behind.z1 - 1.2 };
+    const extra = () => ({ seed: Math.floor(random() * 1e6), metal: random() < .25, shade: .62 + random() * .2 });
+    if (random() < .85) {
+      // Across the back of the dvor, long axis along the street, toward the yard side first.
+      const len = Math.min(width - 1, 6 + random() * 6), dep = 3.6 + random() * .8;
+      const mid = (box.x0 + box.x1) / 2, ex = { roof: random() < .35 ? 'shed' : 'gable', ...extra() };
+      const sub = plot.yardSide > 0 ? { ...band, x0: Math.min(mid - len / 2, box.x1 - len) } : { ...band, x1: Math.max(mid + len / 2, box.x0 + len) };
+      if (!place('barn', len, dep, sub, 16, ex)) place('barn', len, dep, band, 16, ex);
+    }
+    if (random() < .45) {
+      // Along the side fence on the yard side (the dvor's L), long axis away from the street.
+      const w = 3.4 + random() * .7, d = Math.min(band.z1 - band.z0, 5 + random() * 4);
+      const sub = plot.yardSide > 0 ? { ...band, x0: box.x1 - w - .1 } : { ...band, x1: box.x0 + w + .1 };
+      place('barn', w, d, sub, 16, { roof: 'gable', ...extra() });
+    }
+  }
   // 1. Vegetable beds at the back, rows running away from the street (most plots).
   if (random() < .85 && depth > 7) {
     const bw = Math.min(width - 2, 6 + random() * 6), bd = Math.min(depth * .5, 5 + random() * 6);
@@ -73,4 +94,4 @@ export function yardLayout(plot, blockers = [], { kinds = [] } = {}) {
 }
 
 // Which yard items stop a walker (soft items and trees do not).
-export const SOLID_YARD = new Set(['banya', 'shed', 'greenhouse', 'outhouse', 'woodpile']);
+export const SOLID_YARD = new Set(['barn', 'banya', 'shed', 'greenhouse', 'outhouse', 'woodpile']);
