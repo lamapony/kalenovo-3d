@@ -5,7 +5,7 @@ import {
   resolveHouse, roofGeometry, windowSlots, wallHeight, ridgeToHouse, clipPolygon, polygonArea, boardPolygons, MANSARD_UPPER_PITCH, PLATE_LIFT,
 } from '../src/village/kit/spec.js';
 import { layoutMainStreet, fencePlan, chainage, frameOf, GATE_WIDTH, pillarStations, carPlacements } from '../src/village/kit/layout.js';
-import { loadPassports, streetLines, passportLocal } from '../src/village/passports.js';
+import { loadPassports, streetLines, passportLocal, validatePassports } from '../src/village/passports.js';
 import { collectFootprints, wayLines, planVillage, rectsOverlap, inRect } from '../src/village/plan.js';
 
 const readPublic = f => JSON.parse(fs.readFileSync(new URL(`../public/data/${f}`, import.meta.url)));
@@ -194,6 +194,18 @@ test('passport plots replace the generic village: no generic house or fence insi
   }
   // Generic houses still exist elsewhere in the village.
   assert.ok(plan.plots.length > 100, `only ${plan.plots.length} generic houses left`);
+});
+
+test('passport trees: observed large garden trees become dense crown clusters inside their plots', () => {
+  const withTrees = main.plots.filter(p => p.passport?.trees?.length);
+  assert.ok(withTrees.length >= 6);
+  for (const p of withTrees) {
+    const parts = p.yard.filter(y => y.id.includes('-tree'));
+    assert.ok(parts.length >= 5 && parts.some(y => y.kind === 'shrub') && parts.some(y => y.kind === 'appleTree'), p.id);
+    for (const y of parts) assert.ok(y.local.scale > 1, `${p.id} part too small`);
+  }
+  const bad = { ...passports[0], trees: [{ kind: 'oak', offsetM: [0], scale: 9 }] };
+  assert.ok(validatePassports({ ...doc, houses: [bad] }).length >= 3);
 });
 
 test('house-less passports own only the street fence strip and their observed outbuildings', () => {

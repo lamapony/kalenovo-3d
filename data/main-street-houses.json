@@ -1654,6 +1654,7 @@
   },
   {
    "id": "tolstikhina-n-2314",
+   "trees": [{"kind": "leafy", "offsetM": [2.5, 3], "scale": 2.2}],
    "refs": [
     "east/013"
    ],
@@ -3096,6 +3097,7 @@
   },
   {
    "id": "tolstikhina-n-2070",
+   "trees": [{"kind": "leafy", "offsetM": [-3, 3], "scale": 2.4}],
    "refs": [
     "east/025"
    ],
@@ -4725,6 +4727,7 @@
   },
   {
    "id": "tolstikhina-n-1789",
+   "trees": [{"kind": "leafy", "offsetM": [-6, 3], "scale": 2.4}],
    "refs": [
     "east/039"
    ],
@@ -5426,6 +5429,7 @@
   },
   {
    "id": "tolstikhina-s-1480",
+   "trees": [{"kind": "leafy", "offsetM": [-2, 0.5], "scale": 2.6}],
    "refs": [
     "west/004"
    ],
@@ -6717,6 +6721,7 @@
   },
   {
    "id": "tolstikhina-n-1227",
+   "trees": [{"kind": "leafy", "offsetM": [-8, 2.5], "scale": 2.2}],
    "refs": [
     "west/015"
    ],
@@ -6884,6 +6889,7 @@
   },
   {
    "id": "tolstikhina-n-1182",
+   "trees": [{"kind": "leafy", "offsetM": [-4.5, 2.5], "scale": 2.6}],
    "refs": [
     "west/017"
    ],

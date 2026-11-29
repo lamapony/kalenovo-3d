@@ -207,6 +207,16 @@ export function validatePassport(p) {
     if (!Array.isArray(cars)) return err('cars must be an array');
     for (const c of cars) { oneOf(c.kind, ['car', 'truck'], 'car.kind'); hex(c.color, 'car.color'); opt(c.yawDeg, v => num(v, 'car.yawDeg', -60, 60)); }
   });
+  // Large garden trees seen in the ref in front of (often hiding) the house: [along, back] from
+  // the passport point (along: + to the right in the street view; back: behind the fence line).
+  opt(p.trees, trees => {
+    if (!Array.isArray(trees)) return err('trees must be an array');
+    for (const t of trees) {
+      oneOf(t.kind, ['leafy', 'birch'], 'tree.kind');
+      if (!Array.isArray(t.offsetM) || t.offsetM.length !== 2 || !t.offsetM.every(Number.isFinite)) err('tree.offsetM must be [along, back]');
+      num(t.scale, 'tree.scale', .5, 3.5);
+    }
+  });
   if (!Array.isArray(p.outbuildings)) err('outbuildings must be an array');
   else for (const o of p.outbuildings) {
     oneOf(o.kind, ENUMS.outbuilding, 'outbuilding.kind');
