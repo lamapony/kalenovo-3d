@@ -55,13 +55,15 @@ function limb(a, b, r0, r1, segments = 5) {
 // Cluster of needle cards around a branch end at c, branch heading a (radians): n quads of
 // ~size m, rotated about the branch axis (mostly flat), with uv for the needle texture and
 // normals bent away from the cluster centre. top: the leader, cards stand more upright.
-function needleCluster(random, c, a, size, n, top = false, lift = 0) {
+function needleCluster(random, c, a, size, n, top = false, lift = 0, tuft = false) {
   const pos = [], nor = [], uvs = [], idx = [];
   const dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), side = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
   const centre = new THREE.Vector3(...c), q = new THREE.Quaternion(), v = new THREE.Vector3(), nrm = new THREE.Vector3();
   for (let i = 0; i < n; i++) {
-    const roll = top ? (i / n) * Math.PI + random() * .3 : (random() - .5) * 1.4 + (i % 3 === 2 ? Math.PI / 2 : 0);
-    const yaw = (random() - .5) * 1.3, droop = -.12 - random() * .25 + lift;
+    // tuft: cards rolled all round the twig and fanned wider, so a cluster reads as a round
+    // brush of needles (young Scots pine shoots), not a flat plate.
+    const roll = top ? (i / n) * Math.PI + random() * .3 : tuft ? (i / n) * Math.PI + random() * .5 : (random() - .5) * 1.4 + (i % 3 === 2 ? Math.PI / 2 : 0);
+    const yaw = (random() - .5) * (tuft ? 2 : 1.3), droop = -.12 - random() * (tuft ? .5 : .25) + lift;
     const len = size * (.8 + random() * .45), wid = size * (.55 + random() * .3);
     const d = dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw).applyAxisAngle(side, droop);
     const o = centre.clone().addScaledVector(d, (random() - .4) * size * .5).add(new THREE.Vector3(0, (random() - .5) * size * .25, 0));
@@ -175,6 +177,7 @@ function hangingCard(pos, nor, uvs, t, a, w, h, tilt, axis) {
 // (the owner's 2013 photo of the hillocks south of the village): 5-8 m, bushy, branched almost
 // to the ground, a broad cone of tufts.
 function pineVariant(seed, young = false) {
+  if (young) return youngPineVariant(seed);
   const random = randomGenerator(seed);
   const H = young ? 5.5 + random() * 2.5 : 13 + random() * 3;
   const TH = young ? H - .8 : H;
@@ -224,6 +227,44 @@ function pineVariant(seed, young = false) {
     withColor(stripTo(c2, ['position', 'normal']), [.16, .25, .13]),
   ]);
   return { bark, crown, far, H };
+}
+
+// Young Scots pine (the owner's 2013 photo of the hillocks south of the village): 5-8 m, a
+// narrow ragged cone (width ~0.35 of the height) of small upturned needle brushes from near
+// the ground to a thin leader; no shelves, the thin grey trunk only shows at the foot.
+function youngPineVariant(seed) {
+  const random = randomGenerator(seed);
+  const H = 5.5 + random() * 2.5;
+  const trunk = new THREE.CylinderGeometry(.035, .13, H - .5, 6, 4);
+  trunk.translate(0, (H - .5) / 2, 0);
+  const tp = trunk.attributes.position;
+  const bend = (random() - .5) * .35;
+  const axis = y => Math.sin(y / H * 2.4) * bend;
+  for (let i = 0; i < tp.count; i++) tp.setX(i, tp.getX(i) + axis(tp.getY(i)));
+  trunk.computeVertexNormals();
+  const clumps = [], limbs = [];
+  const crownBase = H * (.06 + random() * .08);
+  // Whorls ~0.45 m apart; each branch ends in a brush of tuft cards and has a second brush
+  // closer in, so the cone is filled to the trunk. Reach tapers to the top with ragged jitter
+  // (some branches long, some short), which breaks the outline like the photo's pines.
+  const whorls = Math.round((H - crownBase) / .45);
+  for (let i = 0; i < whorls; i++) {
+    const t = i / (whorls - 1), y = crownBase + t * (H - crownBase - .5) + (random() - .5) * .2;
+    const nb = t > .85 ? 3 : 4 + Math.floor(random() * 3), spin = random() * Math.PI * 2;
+    for (let k = 0; k < nb; k++) {
+      const a = spin + k / nb * Math.PI * 2 + (random() - .5) * .9;
+      const reach = (1 - t * .85) * (.5 + random() * .55) + .1;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const size = (.5 + reach * .35) * (.85 + random() * .3);
+      clumps.push(needleCluster(random, [axis(y) + ca * reach, y + reach * .35, sa * reach], a, size, 6 + Math.floor(random() * 3), false, .85, true));
+      clumps.push(needleCluster(random, [axis(y) + ca * reach * .4, y + reach * .15, sa * reach * .4], a + (random() - .5), size * .8, 4, false, .7, true));
+      if (reach > .5) limbs.push(stripTo(limb(new THREE.Vector3(axis(y), y - .1, 0), new THREE.Vector3(axis(y) + ca * reach * .8, y + reach * .2, sa * reach * .8), .03, .015, 3), ['position', 'normal', 'uv']));
+    }
+  }
+  clumps.push(needleCluster(random, [axis(H), H - .45, 0], random() * 6.28, .55, 6, true));
+  const bark = mergeGeometries([stripTo(trunk, ['position', 'normal', 'uv']), ...limbs]);
+  const crown = mergeGeometries(clumps);
+  return { bark, crown, far: null, H };
 }
 
 // Birch: white trunk, upward bare branches, twig haze.
@@ -354,10 +395,10 @@ function impostorMaterials() {
   pine.name = 'pine impostor';
   // Young pine: a ragged broad cone of needles from almost the ground to the tip.
   const young = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, alphaTest: .5, roughness: 1 });
-  const coneW = float(1).sub(v).mul(.44).add(.03).mul(float(1).add(n.mul(.35)).add(n2.mul(.2)));
+  const coneW = float(1).sub(v).mul(.3).add(.03).mul(float(1).add(n.mul(.35)).add(n2.mul(.25)));
   const cone = step(abs(u), coneW).mul(step(float(.05), v.add(n2.mul(.04))));
   young.opacityNode = max(cone, step(abs(u), float(.03)).mul(step(v, float(.1))));
-  young.colorNode = mix(vec3(.4, .26, .16), season.summer ? needle.mul(vec3(.75, .82, .82)) : mix(needle, color(SNOW_COLOR), snowy.mul(.6)), cone);
+  young.colorNode = mix(vec3(.4, .26, .16), season.summer ? needle.mul(vec3(.98, 1.02, .86)) : mix(needle, color(SNOW_COLOR), snowy.mul(.6)), cone);
   young.name = 'young pine impostor';
   const birch = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, alphaTest: .5, roughness: 1 });
   const bt = step(abs(u.sub(v.mul(.03))), float(.016)).mul(step(v, float(.82)));
@@ -391,6 +432,11 @@ function materials() {
   pineBark.colorNode = texture(barkSet.color, buv).rgb.mul(mix(vec3(.85, .78, .72), vec3(1.35, .82, .52), orange)).mul(variation);
   pineBark.normalNode = normalMap(texture(barkSet.normal, buv));
   pineBark.name = 'pine bark';
+  // Young pines: thin grey-brown bark, no orange mirror bark yet.
+  const youngBark = pineBark.clone();
+  const ybt = texture(barkSet.color, buv).rgb;
+  youngBark.colorNode = mix(ybt, vec3(ybt.dot(vec3(.3, .59, .11))), .75).mul(vec3(.78, .74, .68)).mul(variation);
+  youngBark.name = 'young pine bark';
 
   // Needle cards: alpha-tested tuft texture, tinted per height and instance; back faces keep
   // the outward bent normal (no flip), so both sides of a card light like the crown.
@@ -405,9 +451,10 @@ function materials() {
   needles.normalNode = normalViewGeometry;
   needles.roughnessNode = mix(float(.9), float(.8), snowK);
   needles.name = 'pine needles + snow';
-  // Young pines on the hillocks read darker and bluer than the street pines (owner photo 2013).
+  // Young pines on the hillocks are a fresh mid green, a touch yellower than the old street
+  // pines (owner photo 2013).
   const youngNeedles = needles.clone();
-  const youngCol = needleCol.mul(vec3(.62, .7, .7));
+  const youngCol = needleCol.mul(vec3(.8, .87, .72));
   youngNeedles.colorNode = season.summer ? youngCol : mix(youngCol, color(SNOW_COLOR), snowK.mul(.4)); // upturned tufts: first snow only dusts them
   youngNeedles.name = 'young pine needles';
 
@@ -447,7 +494,7 @@ function materials() {
   const far = new THREE.MeshStandardNodeMaterial({ roughness: 1, flatShading: true });
   far.colorNode = snowCap(attribute('color', 'vec3').mul(variation), { threshold: .45 });
   far.name = 'tree far LOD';
-  return { pineBark, needles, youngNeedles, birch, haze, leaves, far };
+  return { pineBark, youngBark, needles, youngNeedles, birch, haze, leaves, far };
 }
 
 // --------------------------------------------------------------- forest ----
@@ -605,9 +652,10 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     if (y < 14 + Math.sin(px * .013 + pz * .007) * 4 || inWood(px, pz) || nearPath(px, pz, 3) || villageAt(px, pz).blocked) continue;
     trees.push({ x: px, y, z: pz, scale: .55 + grove() ** 1.5 * 1.0, angle: grove() * Math.PI * 2, birch: false, grove: true });
     // Dense thickets: a sapling or two beside the trees in the cores of the clumps.
-    if (c > .9) for (let k = 0; k < 1 + Math.floor(grove() * 2); k++) {
+    // (Crowns are narrow, ~0.35 of the height, so cores need them to close like the photo.)
+    if (c > .7) for (let k = 0; k < 1 + Math.floor(grove() * 2); k++) {
       const sx = px + (grove() - .5) * 5, sz = pz + (grove() - .5) * 5;
-      trees.push({ x: sx, y: ground(sx, sz), z: sz, scale: .3 + grove() * .35, angle: grove() * Math.PI * 2, birch: false, grove: true });
+      trees.push({ x: sx, y: ground(sx, sz), z: sz, scale: .35 + grove() * .45, angle: grove() * Math.PI * 2, birch: false, grove: true });
     }
   }
   // Hillside meadow on the same hillocks (the owner's 2013 photo, taken there in August): rough
@@ -833,7 +881,7 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     const near = new THREE.Group();
     youngPines.forEach((v, vi) => {
       const sub = list.filter(t => t.variant === vi);
-      if (sub.length) near.add(makeMesh(v.bark, mats.pineBark, sub, centre), makeMesh(v.crown, mats.youngNeedles, sub, centre));
+      if (sub.length) near.add(makeMesh(v.bark, mats.youngBark, sub, centre), makeMesh(v.crown, mats.youngNeedles, sub, centre));
     });
     return { near, far: groveFar(list, centre) };
   }, groveFar);
