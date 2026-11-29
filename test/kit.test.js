@@ -196,6 +196,22 @@ test('passport plots replace the generic village: no generic house or fence insi
   assert.ok(plan.plots.length > 100, `only ${plan.plots.length} generic houses left`);
 });
 
+test('house-less passports own only the street fence strip and their observed outbuildings', () => {
+  const empty = main.plots.filter(p => p.passport && !p.passport.house);
+  assert.ok(empty.length > 10);
+  for (const p of empty) {
+    assert.ok(p.zBack >= -4 || p.outbuildings.length > 0, `${p.id} reserves ${-p.zBack} m behind the fence`);
+    for (const o of p.outbuildings) assert.ok(-o.local.z + o.local.d / 2 <= -p.zBack + .01, `${p.id} outbuilding outside its plot`);
+  }
+  // The real footprints behind the long teal fence of west/006 (houses well behind) get built.
+  const plan = planVillage({
+    footprints: collectFootprints(osm, gba, meta), lines: wayLines(osm, meta), halfSize: meta.halfSizeM,
+    reserved: main.reserved, skipGba: new Set(passports.map(p => p.footprintIndex).filter(i => i !== null)), reservedFences: main.colliders,
+  });
+  const [x, z] = passportLocal(passports.find(p => p.id === 'tolstikhina-s-1440'), meta);
+  assert.ok(plan.plots.some(gp => Math.hypot(gp.house.x - x, gp.house.z - z) < 30), 'no house behind west/006');
+});
+
 test('passport positions convert to finite local coordinates', () => {
   for (const plot of main.plots.filter(p => p.house)) {
     const [x, z] = passportLocal(plot.passport, meta);

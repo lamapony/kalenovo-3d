@@ -14,7 +14,7 @@ export const SOLID_TYPES = new Set(['plank', 'profiled', 'stripe']);
 export const OUTBUILDING_SIZE = { shed: [3, 3.4], garage: [3.6, 6], barn: [6, 7], banya: [3.4, 3.8], greenhouse: [3, 6] };
 export const GATE_WIDTH = { double: 3.2, swing: 2.8, sliding: 4 };
 export const WICKET_WIDTH = 1;
-const MAX_YARD = 14, BACK_DEPTH = 20, ROAD_CLEAR = 6.2;
+const MAX_YARD = 14, BACK_DEPTH = 20, NO_HOUSE_DEPTH = 4, ROAD_CLEAR = 6.2;
 // Street fences in front of a facade: at most this tall when solid (lowered to FACADE_FENCE_LOW).
 export const FACADE_FENCE_MAX = 1.35, FACADE_FENCE_LOW = 1.2;
 // Weathered board colours for fences between and behind plots (grey timber, a few faded paints).
@@ -104,7 +104,11 @@ export function layoutMainStreet(passports, meta, lines) {
     const garden = plan?.garden ?? 0;
     const zFacade = h ? d / 2 : 0;
     const zFront = zFacade + garden;
-    const zBack = h ? -d / 2 - BACK_DEPTH : -BACK_DEPTH;
+    // No house in the ref (hidden, far back, or an empty plot): the passport only owns the
+    // street fence and its observed outbuildings. The ground behind stays open, so real
+    // OSM/GBA footprints there (the houses and barns behind the fence) get built.
+    const obBack = Math.max(0, ...(p.outbuildings || []).map(o => o.approxOffsetM[1] + (OUTBUILDING_SIZE[o.kind]?.[1] ?? 3.4) / 2));
+    const zBack = h ? -d / 2 - BACK_DEPTH : -Math.max(NO_HOUSE_DEPTH, obBack + 1.5);
     const plot = { id: p.id, passport: p, frame, s0, s1, zFront, zBack, zFacade, garden, plan, fences: [], gates: [], outbuildings: [], seed: it.seed, house: null };
     if (h) {
       plot.house = localRect(frame, -w / 2, w / 2, -d / 2, d / 2, { kind: 'house', id: p.id });
