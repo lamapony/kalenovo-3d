@@ -7,6 +7,7 @@ import { resolveHouse, chimneyPositions, annexFootprint } from '../src/village/k
 import { picketHeightFactor, picketLean, diamondStations, gateOverlay, clipSegment } from '../src/village/kit/fencePatterns.js';
 import { applyExtraRuns, layoutMainStreet, chainage } from '../src/village/kit/layout.js';
 import { validatePassport, loadPassports, streetLines } from '../src/village/passports.js';
+import { alignStreet } from '../src/village/street.js';
 
 const doc = JSON.parse(fs.readFileSync(new URL('../data/main-street-houses.json', import.meta.url), 'utf8'));
 const byId = id => structuredClone(doc.houses.find(p => p.id === `tolstikhina-${id}`));
@@ -166,4 +167,23 @@ test('east/016-018 S stretch follows the street imagery order', () => {
   assert.equal(g30.passport.house.roof.shape, 'mansard');
   const g30gates = g30.fences.flatMap(f => f.gates.map(g => g30.frame.world(g.lx, g.lz))).map(([x, z]) => chainage(x, z, lines).s);
   assert.ok(g30gates.length && g30gates.every(g => dir * (g - s[3]) < 0 && dir * (g - s[2]) > 0), 'gate east of the gambrel house');
+});
+
+test('east/016-020 S houses stand as far back as in the street imagery and GBA', () => {
+  // Measured from the east/016, 018, 020 S frames (angular house widths against the model
+  // widths) and GBA front edges 20-22 m south of the street: facades about 19-24 m from the
+  // observed centreline, not the 11-13 m the passports had.
+  const meta = JSON.parse(fs.readFileSync(new URL('../public/data/meta.json', import.meta.url)));
+  const osm = JSON.parse(fs.readFileSync(new URL('../public/data/osm.geojson', import.meta.url))).features;
+  const lines = streetLines(alignStreet(osm, meta, doc.centreline), meta, doc.street);
+  const main = layoutMainStreet(loadPassports(doc), meta, lines);
+  for (const id of ['s-2274', 's-2266', 's-2230', 's-2203']) {
+    const p = main.plots.find(q => q.id === `tolstikhina-${id}`);
+    const [x, z] = p.frame.world(0, p.zFacade);
+    const d = chainage(x, z, lines).distance;
+    assert.ok(d > 18 && d < 24.5, `${id} facade ${d.toFixed(1)} m from the street`);
+  }
+  // The green house keeps its protruding diamond picket garden; the long house its short one.
+  assert.ok(main.plots.find(q => q.id === 'tolstikhina-s-2274').garden >= 7);
+  assert.ok(main.plots.find(q => q.id === 'tolstikhina-s-2266').garden < 2);
 });

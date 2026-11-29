@@ -1788,8 +1788,8 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.754513,
-   "lon": 107.1179243,
+   "lat": 51.7544488,
+   "lon": 107.1178721,
    "side": "S",
    "setbackM": 9.2,
    "facadeYawDeg": 153.3,
@@ -1845,13 +1845,16 @@
     "lengthM": 3.9,
     "gate": {
      "type": "double",
-     "color": "#0f4314",
+     "color": "#22803a",
      "roofed": false,
      "wicket": false
     },
     "diamonds": "#e4e2da",
     "picketGapM": 0.035,
-    "yardLengthM": 4.8,
+    "yardLengthM": 7,
+    "yardType": "plank",
+    "yardColor": "#22803a",
+    "gardenM": 8,
     "gateSide": "left",
     "extra": [
      {
@@ -1869,8 +1872,8 @@
      "roof": "shed",
      "color": "#dbccb7",
      "approxOffsetM": [
-      -9.5,
-      -0.4
+      -13,
+      -3
      ],
      "material": "metal",
      "doorColor": "#c4952e"
@@ -1882,7 +1885,7 @@
      "kind": "leafy",
      "offsetM": [
       -6.5,
-      4
+      9.5
      ],
      "scale": 2.2
     }
@@ -1991,8 +1994,8 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7545827,
-   "lon": 107.1176766,
+   "lat": 51.7545185,
+   "lon": 107.1176244,
    "side": "S",
    "setbackM": 10.2,
    "facadeYawDeg": 153.3,
@@ -2132,8 +2135,8 @@
    ],
    "source": "street",
    "confidence": "low",
-   "lat": 51.7546446,
-   "lon": 107.1175736,
+   "lat": 51.7545803,
+   "lon": 107.1175215,
    "side": "S",
    "setbackM": 7.6,
    "facadeYawDeg": 153.3,
@@ -2240,8 +2243,8 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7546869,
-   "lon": 107.1172873,
+   "lat": 51.7546227,
+   "lon": 107.1172351,
    "side": "S",
    "setbackM": 11.6,
    "facadeYawDeg": 153.3,
@@ -2417,8 +2420,8 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7547864,
-   "lon": 107.1169927,
+   "lat": 51.7546654,
+   "lon": 107.117026,
    "side": "S",
    "setbackM": 10.9,
    "facadeYawDeg": 153.3,
@@ -2487,7 +2490,7 @@
      ]
     }
    ],
-   "notes": "log and plank lean-to on the west side"
+   "notes": "log and plank lean-to on the west side; house about 19 m back at the east end of the frame (east/020 S)"
   },
   {
    "id": "tolstikhina-n-2193",
@@ -2637,7 +2640,8 @@
     "gate": null
    },
    "outbuildings": [],
-   "notes": "blue painted plank walls with a blue eave (index said blue roof: the roof itself is pale grey); large garage door"
+   "notes": "blue painted plank walls with a blue eave (index said blue roof: the roof itself is pale grey); large garage door",
+   "trees": [{"kind": "leafy", "offsetM": [-8.5, 4], "scale": 3.5}]
   },
   {
    "id": "tolstikhina-n-2162",
