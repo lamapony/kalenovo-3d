@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
   texture, uv, vec2, vec3, float, mix, smoothstep, exp, abs, max, normalMap, mx_noise_float, positionWorld, attribute,
+  cameraPosition, fract,
 } from 'three/tsl';
 import { wayLines } from './village/plan.js';
 import { textureSet } from './textures.js';
@@ -111,17 +112,26 @@ function roadMaterial(layer, textures = null) {
     // two darker compacted ruts with a raised grassy crown between them, grassy fringes.
     const trail = textures?.trail;
     const pw = positionWorld.xz;
-    const tA = trail ? texture(trail.map, pw.div(2)).rgb : vec3(.3, .235, .16);
-    const tB = trail ? texture(trail.map, vec2(pw.x.mul(.8253).sub(pw.y.mul(.5646)), pw.x.mul(.5646).add(pw.y.mul(.8253))).div(5.3)).rgb : tA;
-    // Half the texture contrast: the street is warm brown trodden mud and sand (Street View
-    // east/015, east/019, west/027, Aug 2021 after rain), not grey scree.
+    // The street is smooth warm-brown trodden mud (Street View east/015, east/019, west/027,
+    // Aug 2021 after rain), not grey scree: the Rocky Trail map is read blurred (mip bias, its
+    // stones melt into sand-grain mottling) and only for its brightness, on a warm mud colour.
+    const tA = trail ? texture(trail.map, pw.div(2)).bias(3).rgb : vec3(.233);
+    const tB = trail ? texture(trail.map, vec2(pw.x.mul(.8253).sub(pw.y.mul(.5646)), pw.x.mul(.5646).add(pw.y.mul(.8253))).div(5.3)).bias(2).rgb : tA;
     const blot = mx_noise_float(pw.mul(.33)).add(mx_noise_float(pw.mul(1.1)).mul(.5));
-    const dirt = mix(mix(tA, tB, smoothstep(-.3, .3, n1)), vec3(.3, .205, .125), .5).mul(1.08).mul(n1.mul(.1).add(1));
+    const grain = mix(tA, tB, smoothstep(-.3, .3, n1)).dot(vec3(.2126, .7152, .0722)).div(.233);
+    const dirt = vec3(.27, .165, .074).mul(mix(float(1), grain, .45)).mul(n1.mul(.1).add(1)).mul(blot.mul(.12).add(1))
+    // Close up: small clods and footprints in the mud (a fine speckle, faded out with distance).
+    const near = smoothstep(30, 6, positionWorld.sub(cameraPosition).length());
+    const clods = mx_noise_float(pw.mul(4.2)).mul(.6).add(mx_noise_float(pw.mul(11)).mul(.4)).mul(near);
+    const dirtC = dirt.mul(clods.mul(.3).add(1));
     // Damp darker mud in blotches, mostly in and beside the ruts and towards the edges.
     const damp = smoothstep(.15, .75, blot.add(rut.mul(.45)).add(smoothstep(hw.mul(.5), hw, a).mul(.25)));
-    const mud = mix(dirt, dirt.mul(vec3(.6, .54, .48)), damp.mul(.7));
+    const mud = mix(dirtC, dirtC.mul(vec3(.6, .54, .48)), damp.mul(.7));
     // Tyre tread: fine streaks along the chainage inside the ruts, broken by noise.
-    const tread = smoothstep(.2, .7, mx_noise_float(vec2(d.mul(.35), o.mul(7)))).mul(rut).mul(smoothstep(-.2, .3, n1));
+    // Tyre prints: transverse tread bars every ~11 cm in a tyre-wide core of the ruts, broken by
+    // noise (the wet street in east/015 is printed all over), plus long streaks inside the ruts.
+    const bars = smoothstep(.18, .32, abs(fract(d.mul(9).add(abs(o).mul(2.5))).sub(.5))).mul(rutCore).mul(near).mul(smoothstep(-.3, .2, n2));
+    const tread = smoothstep(.2, .7, mx_noise_float(vec2(d.mul(.35), o.mul(7)))).mul(rut).mul(smoothstep(-.2, .3, n1)).max(bars);
     const rutDirt = mix(mud, mud.mul(vec3(.66, .62, .58)), rut.mul(.7).max(tread.mul(.5))).mul(float(1).sub(rutCore.mul(.15)));
     // Rare puddles left in the rut lows: dark, glassy water with a muddy rim.
     const pool = smoothstep(.5, .62, mx_noise_float(pw.mul(.12)).add(blot.mul(.25))).mul(rut.mul(1.3).clamp(0, 1));
@@ -140,7 +150,8 @@ function roadMaterial(layer, textures = null) {
     // Wet mud in the rut lows after rain: dark, slightly glossy, no open sky reflection.
     const wet = pool.mul(float(1).sub(grassy));
     m.colorNode = mix(mix(rutDirt, fringe, grassy), rutDirt.mul(vec3(.5, .46, .42)), wet.mul(.85));
-    if (trail) m.normalNode = normalMap(texture(trail.normal, pw.div(2)), vec2(.45, .45).mul(float(1).sub(wet.mul(.6))));
+    // Soft mud relief: the blurred stone normals, no pebbles.
+    if (trail) m.normalNode = normalMap(texture(trail.normal, pw.div(2)).bias(3), vec2(.5, .5).mul(float(1).sub(wet.mul(.6))));
     m.roughnessNode = mix(float(.95), float(.45), wet);
     if (layer === 'bank') {
       // Verge: a thin crumbling dirt lip, then continuous August sward right beside the track,

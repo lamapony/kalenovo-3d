@@ -143,7 +143,12 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
   }
   // Winter only needs the dirt colour where wheels wear through the snow: no texture there.
   const trailMap = far || !season.summer ? vec3(...SETS.trail.mean).mul(fine.mul(.25).add(1)) : mix(texture(tex.trail.map, p.div(tex.trail.tile)).rgb, vec3(...SETS.trail.mean), flatten);
-  const trailN = far || !season.summer ? vec3(0, 0, 1) : decode(texture(tex.trail.normal, p.div(tex.trail.tile)));
+  // Blurred (mip bias): soft trodden-mud relief instead of a pebble relief (Street View east/015).
+  const trailN = far || !season.summer ? vec3(0, 0, 1) : decode(texture(tex.trail.normal, p.div(tex.trail.tile)).bias(2.5));
+  // Summer yard mud: smooth sandy-brown trodden earth (east/015 dvor and aprons), the trail map
+  // read blurred and only for its brightness, so its grey stones do not show as a gravel plate.
+  const mudGrain = far || !season.summer ? float(1)
+    : mix(texture(tex.trail.map, p.div(tex.trail.tile)).bias(3).rgb.dot(vec3(.2126, .7152, .0722)).div(.233), float(1), flatten);
   // ?season=summer: no snow. Patchy steppe grass (the sparse-grass photo texture white-balanced
   // to the green of the street imagery), dry yellow patches, darker weedy clumps, bare spots;
   // sandy trodden dirt in yards and along fences, gravel at the gates, tilled soil in the beds.
@@ -184,7 +189,8 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
     const potato = mix(vec3(.08, .06, .042), vec3(.05, .1, .028).mul(mid.mul(.2).add(1)), mix(float(.62), ridge, smoothstep(220, 50, distance)));
     field = mix(field, potato, potK);
     // Pit mounds: grey-brown sandy spoil (the photo), not the warm trodden dirt of the yards.
-    const dirt = mound ? mix(trailMap, vec3(.2, .19, .16), .5).mul(fine.mul(.2).add(.92)) : trailMap.mul(fine.mul(.12).add(1));
+    const dirt = mound ? mix(trailMap, vec3(.2, .19, .16), .5).mul(fine.mul(.2).add(.92))
+      : vec3(.3, .18, .075).mul(mix(float(1), mudGrain, .4)).mul(fine.mul(.12).add(1)).mul(breakup.mul(.08).add(1));
     let bare = clamp(smoothstep(.72, .9, patch.add(breakup.mul(.12))).mul(.6).add(smoothstep(.12, .24, slope)), 0, 1);
     // Pit mounds (src/mounds.js, 2013 photo): bare sandy earth on the heaps with patches of
     // sparse dry grass, fading out towards the rim so the seam with the terrain does not show.
@@ -195,7 +201,8 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
       bare = bare.max(heap.mul(smoothstep(.25, .75, breakup.mul(.8).add(fine.mul(.4)).add(slope.mul(4)))).mul(.8));
     }
     const trod = clamp(maskR.mul(fine.mul(.25).add(.85)).max(bare).max(trackK.mul(.92)), 0, 1);
-    const gravel = mix(trailMap, vec3(.32, .26, .19), .3).mul(vec3(1.15, 1.12, 1.08)).mul(fine.mul(.12).add(1));
+    // Drives: packed sandy gravel-dirt, half the trodden mud colour (east/019: a tan sandy drive, not grey scree).
+    const gravel = mix(trailMap.mul(vec3(1.1, 1.05, .95)), dirt, .55).mul(fine.mul(.12).add(1));
     const soilC = vec3(.08, .058, .042).mul(fine.mul(.2).add(1));
     // Paving tiles (0.4 m, dark joints) on paved drives: reddish-brown pavers with scattered
     // sand-beige ones, as on the drive of Толстихина 45 (Street View east/015).
