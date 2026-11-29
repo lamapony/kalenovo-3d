@@ -11,6 +11,7 @@ import { textureSet } from './textures.js';
 import { snowCap, SNOW_COLOR } from './village/materials.js';
 import { createGrass } from './grass.js';
 import { season } from './season.js';
+import { REF_WOODS, REF_WOOD_BIRCH } from './refWoods.js';
 
 const CHUNK = 200, NEAR_DISTANCE = 240, GROVE_NEAR = 260;
 // Far impostors are batched per SUPER x SUPER chunks (800 m): a super-chunk LOD shows its
@@ -495,10 +496,27 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
       for (let gx = g0; gx <= g1; gx++) mask[gz * mn + gx] ^= 1;
     }
   }
-  const inWood = (x, z) => {
+  // Woods seen in the aerial refs but missing from OSM (src/refWoods.js): filled on top,
+  // 2 = pine, 3 = deciduous (birch stand-in).
+  const refKinds = ['pine', 'deciduous'];
+  for (const wood of REF_WOODS) for (let gz = 0; gz < mn; gz++) {
+    const z = -meta.halfSizeM + (gz + .5) * mcell, xs = [], ring = wood.ring;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [ax, az] = ring[i], [bx, bz] = ring[j];
+      if ((az > z) !== (bz > z)) xs.push(ax + (z - az) / (bz - az) * (bx - ax));
+    }
+    xs.sort((a, b) => a - b);
+    for (let k = 0; k + 1 < xs.length; k += 2) {
+      const g0 = Math.max(0, Math.ceil((xs[k] + meta.halfSizeM) / mcell - .5)), g1 = Math.min(mn - 1, Math.floor((xs[k + 1] + meta.halfSizeM) / mcell - .5));
+      for (let gx = g0; gx <= g1; gx++) mask[gz * mn + gx] = 2 + refKinds.indexOf(wood.kind);
+    }
+  }
+  const woodBirch = [0, .1, REF_WOOD_BIRCH.pine, REF_WOOD_BIRCH.deciduous];
+  const woodAt = (x, z) => {
     const gx = Math.floor((x + meta.halfSizeM) / mcell), gz = Math.floor((z + meta.halfSizeM) / mcell);
-    return gx >= 0 && gz >= 0 && gx < mn && gz < mn && mask[gz * mn + gx] === 1;
+    return gx >= 0 && gz >= 0 && gx < mn && gz < mn ? mask[gz * mn + gx] : 0;
   };
+  const inWood = (x, z) => woodAt(x, z) > 0;
   // Keep the street itself clear of wood-polygon forest (the first 45 m), otherwise plant it as
   // mapped: the street imagery shows a green corridor of yard and garden trees, not open steppe.
   const streetPts = new Map(), scell = 100;
@@ -537,14 +555,15 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
   const clearingAt = (x, z) => Math.sin(x * .011 + Math.sin(z * .007) * 2) + Math.cos(z * .013 - x * .004);
   const spacing = 10.5;
   for (let z = -half; z < half; z += spacing) for (let x = -half; x < half; x += spacing) {
-    const px = x + random() * spacing, pz = z + random() * spacing;
-    if (!inWood(px, pz)) continue;
-    const clearing = clearingAt(px, pz);
+    const px = x + random() * spacing, pz = z + random() * spacing, wood = woodAt(px, pz);
+    if (!wood) continue;
+    // Ref woods are closed stands in the aerial shots: no procedural clearings there.
+    const clearing = wood >= 2 ? 0 : clearingAt(px, pz);
     if (random() > .88 + clearing * .12 || (clearing < -1.2 && random() < .8)) continue;
     if (nearPath(px, pz, 2.2) || Math.hypot(px - meta.defaultSpawn.x, pz - meta.defaultSpawn.z) < 40) continue;
     const v = villageAt(px, pz);
     if (v.blocked || v.inPlot || !keepNearStreet(px, pz)) continue;
-    trees.push({ x: px, y: ground(px, pz), z: pz, scale: .7 + random() * .55, angle: random() * Math.PI * 2, birch: random() < .1 });
+    trees.push({ x: px, y: ground(px, pz), z: pz, scale: .7 + random() * .55, angle: random() * Math.PI * 2, birch: random() < woodBirch[wood] });
   }
   // Sparser trees on the slopes above the village.
   for (let i = 0; i < 40000; i++) {
