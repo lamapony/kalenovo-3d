@@ -145,7 +145,14 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
     // Pasture: large grazed (yellower, shorter) and ungrazed (greener) zones, and dark tussocks.
     const graze = smoothstep(-.15, .45, mx_noise_float(vec3(p.mul(.0045), 7.7)).add(large.mul(.3)));
     field = field.mul(mix(vec3(1), vec3(1.16, 1.06, .78), graze.mul(.55)));
-    const tussock = smoothstep(.8, .93, mx_cell_noise_float(vec3(floor(p.div(1.7)), 2.3))).mul(smoothstep(160, 40, distance));
+    // Tussocks are round clumps, one per 1.7 m cell at most, with a jittered centre and radius
+    // (a whole-cell darkening read as a grid of dark squares on the pasture).
+    const tc = floor(p.div(1.7)), tl = p.div(1.7).sub(tc);
+    const th = mx_cell_noise_float(vec3(tc, 2.3)); // one hash per cell: selection, centre, radius
+    const tCentre = vec2(fract(th.mul(13.7)), fract(th.mul(31.3))).mul(.4).add(.3);
+    const tR = fract(th.mul(57.1)).mul(.17).add(.11).add(fine.mul(.05));
+    const tussock = smoothstep(.8, .93, th).mul(smoothstep(tR, tR.mul(.35), tl.sub(tCentre).length()))
+      .mul(smoothstep(160, 40, distance));
     field = field.mul(float(1).sub(tussock.mul(.28)));
     // Land cover: rough grass (darker, lush, weedy), mown hay swaths (straw over stubble, light
     // and dark swaths), potato rows (dark-green haulm over soil ridges, rows along the strip).
