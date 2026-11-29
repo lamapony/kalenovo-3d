@@ -113,27 +113,49 @@ function roadMaterial(layer, textures = null) {
     const pw = positionWorld.xz;
     const tA = trail ? texture(trail.map, pw.div(2)).rgb : vec3(.3, .235, .16);
     const tB = trail ? texture(trail.map, vec2(pw.x.mul(.8253).sub(pw.y.mul(.5646)), pw.x.mul(.5646).add(pw.y.mul(.8253))).div(5.3)).rgb : tA;
-    // Half the texture contrast and a little lighter: the street is smooth sandy dirt, not scree.
-    const dirt = mix(mix(tA, tB, smoothstep(-.3, .3, n1)), vec3(.32, .25, .17), .45).mul(1.08).mul(n1.mul(.1).add(1));
-    const rutDirt = mix(dirt, dirt.mul(vec3(.66, .62, .58)), rut.mul(.75)).mul(float(1).sub(rutCore.mul(.15)));
+    // Half the texture contrast: the street is warm brown trodden mud and sand (Street View
+    // east/015, east/019, west/027, Aug 2021 after rain), not grey scree.
+    const blot = mx_noise_float(pw.mul(.33)).add(mx_noise_float(pw.mul(1.1)).mul(.5));
+    const dirt = mix(mix(tA, tB, smoothstep(-.3, .3, n1)), vec3(.3, .205, .125), .5).mul(1.08).mul(n1.mul(.1).add(1));
+    // Damp darker mud in blotches, mostly in and beside the ruts and towards the edges.
+    const damp = smoothstep(.15, .75, blot.add(rut.mul(.45)).add(smoothstep(hw.mul(.5), hw, a).mul(.25)));
+    const mud = mix(dirt, dirt.mul(vec3(.6, .54, .48)), damp.mul(.7));
+    // Tyre tread: fine streaks along the chainage inside the ruts, broken by noise.
+    const tread = smoothstep(.2, .7, mx_noise_float(vec2(d.mul(.35), o.mul(7)))).mul(rut).mul(smoothstep(-.2, .3, n1));
+    const rutDirt = mix(mud, mud.mul(vec3(.66, .62, .58)), rut.mul(.7).max(tread.mul(.5))).mul(float(1).sub(rutCore.mul(.15)));
+    // Rare puddles left in the rut lows: dark, glassy water with a muddy rim.
+    const pool = smoothstep(.5, .62, mx_noise_float(pw.mul(.12)).add(blot.mul(.25))).mul(rut.mul(1.3).clamp(0, 1));
     // Crown strip between the inner ruts carries a thin line of grass on quiet roads.
     const crown = smoothstep(c1.mul(.55), float(0), ar).mul(smoothstep(-.1, .4, n2)).mul(.5);
     // No grassy fringe where the yard mask has bare ground at the verge (attribute bare).
-    const grassy = smoothstep(hw.mul(.8), hw.add(.3), a.add(n2.mul(.5))).mul(.7).mul(float(1).sub(attribute('bare', 'float'))).max(crown);
-    m.colorNode = mix(rutDirt, vec3(.1, .13, .045).mul(n2.mul(.3).add(1)), grassy);
-    if (trail) m.normalNode = normalMap(texture(trail.normal, pw.div(2)), vec2(.45, .45));
-    m.roughnessNode = float(.95);
+    // The fringe is broken tufts of mid-green grass with mud between (refs), not a smooth band.
+    const tufts = smoothstep(-.15, .35, mx_noise_float(pw.mul(1.7)).add(n2.mul(.4)));
+    const grassy = smoothstep(hw.mul(.8), hw.add(.3), a.add(n2.mul(.5))).mul(.75).mul(tufts).mul(float(1).sub(attribute('bare', 'float'))).max(crown);
+    // Same sparse-grass photo texture and white balance as the terrain lawn beyond the verge, so
+    // the fringe and verge carry blade-scale detail instead of a smooth flat green.
+    const sgrass = textures?.sgrass;
+    const lawn = sgrass ? mix(texture(sgrass.map, pw.div(2)).rgb, texture(sgrass.map, vec2(pw.x.mul(.8253).sub(pw.y.mul(.5646)), pw.x.mul(.5646).add(pw.y.mul(.8253))).div(7.4)).rgb, .4)
+      .mul(vec3(1.7, 3.5, 11)).mul(vec3(.95, 1, .8)) : vec3(.1, .16, .04);
+    const fringe = lawn.mul(n2.mul(.2).add(1));
+    // Wet mud in the rut lows after rain: dark, slightly glossy, no open sky reflection.
+    const wet = pool.mul(float(1).sub(grassy));
+    m.colorNode = mix(mix(rutDirt, fringe, grassy), rutDirt.mul(vec3(.5, .46, .42)), wet.mul(.85));
+    if (trail) m.normalNode = normalMap(texture(trail.normal, pw.div(2)), vec2(.45, .45).mul(float(1).sub(wet.mul(.6))));
+    m.roughnessNode = mix(float(.95), float(.45), wet);
     if (layer === 'bank') {
       // Verge: a thin crumbling dirt lip, then continuous August sward right beside the track,
       // with a damp, lusher ditch line just outside it (the ditch is painted, the terrain mesh
       // is too coarse to carve it). Muddy wheel scars break the lip here and there.
       const out = a.sub(hw);
-      const sward = vec3(.085, .125, .032).mul(n2.mul(.25).add(1)).mul(mx_noise_float(pw.mul(.9)).mul(.18).add(1));
+      // Mid-green like the terrain grass beyond it (a darker sward read as a smooth dark band).
+      const sward = lawn.mul(n2.mul(.15).add(1)).mul(mx_noise_float(pw.mul(.9)).mul(.15).add(1));
       const lip = smoothstep(-.15, .45, out.add(n2.mul(.35)));
       const scar = smoothstep(.55, .85, mx_noise_float(vec2(d.mul(.09), float(8.1)))).mul(smoothstep(1.3, .2, out));
+      // Trodden mud patches and dark earth clods in the verge (east/005, west/027).
+      const patchy = smoothstep(.35, .6, mx_noise_float(pw.mul(.45)).add(mx_noise_float(pw.mul(2.3)).mul(.35))).mul(smoothstep(1.8, .3, out));
       const ditch = exp(out.sub(bank.mul(.55)).div(bank.mul(.2)).pow(2).negate()).mul(smoothstep(-.4, .3, n1));
-      const verge = mix(mix(dirt.mul(.9), sward, lip), dirt.mul(vec3(.62, .58, .52)), scar.mul(.8));
-      const grassVerge = mix(verge, sward.mul(vec3(.62, .8, .66)), ditch.mul(.75));
+      const verge = mix(mix(dirt.mul(.9), sward, lip), dirt.mul(vec3(.62, .58, .52)), scar.mul(.8).max(patchy.mul(.85)));
+      const grassVerge = mix(verge, sward.mul(vec3(.85, .95, .8)), ditch.mul(.5));
       // East part: a dusty packed walkway behind the curb (the curb itself is geometry).
       const walkBand = smoothstep(.2, .45, out).mul(float(1).sub(smoothstep(1.5, 1.9, out.add(n2.mul(.3)))));
       const walkway = mix(dirt.mul(vec3(1.05, 1.03, 1.0)), sward, smoothstep(.45, .8, n2.mul(.5).add(mx_noise_float(pw.mul(.7))).mul(.5).add(.3)).mul(.35));
