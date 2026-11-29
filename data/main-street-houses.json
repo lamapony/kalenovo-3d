@@ -3237,15 +3237,15 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7552599,
-   "lon": 107.1153959,
+   "lat": 51.7552095,
+   "lon": 107.1154125,
    "side": "S",
-   "setbackM": 14.1,
+   "setbackM": 18.6,
    "facadeYawDeg": 153.3,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": {
-    "widthM": 6.5,
+    "widthM": 7.2,
     "depthM": 5.5,
     "floors": 1,
     "wall": {
@@ -3259,7 +3259,7 @@
      "ridge": "parallel",
      "pitchDeg": 28,
      "material": "corrugated",
-     "color": "#876a51",
+     "color": "#a8714c",
      "overhangM": 0.4,
      "gableFinish": "planks",
      "gableColor": "#221a17"
@@ -3285,28 +3285,55 @@
    },
    "fence": {
     "type": "profiled",
-    "color": "#304417",
-    "heightM": 1.9,
-    "lengthM": 3.5,
+    "color": "#1f3a2a",
+    "heightM": 1.8,
+    "lengthM": 20,
     "gate": {
-     "type": "swing",
-     "color": "#345023",
+     "type": "double",
+     "color": "#1f3a2a",
      "roofed": false,
-     "wicket": false
-    }
+     "wicket": true
+    },
+    "gateSide": "right",
+    "gateOffsetM": -3.2,
+    "gardenM": 1.7,
+    "hidesFacade": true
    },
    "outbuildings": [
     {
-     "kind": "barn",
+     "kind": "garage",
      "roof": "shed",
-     "color": "#7d5f45",
+     "color": "#3a2c20",
+     "material": "log",
+     "sizeM": [
+      2.8,
+      3.4
+     ],
+     "doorColor": "#118a2e",
+     "doorTrim": "#e6e6de",
+     "roofColor": "#a87f5e",
      "approxOffsetM": [
-      8,
-      1
-     ]
+      7.35,
+      -2.85
+     ],
+     "roofFlip": true,
+     "heightM": 2.6
     }
    ],
-   "notes": "plank barn with green double doors next to the gate"
+   "notes": "log house behind a tall dark green profiled fence (wicket + double gate at its west corner, gravel drive); west of it a small log/plank shed with a rust lean-to roof whose green double doors with white frames open in the fence line; green fence runs on to the s-2064 plank fence (east/026 S)",
+   "plotExtentM": {
+    "right": 12.8
+   },
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      14.4,
+      2.5
+     ],
+     "scale": 2.6
+    }
+   ]
   },
   {
    "id": "tolstikhina-n-2070",
@@ -3343,20 +3370,20 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7553247,
-   "lon": 107.1151642,
+   "lat": 51.7552935,
+   "lon": 107.1150868,
    "side": "S",
-   "setbackM": 14.1,
+   "setbackM": 19.6,
    "facadeYawDeg": 153.3,
    "footprintIndex": 313,
    "mergedFootprint": false,
    "house": {
-    "widthM": 5.5,
+    "widthM": 6,
     "depthM": 7,
     "floors": 1.5,
     "wall": {
      "material": "planks",
-     "color": "#e2d0ba",
+     "color": "#866a4a",
      "cornerJoint": "boxed"
     },
     "roof": {
@@ -3367,10 +3394,10 @@
      "color": "#898980",
      "overhangM": 0.45,
      "gableFinish": "planks",
-     "gableColor": "#e2d0ba"
+     "gableColor": "#866a4a"
     },
     "windows": {
-     "street": 3,
+     "street": 2,
      "side": 2,
      "frameColor": "#ded2c4",
      "nalichnik": {
@@ -3390,13 +3417,25 @@
    },
    "fence": {
     "type": "plank",
-    "color": "#514032",
+    "color": "#4a3526",
     "heightM": 1.9,
     "lengthM": 5.5,
-    "gate": null
+    "gate": null,
+    "gardenM": 2.6,
+    "hidesFacade": true
    },
    "outbuildings": [],
-   "notes": "newer timber house, broken-pitch (gambrel) roof with a gable window"
+   "notes": "newer natural-wood plank house (horizontal boards below, vertical on the gable), gambrel roof gable to the street, two small windows over the tall weathered slab fence and a gable window; dense bush/tree east of it behind the green fence (east/026 S)",
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      8.6,
+      4
+     ],
+     "scale": 2
+    }
+   ]
   },
   {
    "id": "tolstikhina-n-2038",

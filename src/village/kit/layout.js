@@ -118,7 +118,7 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
     // No house in the ref (hidden, far back, or an empty plot): the passport only owns the
     // street fence and its observed outbuildings. The ground behind stays open, so real
     // OSM/GBA footprints there (the houses and barns behind the fence) get built.
-    const obBack = Math.max(0, ...(p.outbuildings || []).map(o => o.approxOffsetM[1] + (OUTBUILDING_SIZE[o.kind]?.[1] ?? 3.4) / 2));
+    const obBack = Math.max(0, ...(p.outbuildings || []).map(o => o.approxOffsetM[1] + (o.sizeM?.[1] ?? OUTBUILDING_SIZE[o.kind]?.[1] ?? 3.4) / 2));
     const zBack = h ? -d / 2 - BACK_DEPTH : -Math.max(NO_HOUSE_DEPTH, obBack + 1.5);
     const plot = { id: p.id, passport: p, frame, s0, s1, zFront, zBack, zFacade, garden, plan, fences: [], gates: [], outbuildings: [], seed: it.seed, house: null };
     if (h) {
@@ -203,9 +203,9 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
     }
     // Outbuildings from the passport offsets [along, back], pushed clear of the house.
     for (const [k, o] of (p.outbuildings || []).entries()) {
-      const [ow, od] = OUTBUILDING_SIZE[o.kind] ?? [3, 3.4];
+      const [ow, od] = o.sizeM ?? OUTBUILDING_SIZE[o.kind] ?? [3, 3.4];
       let ox = o.approxOffsetM[0], oz = -o.approxOffsetM[1];
-      const make = () => localRect(frame, ox - ow / 2, ox + ow / 2, oz - od / 2, oz + od / 2, { kind: o.kind, id: `${p.id}-ob${k}`, roof: o.roof, color: o.color, material: o.material, doorColor: o.doorColor, roofColor: o.roofColor, seed: it.seed + k * 17 });
+      const make = () => localRect(frame, ox - ow / 2, ox + ow / 2, oz - od / 2, oz + od / 2, { kind: o.kind, id: `${p.id}-ob${k}`, roof: o.roof, color: o.color, material: o.material, doorColor: o.doorColor, doorTrim: o.doorTrim, roofFlip: o.roofFlip, heightM: o.heightM, roofColor: o.roofColor, seed: it.seed + k * 17 });
       let r = make();
       for (let tries = 0; tries < 12 && [...rects, ...outbuildings].some(q => rectsOverlap(q, r, .05)); tries++) {
         if (Math.abs(ox) >= Math.abs(oz)) ox += Math.sign(ox || 1) * .6; else oz -= .6;

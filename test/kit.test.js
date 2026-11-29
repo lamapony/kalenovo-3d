@@ -496,3 +496,18 @@ test('east/023-025 N: n-2123 and n-2108 back on the ~18-19 m fence line, verge a
   assert.ok(yard.gates.length === 1 && yard.gates[0].t > 8, 'gate set off west of the house corner');
   assert.ok(n2082.passport.fence.hidesFacade && dist(n2082, n2082.zFront) > dist(n2070, 0) + 2.5, 'gate line behind the picket');
 });
+
+test('east/026 S: s-2081 behind its tall green fence with wicket + gate at the corner, white-framed shed doors in the fence line, s-2064 behind the slab fence', () => {
+  const plot = id => main.plots.find(p => p.id === id);
+  const s2081 = plot('tolstikhina-s-2081'), s2064 = plot('tolstikhina-s-2064');
+  const yard = s2081.fences.find(f => f.role === 'yard');
+  assert.deepEqual(yard.gates.map(g => g.type), ['wicket', 'double']);
+  // Gate starts before the house's west corner (negative gateOffsetM), not past it.
+  const corner = Math.abs(s2081.passport.house.widthM / 2 - s2081.s0);
+  assert.ok(yard.gates[0].t - yard.gates[0].width / 2 < corner, 'wicket in front of the house');
+  assert.ok(s2081.passport.fence.hidesFacade && yard.height >= 1.8, 'fence is not lowered');
+  const shed = s2081.outbuildings[0];
+  assert.ok(shed.w < 3 && shed.doorTrim && shed.roofFlip && shed.heightM === 2.6, 'small shed with framed doors');
+  assert.ok(Math.abs(shed.local.z + shed.local.d / 2 - s2081.zFront) < .3, 'shed front on the fence line');
+  assert.ok(s2064.passport.fence.hidesFacade && s2064.garden > 2, 's-2064 behind its fence');
+});

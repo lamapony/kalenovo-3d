@@ -174,7 +174,7 @@ export function validatePassport(p) {
     opt(f.gardenM, v => num(v, 'fence.gardenM', 0, 12));
     opt(f.yardLengthM, v => num(v, 'fence.yardLengthM', 1, 30));
     // Gap (m) along the yard line from the house corner to the first gate, as seen in the ref.
-    opt(f.gateOffsetM, v => num(v, 'fence.gateOffsetM', 0, 20));
+    opt(f.gateOffsetM, v => num(v, 'fence.gateOffsetM', -6, 20));
     opt(f.drive, v => oneOf(v, ['gravel', 'paving'], 'fence.drive'));
     opt(f.apronM, v => num(v, 'fence.apronM', 0, 20));
     opt(f.pillarColor, v => hex(v, 'fence.pillarColor'));
@@ -255,6 +255,12 @@ export function validatePassport(p) {
     opt(o.material, v => oneOf(v, ENUMS.outbuildingMaterial, 'outbuilding.material'));
     opt(o.doorColor, v => hex(v, 'outbuilding.doorColor'));
     opt(o.roofColor, v => hex(v, 'outbuilding.roofColor'));
+    // sizeM [width along the street, depth]: the ref shows a building smaller or larger than the kind default.
+    opt(o.sizeM, v => { if (!Array.isArray(v) || v.length !== 2) return err('outbuilding.sizeM must be [w, d]'); num(v[0], 'outbuilding.sizeM[0]', 1.5, 12); num(v[1], 'outbuilding.sizeM[1]', 1.5, 12); });
+    // doorTrim: painted frame around each door leaf plus a middle rail (garage/barn double doors).
+    opt(o.doorTrim, v => hex(v, 'outbuilding.doorTrim'));
+    opt(o.heightM, v => num(v, 'outbuilding.heightM', 1.6, 5));
+    opt(o.roofFlip, v => { if (typeof v !== 'boolean') err('outbuilding.roofFlip must be boolean'); });
   }
   return errors;
 }

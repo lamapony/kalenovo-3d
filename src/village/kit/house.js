@@ -885,7 +885,7 @@ export function buildKitOutbuilding(B, ground, r) {
   // outbuilding.material (round 4): low metal / siding / log garages in the observed wall
   // colour with doors in doorColor; without it, weathered boards and the colour is the doors.
   const om = r.material ?? null;
-  const { w, d } = r, H = r.kind === 'barn' ? 3 : r.kind === 'garage' ? (om === 'metal' || om === 'siding' ? 2.25 : 2.5) : 2.2;
+  const { w, d } = r, H = r.heightM ?? (r.kind === 'barn' ? 3 : r.kind === 'garage' ? (om === 'metal' || om === 'siding' ? 2.25 : 2.5) : 2.2);
   const wallHex = om ? r.color : r.kind === 'garage' && !isRawWood(r.color) ? '#7a6a55' : r.color;
   const tint = woodTint(wallHex), mat = om === 'metal' ? 'paintedMetal' : om === 'siding' ? 'siding' : om === 'log' ? 'logs' : woodMat(wallHex);
   const pl = ctx.b('concrete');
@@ -916,10 +916,25 @@ export function buildKitOutbuilding(B, ground, r) {
   const doorHex = r.doorColor ?? (om ? '#6d5a44' : r.kind === 'garage' ? r.color : '#5b4a3a');
   const doorC = lin(doorHex).map(v => v * .9);
   if (r.kind === 'garage' || r.kind === 'barn') {
-    const gw = Math.min(w - .5, om ? 2.6 : 2.8), gh = H - (om ? .2 : .3);
+    const gw = Math.min(w - .5, om ? 2.6 : 2.8), gh = Math.min(H - (om ? .2 : .3), r.doorTrim ? 1.9 : 9);
     const g = ctx.b('painted', frames.front.m);
     g.setColor(doorC);
     for (const s of [-1, 1]) g.box(gw / 2 - .02, gh, .05, s * gw / 4, gh / 2, .05);
+    if (r.doorTrim) {
+      // Painted frame around each leaf, a middle rail, and clipped corner triangles (east/026 S).
+      const t = ctx.b('painted', frames.front.m, 'detail'), tw = .09, lw = gw / 2 - .02;
+      t.setColor(lin(r.doorTrim));
+      t.box(gw + .1, tw, .03, 0, gh - tw / 2, .085); t.box(gw + .1, tw, .03, 0, tw / 2, .085);
+      for (const x of [-gw / 2, 0, gw / 2]) t.box(tw, gh, .03, x, gh / 2, .085);
+      for (const s of [-1, 1]) {
+        const cx = s * gw / 4;
+        t.box(lw, .05, .03, cx, gh / 2, .085);
+        for (const [sx, sy] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+          const c = .17;
+          t.box(c, c, .025, cx + sx * (lw / 2 - tw - c / 2 + .02), sy > 0 ? gh - tw - c / 2 + .02 : tw + c / 2 - .02, .08);
+        }
+      }
+    }
     if (om) {
       // Steel door frame, a seam and two stiffening bars on each leaf, hasp in the middle.
       const fr = ctx.b('painted', frames.front.m, 'detail');
@@ -939,7 +954,8 @@ export function buildKitOutbuilding(B, ground, r) {
   const roofMat = om === 'metal' ? 'roof-corrugated' : random() < .5 ? 'roof-slate' : 'roof-corrugated', rc = random() < .5 ? '#a9aaa6' : '#b9b8b2', roofC = lin(r.roofColor ?? rc);
   const spec = { w, d, wallH: H, roof: { shape: r.roof === 'gable' ? 'gable' : 'shed', ridge: w >= d ? 'parallel' : 'perpendicular', pitchDeg: r.roof === 'gable' ? 26 : 12, material: roofMat.slice(5), color: '#000000', overhang: .3 } };
   const rg = roofGeometry(spec);
-  const map = q => ridgeToHouse(spec.roof.ridge, q);
+  // roofFlip: the ref shows the lean-to's high side at the other end (roof turned 180 degrees).
+  const map = q => { const m = ridgeToHouse(spec.roof.ridge, q); return r.roofFlip ? [-m[0], m[1], -m[2]] : m; };
   for (const s of rg.slopes) {
     let pts = s.pts.map(map);
     const eave = map(s.eave), down = map(s.down), o = map(s.eaveA);
