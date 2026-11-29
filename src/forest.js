@@ -111,6 +111,58 @@ function needleTexture() {
   return needleTex;
 }
 
+// Birch leaf texture (drawn once): thin twigs hanging down from the top edge (v = 1), curving
+// a little, with small alternate ovate leaves in mixed greens; alpha = twigs + leaves. Cards
+// with it hang from the branches, so the crown reads as drooping lacy curtains, not a ball.
+let birchLeafTex = null;
+function birchLeafTexture() {
+  if (birchLeafTex) return birchLeafTex;
+  const S = 256, cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const g = cv.getContext('2d'), random = randomGenerator(4242);
+  g.clearRect(0, 0, S, S);
+  g.lineCap = 'round';
+  const leaf = (x, y, ang, len) => {
+    const l = .75 + random() * .5, yellow = random() < .15 ? 1.25 : 1;
+    g.fillStyle = `rgb(${60 * l * yellow | 0},${92 * l | 0},${38 * l | 0})`;
+    g.save(); g.translate(x, y); g.rotate(ang);
+    g.beginPath(); g.ellipse(0, len * .5, len * .32, len * .5, 0, 0, Math.PI * 2); g.fill();
+    g.restore();
+  };
+  for (let k = 0; k < 9; k++) {
+    // Ragged edges: twigs start at different depths and hang to very different lengths.
+    let x = 14 + k * 28 + (random() - .5) * 16, y = random() * 40, a = (random() - .5) * .5;
+    const L = (S - y) * (.3 + random() * .7);
+    g.strokeStyle = '#3b2f28'; g.lineWidth = 1.4;
+    for (let d = 0; d < L; d += 6) {
+      const nx = x + Math.sin(a) * 6, ny = y + Math.cos(a) * 6;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke();
+      x = nx; y = ny; a += (random() - .5) * .18 - a * .05;
+      if (d > 8) for (const s of [-1, 1]) if (random() < .7) leaf(x, y, s * (.5 + random() * .6) + a, (12 + random() * 8) * (1 - .45 * d / L));
+      // Short side shoots with a leaf cluster.
+      if (d > 20 && random() < .12) for (let j = 0; j < 3; j++) leaf(x + (random() - .5) * 10, y + random() * 8, (random() - .5) * 2.4, 10 + random() * 6);
+    }
+  }
+  birchLeafTex = new THREE.CanvasTexture(cv);
+  birchLeafTex.colorSpace = THREE.SRGBColorSpace;
+  birchLeafTex.anisotropy = 4;
+  return birchLeafTex;
+}
+
+// One hanging leaf card: top edge centred at point t (on a branch), width w, drop h, facing
+// yaw a (radians), tilted outward by tilt. Normals bend away from the trunk axis (and up), so
+// the crown lights as a volume and both card faces match.
+function hangingCard(pos, nor, uvs, t, a, w, h, tilt, axis) {
+  const side = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)), out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+  const down = new THREE.Vector3(0, -1, 0).addScaledVector(out, tilt).normalize();
+  const quad = [[0, 1], [1, 1], [1, 0], [0, 0]].map(([u, v]) => {
+    const p = t.clone().addScaledVector(side, (u - .5) * w).addScaledVector(down, (1 - v) * h);
+    const n = new THREE.Vector3(p.x - axis(p.y).x, 0, p.z - axis(p.y).z).normalize().multiplyScalar(.7).add(new THREE.Vector3(0, 1, 0)).normalize();
+    return { p, n, u, v };
+  });
+  for (const i of [0, 1, 2, 0, 2, 3]) { const q = quad[i]; pos.push(q.p.x, q.p.y, q.p.z); nor.push(q.n.x, q.n.y, q.n.z); uvs.push(q.u, q.v); }
+}
+
 // Scots pine: tall bare trunk, crown of needle-card clusters in the top third.
 function pineVariant(seed) {
   const random = randomGenerator(seed);
@@ -167,6 +219,8 @@ function birchVariant(seed) {
   const H = 9 + random() * 3;
   const lean = new THREE.Vector3((random() - .5) * .6, 0, (random() - .5) * .6);
   const parts = [], haze = [];
+  // Summer leaf cards (own random stream, so the winter tree stays identical).
+  const leafRandom = randomGenerator(seed * 7 + 3), lp = [], ln = [], lu = [];
   const trunk = new THREE.CylinderGeometry(.05, .17, H, 8, 5);
   trunk.translate(0, H / 2, 0);
   const tp = trunk.attributes.position;
@@ -188,6 +242,16 @@ function birchVariant(seed) {
     const mid = start.clone().lerp(end, .78);
     blob.translate(mid.x, mid.y + r * .2, mid.z);
     haze.push(stripTo(blob, ['position', 'normal']));
+    // Summer: leafy twig curtains hanging from the outer two thirds of the branch, longer
+    // toward the tip; a few cards face across the branch so the crown has depth from any side.
+    const nc = 5 + Math.floor(leafRandom() * 3);
+    for (let k = 0; k < nc; k++) {
+      const f = .3 + .78 * (k + leafRandom() * .6) / nc;
+      const t = start.clone().lerp(end, f).add(new THREE.Vector3((leafRandom() - .5) * .4, (leafRandom() - .3) * .3, (leafRandom() - .5) * .4));
+      const ya = a + (k % 2 ? Math.PI / 2 : 0) + (leafRandom() - .5) * .9;
+      const w = 1.1 + leafRandom() * .7, h = (1.1 + f * 1.3) * (.8 + leafRandom() * .4);
+      hangingCard(lp, ln, lu, t, ya, w, h, .15 + leafRandom() * .25, trunkAt);
+    }
     for (let k = 0; k < 3; k++) {
       const s = start.clone().lerp(end, .45 + k * .2);
       const d2 = dir.clone().add(new THREE.Vector3((random() - .5) * 1.4, .2 + random() * .4, (random() - .5) * 1.4)).normalize();
@@ -198,14 +262,26 @@ function birchVariant(seed) {
     const top = jitterGeometry(new THREE.IcosahedronGeometry(1.1, 1), random, .3); top.scale(1, 1.5, 1);
     const p = trunkAt(H * .93); top.translate(p.x, p.y, p.z);
     haze.push(stripTo(top, ['position', 'normal']));
+    // Leader: a narrow spire of short cards, then a ring of cards around the upper trunk that
+    // closes the gaps between the branches (the crown is a tall oval, open below).
+    for (let k = 0; k < 4; k++) hangingCard(lp, ln, lu, trunkAt(H * (.97 - k * .04)), k * Math.PI / 4 + leafRandom() * .4, .7 + leafRandom() * .3, 1 + leafRandom() * .5, .05, trunkAt);
+    for (let k = 0; k < 8; k++) {
+      const y = H * (.55 + .35 * leafRandom()), a = k / 8 * Math.PI * 2 + leafRandom() * .5, r = .35 + leafRandom() * .5;
+      const t = trunkAt(y).add(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r));
+      hangingCard(lp, ln, lu, t, a + Math.PI / 2 + (leafRandom() - .5) * .6, 1.2 + leafRandom() * .5, 1.6 + leafRandom() * .8, .1, trunkAt);
+    }
   }
+  const leaves = new THREE.BufferGeometry();
+  leaves.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));
+  leaves.setAttribute('normal', new THREE.Float32BufferAttribute(ln, 3));
+  leaves.setAttribute('uv', new THREE.Float32BufferAttribute(lu, 2));
   const ft = new THREE.CylinderGeometry(.06, .16, H * .8, 5); ft.translate(0, H * .4, 0);
   const fh = new THREE.IcosahedronGeometry(2.3, 0); fh.scale(1, 1.5, 1); fh.translate(lean.x * .5, H * .72, lean.z * .5);
   const far = mergeGeometries([
     withColor(stripTo(ft, ['position', 'normal']), [.8, .78, .74]),
     withColor(stripTo(fh, ['position', 'normal']), [.3, .25, .24]),
   ]);
-  return { bark: mergeGeometries(parts), haze: mergeGeometries(haze), far, H };
+  return { bark: mergeGeometries(parts), haze: mergeGeometries(haze), leaves, far, H };
 }
 
 // Crossed-quad impostor for distant trees; normals point up so both planes light like the canopy.
@@ -305,10 +381,25 @@ function materials() {
   haze.opacityNode = season.summer ? smoothstep(-.35, .2, twig).mul(.92).mul(smoothstep(.05, .45, abs(normalView.z))) : smoothstep(-.05, .55, twig).mul(.3).mul(facing);
   haze.name = 'birch twig haze';
 
+  // Summer birch leaves: alpha-tested hanging twig cards (opaque pass, no sorting); the inside
+  // of the crown (near the trunk axis) and its lower part are darker (self-shadowing).
+  const leaves = season.summer ? new THREE.MeshStandardNodeMaterial({ roughness: .8, side: THREE.DoubleSide, alphaTest: .5 }) : null;
+  if (leaves) {
+    const ltex = texture(birchLeafTexture(), uv());
+    const inner = smoothstep(.3, 2.2, vec2(p.x, p.z).length()).mul(.3).add(.7);
+    const lower = smoothstep(3, 10, p.y).mul(.2).add(.8);
+    const ln = mx_noise_float(p.mul(.9)).mul(.5).add(.5);
+    leaves.colorNode = ltex.rgb.mul(mix(vec3(1, 1.05, .9), vec3(1.3, 1.25, .95), ln)).mul(inner).mul(lower).mul(variation);
+    // Mip levels thin the alpha out at distance: boost it so the crown stays dense.
+    leaves.opacityNode = ltex.a.mul(1.3);
+    leaves.normalNode = normalViewGeometry;
+    leaves.name = 'birch leaves';
+  }
+
   const far = new THREE.MeshStandardNodeMaterial({ roughness: 1, flatShading: true });
   far.colorNode = snowCap(attribute('color', 'vec3').mul(variation), { threshold: .45 });
   far.name = 'tree far LOD';
-  return { pineBark, needles, birch, haze, far };
+  return { pineBark, needles, birch, haze, leaves, far };
 }
 
 // --------------------------------------------------------------- forest ----
@@ -539,7 +630,7 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     birches.forEach((v, vi) => {
       const sub = list.filter(t => t.birch && t.variant === vi);
       if (!sub.length) return;
-      near.add(makeMesh(v.bark, mats.birch, sub, centre), makeMesh(v.haze, mats.haze, sub, centre, false));
+      near.add(makeMesh(v.bark, mats.birch, sub, centre), season.summer ? makeMesh(v.leaves, mats.leaves, sub, centre, false) : makeMesh(v.haze, mats.haze, sub, centre, false));
     });
     const farPines = list.filter(t => !t.birch), farBirches = list.filter(t => t.birch);
     if (farPines.length) far.add(makeMesh(pineImpostor, imp.pine, farPines, centre, false));
