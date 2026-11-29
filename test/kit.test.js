@@ -370,3 +370,17 @@ test('main street yards: barns stand only on OSM/GBA footprints inside the plot'
   }
   assert.ok(barns > 15 && barns < 80, `${barns} footprint barns`);
 });
+
+test('east/021: gate kept after a left extra run; spanPlot fence covers the whole plot', () => {
+  const a = main.plots.find(p => p.id === 'tolstikhina-n-2151');
+  const yard = a.fences.find(f => f.role === 'yard');
+  assert.ok(a.fences.some(f => f.role === 'extra' && f.type === 'mesh'), 'mesh extra on the left');
+  assert.deepEqual(yard.gates.map(g => g.type), ['wicket', 'double'], 'wicket and double gate on the shortened yard run');
+  for (const g of yard.gates) assert.ok(g.t + g.width / 2 <= yard.t1, `${g.type} inside the run`);
+  const b = main.plots.find(p => p.id === 'tolstikhina-n-2162');
+  const run = b.fences.find(f => f.role === 'yard');
+  assert.ok(Math.abs(run.t1 - (b.s1 - b.s0)) < .01, 'spanPlot run spans s0..s1');
+  // Both street fences on one line (the ref shows them flush).
+  const line = f => chainage((f.a[0] + f.b[0]) / 2, (f.a[1] + f.b[1]) / 2, lines).distance;
+  assert.ok(Math.abs(line(yard) - line(run)) < .5);
+});

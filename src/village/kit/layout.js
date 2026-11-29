@@ -142,7 +142,10 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
       const yardEdge = h ? yardSide * (w / 2) : 0;
       const yardEnd = yardSide > 0 ? s1 : s0;
       if (!h) {
-        run(-it.half, 0, it.half, 0, fence.type, fence.color, fence.color2, fence.heightM, 'yard');
+        // fence.spanPlot: the ref shows this fence running on along the whole plot frontage
+        // (up to the neighbours), not only the observed length around the passport point.
+        if (fence.spanPlot) run(s0, 0, s1, 0, fence.type, fence.color, fence.color2, fence.heightM, 'yard');
+        else run(-it.half, 0, it.half, 0, fence.type, fence.color, fence.color2, fence.heightM, 'yard');
       } else if (plan.kind === 'palisade') {
         // Front garden across the house front; it runs on to the far plot edge only when the
         // observed fence is longer than the house front plus its returns.
@@ -375,6 +378,9 @@ export function applyExtraRuns(runs, extras, { s0, s1, zLine }) {
       // Keep the part outside [a, b] (one piece: extras start at a plot edge).
       const keep = right ? [lo, Math.min(hi, a)] : [Math.max(lo, b), hi];
       if (keep[1] - keep[0] < .3) { r.dead = true; continue; }
+      // A trimmed start moves the run origin: the gate offset is measured from it.
+      const shift = forward ? keep[0] - r.x0 : r.x0 - keep[1];
+      if (r.gateStart !== undefined && shift > 0) r.gateStart = Math.max(.35, r.gateStart - shift);
       if (forward) { r.x0 = keep[0]; r.x1 = keep[1]; } else { r.x0 = keep[1]; r.x1 = keep[0]; }
     }
     for (let i = runs.length - 1; i >= 0; i--) if (runs[i].dead) runs.splice(i, 1);

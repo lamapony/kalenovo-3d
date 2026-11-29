@@ -321,7 +321,11 @@ function gate(B, ground, f, g, { P, M, plotSide, random }) {
     if (metal) {
       const mc = lin(g.color), hh = h - .1;
       b.setColor(mc);
-      if (profiled) for (let k = 0; k < Math.round(lw / .115); k++) b.box(.06, hh, .02 + (k % 2) * .015, lx - lw / 2 + .06 + k * .115, hh / 2, 0);
+      // Profiled sheet: ribs on a solid backing sheet (the ribs alone left see-through slits).
+      if (profiled) {
+        b.box(lw - .02, hh - .02, .012, lx, hh / 2, 0);
+        for (let k = 0; k < Math.round(lw / .115); k++) b.box(.06, hh, .02 + (k % 2) * .015, lx - lw / 2 + .06 + k * .115, hh / 2, 0);
+      }
       else b.box(lw - .02, hh - .02, .015, lx, hh / 2, 0);
       // Tube frame round the leaf, a little darker, standing proud on the street side.
       const fr = B.get('paintedMetal', x, z);

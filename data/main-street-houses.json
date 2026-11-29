@@ -2587,10 +2587,10 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7551422,
-   "lon": 107.1166126,
+   "lat": 51.7551832,
+   "lon": 107.116762,
    "side": "N",
-   "setbackM": 9.2,
+   "setbackM": 17,
    "facadeYawDeg": -26.7,
    "footprintIndex": null,
    "mergedFootprint": false,
@@ -2599,21 +2599,23 @@
     "type": "plank",
     "color": "#4f3e29",
     "heightM": 1.8,
-    "lengthM": 7,
-    "gate": null
+    "lengthM": 8.4,
+    "gate": null,
+    "spanPlot": true
    },
    "outbuildings": [
     {
-     "kind": "shed",
+     "kind": "barn",
      "roof": "gable",
-     "color": "#57442f",
+     "color": "#94643c",
+     "material": "boards",
      "approxOffsetM": [
-      -5,
-      6
+      -6,
+      7.5
      ]
     }
    ],
-   "notes": "plank fence, plank shed in the yard"
+   "notes": "plank fence on the blue fence line of n-2151 (east/021: ~17 m from the centreline), light-brown plank barn behind it right of the blue gate"
   },
   {
    "id": "tolstikhina-n-2151",
@@ -2622,10 +2624,10 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7552653,
-   "lon": 107.1165369,
+   "lat": 51.7553465,
+   "lon": 107.1165666,
    "side": "N",
-   "setbackM": 15.2,
+   "setbackM": 23.5,
    "facadeYawDeg": -26.7,
    "footprintIndex": 305,
    "mergedFootprint": true,
@@ -2672,26 +2674,31 @@
    "fence": {
     "type": "profiled",
     "color": "#367096",
-    "heightM": 1.2,
+    "heightM": 1.8,
+    "gardenM": 6.3,
+    "gateSide": "right",
+    "hidesFacade": true,
     "lengthM": 4.3,
     "gate": {
      "type": "double",
      "color": "#27587e",
      "roofed": false,
-     "wicket": true
+     "wicket": true,
+     "patternColor": "#1e262b"
     },
     "extra": [
      {
       "type": "mesh",
       "color": "#8b8f8d",
       "side": "left",
-      "lengthM": 3,
+      "lengthM": 15,
       "heightM": 1.4
      }
     ]
    },
    "outbuildings": [],
-   "notes": "partly behind a tree; bright blue profiled gate"
+   "trees": [{"kind": "leafy", "offsetM": [-2.7, 2.6], "scale": 2.6}],
+   "notes": "east/021: the blue fence top and foot put the street line ~17 m from the centreline, the eaves over it ~23 m; bright blue profiled fence and gate, grey mesh to the left; a big leafy tree in the front garden hides the left half of the house"
   },
   {
    "id": "tolstikhina-s-2144",
