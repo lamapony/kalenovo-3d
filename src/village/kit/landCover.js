@@ -8,6 +8,7 @@
 // G tilled potato field; B dirt track; A rough grass / weedy boundary), fence segments, stacks
 // and trees. World frame as layout.js (x east, z south).
 import { chainage } from './layout.js';
+import { gardenStrips, frameLocal } from '../plan.js';
 import { randomGenerator } from '../../geo.js';
 
 export const LAND_RES = 1; // metres per texel of the land-cover mask
@@ -34,8 +35,30 @@ export function stripLength(s, seed, jitter = 0) {
 // Strip use from a seeded draw: about half mown hay, a quarter potato, a quarter rough grass.
 export function stripUse(u) { return u < .5 ? 'hay' : u < .75 ? 'potato' : 'rough'; }
 
-export function landCover(plots, lines, { seed = 4242 } = {}) {
-  const shapes = [], fences = [], stacks = [], trees = [], lanes = [];
+// Strip content in a frame F (F.world(x, z), F.angle; x across the strip from x0 to x1, z away
+// from the street from z0 down to z1 < z0): mown hay swaths with hay stacks, potato field or
+// rough grass.
+function stripContent(F, x0, x1, z0, z1, use, r, shapes, stacks) {
+  const L = z0 - z1;
+  if (use === 'hay') {
+    // Mowing swaths along the strip, alternating light (just cut) and darker (regrowth).
+    const n = Math.max(2, Math.round((x1 - x0) / 2.6));
+    for (let i = 0; i < n; i++) shapes.push(shape(worldRect(F, x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n, z1, z0), 'hay', i % 2 ? .62 : 1, .5));
+    // Hay stacks (зароды) on about half of the mown strips.
+    const m = r() < .55 ? 1 + (r() < .35 ? 1 : 0) : 0;
+    for (let j = 0; j < m; j++) {
+      const lx = x0 + 2.5 + r() * Math.max(.1, x1 - x0 - 5), lz = z1 + 7 + r() * Math.max(.1, L - 18);
+      const [x, z] = F.world(lx, lz);
+      stacks.push({ x, z, angle: F.angle + Math.PI / 2 + (r() - .5) * .5, len: 3.4 + r() * 1.8, w: 2.1 + r() * .6, h: 2.1 + r() * .7 });
+    }
+  } else if (use === 'potato') shapes.push(shape(worldRect(F, x0, x1, z1 + 1.5, z0 - 1), 'potato', 1, 1.2));
+  else shapes.push(shape(worldRect(F, x0, x1, z1, z0), 'rough', .85, 2.5));
+}
+
+// plan + halfSize: the generic village (plan.js) gets garden strips behind its plots too
+// (gardenStrips), clear of the main-street strips.
+export function landCover(plots, lines, { seed = 4242, plan = null, halfSize = Infinity } = {}) {
+  const shapes = [], fences = [], stacks = [], trees = [], lanes = [], strips = [];
   const rows = { N: [], S: [] };
   for (const plot of plots) {
     if (plot.filler || !plot.frame || !plot.passport?.house || plot.zBack === undefined) continue;
@@ -52,19 +75,8 @@ export function landCover(plots, lines, { seed = 4242 } = {}) {
       const use = stripUse(r());
       const x0 = plot.s0 + .3, x1 = plot.s1 - .3;
       item.L = L; item.use = use;
-      if (use === 'hay') {
-        // Mowing swaths along the strip, alternating light (just cut) and darker (regrowth).
-        const n = Math.max(2, Math.round((x1 - x0) / 2.6));
-        for (let i = 0; i < n; i++) shapes.push(shape(worldRect(F, x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n, z1, z0), 'hay', i % 2 ? .62 : 1, .5));
-        // Hay stacks (зароды) on about half of the mown strips.
-        const m = r() < .55 ? 1 + (r() < .35 ? 1 : 0) : 0;
-        for (let j = 0; j < m; j++) {
-          const lx = x0 + 2.5 + r() * Math.max(.1, x1 - x0 - 5), lz = z1 + 7 + r() * Math.max(.1, L - 18);
-          const [x, z] = F.world(lx, lz);
-          stacks.push({ x, z, angle: F.angle + Math.PI / 2 + (r() - .5) * .5, len: 3.4 + r() * 1.8, w: 2.1 + r() * .6, h: 2.1 + r() * .7 });
-        }
-      } else if (use === 'potato') shapes.push(shape(worldRect(F, x0, x1, z1 + 1.5, z0 - 1), 'potato', 1, 1.2));
-      else shapes.push(shape(worldRect(F, x0, x1, z1, z0), 'rough', .85, 2.5));
+      stripContent(F, x0, x1, z0, z1, use, r, shapes, stacks);
+      strips.push(worldRect(F, x0, x1, z1, z0));
       // Weedy margin along the boundary at the +x edge (and the -x edge of a row's first plot).
       const edges = [plot.s1]; if (!prev) edges.push(plot.s0);
       const crossTrack = k % 7 === 3 && k < row.length - 1;
@@ -101,11 +113,29 @@ export function landCover(plots, lines, { seed = 4242 } = {}) {
       prev = item;
     });
   }
+  if (plan) {
+    const generic = gardenStrips(plan, { avoid: strips, halfSize });
+    const has = new Set(generic.map(g => g.plot));
+    for (const g of generic) {
+      const { frame, plot, s0, s1, f0, f1 } = g, r = randomGenerator((plot.seed ^ seed ^ 0x51ed) >>> 0 || 1);
+      const F = { world: (x, z) => frameLocal(frame, x, z), angle: frame.angle };
+      stripContent(F, s0, s1, f0, f1, g.use, r, shapes, stacks);
+      // Boundary fences: the +s edge, and the -s edge unless the neighbour slot has a strip.
+      const prev = plot.slot.index > 0 && plan.plots.find(p => p.frame === frame && p.slot.index === plot.slot.index - 1);
+      const edges = [s1]; if (!prev || !has.has(prev)) edges.push(s0);
+      for (const ex of edges) {
+        shapes.push(shape(worldRect(F, ex - .9, ex + .9, f1, f0), 'rough', .75, .7));
+        fences.push({ a: F.world(ex, f0 + .2), b: F.world(ex, f1), kind: 'boundary' });
+        if (r() < .25) { const [bx, bz] = F.world(ex + (r() - .5) * 2, f1 + 1.5); trees.push({ x: bx, z: bz, scale: .45 + r() * .35 }); }
+      }
+      fences.push({ a: F.world(s0, f1), b: F.world(s1, f1), kind: 'end' });
+    }
+  }
   for (const [a, b] of lanes) shapes.push(shape(strip(a, b, 3.2), 'track', 1, 1));
   // Street verges: rank, lush grass from the track to the fences on both sides (the street
   // imagery shows a green sward, not the grazed steppe of the open fields).
   for (const line of lines) for (let i = 1; i < line.length; i++) shapes.push(shape(strip(line[i - 1], line[i], 26), 'rough', .8, 3));
-  return { shapes, fences, stacks, trees, lanes, rows };
+  return { shapes, fences, stacks, trees, lanes, rows, strips };
 }
 
 // Cut fence segments where they would run through a building (rects in the plan.js / layout

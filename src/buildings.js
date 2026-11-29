@@ -58,15 +58,23 @@ export function mainStreetLayout(osm, meta) {
   return { passports, lines, main: layoutMainStreet(passports, meta, lines) };
 }
 
+// Generic village plan (pure), clear of the main-street passport plots; computed before the
+// terrain too, so the land-cover mask can lay garden strips behind its plots.
+export function villagePlan(osm, gba, meta, street, seed = 83) {
+  const { passports, main } = street;
+  const skipGba = new Set(passports.map(p => p.footprintIndex).filter(i => i !== null));
+  return planVillage({
+    footprints: collectFootprints(osm, gba, meta), lines: wayLines(osm, meta), halfSize: meta.halfSizeM, seed,
+    reserved: main.reserved, skipGba, reservedFences: main.colliders,
+  });
+}
+
 export function createBuildings(osm, gba, meta, ground, options = {}) {
   const t0 = performance.now();
   const lines = wayLines(osm, meta);
-  const { passports, main, lines: mainLines } = options.street ?? mainStreetLayout(osm, meta);
-  const skipGba = new Set(passports.map(p => p.footprintIndex).filter(i => i !== null));
-  const plan = planVillage({
-    footprints: collectFootprints(osm, gba, meta), lines, halfSize: meta.halfSizeM, seed: options.seed ?? 83,
-    reserved: main.reserved, skipGba, reservedFences: main.colliders,
-  });
+  const street = options.street ?? mainStreetLayout(osm, meta);
+  const { main, lines: mainLines } = street;
+  const plan = options.plan ?? villagePlan(osm, gba, meta, street, options.seed ?? 83);
   const { mats, lights } = createVillageMaterials();
   const kit = createKitMaterials();
   Object.assign(mats, kit.mats);

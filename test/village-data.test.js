@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { collectFootprints, wayLines, planVillage, lineSegments, SegmentGrid, fencePoint, rectsOverlap } from '../src/village/plan.js';
+import { collectFootprints, wayLines, planVillage, gardenStrips, frameLocal, lineSegments, SegmentGrid, fencePoint, rectsOverlap } from '../src/village/plan.js';
 
 const read = f => JSON.parse(fs.readFileSync(new URL(`../public/data/${f}`, import.meta.url)));
 const meta = read('meta.json'), osm = read('osm.geojson').features, gba = read('buildings-gba.geojson').features;
@@ -34,5 +34,25 @@ test('real data: houses do not overlap each other', () => {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of cell.get(`${gx + i},${gz + j}`) || []) {
       if (o !== h) assert.ok(!rectsOverlap(h, o), 'two houses overlap');
     }
+  }
+});
+
+test('real data: garden strips behind the plots stay off roads, houses and each other', () => {
+  const strips = gardenStrips(plan, { halfSize: meta.halfSizeM });
+  assert.ok(strips.length > plan.plots.length * .35, `strips=${strips.length}`);
+  const grid = new SegmentGrid(lineSegments(lines));
+  const rects = strips.map(g => {
+    const [x, z] = frameLocal(g.frame, (g.s0 + g.s1) / 2, (g.f0 + g.f1) / 2);
+    return { x, z, w: g.s1 - g.s0, d: g.f0 - g.f1, angle: g.frame.angle, plot: g.plot };
+  });
+  for (const [i, g] of strips.entries()) {
+    assert.ok(g.f1 < g.f0 && g.f0 - g.f1 >= 11.99 && g.f0 - g.f1 <= 75, 'depth 12..75 m');
+    assert.ok(g.f0 <= g.plot.bounds.f0, 'strip starts behind the plot');
+    for (let k = 0; k <= 4; k++) {
+      const [x, z] = frameLocal(g.frame, g.s0 + (g.s1 - g.s0) * k / 4, g.f1);
+      assert.ok(!grid.blocked(x, z, 1.5, 2.5), 'strip end on a way');
+    }
+    for (const h of plan.rects) assert.ok(!rectsOverlap(rects[i], h), 'strip over a building');
+    for (const [j, o] of rects.entries()) if (j > i) assert.ok(!rectsOverlap(rects[i], o), 'strips overlap');
   }
 });

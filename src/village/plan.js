@@ -472,6 +472,52 @@ export function planVillage({ footprints, lines, halfSize, seed = 83, reserved =
   return { plots, standalone, rects, roadGrid, footprintCount: fits.length, reserved };
 }
 
+// Garden strips (огороды) behind the generic plots, after the aerial balloon shots (every dvor
+// of the village continues away from its street as a long fenced strip of potatoes, hay or
+// rough grass). Each strip grows back from the plot's back edge until it meets a road, a
+// building, another plot or strip, an `avoid` rect (main-street strips) or the target depth
+// (30..70 m behind the deepest plot of the footprint); strips shallower than 12 m are dropped. Pure. Returns
+// [{ plot, frame, s0, s1, f0, f1, use }] in the plot frame (f toward the street, f1 < f0).
+export function gardenStrips(plan, { avoid = [], halfSize = Infinity, seed = 83 } = {}) {
+  const block = new RectGrid();
+  [...plan.rects, ...(plan.reserved ?? []), ...avoid].forEach(r => block.add(r));
+  plan.plots.forEach(p => block.add({ ...p.rect, owner: p }));
+  const out = [], inset = .3, gap = .3;
+  // Strips of one footprint's plots end on a common back line (as the aerials show).
+  const ends = new Map();
+  for (const plot of plan.plots) {
+    const e = ends.get(plot.frame);
+    if (e === undefined || plot.bounds.f0 < e) ends.set(plot.frame, plot.bounds.f0);
+  }
+  for (const [frame, f] of ends) ends.set(frame, f - 30 - randomGenerator(hashSeed(seed, frame.cx, frame.cz))() * 40);
+  for (const plot of plan.plots) {
+    const { frame, bounds: b } = plot, random = randomGenerator(hashSeed(seed, plot.seed, 11));
+    const target = Math.min(75, b.f0 - ends.get(frame) + (random() - .5) * 3), u = random();
+    const s0 = b.s0 + inset, s1 = b.s1 - inset, w = s1 - s0, sc = (s0 + s1) / 2;
+    if (w < 4) continue;
+    let depth = 0;
+    for (let d = 4; d <= target; d += 2) {
+      if (block.overlaps(frameRect(frame, sc, b.f0 - gap - d / 2, w, d), .1, plot)) break;
+      let hit = false;
+      for (let k = 0; k <= 4 && !hit; k++) {
+        const [x, z] = local(frame, s0 + w * k / 4, b.f0 - gap - d);
+        hit = roadBlocked(plan.roadGrid, x, z) || Math.abs(x) > halfSize - 15 || Math.abs(z) > halfSize - 15;
+      }
+      if (hit) break;
+      depth = d;
+    }
+    if (depth < 12) continue;
+    const f0 = b.f0 - gap, f1 = f0 - depth;
+    block.add(frameRect(frame, sc, (f0 + f1) / 2, w, depth, { owner: plot }));
+    out.push({ plot, frame, s0, s1, f0, f1, use: u < .45 ? 'potato' : u < .8 ? 'hay' : 'rough' });
+  }
+  return out;
+}
+const roadBlocked = (grid, x, z) => grid.blocked(x, z, 2.5, 4);
+
+// World point of a plot-frame coordinate (s along the street, f toward it).
+export const frameLocal = local;
+
 // Points along a fence run, for vegetation and tests.
 export function fencePoint(fence, d) {
   const len = Math.hypot(fence.b[0] - fence.a[0], fence.b[1] - fence.a[1]) || 1, t = d / len;
