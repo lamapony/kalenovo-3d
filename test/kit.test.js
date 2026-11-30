@@ -629,3 +629,22 @@ test('east/011-013 N: n-2314 garage and teal diamond gate on the yard line, teal
   assert.ok(!b.yard.some(y => y.kind === 'barn'), 'no footprint barn on top of it');
   assert.ok(c.fences.some(f => f.type === 'profiled'), 'green profiled fence of n-2382 follows');
 });
+
+test('east/039-041 N: n-1789 house hidden behind the big tree, broken picket, tall plank fence with a wooden double gate + wicket, brown plank to the n-1799 corner; n-1754 one long plank fence with a wooden gate in the middle', () => {
+  const plot = id => main.plots.find(p => p.id === id);
+  const a = plot('tolstikhina-n-1789'), b = plot('tolstikhina-n-1799'), c = plot('tolstikhina-n-1754');
+  assert.ok(a.house && a.plan.kind === 'front' && a.garden > 5, 'house well behind the street fence');
+  assert.equal(a.passport.footprintIndex, 340, 'owns the GBA house footprint (no generic house on it)');
+  const types = a.fences.filter(f => f.role === 'yard' || f.role === 'extra').map(f => f.type);
+  assert.ok(types.includes('picket') && types.includes('plank'), 'picket west, plank east');
+  const gates = a.fences.flatMap(f => f.gates);
+  assert.ok(gates.some(g => g.type === 'double' && g.material === 'wood') && gates.some(g => g.type === 'wicket'), 'wooden double gate + wicket');
+  assert.ok(a.trees === undefined && a.yard.filter(y => y.kind === 'appleTree').length >= 3, 'big leafy tree mass');
+  // The brown plank run ends at the front-west corner of n-1799.
+  const end = a.fences.filter(f => f.role === 'extra' && f.type === 'plank').flatMap(f => [f.a, f.b]);
+  const corner = b.frame.world(-b.passport.house.widthM / 2, b.zFacade);
+  const ax = b.frame.world(1, b.zFacade).map((v, i) => v - b.frame.world(0, b.zFacade)[i]);
+  assert.ok(end.some(p => Math.abs((p[0] - corner[0]) * ax[0] + (p[1] - corner[1]) * ax[1]) < 1), 'fence runs to the house corner');
+  assert.ok(c.s1 - c.s0 > 30 && c.fences.some(f => f.type === 'plank' && f.height >= 2), 'one long tall plank fence');
+  assert.ok(c.fences.flatMap(f => f.gates).some(g => g.material === 'wood' && g.type === 'double'), 'wooden gate');
+});

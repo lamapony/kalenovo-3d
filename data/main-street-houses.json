@@ -5275,8 +5275,8 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.756644,
-   "lon": 107.1119344,
+   "lat": 51.7566303,
+   "lon": 107.1119785,
    "side": "N",
    "setbackM": 10.7,
    "facadeYawDeg": -26.7,
@@ -5297,7 +5297,7 @@
      "ridge": "parallel",
      "pitchDeg": 25,
      "material": "corrugated",
-     "color": "#b2b3ae",
+     "color": "#b2a088",
      "overhangM": 0.4,
      "gableFinish": null,
      "gableColor": null
@@ -5324,7 +5324,7 @@
    },
    "fence": null,
    "outbuildings": [],
-   "notes": "roof end only partly visible; hip judged from the west end"
+   "notes": "east/039 N: hip end (rust) and street slope (pale beige-grey, rust streaks) of worn corrugated sheet; the dark green boarded wall left of the windows is the west end wall seen obliquely; front corner ~1650 px, a brown plank fence (n-1789) runs to it"
   },
   {
    "id": "tolstikhina-s-1795",
@@ -5422,34 +5422,139 @@
   },
   {
    "id": "tolstikhina-n-1789",
-   "trees": [{"kind": "leafy", "offsetM": [-6, 3], "scale": 2.4}],
    "refs": [
-    "east/039"
+    "east/039",
+    "east/041"
    ],
    "source": "street",
    "confidence": "low",
-   "lat": 51.7566381,
-   "lon": 107.1117677,
+   "lat": 51.7567891,
+   "lon": 107.1117767,
    "side": "N",
-   "setbackM": 7.7,
+   "setbackM": 20,
    "facadeYawDeg": -26.7,
-   "footprintIndex": 341,
+   "footprintIndex": 340,
    "mergedFootprint": false,
-   "house": null,
+   "house": {
+    "widthM": 9,
+    "depthM": 7,
+    "floors": 1,
+    "wall": {
+     "material": "log",
+     "color": "#3a2e24",
+     "logDiameterCm": 24,
+     "cornerJoint": "saddle"
+    },
+    "roof": {
+     "shape": "gable",
+     "ridge": "parallel",
+     "pitchDeg": 24,
+     "material": "corrugated",
+     "color": "#b3b1aa",
+     "overhangM": 0.4,
+     "gableFinish": "planks",
+     "gableColor": "#3a2e24"
+    },
+    "windows": {
+     "street": 3,
+     "side": 2,
+     "frameColor": "#b8bab7",
+     "nalichnik": {
+      "style": "carved-crown",
+      "color": "#2f62b0",
+      "type": "east-027"
+     },
+     "shutters": {
+      "type": "none",
+      "color": "#2f62b0"
+     }
+    },
+    "chimney": false,
+    "porch": null,
+    "veranda": false,
+    "basementM": 0.3,
+    "notes": "east/039 N: only the east corner shows behind the big leafy tree (dark log, blue carved platband); GBA 340 is ~3.3 m too far east in both views"
+   },
    "fence": {
     "type": "plank",
-    "color": "#5a4a36",
-    "heightM": 1.1,
-    "lengthM": 6,
+    "color": "#544839",
+    "heightM": 2,
+    "lengthM": 20,
+    "gardenM": 6.6,
+    "gateOffsetM": 2.65,
     "gate": {
      "type": "double",
-     "color": "#3e2f20",
+     "color": "#5a4d3c",
      "roofed": false,
-     "wicket": false
-    }
+     "wicket": true,
+     "material": "wood",
+     "pattern": "vertical"
+    },
+    "extra": [
+     {
+      "type": "picket",
+      "color": "#8f887a",
+      "side": "left",
+      "lengthM": 14.7,
+      "heightM": 1.1,
+      "picketTop": "flat"
+     },
+     {
+      "type": "plank",
+      "color": "#4a3a2c",
+      "side": "right",
+      "lengthM": 3.8,
+      "heightM": 1.6
+     }
+    ]
    },
    "outbuildings": [],
-   "notes": "house hidden by trees; broken picket"
+   "notes": "east/039 N: broken grey picket on a low concrete strip behind a huge dense leafy tree (west), then a tall grey plank fence with a wide plank double gate (wicket with the house plate next to it, east of the gate in the ref) ~14 m from the camera, a lower brown plank fence to the n-1799 corner; house hidden behind the tree; two leafy trees in the yard behind the gate",
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      -1.5,
+      2
+     ],
+     "scale": 3.4
+    },
+    {
+     "kind": "leafy",
+     "offsetM": [
+      -6,
+      3
+     ],
+     "scale": 2.6
+    },
+    {
+     "kind": "leafy",
+     "offsetM": [
+      2.6,
+      2.2
+     ],
+     "scale": 2.2
+    },
+    {
+     "kind": "leafy",
+     "offsetM": [
+      10.5,
+      7
+     ],
+     "scale": 1.7
+    },
+    {
+     "kind": "leafy",
+     "offsetM": [
+      14,
+      8.5
+     ],
+     "scale": 1.5
+    }
+   ],
+   "plotExtentM": {
+    "right": 12.2
+   }
   },
   {
    "id": "tolstikhina-s-1757",
@@ -5538,28 +5643,33 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7567694,
-   "lon": 107.1113088,
+   "lat": 51.7568095,
+   "lon": 107.1113414,
    "side": "N",
-   "setbackM": 6.5,
+   "setbackM": 11.5,
    "facadeYawDeg": -26.7,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": null,
    "fence": {
     "type": "plank",
-    "color": "#3f3325",
+    "color": "#5b5247",
     "heightM": 2,
-    "lengthM": 11.6,
+    "lengthM": 30,
+    "spanPlot": true,
+    "gateSide": "right",
+    "gateOffsetM": 16,
     "gate": {
-     "type": "swing",
-     "color": "#523f28",
+     "type": "double",
+     "color": "#7a6a55",
      "roofed": false,
-     "wicket": false
+     "wicket": true,
+     "material": "wood",
+     "pattern": "vertical"
     }
    },
    "outbuildings": [],
-   "notes": "empty plot, field behind"
+   "notes": "east/041 N: one long tall weathered plank fence across the whole frame ~14 m from the camera, a lighter plank double gate and a plank wicket with hinge straps in the middle; field behind"
   },
   {
    "id": "tolstikhina-s-1723",
