@@ -37,7 +37,7 @@ export function buildVerge(B, ground, plots) {
       for (let i = 0; i < pp.count; i++) { const r = Math.min(1, Math.hypot(pp.getX(i), pp.getZ(i))); pp.setY(i, (1 - r ** 1.5) ** 1.15); }
       jittered(geo, rnd, .07, true);
       const b = ctx.b('concrete');
-      b.setColor(GRAVEL);
+      b.setColor(v.color ? lin(v.color, 1 / .57) : GRAVEL); // ref colour over the ~.57 concrete base
       b.geometry(geo, new THREE.Matrix4().makeScale(v.l / 2, v.h + (gs.max - gs.min), v.w / 2), { uvScale: 2 });
       geo.dispose();
     } else if (v.kind === 'stone') {

@@ -245,23 +245,126 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.753538,
-   "lon": 107.1215267,
+   "lat": 51.7536226,
+   "lon": 107.1216262,
    "side": "N",
-   "setbackM": 4,
+   "setbackM": 16,
    "facadeYawDeg": -26.7,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": null,
    "fence": {
     "type": "plank",
-    "color": "#937d61",
-    "heightM": 2,
-    "lengthM": 10.8,
-    "gate": null
+    "color": "#8a6a48",
+    "heightM": 2.2,
+    "lengthM": 23.95,
+    "gate": null,
+    "extra": [
+     {
+      "type": "plank",
+      "color": "#9fb486",
+      "side": "right",
+      "lengthM": 2.95,
+      "heightM": 1.8
+     },
+     {
+      "type": "plank",
+      "color": "#5e3d25",
+      "side": "left",
+      "lengthM": 8,
+      "heightM": 2.1
+     }
+    ]
    },
    "outbuildings": [],
-   "notes": "tall unpainted plank fence with a banner; plot interior not visible"
+   "notes": "east/001 N, across the junction: a tall weathered pale plank fence ~23 m out with diagonal props, a banner and a house-number plate, running from the end of the dark brown plank of n-2505 to a pale mint plank section by the power pole; a sand heap at its foot, a long concrete slab lying askew on the verge and a row of kerb pieces along the asphalt edge to the west; sheds with pale roofs and two big leafy trees behind it, a big leafy tree right of the pole beside a house with a pale corrugated roof (blue patch, chimney) that is only seen over the mint section (not modelled: walls unseen, no footprint in frame)",
+   "verge": [
+    {
+     "kind": "slab",
+     "offsetM": [
+      2.05,
+      8.3
+     ],
+     "lengthM": 7.6,
+     "widthM": 0.9,
+     "heightM": 0.4,
+     "yawDeg": 12
+    },
+    {
+     "kind": "slab",
+     "offsetM": [
+      -8.75,
+      4.1
+     ],
+     "lengthM": 3,
+     "widthM": 0.3,
+     "heightM": 0.2,
+     "yawDeg": 28
+    },
+    {
+     "kind": "slab",
+     "offsetM": [
+      -5.85,
+      5.6
+     ],
+     "lengthM": 3,
+     "widthM": 0.3,
+     "heightM": 0.2,
+     "yawDeg": 28
+    },
+    {
+     "kind": "slab",
+     "offsetM": [
+      -3.05,
+      7.1
+     ],
+     "lengthM": 3,
+     "widthM": 0.3,
+     "heightM": 0.2,
+     "yawDeg": 28
+    },
+    {
+     "kind": "heap",
+     "offsetM": [
+      3.45,
+      0.6
+     ],
+     "lengthM": 4.8,
+     "widthM": 2.6,
+     "heightM": 0.6,
+     "color": "#8b5b29"
+    }
+   ],
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      -9.05,
+      26.1
+     ],
+     "scale": 3.2
+    },
+    {
+     "kind": "leafy",
+     "offsetM": [
+      -17.45,
+      14.5
+     ],
+     "scale": 2.6
+    },
+    {
+     "kind": "leafy",
+     "offsetM": [
+      24.75,
+      6.5
+     ],
+     "scale": 3
+    }
+   ],
+   "plotExtentM": {
+    "left": 8,
+    "right": 2.95
+   }
   },
   {
    "id": "tolstikhina-s-2520",
@@ -345,7 +448,7 @@
    "outbuildings": [],
    "notes": "east/004 S: dark log house ~16 m out, ridge along the street, rusty grey corrugated roof, brick chimney; 3 windows in its east part with blue round-arch crowns and closed blue shutters; pale weathered plank fence ~13 m out from its middle west to the teal fence of s-2501, a low teal picket in front of its east end",
    "plotExtentM": {
-    "left": 6,
+    "left": 8.4,
     "right": 7.65
    }
   },
@@ -500,7 +603,7 @@
       "type": "plank",
       "color": "#8b5e3c",
       "side": "right",
-      "lengthM": 9.7,
+      "lengthM": 14.4,
       "heightM": 1.8,
       "offsetM": 0.8
      }
@@ -510,7 +613,7 @@
    "outbuildings": [],
    "notes": "east/003 N: dark log house ~16 m out, two big windows with blue carved crowns and shutters, a lower log annex on its east end (small blue-framed window, porch) under the same pale grey wavy slate; teal picket garden ~11 m out in front of the house, a pale teal plank fence ~12.5 m out from the house corner, then a brown ornamental metal double gate with an arched wicket on its west side and a weathered brown plank fence leaning on east to past the frame edge (also the dark plank run behind the black rail at the left of east/001); the two-storey timber house n-2506 behind",
    "plotExtentM": {
-    "right": 22
+    "right": 26.7
    }
   },
   {

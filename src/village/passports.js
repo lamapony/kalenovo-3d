@@ -263,11 +263,13 @@ export function validatePassport(p) {
     for (const v of items) {
       oneOf(v.kind, ENUMS.vergeItem, 'verge.kind');
       if (!Array.isArray(v.offsetM) || v.offsetM.length !== 2 || !v.offsetM.every(Number.isFinite)) err('verge.offsetM must be [along, out]');
-      else num(v.offsetM[1], 'verge.offsetM[1]', 0, 8);
+      else num(v.offsetM[1], 'verge.offsetM[1]', 0, 12); // 12: wide verge at the east/001 junction
       opt(v.lengthM, x => num(x, 'verge.lengthM', .2, 12));
       opt(v.widthM, x => num(x, 'verge.widthM', .1, 5));
       opt(v.heightM, x => num(x, 'verge.heightM', .03, 1.5));
       opt(v.yawDeg, x => num(x, 'verge.yawDeg', -90, 90));
+      // color: the ref shows a pile of another material (east/001 N orange sand heap).
+      opt(v.color, x => hex(x, 'verge.color'));
     }
   });
   if (!Array.isArray(p.outbuildings)) err('outbuildings must be an array');

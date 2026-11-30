@@ -88,7 +88,12 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
   // Plot extents: split the gap to the next passport on the same side and street line.
   for (const side of ['N', 'S']) {
     const row = items.filter(i => i.p.side === side).sort((a, b) => a.c.line - b.c.line || a.c.s - b.c.s);
-    row.forEach(i => { i.lo = MAX_YARD * .6; i.hi = MAX_YARD * .6; });
+    // A plot with no neighbour on its street line (line ends, junctions) still takes its own
+    // plotExtentM (east/001 N mint section ends 3.5 m past the pale fence of n-2545).
+    row.forEach(i => {
+      const ext = towardHigher => i.p.plotExtentM?.[(i.sign > 0) === towardHigher ? 'right' : 'left'];
+      i.lo = ext(false) ?? MAX_YARD * .6; i.hi = ext(true) ?? MAX_YARD * .6;
+    });
     for (let k = 1; k < row.length; k++) {
       const a = row[k - 1], b = row[k];
       if (a.c.line !== b.c.line) continue;
@@ -375,7 +380,7 @@ export const VERGE_DEFAULTS = {
 export function vergePlacements(p, zLine) {
   return (p.verge || []).map((v, k) => {
     const d = VERGE_DEFAULTS[v.kind];
-    return { kind: v.kind, lx: v.offsetM[0], lz: zLine + v.offsetM[1], l: v.lengthM ?? d.l, w: v.widthM ?? d.w, h: v.heightM ?? d.h, yawDeg: v.yawDeg ?? 0, seed: hashString(`${p.id}-verge${k}`) };
+    return { kind: v.kind, lx: v.offsetM[0], lz: zLine + v.offsetM[1], l: v.lengthM ?? d.l, w: v.widthM ?? d.w, h: v.heightM ?? d.h, yawDeg: v.yawDeg ?? 0, color: v.color ?? null, seed: hashString(`${p.id}-verge${k}`) };
   });
 }
 

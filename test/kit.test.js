@@ -716,6 +716,20 @@ test('east/004-006 S: s-2520 behind a pale plank fence with a teal picket east, 
   assert.ok(Math.hypot(ext[0].pts[0][0] - cam[0], ext[0].pts[0][1] - cam[1]) > 15, 'railing runs on east of the east/004 camera');
 });
 
+test('east/001 N: across the junction one long street fence, dark brown, then tall pale planks, then a mint section; sand heap and slabs on the verge', () => {
+  const a = main.plots.find(p => p.id === 'tolstikhina-n-2545');
+  const runs = a.fences.filter(f => f.role === 'yard' || f.role === 'extra');
+  const len = f => Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]);
+  const pale = runs.find(f => f.role === 'yard'), mint = runs.find(f => f.color === '#9fb486'), dark = runs.find(f => f.color === '#5e3d25');
+  assert.ok(pale && len(pale) > 23 && pale.height >= 2.1, 'tall pale plank fence over 23 m');
+  assert.ok(mint && dark && len(mint) < 4 && len(dark) > 6, 'mint section east, dark brown run west');
+  // Line-end plots take their own plotExtentM: the mint section closes up to the pale run.
+  const gap = Math.min(...[mint.a, mint.b].flatMap(p => [pale.a, pale.b].map(q => Math.hypot(p[0] - q[0], p[1] - q[1]))));
+  assert.ok(gap < .3, `mint section joins the pale run (${gap.toFixed(2)} m)`);
+  assert.ok(a.verge.some(v => v.kind === 'heap' && v.color === '#8b5b29') && a.verge.filter(v => v.kind === 'slab').length === 4, 'sand heap and slabs');
+  assert.ok(a.passport.trees.length === 3);
+});
+
 test('east/017 N: teal house n-2219 with a diamond gate, small log house n-2234 gable to the street behind a picket garden and a big tree, n-2244 far back behind the teal plank fence', () => {
   const plot = id => main.plots.find(p => p.id === id);
   const t = plot('tolstikhina-n-2219'), a = plot('tolstikhina-n-2234'), b = plot('tolstikhina-n-2244');
