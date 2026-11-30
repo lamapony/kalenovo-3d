@@ -205,7 +205,7 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
     for (const [k, o] of (p.outbuildings || []).entries()) {
       const [ow, od] = o.sizeM ?? OUTBUILDING_SIZE[o.kind] ?? [3, 3.4];
       let ox = o.approxOffsetM[0], oz = -o.approxOffsetM[1];
-      const make = () => localRect(frame, ox - ow / 2, ox + ow / 2, oz - od / 2, oz + od / 2, { kind: o.kind, id: `${p.id}-ob${k}`, roof: o.roof, color: o.color, material: o.material, doorColor: o.doorColor, doorTrim: o.doorTrim, roofFlip: o.roofFlip, heightM: o.heightM, roofColor: o.roofColor, seed: it.seed + k * 17 });
+      const make = () => localRect(frame, ox - ow / 2, ox + ow / 2, oz - od / 2, oz + od / 2, { kind: o.kind, id: `${p.id}-ob${k}`, roof: o.roof, color: o.color, material: o.material, doorColor: o.doorColor, doorTrim: o.doorTrim, roofFlip: o.roofFlip, blankFront: o.blankFront, heightM: o.heightM, roofColor: o.roofColor, seed: it.seed + k * 17 });
       let r = make();
       for (let tries = 0; tries < 12 && [...rects, ...outbuildings].some(q => rectsOverlap(q, r, .05)); tries++) {
         if (Math.abs(ox) >= Math.abs(oz)) ox += Math.sign(ox || 1) * .6; else oz -= .6;

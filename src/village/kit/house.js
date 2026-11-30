@@ -925,7 +925,9 @@ export function buildKitOutbuilding(B, ground, r) {
   const frames = wallFrames(w, d);
   const doorHex = r.doorColor ?? (om ? '#6d5a44' : r.kind === 'garage' ? r.color : '#5b4a3a');
   const doorC = lin(doorHex).map(v => v * .9);
-  if (r.kind === 'garage' || r.kind === 'barn') {
+  if (r.blankFront) {
+    // No door on the street side (east/034 S log barn).
+  } else if (r.kind === 'garage' || r.kind === 'barn') {
     const gw = Math.min(w - .5, om ? 2.6 : 2.8), gh = Math.min(H - (om ? .2 : .3), r.doorTrim ? 1.9 : 9);
     const g = ctx.b('painted', frames.front.m);
     g.setColor(doorC);

@@ -269,6 +269,8 @@ export function validatePassport(p) {
     opt(o.doorTrim, v => hex(v, 'outbuilding.doorTrim'));
     opt(o.heightM, v => num(v, 'outbuilding.heightM', 1.6, 5));
     opt(o.roofFlip, v => { if (typeof v !== 'boolean') err('outbuilding.roofFlip must be boolean'); });
+    // blankFront: the ref shows a plain wall to the street (doors open into the yard).
+    opt(o.blankFront, v => { if (typeof v !== 'boolean') err('outbuilding.blankFront must be boolean'); });
   }
   return errors;
 }

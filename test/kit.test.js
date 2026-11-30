@@ -526,6 +526,23 @@ test('east/028-030 S: s-2036 tall log izba on the slab fence line, big plank hou
   assert.ok(!s1994.fences.some(f => f.gates.length), 'no gate next to s-1994 (the gate is the s-2003 one)');
 });
 
+test('east/032-034 S: fan picket, plank fences, plank gate + wicket west of the red section, s-1946 and s-1913 on the ~20 m fence line, blank log barn', () => {
+  const plot = id => main.plots.find(p => p.id === id);
+  const dist = (p, z) => nearestOnLines(...p.frame.world(0, z), lines).distance;
+  const s1979 = plot('tolstikhina-s-1979'), s1954 = plot('tolstikhina-s-1954'), s1946 = plot('tolstikhina-s-1946'), s1913 = plot('tolstikhina-s-1913');
+  assert.ok(s1979.fences.some(f => f.role === 'extra' && f.type === 'picket' && f.picketTop === 'fan'), 'fan picket west of s-1979');
+  assert.equal(s1954.house, null);
+  const yard = s1954.fences.find(f => f.role === 'yard');
+  assert.deepEqual(yard.gates.map(g => g.type), ['wicket', 'double']);
+  assert.equal(s1954.fences.filter(f => f.role === 'extra').length, 2, 'grey run east, light run west of the red section');
+  // Fence line and the two flush log houses: all well back from the street (east/032 + 034 widths).
+  assert.ok(dist(s1954, 0) > 18, 's-1954 fence line ~20 m out');
+  assert.ok(s1946.plan.kind === 'flush' && Math.abs(dist(s1946, s1946.zFacade) - dist(s1954, 0)) < 1, 's-1946 on the s-1954 fence line');
+  assert.ok(s1913.plan.kind === 'flush' && dist(s1913, s1913.zFacade) > 16, 's-1913 set back');
+  const barn = s1913.outbuildings[0];
+  assert.ok(barn.blankFront && barn.material === 'log' && Math.abs(barn.local.z + barn.local.d / 2 - s1913.zFacade) < .3, 'blank log barn wall on the street line');
+});
+
 test('east/024 S: shop s-2144 hipped, grey-blue siding with a green window band, green then blue-grey profiled fence to s-2104, no railing at the shop', async () => {
   const plot = id => main.plots.find(p => p.id === id);
   const shop = plot('tolstikhina-s-2144'), s2104 = plot('tolstikhina-s-2104');
