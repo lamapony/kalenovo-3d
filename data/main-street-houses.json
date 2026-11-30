@@ -3369,15 +3369,15 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7546654,
-   "lon": 107.117026,
+   "lat": 51.7546674,
+   "lon": 107.1170195,
    "side": "S",
    "setbackM": 10.9,
    "facadeYawDeg": 153.3,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": {
-    "widthM": 5.5,
+    "widthM": 6.5,
     "depthM": 7,
     "floors": 1,
     "wall": {
@@ -3417,29 +3417,59 @@
     "chimneyType": "metal-pipe"
    },
    "fence": {
-    "type": "plank",
-    "color": "#3f5033",
-    "heightM": 1.8,
-    "lengthM": 4.1,
+    "type": "poles",
+    "color": "#4a4335",
+    "heightM": 1.1,
+    "lengthM": 8.5,
     "gate": {
      "type": "double",
-     "color": "#3d4b33",
+     "color": "#3b4733",
      "roofed": false,
-     "wicket": false
-    }
+     "wicket": true,
+     "wicketSide": "right",
+     "widthM": 3.6
+    },
+    "gardenM": 5,
+    "yardType": "plank",
+    "yardColor": "#4b5f43",
+    "yardLengthM": 16.3,
+    "gateSide": "right",
+    "gateOffsetM": 9.6
    },
    "outbuildings": [
     {
      "kind": "shed",
      "roof": "shed",
-     "color": "#433b2e",
+     "color": "#4f4434",
+     "material": "boards",
+     "roofColor": "#6d6252",
+     "sizeM": [
+      4,
+      3
+     ],
+     "heightM": 2.2,
+     "pitchDeg": 12,
+     "blankFront": true,
      "approxOffsetM": [
-      5,
-      1
+      5.4,
+      -2.15
      ]
     }
    ],
-   "notes": "log and plank lean-to on the west side; house about 19 m back at the east end of the frame (east/020 S)"
+   "notes": "east/020 S: log house with teal frames behind a low brown post-and-rail front garden, plank lean-to on the street line west of it, long weathered green plank fence with a dark green double gate and the wicket west of it (u .47-.575), then open frontage with one old dense leafy tree by the street over the right half of the frame (satellite: one ~13 m crown at the road edge)",
+   "plotExtentM": {
+    "right": 29
+   },
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      23,
+      -1
+     ],
+     "scale": 6.5
+    }
+   ]
   },
   {
    "id": "tolstikhina-n-2193",

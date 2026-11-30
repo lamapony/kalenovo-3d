@@ -205,7 +205,9 @@ test('passport trees: observed large garden trees become dense crown clusters in
     const parts = p.yard.filter(y => y.id.includes('-tree'));
     if (p.passport.trees.every(t => t.kind === 'spruce')) { assert.ok(parts.length >= 1 && parts.every(y => y.kind === 'spruce'), p.id); continue; }
     if (p.passport.trees.every(t => t.kind === 'apple')) { assert.ok(parts.length === p.passport.trees.length && parts.every(y => y.kind === 'appleTree'), p.id); continue; }
-    assert.ok(parts.length >= 5 && parts.some(y => y.kind === 'shrub') && parts.some(y => y.kind === 'appleTree'), p.id);
+    // An old street tree (leafy scale > 3.5, east/020 S) is a dome of apple crowns, no shrubs.
+    if (p.passport.trees.some(t => t.kind === 'leafy' && t.scale > 3.5)) assert.ok(parts.filter(y => y.kind === 'appleTree').length >= 12, p.id);
+    else assert.ok(parts.length >= 5 && parts.some(y => y.kind === 'shrub') && parts.some(y => y.kind === 'appleTree'), p.id);
     // Small rowans (east/010 s-2388, scale 1.4) are allowed; spruces keep their own scale.
     for (const y of parts.filter(y => y.kind !== 'spruce')) assert.ok(y.local.scale > .6, `${p.id} part too small`);
   }
@@ -581,7 +583,8 @@ test('east/040-042 S: s-1795 behind a pink-white stripe then teal plank fence wi
   const hut = resolveHouse(s1757.passport);
   assert.equal(hut.roof.ridge, 'perpendicular');
   assert.ok(s1757.fences.some(f => f.type === 'poles'), 'rail fence west of the hut');
-  assert.ok(validatePassport({ ...house(), side: 'S', fence: { type: 'poles', color: '#777777', heightM: 1, lengthM: 3, gate: null } }).some(e => /fence/.test(e)), 'poles only as an extra run');
+  // Poles may be a low front garden (east/020 S s-2203), never the yard line with the gate.
+  assert.ok(validatePassport({ ...house(), side: 'S', fence: { type: 'plank', yardType: 'poles', color: '#777777', heightM: 1, lengthM: 3, gate: null } }).some(e => /fence/.test(e)), 'poles not as the yard line');
   const { sidewalkRuns, railGapBreaks } = await import('../src/village/street.js');
   const { MAIN_STREET_WIDTH } = await import('../src/village/plan.js');
   const { toLocal } = await import('../src/geo.js');
@@ -1129,4 +1132,21 @@ test('east/022 S: open side street between the blue house s-2163 and the shop s-
   assert.ok(lane && lane.x1 - lane.x0 === blue.passport.sideLane.widthM && lane.zLine - lane.zBack === blue.passport.sideLane.depthM);
   assert.ok(validatePassport({ ...blue.passport, plotExtentM: undefined }).some(e => /sideLane needs plotExtentM/.test(e)), 'lane needs the plot extent on its side');
   assert.ok(validatePassport({ ...blue.passport, sideLane: { side: 'west', widthM: 10, depthM: 20 } }).some(e => /sideLane.side/.test(e)));
+});
+
+test('east/020 S: s-2203 low post-and-rail front garden, plank lean-to on the line, long green plank yard fence with a double gate and wicket west of it, one old leafy tree by the street (a dense dome of crowns, not a scaled-up garden crown)', () => {
+  const p = main.plots.find(q => q.id === 'tolstikhina-s-2203');
+  assert.equal(p.plan.kind, 'palisade');
+  const front = p.fences.find(f => f.role === 'front' && f.type === 'poles');
+  assert.ok(front && front.height <= 1.2, 'low pole palisade in front of the house');
+  const yard = p.fences.find(f => f.role === 'yard');
+  assert.equal(yard.type, 'plank');
+  assert.ok(Math.hypot(yard.b[0] - yard.a[0], yard.b[1] - yard.a[1]) >= 15, 'green fence runs on ~16 m west of the house');
+  assert.deepEqual(yard.gates.map(g => g.type), ['double', 'wicket'], 'wicket west of the double gate');
+  assert.ok(p.outbuildings.some(o => o.kind === 'shed'), 'lean-to');
+  const crowns = p.yard.filter(y => /-tree0-/.test(y.id));
+  assert.ok(crowns.length >= 12 && crowns.every(c => c.kind === 'appleTree'), 'old tree from many crowns');
+  assert.ok(crowns.some(c => c.local.lift > 0) && crowns.some(c => c.local.lift < 0), 'lifted top crowns and sunk skirts');
+  assert.ok(Math.max(...crowns.map(c => c.local.scale)) <= 3.5, 'no single crown blown up');
+  assert.ok(validatePassport({ ...p.passport, trees: [{ kind: 'apple', offsetM: [0, 0], scale: 5 }] }).some(e => /tree.scale/.test(e)), 'only leafy goes past 3.5');
 });

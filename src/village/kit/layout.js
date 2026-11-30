@@ -9,7 +9,7 @@ import { yardLayout, SOLID_YARD } from './yard.js';
 import { randomGenerator } from '../../geo.js';
 
 // Fence types that form a low front garden in front of the house.
-export const PALISADE_TYPES = new Set(['picket', 'lattice', 'mesh', 'metal-rail', 'concrete']);
+export const PALISADE_TYPES = new Set(['picket', 'lattice', 'mesh', 'metal-rail', 'concrete', 'poles']);
 export const SOLID_TYPES = new Set(['plank', 'profiled', 'stripe']);
 export const OUTBUILDING_SIZE = { shed: [3, 3.4], garage: [3.6, 6], barn: [6, 7], banya: [3.4, 3.8], greenhouse: [3, 6] };
 export const GATE_WIDTH = { double: 3.2, swing: 2.8, sliding: 4 };
@@ -282,13 +282,22 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
       const tz = Math.max(zFront, zFacade) - t.offsetM[1], R = t.scale * .75;
       const tr = randomGenerator(it.seed + 101 * (k + 1));
       // An apple is one spreading crown on a clear trunk (east/023 verge trees), no shrub mass.
-      const parts = t.kind === 'birch' ? [['birch', 0, 0, t.scale]] : t.kind === 'spruce' ? [['spruce', 0, 0, t.scale]] : t.kind === 'apple' ? [['appleTree', 0, 0, t.scale]]
+      // An old leafy street tree (scale > 3.5, east/020 S): one dense dome ~2*scale m across down to
+      // fence height, built from many normal-size crowns (a scaled-up garden crown is a few huge
+      // see-through cards on a bare 5 m trunk): a central tree, a ring of mid crowns, crowns lifted
+      // (no trunk) to close the top, and crowns sunk (no trunk) to ~.6 m as skirts around the edge.
+      const S = t.scale, big = t.kind === 'leafy' && S > 3.5;
+      const parts = big ? [['appleTree', 0, 0, S * .45],
+          ...[0, 1, 2, 3, 4, 5].map(i => { const a = i * 1.047 + tr() * .5; return ['appleTree', Math.cos(a) * S * .55, Math.sin(a) * S * .42, S * (.33 + tr() * .06)]; }),
+          ...[0, 1, 2].map(i => { const a = i * 2.094 + tr() * .7; return ['appleTree', Math.cos(a) * S * .25, Math.sin(a) * S * .2, S * .38, S * .55]; }),
+          ...[0, 1, 2, 3, 4, 5].map(i => { const a = i * 1.047 + .5 + tr() * .5, s = S * (.34 + tr() * .05); return ['appleTree', Math.cos(a) * S * .72, Math.sin(a) * S * .48, s, .6 - 1.75 * s]; })]
+        : t.kind === 'birch' ? [['birch', 0, 0, t.scale]] : t.kind === 'spruce' ? [['spruce', 0, 0, t.scale]] : t.kind === 'apple' ? [['appleTree', 0, 0, t.scale]]
         : [['appleTree', 0, 0, t.scale * .72],
           ...[0, 1, 2].map(i => { const a = i * 2.1 + tr() * .8; return ['appleTree', Math.cos(a) * R * .8, Math.sin(a) * R * .5, t.scale * (.5 + tr() * .12)]; }),
           ...[0, 1, 2, 3].map(i => { const a = i * 1.57 + tr() * .9; return ['shrub', Math.cos(a) * R, Math.sin(a) * R * .55, t.scale * (.75 + tr() * .2)]; })];
-      for (const [kind, dx, dz, s] of parts) {
-        const x = t.offsetM[0] + dx, z = tz + dz, w = 1.2 * s;
-        const item = { kind, x, z, w, d: w, scale: s, seed: Math.floor(tr() * 1e6), ...(t.liftM ? { lift: t.liftM } : {}), ...(t.crownWidth ? { crownWidth: t.crownWidth } : {}) };
+      for (const [kind, dx, dz, s, up] of parts) {
+        const x = t.offsetM[0] + dx, z = tz + dz, w = 1.2 * s, lift = up ?? t.liftM;
+        const item = { kind, x, z, w, d: w, scale: s, seed: Math.floor(tr() * 1e6), ...(lift ? { lift } : {}), ...(t.crownWidth ? { crownWidth: t.crownWidth } : {}) };
         plot.yard.push(localRect(frame, x - w / 2, x + w / 2, z - w / 2, z + w / 2, { kind, id: `${p.id}-tree${k}-${plot.yard.length}`, local: item }));
       }
     }

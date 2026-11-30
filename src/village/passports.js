@@ -190,7 +190,8 @@ export function validatePassport(p) {
   }
 
   opt(p.fence, f => {
-    oneOf(f.type, ENUMS.fence, 'fence.type');
+    // 'poles': a low post-and-rail front garden (east/020 S in front of s-2203).
+    oneOf(f.type, [...ENUMS.fence, 'poles'], 'fence.type');
     hex(f.color, 'fence.color');
     if (f.type === 'stripe') hex(f.color2, 'fence.color2'); else opt(f.color2, v => hex(v, 'fence.color2'));
     num(f.heightM, 'fence.heightM', 0, 3.5);
@@ -299,7 +300,8 @@ export function validatePassport(p) {
       oneOf(t.kind, ['leafy', 'birch', 'spruce', 'apple'], 'tree.kind');
       if (!Array.isArray(t.offsetM) || t.offsetM.length !== 2 || !t.offsetM.every(Number.isFinite)) err('tree.offsetM must be [along, back]');
       // Young spruces (east/038 S, ~5 m) go down to .35 of the ~12 m east/033 spruce.
-      num(t.scale, 'tree.scale', t.kind === 'spruce' ? .35 : .5, 3.5);
+      // Old leafy street trees (east/020 S, one ~13 m crown by the road) go up to 7.
+      num(t.scale, 'tree.scale', t.kind === 'spruce' ? .35 : .5, t.kind === 'leafy' ? 7 : 3.5);
       // liftM (spruce): the ref shows the lower branches gone up to this height above the ground.
       opt(t.liftM, v => { if (t.kind !== 'spruce') err('tree.liftM is for spruces'); num(v, 'tree.liftM', 0, 4); });
       // crownWidth (spruce): the ref shows a narrower (or wider) crown than the default cone (east/033 N).

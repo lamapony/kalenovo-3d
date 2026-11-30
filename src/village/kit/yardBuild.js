@@ -111,7 +111,14 @@ function woodpile(B, ground, r, random) {
 }
 
 function tree(B, ground, r, random, shrub, crowns = null) {
-  const s = r.local.scale ?? 1, y0 = ground(r.x, r.z) - .05, rot = random() * Math.PI * 2;
+  // lift: a crown raised (or sunk, < 0) this far with no trunk of its own (the top or the low
+  // skirt of an old street tree).
+  const lift = shrub ? 0 : r.local.lift ?? 0;
+  const s = r.local.scale ?? 1, y0 = ground(r.x, r.z) - .05 + lift, rot = random() * Math.PI * 2;
+  if (lift) {
+    if (season.summer && crowns) crowns.push({ x: r.x, y: y0, z: r.z, scale: s, angle: rot, garden: true, shrub: false });
+    return;
+  }
   const M = new THREE.Matrix4().makeRotationY(rot).setPosition(r.x, y0, r.z);
   const bark = B.get('logs', r.x, r.z);
   bark.setMatrix(M); bark.setColor(lin(shrub ? '#4e4036' : '#5a4a3e'));
