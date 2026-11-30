@@ -809,3 +809,23 @@ test('east/013 N: the pale blue plank house n-2336 stands ~27 m out behind the l
   const birch = b.yard.find(r => r.kind === 'birch');
   assert.ok(birch && sx([birch.x, birch.z]) > .9 && D([birch.x, birch.z]) < D(front[0]) - 5, 'birch in front of the east part of n-2336');
 });
+
+test('east/021 N: n-2151 is one long red-brown house behind the mesh and the blue fence (screen ~0.09-0.42), big tree with a raised crown in front of its west half; n-2162 barn is long and low, eaves to the street', async () => {
+  const { toLocal } = await import('../src/geo.js');
+  const plot = id => main.plots.find(p => p.id === id);
+  const h = plot('tolstikhina-n-2151'), b = plot('tolstikhina-n-2162');
+  const [cx, cz] = toLocal(107.1165054, 51.7550952, meta), y = -26.7 * Math.PI / 180;
+  const D = ([x, z]) => -(x - cx) * Math.sin(y) - (z - cz) * Math.cos(y);
+  const L = ([x, z]) => (x - cx) * Math.cos(y) - (z - cz) * Math.sin(y);
+  const sx = p => .5 + .5 * L(p) / D(p);
+  const w = h.passport.house.widthM / 2, west = h.frame.world(-w, h.zFacade), east = h.frame.world(w, h.zFacade);
+  assert.ok(sx(west) > .05 && sx(west) < .13 && sx(east) > .4 && sx(east) < .46, `house on screen ${sx(west).toFixed(2)}-${sx(east).toFixed(2)}`);
+  const blue = h.fences.find(f => f.role === 'yard' && f.type === 'profiled');
+  const bx = Math.min(sx(blue.a), sx(blue.b));
+  assert.ok(bx > .25 && bx < .31, `blue profiled fence starts at ${bx.toFixed(2)}`);
+  assert.ok(h.fences.some(f => f.type === 'mesh' && Math.max(sx(f.a), sx(f.b)) > .2), 'mesh in front of the west part');
+  const tree = h.yard.find(r => r.kind === 'appleTree' && r.local.scale >= 3);
+  assert.ok(tree && sx([tree.x, tree.z]) < .25, 'big tree in front of the west half');
+  const barn = b.outbuildings[0];
+  assert.ok(barn.local.w > barn.local.d && barn.heightM <= 2.5, 'barn long along the street and low');
+});
