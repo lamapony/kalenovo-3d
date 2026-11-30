@@ -932,6 +932,25 @@ test('west/017-018: n-1182 teal picket garden in front of a tall teal profiled f
   assert.equal(s73.passport.fence.gate.pattern, 'chevron');
 });
 
+test('west/020-021: n-1100 long plank fence with an apple behind, n-1121 east of it; south side across the junction in ref order (red-brown log houses, teal gate, blue chevron palisade under a big tree, long teal fence)', () => {
+  const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
+  const n00 = plot('n-1100'), n21 = plot('n-1121');
+  const f00 = n00.fences.find(f => f.type === 'plank');
+  assert.ok(f00 && Math.hypot(f00.b[0] - f00.a[0], f00.b[1] - f00.a[1]) >= 20, 'long field fence');
+  assert.ok(n00.yard.some(t => t.local.kind === 'appleTree'), 'apple behind the fence');
+  assert.ok(n21.passport.lon > n00.passport.lon + 0.00025, 'n-1121 stands east of the field fence');
+  const ids = ['s-1111', 's-1100', 's-1077', 's-1061'];
+  const lons = ids.map(id => plot(id).passport.lon);
+  assert.deepEqual([...lons].sort((a, b) => b - a), lons, 'east to west as in the ref');
+  assert.equal(plot('s-1111').passport.fence.color, plot('s-1100').passport.fence.color, 'red-brown fences on the two log houses');
+  const d = plot('s-1077');
+  assert.equal(d.fences.find(f => f.role === 'front').type, 'lattice');
+  assert.deepEqual(d.fences.find(f => f.role === 'yard').gates.map(g => [g.type, g.material]), [['double', 'wood']]);
+  assert.ok(d.yard.filter(t => t.local.kind === 'appleTree').length >= 2, 'big tree over the house');
+  const f61 = plot('s-1061').fences.find(f => f.type === 'plank' && f.height >= 2);
+  assert.ok(f61 && f61.gates.length === 1, 'long teal fence with its gate');
+});
+
 test('fence.extra.returnEnd needs offsetM; fence.yardHeightM is range checked', () => {
   const base = JSON.parse(JSON.stringify(doc.houses.find(h => h.id === 'tolstikhina-n-1227')));
   base.fence.extra[1].offsetM = 0;

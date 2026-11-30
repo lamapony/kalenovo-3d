@@ -2234,6 +2234,299 @@
    }
   },
   {
+   "id": "tolstikhina-s-1111",
+   "refs": [
+    "west/021"
+   ],
+   "source": "street",
+   "confidence": "low",
+   "lat": 51.7585436,
+   "lon": 107.1028354,
+   "side": "S",
+   "setbackM": 24,
+   "facadeYawDeg": -136.6,
+   "footprintIndex": null,
+   "mergedFootprint": false,
+   "outbuildings": [],
+   "plotExtentM": {
+    "right": 14
+   },
+   "house": {
+    "widthM": 9,
+    "depthM": 6,
+    "floors": 1,
+    "wall": {
+     "material": "log",
+     "color": "#4b3a2c",
+     "logDiameterCm": 24,
+     "cornerJoint": "saddle"
+    },
+    "roof": {
+     "shape": "gable",
+     "ridge": "parallel",
+     "pitchDeg": 27,
+     "material": "corrugated",
+     "color": "#bdbcb6",
+     "overhangM": 0.4,
+     "gableFinish": "planks",
+     "gableColor": "#4b3a2c"
+    },
+    "windows": {
+     "street": 2,
+     "side": 1,
+     "frameColor": "#e6e6e2",
+     "nalichnik": {
+      "style": "plain",
+      "color": "#8a3d36"
+     },
+     "shutters": {
+      "type": "none",
+      "color": "#8a3d36"
+     }
+    },
+    "chimney": true,
+    "porch": null,
+    "veranda": false,
+    "basementM": 0.3,
+    "notes": "",
+    "chimneyType": "metal-pipe"
+   },
+   "fence": {
+    "type": "picket",
+    "color": "#8a3d36",
+    "heightM": 1.6,
+    "lengthM": 12,
+    "gardenM": 2.5,
+    "picketTop": "flat",
+    "gateSide": "right",
+    "gateOffsetM": 0,
+    "yardType": "picket",
+    "yardColor": "#8a3d36",
+    "gate": {
+     "type": "double",
+     "color": "#8a3d36",
+     "material": "metal",
+     "roofed": false,
+     "wicket": false,
+     "widthM": 2.8
+    },
+    "extra": []
+   },
+   "notes": "west/021 S, left edge: brown log house, long side to the street, pale grey corrugated roof with a metal pipe chimney; red-brown picket on the street side, a red-brown solid double gate in tube frames and a short grey plank section at its west end"
+  },
+  {
+   "id": "tolstikhina-s-1100",
+   "refs": [
+    "west/021"
+   ],
+   "source": "street",
+   "confidence": "low",
+   "lat": 51.7583639,
+   "lon": 107.1026714,
+   "side": "S",
+   "setbackM": 42,
+   "facadeYawDeg": -161.6,
+   "footprintIndex": 412,
+   "mergedFootprint": false,
+   "outbuildings": [],
+   "plotExtentM": {
+    "left": 14
+   },
+   "house": {
+    "widthM": 7,
+    "depthM": 8,
+    "floors": 1,
+    "wall": {
+     "material": "log",
+     "color": "#4a3626",
+     "logDiameterCm": 24,
+     "cornerJoint": "saddle"
+    },
+    "roof": {
+     "shape": "gable",
+     "ridge": "perpendicular",
+     "pitchDeg": 38,
+     "material": "corrugated",
+     "color": "#b9b8b2",
+     "overhangM": 0.4,
+     "gableFinish": "planks",
+     "gableColor": "#6d5641"
+    },
+    "windows": {
+     "street": 2,
+     "side": 1,
+     "frameColor": "#e6e6e2",
+     "nalichnik": {
+      "style": "plain",
+      "color": "#8a3d36"
+     },
+     "shutters": {
+      "type": "none",
+      "color": "#8a3d36"
+     }
+    },
+    "chimney": true,
+    "porch": null,
+    "veranda": false,
+    "basementM": 0.3,
+    "notes": "",
+    "annex": {
+     "side": "right",
+     "widthM": 8,
+     "depthM": 7.8,
+     "color": "#4a3626",
+     "glazed": false
+    },
+    "chimneyType": "brick"
+   },
+   "fence": {
+    "type": "picket",
+    "color": "#8a3d36",
+    "heightM": 1.25,
+    "lengthM": 12,
+    "gardenM": 2.5,
+    "picketTop": "fan",
+    "gateSide": "left",
+    "gate": null,
+    "yardType": "plank",
+    "yardColor": "#8a3d36",
+    "yardHeightM": 1.7,
+    "extra": []
+   },
+   "notes": "west/021 S: dark log L-house, gable wing to the street on its east part with two white windows in red-brown trim, a lower long part west with a third window and a brick chimney, pale grey corrugated roofs; low red-brown carved palisade in front, red-brown plank section east of it"
+  },
+  {
+   "id": "tolstikhina-s-1077",
+   "refs": [
+    "west/021"
+   ],
+   "source": "street",
+   "confidence": "low",
+   "lat": 51.7583603,
+   "lon": 107.1022941,
+   "side": "S",
+   "setbackM": 38,
+   "facadeYawDeg": -161.6,
+   "footprintIndex": 411,
+   "mergedFootprint": false,
+   "outbuildings": [],
+   "house": {
+    "widthM": 7,
+    "depthM": 9,
+    "floors": 1,
+    "wall": {
+     "material": "planks",
+     "color": "#6b543f",
+     "cornerJoint": "boxed"
+    },
+    "roof": {
+     "shape": "gable",
+     "ridge": "perpendicular",
+     "pitchDeg": 38,
+     "material": "slate",
+     "color": "#8e8a82",
+     "overhangM": 0.4,
+     "gableFinish": "planks",
+     "gableColor": "#6b543f"
+    },
+    "windows": {
+     "street": 2,
+     "side": 1,
+     "frameColor": "#e6e6e2",
+     "nalichnik": {
+      "style": "plain",
+      "color": "#8a3d36"
+     },
+     "shutters": {
+      "type": "none",
+      "color": "#8a3d36"
+     }
+    },
+    "chimney": true,
+    "porch": null,
+    "veranda": false,
+    "basementM": 0.3,
+    "notes": ""
+   },
+   "fence": {
+    "type": "lattice",
+    "color": "#26457e",
+    "heightM": 1.1,
+    "lengthM": 12,
+    "gardenM": 4,
+    "gateSide": "left",
+    "gateOffsetM": 0,
+    "yardType": "plank",
+    "yardColor": "#3aa59a",
+    "yardHeightM": 2,
+    "gate": {
+     "type": "double",
+     "color": "#3aa59a",
+     "material": "wood",
+     "pattern": "chevron",
+     "roofed": false,
+     "wicket": false,
+     "widthM": 2.8
+    },
+    "extra": []
+   },
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      2.2,
+      0.8
+     ],
+     "scale": 3.2
+    }
+   ],
+   "notes": "west/021 S: house hidden behind a big leafy tree, only its brown plank gable above it; low dark blue chevron palisade out in front, tall teal plank yard line with a teal chevron board double gate with a white scalloped top at its east end"
+  },
+  {
+   "id": "tolstikhina-s-1061",
+   "refs": [
+    "west/021"
+   ],
+   "source": "street",
+   "confidence": "low",
+   "lat": 51.7584142,
+   "lon": 107.1020619,
+   "side": "S",
+   "setbackM": 34,
+   "facadeYawDeg": -161.6,
+   "footprintIndex": null,
+   "mergedFootprint": false,
+   "outbuildings": [],
+   "house": null,
+   "fence": {
+    "type": "plank",
+    "color": "#3aa59a",
+    "heightM": 2,
+    "lengthM": 16,
+    "gardenM": 0,
+    "gateSide": "right",
+    "gateOffsetM": 0,
+    "gate": {
+     "type": "swing",
+     "color": "#3aa59a",
+     "material": "wood",
+     "roofed": false,
+     "wicket": false,
+     "widthM": 2.4
+    },
+    "extra": [
+     {
+      "type": "plank",
+      "color": "#9a948a",
+      "side": "right",
+      "lengthM": 7,
+      "heightM": 2
+     }
+    ]
+   },
+   "notes": "west/021 S, right half: long tall teal plank fence with a teal plank gate between teal posts at its west end, then a weathered grey plank fence and sheds; a long log barn behind the fence"
+  },
+  {
    "id": "tolstikhina-45",
    "refs": [
     "east/015",
@@ -9125,8 +9418,8 @@
    ],
    "source": "street",
    "confidence": "low",
-   "lat": 51.7589863,
-   "lon": 107.1028525,
+   "lat": 51.7590086,
+   "lon": 107.10297,
    "side": "N",
    "setbackM": 6.6,
    "facadeYawDeg": 18.4,
@@ -9179,7 +9472,7 @@
     "gate": null
    },
    "outbuildings": [],
-   "notes": "junction shot looking along the street; white bargeboards; position uncertain"
+   "notes": "junction shot looking along the street; white bargeboards; moved 8.5 m east (auto-063): west/020 N shows only the long plank fence and field where it stood"
   },
   {
    "id": "tolstikhina-n-1100",
@@ -9188,23 +9481,34 @@
    ],
    "source": "street",
    "confidence": "low",
-   "lat": 51.7589141,
-   "lon": 107.1025585,
+   "lat": 51.7589057,
+   "lon": 107.102687,
    "side": "N",
-   "setbackM": 8.9,
+   "setbackM": 5.4,
    "facadeYawDeg": 18.4,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": null,
    "fence": {
     "type": "plank",
-    "color": "#6b5c3f",
+    "color": "#62503a",
     "heightM": 1.8,
-    "lengthM": 15,
-    "gate": null
+    "lengthM": 22,
+    "gate": null,
+    "gardenM": 0
    },
    "outbuildings": [],
-   "notes": "long plank fence of an empty field; shot not perpendicular to the street"
+   "notes": "west/020 N: long weathered brown plank fence of a field close to the road, running from beyond the left edge to the right edge of the frame; a big sparse leafy (apple) tree behind it on the left; distant log houses far behind",
+   "trees": [
+    {
+     "kind": "apple",
+     "offsetM": [
+      -6.7,
+      11.4
+     ],
+     "scale": 1.5
+    }
+   ]
   },
   {
    "id": "tolstikhina-s-1001",
