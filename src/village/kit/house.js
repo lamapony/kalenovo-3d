@@ -957,6 +957,20 @@ export function buildKitOutbuilding(B, ground, r) {
       }
     }
   }
+  // upperBoardsM: a band of weathered vertical boards over the top of the log walls (east/044 S barn);
+  // the gable / lean-to side walls above it are boards too.
+  const ub = om === 'log' && r.upperBoardsM ? Math.min(r.upperBoardsM, H - .4) : 0;
+  const upTint = ub ? woodTint(r.upperColor ?? '#5a4232') : null;
+  if (ub) {
+    for (const [, f] of Object.entries(wallFrames(w, d))) {
+      const b = ctx.b(woodMat(r.upperColor ?? '#5a4232'), f.m);
+      for (let x = -f.L / 2; x < f.L / 2 - .02; x += .19) {
+        const bw = Math.min(.175, f.L / 2 - x);
+        b.setColor(jitter(upTint, random, .1));
+        b.box(bw, ub, .03, x + bw / 2, H - ub / 2, .03, { uo: random() * 4 });
+      }
+    }
+  }
   const frames = wallFrames(w, d);
   const doorHex = r.doorColor ?? (om ? '#6d5a44' : r.kind === 'garage' ? r.color : '#5b4a3a');
   const doorC = lin(doorHex).map(v => v * .9);
@@ -998,7 +1012,7 @@ export function buildKitOutbuilding(B, ground, r) {
     g.setColor(doorC);
     g.box(.85, 1.85, .05, (random() - .5) * Math.max(0, w - 1.4), .93, .05);
   }
-  const roofMat = om === 'metal' ? 'roof-corrugated' : random() < .5 ? 'roof-slate' : 'roof-corrugated', rc = random() < .5 ? '#a9aaa6' : '#b9b8b2', roofC = lin(r.roofColor ?? rc);
+  const roofMat = r.rustyRoof ? 'roof-rusty-corrugated' : om === 'metal' ? 'roof-corrugated' : random() < .5 ? 'roof-slate' : 'roof-corrugated', rc = random() < .5 ? '#a9aaa6' : '#b9b8b2', roofC = lin(r.roofColor ?? rc);
   const spec = { w, d, wallH: H, roof: { shape: r.roof === 'gable' ? 'gable' : 'shed', ridge: w >= d ? 'parallel' : 'perpendicular', pitchDeg: r.pitchDeg ?? (r.roof === 'gable' ? 26 : 12), material: roofMat.slice(5), color: '#000000', overhang: .3 } };
   const rg = roofGeometry(spec);
   // roofFlip: the ref shows the lean-to's high side at the other end (roof turned 180 degrees).
@@ -1024,8 +1038,8 @@ export function buildKitOutbuilding(B, ground, r) {
   for (const gw of rg.gableWalls) {
     const N = gw.axis === 'x' ? map([gw.outward, 0, 0]) : map([0, 0, gw.outward]);
     const toW = (c, y) => (gw.axis === 'x' ? map([gw.at + gw.outward * .02, y, c]) : map([c, y, gw.at + gw.outward * .02]));
-    const b = ctx.b(mat);
-    b.setColor(om === 'metal' || om === 'siding' ? lin(wallHex) : tint);
+    const b = ctx.b(ub ? woodMat(r.upperColor ?? '#5a4232') : mat);
+    b.setColor(ub ? upTint : om === 'metal' || om === 'siding' ? lin(wallHex) : tint);
     fan(b, gw.poly.map(([c, y]) => toW(c, y)), gw.poly.map(([c, y]) => [c, y]), N);
   }
   return { base, height: rg.ridgeY };

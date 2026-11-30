@@ -592,16 +592,26 @@ test('east/040-042 S: s-1795 behind a pink-white stripe then teal plank fence wi
   assert.ok(near(51.7566700, 107.1112460, 3), 'railing in front of the hut');
 });
 
-test('east/044-046 S: s-1723 long log house with open grass east, grey plank + green wicket and double gate west, lean-to and log barn on the line; s-1679 one fence to the s-1669 hut; railing runs on in front of the gate', async () => {
+test('east/044-046 S: s-1723 long log house gable end to the street with open grass in front, grey plank + green wicket and double gate west, lean-to and log barn by the line; s-1679 one fence to the s-1669 hut; railing runs on in front of the gate', async () => {
   const plot = id => main.plots.find(p => p.id === id);
   const a = plot('tolstikhina-s-1723'), b = plot('tolstikhina-s-1679'), c = plot('tolstikhina-s-1669');
   const spec = resolveHouse(a.passport);
-  assert.ok(spec.w > 9 && spec.windows.street === 6 && spec.annex?.side === 'right', 'long house, 6 street windows, west annex');
+  assert.ok(spec.roof.ridge === 'perpendicular' && spec.d >= 14 && spec.w < 7 && spec.windows.street === 3 && spec.annex?.side === 'right', 'izba-svyaz: long log house gable to the street, 3 gable windows, west annex at the back');
+  assert.equal(spec.roof.material, 'rusty-corrugated', 'rust-brown matte corrugated roof');
   assert.ok(!a.fences.some(f => f.type === 'none'), 'the none extra only cuts the line');
   const yard = a.fences.find(f => f.gates?.some(g => g.type === 'double'));
   assert.ok(yard && yard.gates.some(g => g.type === 'wicket') && yard.gates.every(g => g.railBreak === false), 'wicket + double gate, rail runs on');
-  // West of the house: lean-to and log barn (a third, pale-roofed barn east of the house is from east/042 S).
-  assert.ok(a.outbuildings.filter(o => o.local.x > 0).length === 2 && a.outbuildings.some(o => o.kind === 'barn' && o.blankFront && o.local.x > 0), 'lean-to and log barn');
+  // West of the gate: rusty lean-to on the line and a log barn with boards above the logs just behind it;
+  // the brown plank front stops short of the plot end so the barn's log wall shows (extra insetM + none).
+  const west = a.outbuildings.filter(o => o.local.x > 0);
+  assert.ok(west.length === 2 && west.some(o => o.kind === 'barn' && o.blankFront && o.upperBoardsM > 0 && o.roofFlip) && west.some(o => o.kind === 'shed' && o.rustyRoof), 'lean-to and log barn');
+  const brown = a.fences.find(f => f.role === 'extra' && f.color === '#4a3826');
+  assert.ok(brown && Math.hypot(brown.a[0] - brown.b[0], brown.a[1] - brown.b[1]) < 5, 'brown front ends short of the plot end');
+  // The lower log back part stands behind the house, not a separate barn east of it (east/042 S right edge is this house's back).
+  assert.ok(!a.outbuildings.some(o => o.local.x < -4), 'nothing east of the house');
+  assert.ok(a.outbuildings.some(o => o.kind === 'barn' && Math.abs(o.local.x) < .5 && o.local.z < -spec.d / 2), 'lower back part behind the house');
+  assert.ok(validatePassport({ ...a.passport, outbuildings: [{ ...a.passport.outbuildings[1], upperBoardsM: 9 }] }).some(e => /upperBoardsM/.test(e)), 'upperBoardsM range');
+  assert.ok(validatePassport({ ...a.passport, fence: { ...a.passport.fence, extra: [{ ...a.passport.fence.extra[2], insetM: -1 }] } }).some(e => /insetM/.test(e)), 'insetM range');
   assert.ok(b.fences.some(f => f.role === 'extra' && f.color === '#3e3224') && b.fences.some(f => f.role === 'yard' && f.color === '#5c5446'), 'dark leaning part + grey plank part');
   assert.equal(resolveHouse(c.passport).windows.street, 0, 'hut without a street window');
   const ok = validatePassport({ ...house(), side: 'S', fence: { type: 'plank', color: '#777777', heightM: 1.8, lengthM: 3, gate: null, extra: [{ type: 'none', color: '#777777', side: 'left', lengthM: 2 }] } });
@@ -1092,7 +1102,7 @@ test('east/033 N: n-1904 set back behind its fence line with a pale blue chevron
   assert.ok(validatePassport({ ...b.passport, trees: [{ kind: 'leafy', offsetM: [0, 1], scale: 1, crownWidth: .8 }] }).some(e => /crownWidth/.test(e)), 'crownWidth only for spruces');
 });
 
-test('east/042 S: s-1757 derelict hut with bare openings and a bare log gable behind a tall pale plank fence; s-1723 pale-roofed log barn east of the house behind a slab fence; pole pinned in front of the broken fence', () => {
+test('east/042 S: s-1757 derelict hut with bare openings and a bare log gable behind a tall pale plank fence; s-1723 long back half behind a slab fence; pole pinned in front of the broken fence', () => {
   const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
   const hut = plot('s-1757'), b = plot('s-1723');
   const spec = resolveHouse(hut.passport);
@@ -1100,8 +1110,7 @@ test('east/042 S: s-1757 derelict hut with bare openings and a bare log gable be
   assert.equal(resolveHouse(plot('s-1795').passport).windows.empty, false, 'glass by default');
   const front = hut.fences.find(f => f.role === 'yard' || f.role === 'front');
   assert.ok(front.height >= 1.7, 'fence up to the sills');
-  const barn = b.outbuildings.find(o => o.kind === 'barn' && o.local.x < 0);
-  assert.ok(barn && barn.material === 'log' && barn.local.x < -6, 'log barn east of the house');
+  assert.ok(resolveHouse(b.passport).d >= 14, 's-1723 runs far back (its east wall fills the right edge of east/042)');
   const slabColor = b.passport.fence.extra.find(x => x.side === 'left' && x.type === 'plank')?.color;
   const slab = b.fences.find(f => f.role === 'extra' && f.color === slabColor);
   assert.ok(slab && slab.height >= 1.8, 'slab fence in front of the barn');

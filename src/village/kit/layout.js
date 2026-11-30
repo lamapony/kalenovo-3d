@@ -221,7 +221,7 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
     for (const [k, o] of (p.outbuildings || []).entries()) {
       const [ow, od] = o.sizeM ?? OUTBUILDING_SIZE[o.kind] ?? [3, 3.4];
       let ox = o.approxOffsetM[0], oz = -o.approxOffsetM[1];
-      const make = () => localRect(frame, ox - ow / 2, ox + ow / 2, oz - od / 2, oz + od / 2, { kind: o.kind, id: `${p.id}-ob${k}`, roof: o.roof, color: o.color, material: o.material, doorColor: o.doorColor, doorTrim: o.doorTrim, doorWidthM: o.doorWidthM, roofFlip: o.roofFlip, blankFront: o.blankFront, heightM: o.heightM, roofColor: o.roofColor, pitchDeg: o.pitchDeg, seed: it.seed + k * 17 });
+      const make = () => localRect(frame, ox - ow / 2, ox + ow / 2, oz - od / 2, oz + od / 2, { kind: o.kind, id: `${p.id}-ob${k}`, roof: o.roof, color: o.color, material: o.material, doorColor: o.doorColor, doorTrim: o.doorTrim, doorWidthM: o.doorWidthM, roofFlip: o.roofFlip, blankFront: o.blankFront, heightM: o.heightM, roofColor: o.roofColor, pitchDeg: o.pitchDeg, upperBoardsM: o.upperBoardsM, upperColor: o.upperColor, rustyRoof: o.rustyRoof, seed: it.seed + k * 17 });
       let r = make();
       for (let tries = 0; tries < 12 && [...rects, ...outbuildings].some(q => rectsOverlap(q, r, .05)); tries++) {
         if (Math.abs(ox) >= Math.abs(oz)) ox += Math.sign(ox || 1) * .6; else oz -= .6;
@@ -423,7 +423,8 @@ function placeGates(run, gate) {
 export function applyExtraRuns(runs, extras, { s0, s1, zLine }) {
   for (const x of extras) {
     const right = x.side === 'right';
-    let a = right ? s1 - x.lengthM : s0, b = right ? s1 : s0 + x.lengthM;
+    const inset = x.insetM ?? 0;
+    let a = right ? s1 - inset - x.lengthM : s0 + inset, b = right ? s1 - inset : s0 + inset + x.lengthM;
     const street = runs.filter(r => (r.role === 'front' || r.role === 'yard') && Math.abs(r.z1 - r.z0) < .01);
     // Never through a gate: shrink the interval to stop short of any gate.
     for (const r of street) for (const g of r.gates || []) {

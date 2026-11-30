@@ -6494,36 +6494,37 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7566519,
-   "lon": 107.1107529,
+   "lat": 51.7566034,
+   "lon": 107.1107651,
    "side": "S",
    "setbackM": 14.4,
    "facadeYawDeg": 154.3,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": {
-    "widthM": 9.2,
-    "depthM": 7,
+    "widthM": 6.2,
+    "depthM": 16,
     "floors": 1,
     "wall": {
      "material": "log",
-     "color": "#4a3f30",
+     "color": "#62533f",
      "logDiameterCm": 24,
      "cornerJoint": "saddle"
     },
     "roof": {
      "shape": "gable",
-     "ridge": "parallel",
-     "pitchDeg": 26,
-     "material": "corrugated",
-     "color": "#86664b",
+     "ridge": "perpendicular",
+     "pitchDeg": 32,
+     "material": "rusty-corrugated",
+     "color": "#8e7a64",
      "overhangM": 0.4,
      "gableFinish": "log",
-     "gableColor": "#2d2319"
+     "gableColor": "#2d2319",
+     "bareGable": true
     },
     "windows": {
-     "street": 6,
-     "side": 2,
+     "street": 3,
+     "side": 3,
      "frameColor": "#5c4a2e",
      "nalichnik": {
       "style": "plain",
@@ -6533,14 +6534,18 @@
       "type": "none",
       "color": "#bdb9ac"
      },
-     "widthM": 0.85,
-     "heightM": 1.15
+     "widthM": 0.7,
+     "heightM": 1.1,
+     "streetSpanM": [
+      -1.45,
+      2.7
+     ]
     },
     "chimney": true,
     "porch": null,
     "veranda": false,
     "basementM": 0.3,
-    "notes": "one long log house under one rusty corrugated roof: east block with 3 big windows in light blue frames, west block (log ends at the join) with 3 smaller windows behind a grey plank fence; small yellow annex with a white window at the west end",
+    "notes": "",
     "annex": {
      "side": "right",
      "widthM": 1.6,
@@ -6561,10 +6566,11 @@
      "color": "#5f7048",
      "roofed": false,
      "wicket": true,
-     "railBreak": false
+     "railBreak": false,
+     "widthM": 2.5
     },
     "gateSide": "right",
-    "gateOffsetM": -1.2,
+    "gateOffsetM": 3.4,
     "extra": [
      {
       "type": "none",
@@ -6573,11 +6579,18 @@
       "lengthM": 21.6
      },
      {
+      "type": "none",
+      "color": "#4a3826",
+      "side": "right",
+      "lengthM": 2
+     },
+     {
       "type": "plank",
       "color": "#4a3826",
       "side": "right",
-      "lengthM": 6.6,
-      "heightM": 1.8
+      "lengthM": 4.6,
+      "heightM": 1.8,
+      "insetM": 2
      },
      {
       "type": "plank",
@@ -6594,57 +6607,64 @@
      "roof": "shed",
      "color": "#4a3826",
      "material": "boards",
-     "roofColor": "#6e5240",
+     "roofColor": "#8e7a64",
+     "rustyRoof": true,
      "sizeM": [
-      3,
-      2.8
+      3.4,
+      2
      ],
-     "heightM": 2.3,
+     "heightM": 1.9,
+     "pitchDeg": 15,
      "blankFront": true,
      "approxOffsetM": [
-      8.2,
-      -2.6
+      12,
+      -7.7
      ]
     },
     {
      "kind": "barn",
-     "roof": "gable",
-     "color": "#4f4434",
+     "roof": "shed",
+     "color": "#42382a",
      "material": "log",
-     "roofColor": "#7a6a58",
+     "roofColor": "#4a4238",
      "sizeM": [
       4.9,
       5
      ],
-     "heightM": 3,
+     "heightM": 2.8,
+     "pitchDeg": 8,
      "blankFront": true,
+     "upperBoardsM": 1,
+     "upperColor": "#5e4433",
+     "roofFlip": true,
      "approxOffsetM": [
-      12.2,
-      -1.5
+      15.2,
+      -4.05
      ]
     },
     {
      "kind": "barn",
      "roof": "gable",
-     "color": "#3f342a",
+     "color": "#42382a",
      "material": "log",
-     "roofColor": "#a4a49d",
+     "roofColor": "#8e7a64",
+     "rustyRoof": true,
      "sizeM": [
-      7.5,
-      6
+      6.2,
+      3
      ],
-     "heightM": 2.8,
-     "pitchDeg": 24,
+     "heightM": 2.3,
+     "pitchDeg": 22,
      "blankFront": true,
      "approxOffsetM": [
-      -8.5,
-      3.2
+      0,
+      9.6
      ]
     }
    ],
-   "notes": "east/044 S: long log house ~16 m from the camera (facade 140-680 px), red brick chimney; grey plank fence in front of the west block, green wicket and green plank double gate in front of the west end, brown plank fence with a rusty lean-to roof behind it, then a log barn with a plank upper gable on the street line; open grass with a stump and broken sticks in front of the east block; railing runs on in front of the gate",
+   "notes": "east/044 S: long log house GABLE END to the street ~16 m from the camera, logs up into the gable, three big windows in pale blue frames on the gable, rusty grey corrugated roof whose west slope and ridge run back (three smaller windows along the west wall), small red brick chimney, a lower log back part and a small yellow annex at the far west corner (east/042 S shows the same rusty roof and the long east wall at its right edge; the satellite shows a brown roof ~13 m long across the street); grey plank fence in front of the west wall, green wicket and green plank double gate, brown plank front of a rusty lean-to, then a log barn with vertical boards above the logs and a lean-to roof falling west, standing ~2 m behind the line; open grass with a stump and broken sticks in front of the gable; railing runs on in front of the gate",
    "plotExtentM": {
-    "left": 16.4,
+    "left": 14.8,
     "right": 9.8
    }
   },

@@ -18,7 +18,7 @@ export const ENUMS = {
   cornerJoint: ['saddle', 'dovetail', 'boxed'],
   roofShape: ['gable', 'hip', 'half-hip', 'mansard', 'shed', 'gable-cross'],
   ridge: ['parallel', 'perpendicular'],
-  roofMaterial: ['slate', 'profiled', 'metal-tile', 'seam', 'soft-tile', 'corrugated'],
+  roofMaterial: ['slate', 'profiled', 'metal-tile', 'seam', 'soft-tile', 'corrugated', 'rusty-corrugated'],
   gableFinish: ['planks', 'siding', 'log'],
   nalichnik: ['none', 'plain', 'carved', 'carved-crown'],
   shutters: ['none', 'wooden', 'roller'],
@@ -258,6 +258,9 @@ export function validatePassport(p) {
         num(x.lengthM, 'fence.extra.lengthM', .5, 40);
         opt(x.heightM, v => num(v, 'fence.extra.heightM', .3, 3.5));
         opt(x.offsetM, v => num(v, 'fence.extra.offsetM', -10, 10));
+        // insetM: the ref shows this run ending this far short of the plot end (east/044 S: a barn wall
+        // stands in the gap; a 'none' extra of that length clears the line there).
+        opt(x.insetM, v => num(v, 'fence.extra.insetM', 0, 30));
         opt(x.picketTop, v => oneOf(v, ENUMS.picketTop, 'fence.extra.picketTop'));
         opt(x.capColor, v => hex(v, 'fence.extra.capColor'));
         opt(x.pattern, v => oneOf(v, ENUMS.fencePattern, 'fence.extra.pattern'));
@@ -333,6 +336,11 @@ export function validatePassport(p) {
     opt(o.pitchDeg, v => num(v, 'outbuilding.pitchDeg', 5, 45));
     // blankFront: the ref shows a plain wall to the street (doors open into the yard).
     opt(o.blankFront, v => { if (typeof v !== 'boolean') err('outbuilding.blankFront must be boolean'); });
+    // upperBoardsM / upperColor: the ref shows a log barn finished with vertical boards above the logs (east/044 S).
+    opt(o.upperBoardsM, v => num(v, 'outbuilding.upperBoardsM', .3, 2.5));
+    opt(o.upperColor, v => hex(v, 'outbuilding.upperColor'));
+    // rustyRoof: the ref shows old rust-brown corrugated iron on the outbuilding (east/044 S lean-to).
+    opt(o.rustyRoof, v => { if (typeof v !== 'boolean') err('outbuilding.rustyRoof must be boolean'); });
   }
   return errors;
 }

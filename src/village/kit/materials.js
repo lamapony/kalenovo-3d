@@ -56,6 +56,16 @@ function roofMaterial(kind) {
     const rust = smoothstep(.45, .8, mx_noise_float(vec2(u.mul(.6), v.mul(.25)).add(3.3)));
     albedo = mix(tint.mul(weather(u, v, .9)), vec3(.32, .2, .12), rust.mul(.45));
     rough = mix(float(season.summer ? .55 : .42), float(.85), rust); metal = mix(float(season.summer ? .25 : .55), float(.1), rust); // summer: weathered matte galvanised sheet, reads pale warm grey in overcast light (refs east/015, 017, 021, 023)
+  } else if (kind === 'rusty-corrugated') {
+    // Old corrugated iron gone rust-brown: matte, rust over most of the sheet, runoff streaks down
+    // the slope (east/044 S s-1723 reads #816c57 at a grazing angle, no sky sheen).
+    const ph = u.div(.076).mul(TAU);
+    du = cos(ph).mul(.32); dv = float(0);
+    ao = sin(ph).mul(.5).add(.5).mul(.2).add(.8);
+    const rust = smoothstep(.2, .7, mx_noise_float(vec2(u.mul(.5), v.mul(.2)).add(7.1)));
+    const streak = smoothstep(.3, .8, mx_noise_float(vec2(u.mul(3.5), v.mul(.15)).add(1.7)));
+    albedo = mix(tint.mul(weather(u, v, 1)), vec3(.3, .19, .11), rust.mul(.55)).mul(streak.mul(.18).oneMinus());
+    rough = float(.82); metal = float(.06);
   } else if (kind === 'profiled') {
     // Trapezoid profiled sheet (профнастил С20): narrow raised ribs every 0.275 m.
     const P = .275, f = fract(u.div(P));
@@ -155,7 +165,7 @@ function pavingMaterial() {
 // Painted logs: the log texture under a paint film that is worn on the log crowns.
 export function createKitMaterials() {
   const mats = {};
-  for (const k of ['slate', 'corrugated', 'profiled', 'metal-tile', 'seam', 'soft-tile']) mats[`roof-${k}`] = roofMaterial(k);
+  for (const k of ['slate', 'corrugated', 'rusty-corrugated', 'profiled', 'metal-tile', 'seam', 'soft-tile']) mats[`roof-${k}`] = roofMaterial(k);
   mats.meshFence = meshFenceMaterial();
   // Painted steel (profiled fence sheets, rails, gate leaves).
   const pm = new THREE.MeshStandardNodeMaterial({ roughness: .5, metalness: .3 });
