@@ -9824,10 +9824,10 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7589072,
-   "lon": 107.1008322,
+   "lat": 51.7589139,
+   "lon": 107.10083,
    "side": "N",
-   "setbackM": 9.1,
+   "setbackM": 10.5,
    "facadeYawDeg": -11.7,
    "footprintIndex": 406,
    "mergedFootprint": true,
@@ -9874,22 +9874,49 @@
     "veranda": false,
     "basementM": 0.3,
     "notes": "",
-    "wallHeightM": 3,
+    "wallHeightM": 2.7,
     "chimneyType": "metal-pipe"
    },
    "fence": {
-    "type": "stripe",
+    "type": "picket",
     "color": "#d6aa2a",
     "color2": "#d0662c",
     "heightM": 1.2,
     "lengthM": 4.5,
-    "gate": null,
-    "gardenM": 2.2
+    "gate": {
+     "type": "double",
+     "color": "#a3343c",
+     "material": "metal",
+     "roofed": false,
+     "wicket": true,
+     "wicketSide": "left",
+     "widthM": 3.3
+    },
+    "gardenM": 4.8,
+    "capColor": "#d6aa2a",
+    "picketGapM": 0.05,
+    "extra": [
+     {
+      "type": "stripe",
+      "color": "#d6aa2a",
+      "color2": "#d0662c",
+      "side": "right",
+      "lengthM": 10,
+      "heightM": 1.8
+     }
+    ],
+    "gateSide": "left",
+    "returnAtM": 3.3,
+    "yardType": "plank",
+    "yardColor": "#a9c4b2",
+    "yardHeightM": 2,
+    "gateOffsetM": 3.4
    },
    "outbuildings": [],
-   "notes": "light green painted log walls; sale sign on the fence (not recorded)",
+   "notes": "west/024 N right: mint painted log house, gable to the street, two windows with yellow carved platbands and yellow-orange shutters, rusty corrugated roof; yellow-orange stripe garden whose west side runs back to the house corner; pale mint plank fence from that corner to a red profiled double gate with a wooden bar and a wicket on its west end, set back in a bare earth bay between the two front gardens; sale sign on the fence (not recorded)",
    "plotExtentM": {
-    "right": 13
+    "right": 13,
+    "left": 8.7
    }
   },
   {
@@ -9899,19 +9926,19 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7587193,
-   "lon": 107.1006564,
+   "lat": 51.758707,
+   "lon": 107.100645,
    "side": "S",
-   "setbackM": 6.7,
+   "setbackM": 8.2,
    "facadeYawDeg": 168.3,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": null,
    "fence": {
     "type": "profiled",
-    "color": "#165387",
+    "color": "#1c5ca8",
     "heightM": 1.9,
-    "lengthM": 15,
+    "lengthM": 23,
     "gate": null
    },
    "outbuildings": [
@@ -9922,10 +9949,15 @@
      "approxOffsetM": [
       -8,
       14
+     ],
+     "heightM": 2.2,
+     "sizeM": [
+      5,
+      4
      ]
     }
    ],
-   "notes": "long blue profiled fence; low log barn behind"
+   "notes": "west/025 S: one long bright blue profiled fence across the whole view; low sheds with rusty roofs and a small log barn behind it"
   },
   {
    "id": "tolstikhina-n-0956",
@@ -9934,10 +9966,10 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7589333,
-   "lon": 107.1006186,
+   "lat": 51.7589771,
+   "lon": 107.1005992,
    "side": "N",
-   "setbackM": 9.5,
+   "setbackM": 14,
    "facadeYawDeg": -11.7,
    "footprintIndex": null,
    "mergedFootprint": false,
@@ -9953,9 +9985,9 @@
     "roof": {
      "shape": "gable",
      "ridge": "parallel",
-     "pitchDeg": 27,
+     "pitchDeg": 30,
      "material": "corrugated",
-     "color": "#c2c1bf",
+     "color": "#a3a29b",
      "overhangM": 0.4,
      "gableFinish": null,
      "gableColor": null
@@ -9983,25 +10015,41 @@
     "veranda": false,
     "basementM": 0.3,
     "notes": "",
-    "wallHeightM": 3
+    "wallHeightM": 2.9,
+    "annex": {
+     "side": "right",
+     "widthM": 3,
+     "depthM": 4.5,
+     "color": "#3d6fb0",
+     "glazed": false
+    }
    },
    "fence": {
     "type": "picket",
     "color": "#3f86b8",
     "heightM": 1.2,
     "lengthM": 4.3,
-    "gate": {
-     "type": "double",
-     "color": "#893335",
-     "roofed": false,
-     "wicket": false
-    },
+    "gate": null,
     "gateSide": "right",
-    "gardenM": 2.5,
-    "diamonds": "#d9dcd8"
+    "gardenM": 8,
+    "diamonds": "#d9dcd8",
+    "returnAtM": 4.2,
+    "yardType": "plank",
+    "yardColor": "#5f9e98",
+    "yardHeightM": 1.9
    },
    "outbuildings": [],
-   "notes": "part of the wall painted blue"
+   "notes": "west/024 N left: grey plaster house with blue carved platbands and closed blue shutters, low long grey corrugated roof, set back; blue picket garden with a white diamond, its east side runs back to the gate bay; teal plank piece between the house and the bay; big leafy tree in the garden in front of its east half",
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      -1.5,
+      4.5
+     ],
+     "scale": 2.2
+    }
+   ]
   },
   {
    "id": "tolstikhina-s-0949",

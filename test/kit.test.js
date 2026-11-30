@@ -973,6 +973,23 @@ test('west/022-023: n-0995 gable to the street close behind a tall slab fence wi
   assert.ok(validatePassport(s).some(m => /sideFence/.test(m)));
 });
 
+test('west/024-025: red gate set back in a bay between the n-0969 two-colour picket garden and the n-0956 blue picket garden; south: one long blue profiled fence', () => {
+  const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
+  const [a, b] = ['n-0969', 'n-0956'].map(plot);
+  assert.ok(a.passport.lon > b.passport.lon, 'n-0969 east of n-0956');
+  assert.equal(a.passport.house.roof.ridge, 'perpendicular', 'mint log house gable to the street');
+  assert.equal(a.plan.kind, 'palisade');
+  assert.equal(a.passport.fence.color2, '#d0662c', 'yellow and orange pickets');
+  // Both gardens turn back at the bay side; the gate sits on the facade line, not on the street line.
+  const yard = a.fences.find(f => f.role === 'yard');
+  assert.deepEqual(yard.gates.map(g => g.type), ['double', 'wicket'], 'mint planks, double gate, then the wicket west of it');
+  assert.ok(a.garden >= 4, 'gate bay is about 5 m deep');
+  assert.ok(b.garden >= 6 && b.passport.fence.gate === null, 'n-0956 blue picket garden, no own gate');
+  assert.ok(b.fences.some(f => f.role === 'return'), 'blue picket turns back along the bay');
+  const s = plot('s-0962');
+  assert.ok(s.passport.fence.lengthM >= 20 && s.passport.fence.type === 'profiled', 'long blue profiled fence');
+});
+
 test('fence.extra.returnEnd needs offsetM; fence.yardHeightM is range checked', () => {
   const base = JSON.parse(JSON.stringify(doc.houses.find(h => h.id === 'tolstikhina-n-1227')));
   base.fence.extra[1].offsetM = 0;

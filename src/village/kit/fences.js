@@ -186,7 +186,8 @@ function fenceSpan(B, ground, f, o) {
     const n = Math.max(1, Math.round(L / pitch));
     for (let k = 0; k < n; k++) {
       const t = s0 + (k + .5) * L / n, [x, z] = P(t);
-      const c2 = f.type === 'stripe' && k % 2 && f.color2 ? woodTint(f.color2) : color;
+      // Alternating second colour: stripe boards, and pickets painted in two colours (west/024 N).
+      const c2 = (f.type === 'stripe' || f.type === 'picket') && k % 2 && f.color2 ? woodTint(f.color2) : color;
       const b = B.get(key, x, z);
       const hh = f.type === 'plank' ? h * (.95 + random() * .1) : f.type === 'picket' ? h * (.98 + random() * .04) : h;
       b.setMatrix(M(t, .05));
