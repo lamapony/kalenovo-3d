@@ -7937,18 +7937,23 @@
    },
    "fence": {
     "type": "profiled",
-    "color": "#053163",
-    "heightM": 1.9,
-    "lengthM": 9.6,
+    "color": "#1d4aa6",
+    "heightM": 1.8,
+    "lengthM": 21,
     "gate": {
      "type": "double",
-     "color": "#093365",
+     "color": "#1d4aa6",
      "roofed": false,
-     "wicket": false
-    }
+     "wicket": true,
+     "wicketSide": "right"
+    },
+    "gardenM": 5,
+    "gateSide": "right",
+    "gateOffsetM": -0.26,
+    "hidesFacade": true
    },
    "outbuildings": [],
-   "notes": ""
+   "notes": "west/012 S: weathered log house with a pale corrugated roof behind a tall bright blue profiled fence that runs on the line of the s-1309 front from beyond the left of the frame to the s-1309 corner; blue double gate and wicket ~2.6 m before that corner"
   },
   {
    "id": "tolstikhina-n-1322",
@@ -7957,8 +7962,8 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7585059,
-   "lon": 107.1056924,
+   "lat": 51.7584939,
+   "lon": 107.1056992,
    "side": "N",
    "setbackM": 8.4,
    "facadeYawDeg": -25.7,
@@ -7966,7 +7971,7 @@
    "mergedFootprint": false,
    "house": {
     "widthM": 6.2,
-    "depthM": 7.7,
+    "depthM": 14,
     "floors": 1,
     "wall": {
      "material": "planks",
@@ -8007,13 +8012,38 @@
    },
    "fence": {
     "type": "picket",
-    "color": "#cabeb0",
-    "heightM": 1.2,
-    "lengthM": 2.3,
-    "gate": null
+    "color": "#dcdcd4",
+    "heightM": 1,
+    "lengthM": 6.5,
+    "gate": null,
+    "gardenM": 3.5,
+    "picketTop": "flat",
+    "extra": [
+     {
+      "type": "plank",
+      "color": "#5e4a3a",
+      "side": "left",
+      "lengthM": 10.5,
+      "heightM": 1.9,
+      "offsetM": -3.5
+     }
+    ]
    },
    "outbuildings": [],
-   "notes": "bright turquoise metal-tile roof; grey garage door in the west wall"
+   "notes": "west/011 N: orange-brown plank house gable to the street with a bright turquoise metal-tile roof, a long west wall (grey garage door in it) running far back; white picket garden in front of the gable; tall weathered dark plank fence set back on the line of n-1306, from the mint picket of n-1306 to the west corner of the house, a big leafy tree behind it",
+   "plotExtentM": {
+    "left": 8
+   },
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      -7,
+      10
+     ],
+     "scale": 2
+    }
+   ]
   },
   {
    "id": "tolstikhina-s-1309",
@@ -8022,8 +8052,8 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7583163,
-   "lon": 107.1053446,
+   "lat": 51.7583298,
+   "lon": 107.1053663,
    "side": "S",
    "setbackM": 13.6,
    "facadeYawDeg": 154.3,
@@ -8075,7 +8105,10 @@
    },
    "fence": null,
    "outbuildings": [],
-   "notes": "smooth cream walls, blue cornice band, white plinth"
+   "notes": "west/012 S: smooth cream walls, blue cornice band and blue carved platbands and shutters, white plinth; gable to the street, front on the line of the blue profiled fence of s-1325, which ends at its east corner",
+   "plotExtentM": {
+    "left": 0.3
+   }
   },
   {
    "id": "tolstikhina-n-1306",

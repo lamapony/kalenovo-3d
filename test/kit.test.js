@@ -862,3 +862,17 @@ test('west/009-010: teal fence of n-1351 runs on to the pink annex of the plank 
   assert.deepEqual(gates.map(g => g.type), ['double', 'wicket']);
   assert.ok(gates.every(g => g.material === 'wood'), 'weathered plank gates');
 });
+
+test('west/011-012: tall dark plank fence of n-1322 from n-1306 to its deep turquoise-roofed house, white picket in front of the gable; blue fence of s-1325 with gate and wicket runs to the corner of s-1309', () => {
+  const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
+  const n22 = plot('n-1322'), s25 = plot('s-1325'), s09 = plot('s-1309');
+  const plank = n22.fences.find(f => f.role === 'extra' && f.type === 'plank');
+  assert.ok(plank && plank.height >= 1.8, 'tall plank run west of the house');
+  assert.ok(n22.fences.some(f => f.role === 'front' && f.type === 'picket'), 'picket garden in front of the gable');
+  assert.ok(n22.passport.house.depthM >= 12 && n22.passport.house.roof.ridge === 'perpendicular', 'long house gable to the street');
+  assert.equal(s25.plan.kind, 'front');
+  const blue = s25.fences.find(f => f.role === 'yard' && f.type === 'profiled');
+  assert.ok(blue && blue.height >= 1.8, 'tall blue profiled fence across the plot');
+  assert.deepEqual(blue.gates.map(g => g.type), ['double', 'wicket']);
+  assert.ok(Math.abs(s09.s0 + s09.passport.house.widthM / 2 + .3) < .01, 's-1309 plot starts at its east corner');
+});
