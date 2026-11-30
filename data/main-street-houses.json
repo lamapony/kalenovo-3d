@@ -6633,8 +6633,8 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7574389,
-   "lon": 107.1082314,
+   "lat": 51.757418,
+   "lon": 107.1082514,
    "side": "S",
    "setbackM": 15.2,
    "facadeYawDeg": 154.3,
@@ -6684,21 +6684,47 @@
    },
    "fence": {
     "type": "picket",
-    "color": "#53a390",
+    "color": "#4a8a6c",
     "heightM": 1.1,
     "lengthM": 7.7,
     "gate": {
      "type": "double",
      "color": "#22372a",
      "roofed": false,
-     "wicket": false
+     "wicket": true,
+     "wicketSide": "left",
+     "widthM": 4.2
     },
     "yardType": "profiled",
     "yardColor": "#22382b",
-    "gateSide": "right"
+    "gateSide": "right",
+    "gardenM": 5.5,
+    "returnAtM": 5.4,
+    "gateOffsetM": 4.75
    },
    "outbuildings": [],
-   "notes": "behind a spruce"
+   "notes": "west/002 S: dark log house with teal carved platbands and shutters, gable to the street, behind a big spruce (left) and a leafy tree (right) in the front garden; teal picket from the far left to just right of the house; then a green profiled wicket and double gate set back on the yard line, concrete drive in front",
+   "trees": [
+    {
+     "kind": "spruce",
+     "offsetM": [
+      -3.4,
+      2.5
+     ],
+     "scale": 1.1
+    },
+    {
+     "kind": "leafy",
+     "offsetM": [
+      5,
+      3
+     ],
+     "scale": 1.5
+    }
+   ],
+   "plotExtentM": {
+    "right": 14
+   }
   },
   {
    "id": "tolstikhina-n-1529",
@@ -6707,8 +6733,8 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7576613,
-   "lon": 107.1083717,
+   "lat": 51.7576551,
+   "lon": 107.1083925,
    "side": "N",
    "setbackM": 7.8,
    "facadeYawDeg": -25.7,
@@ -6718,18 +6744,55 @@
    "fence": {
     "type": "plank",
     "color": "#5c432c",
-    "heightM": 1.4,
-    "lengthM": 13.1,
-    "gate": {
-     "type": "swing",
-     "color": "#6a5340",
-     "roofed": false,
-     "wicket": false
-    },
-    "pattern": "horizontal"
+    "heightM": 2,
+    "lengthM": 20.2,
+    "gate": null,
+    "pattern": "horizontal",
+    "spanPlot": true,
+    "extra": [
+     {
+      "type": "plank",
+      "color": "#5b3722",
+      "side": "left",
+      "lengthM": 2.5,
+      "heightM": 2
+     }
+    ]
    },
-   "outbuildings": [],
-   "notes": "horizontal log-slab fence, empty plot"
+   "outbuildings": [
+    {
+     "kind": "barn",
+     "roof": "gable",
+     "color": "#5e4d3c",
+     "material": "boards",
+     "roofColor": "#b3ada3",
+     "sizeM": [
+      5,
+      10
+     ],
+     "heightM": 2.4,
+     "blankFront": true,
+     "approxOffsetM": [
+      15.5,
+      9.3
+     ]
+    }
+   ],
+   "notes": "west/001 N: tall (~2 m) horizontal log-slab fence with heavy posts across the whole frame, no gate; a red-brown vertical plank section at its west end; behind it one tall leafy tree (~0.6 of the frame), weeds, a collapsed plank shed and a long low pale corrugated roof (rusty patch) on the right (GBA 348)",
+   "plotExtentM": {
+    "left": 2.5,
+    "right": 0.3
+   },
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      2.9,
+      14
+     ],
+     "scale": 2
+    }
+   ]
   },
   {
    "id": "tolstikhina-n-1512",
@@ -6738,8 +6801,8 @@
    ],
    "source": "street",
    "confidence": "low",
-   "lat": 51.7578573,
-   "lon": 107.1082537,
+   "lat": 51.757827,
+   "lon": 107.1082542,
    "side": "N",
    "setbackM": 19.8,
    "facadeYawDeg": -25.7,
@@ -6751,13 +6814,13 @@
     "floors": 1,
     "wall": {
      "material": "planks",
-     "color": "#9a9486",
+     "color": "#9aa6a4",
      "cornerJoint": "boxed"
     },
     "roof": {
      "shape": "gable",
      "ridge": "parallel",
-     "pitchDeg": 27,
+     "pitchDeg": 30,
      "material": "corrugated",
      "color": "#c5c1b9",
      "overhangM": 0.4,
@@ -6785,7 +6848,17 @@
    },
    "fence": null,
    "outbuildings": [],
-   "notes": "seen at distance: pale green walls and a glazed veranda"
+   "notes": "west/001 N far left: pale grey-blue painted plank house, long pale corrugated roof, glazed veranda with white frames at its east end, a big leafy bush in front of its west half",
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      -1.3,
+      -3.2
+     ],
+     "scale": 2
+    }
+   ]
   },
   {
    "id": "tolstikhina-s-1492",
