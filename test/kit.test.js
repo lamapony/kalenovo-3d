@@ -512,6 +512,20 @@ test('east/026 S: s-2081 behind its tall green fence with wicket + gate at the c
   assert.ok(s2064.passport.fence.hidesFacade && s2064.garden > 2, 's-2064 behind its fence');
 });
 
+test('east/028-030 S: s-2036 tall log izba on the slab fence line, big plank house s-2021 far behind it, s-2003 is a fence with a double gate, no house', () => {
+  const plot = id => main.plots.find(p => p.id === id);
+  const dist = (p, z) => nearestOnLines(...p.frame.world(0, z), lines).distance;
+  const s2036 = plot('tolstikhina-s-2036'), s2021 = plot('tolstikhina-s-2021'), s2003 = plot('tolstikhina-s-2003'), s1994 = plot('tolstikhina-s-1994');
+  const spec = resolveHouse(s2036.passport);
+  assert.ok(spec.windows.shutters.closed && s2036.plan.kind === 'flush', 'closed shutters, facade on the fence line');
+  // One continuous tall fence line: s-2021's front fence sits on the s-2036 facade line.
+  assert.ok(Math.abs(dist(s2021, s2021.zFront) - dist(s2036, s2036.zFacade)) < 1, 'fence lines meet');
+  assert.ok(s2021.passport.fence.hidesFacade && dist(s2021, s2021.zFacade) > dist(s2036, s2036.zFacade) + 8, 's-2021 far behind the fence');
+  assert.equal(s2003.house, null);
+  assert.deepEqual(s2003.fences.find(f => f.role === 'yard').gates.map(g => g.type), ['double']);
+  assert.ok(!s1994.fences.some(f => f.gates.length), 'no gate next to s-1994 (the gate is the s-2003 one)');
+});
+
 test('east/024 S: shop s-2144 hipped, grey-blue siding with a green window band, green then blue-grey profiled fence to s-2104, no railing at the shop', async () => {
   const plot = id => main.plots.find(p => p.id === id);
   const shop = plot('tolstikhina-s-2144'), s2104 = plot('tolstikhina-s-2104');

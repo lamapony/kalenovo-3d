@@ -3548,10 +3548,10 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7554355,
-   "lon": 107.1148049,
+   "lat": 51.7553781,
+   "lon": 107.1148021,
    "side": "S",
-   "setbackM": 14.2,
+   "setbackM": 20,
    "facadeYawDeg": 153.3,
    "footprintIndex": null,
    "mergedFootprint": false,
@@ -3570,7 +3570,7 @@
      "ridge": "perpendicular",
      "pitchDeg": 35,
      "material": "profiled",
-     "color": "#cfcbc2",
+     "color": "#b8aa9a",
      "overhangM": 0.4,
      "gableFinish": "planks",
      "gableColor": "#5f4937"
@@ -3585,25 +3585,29 @@
      },
      "shutters": {
       "type": "wooden",
-      "color": "#32546f"
+      "color": "#32546f",
+      "closed": true
      }
     },
     "chimney": true,
     "porch": null,
     "veranda": false,
-    "basementM": 0.3,
+    "basementM": 0.5,
     "notes": "",
-    "chimneyType": "metal-pipe"
+    "chimneyType": "metal-pipe",
+    "wallHeightM": 3.3
    },
    "fence": {
     "type": "plank",
-    "color": "#554631",
-    "heightM": 1.8,
+    "color": "#4a3f2c",
+    "heightM": 1.9,
     "lengthM": 9.2,
-    "gate": null
+    "gate": null,
+    "gardenM": 0,
+    "hidesFacade": true
    },
    "outbuildings": [],
-   "notes": "left part of the shot privacy-blurred"
+   "notes": "east/028 S: tall old log izba gable to the street, 3 windows with closed blue carved shutters, facade on a tall weathered slab fence line that runs on west past the pole; facade 1.45x narrower in the ref than the old render, so 5.8 m further back and 2.7 m east (angular width + ground line); left part of the shot privacy-blurred"
   },
   {
    "id": "tolstikhina-n-2025",
@@ -3691,35 +3695,35 @@
     "east/028"
    ],
    "source": "street",
-   "confidence": "low",
-   "lat": 51.7554335,
-   "lon": 107.1145533,
+   "confidence": "medium",
+   "lat": 51.7553826,
+   "lon": 107.1144454,
    "side": "S",
-   "setbackM": 22.2,
+   "setbackM": 30.5,
    "facadeYawDeg": 153.3,
    "footprintIndex": 315,
    "mergedFootprint": true,
    "house": {
-    "widthM": 5.5,
-    "depthM": 7,
+    "widthM": 8.5,
+    "depthM": 9,
     "floors": 1,
     "wall": {
      "material": "planks",
-     "color": "#51422e",
+     "color": "#867052",
      "cornerJoint": "boxed"
     },
     "roof": {
      "shape": "gable",
      "ridge": "perpendicular",
-     "pitchDeg": 35,
+     "pitchDeg": 48,
      "material": "profiled",
-     "color": "#999689",
+     "color": "#a49e8e",
      "overhangM": 0.4,
      "gableFinish": "planks",
-     "gableColor": "#e0d0b8"
+     "gableColor": "#867052"
     },
     "windows": {
-     "street": 2,
+     "street": 0,
      "side": 2,
      "frameColor": "#e1d4c4",
      "nalichnik": null,
@@ -3732,11 +3736,47 @@
     "porch": null,
     "veranda": false,
     "basementM": 0.3,
-    "notes": ""
+    "notes": "",
+    "wallHeightM": 3
    },
-   "fence": null,
+   "fence": {
+    "type": "plank",
+    "color": "#453b28",
+    "heightM": 1.9,
+    "lengthM": 12,
+    "gate": null,
+    "gardenM": 10,
+    "hidesFacade": true,
+    "spanPlot": true
+   },
    "outbuildings": [],
-   "notes": "behind trees, set back"
+   "notes": "east/028 S back right + east/030 S left: big natural-wood vertical-plank gable house with a light grey roof gable to the street, ~29 m from both cameras (triangulated from the gable apex in 028 and 030), behind leafy bushes and the tall slab fence",
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      -5,
+      5
+     ],
+     "scale": 2.2
+    },
+    {
+     "kind": "leafy",
+     "offsetM": [
+      1.5,
+      4
+     ],
+     "scale": 1.6
+    },
+    {
+     "kind": "leafy",
+     "offsetM": [
+      4.6,
+      5.5
+     ],
+     "scale": 1.7
+    }
+   ]
   },
   {
    "id": "tolstikhina-s-2003",
@@ -3745,63 +3785,30 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7555587,
-   "lon": 107.1143689,
+   "lat": 51.7556004,
+   "lon": 107.1144028,
    "side": "S",
-   "setbackM": 15.4,
+   "setbackM": 10.2,
    "facadeYawDeg": 153.3,
    "footprintIndex": null,
    "mergedFootprint": false,
-   "house": {
-    "widthM": 5.7,
-    "depthM": 7.1,
-    "floors": 1,
-    "wall": {
-     "material": "log",
-     "color": "#312b20",
-     "logDiameterCm": 24,
-     "cornerJoint": "saddle"
-    },
-    "roof": {
-     "shape": "gable",
-     "ridge": "perpendicular",
-     "pitchDeg": 35,
-     "material": "profiled",
-     "color": "#c7c3b9",
-     "overhangM": 0.4,
-     "gableFinish": "planks",
-     "gableColor": "#c2bcb0"
-    },
-    "windows": {
-     "street": 2,
-     "side": 2,
-     "frameColor": "#bbb7ab",
-     "nalichnik": null,
-     "shutters": {
-      "type": "none",
-      "color": "#bbb7ab"
-     }
-    },
-    "chimney": false,
-    "porch": null,
-    "veranda": false,
-    "basementM": 0.3,
-    "notes": ""
-   },
+   "house": null,
    "fence": {
     "type": "plank",
-    "color": "#61472e",
-    "heightM": 1.8,
+    "color": "#332e22",
+    "heightM": 1.9,
     "lengthM": 9,
     "gate": {
      "type": "double",
-     "color": "#7a6548",
+     "color": "#6d4d2b",
      "roofed": false,
      "wicket": false
-    }
+    },
+    "spanPlot": true,
+    "gateOffsetM": 6.6
    },
    "outbuildings": [],
-   "notes": ""
+   "notes": "east/030 S left: no street house here; tall dark plank fence on the s-1994 facade line with a double gate of tan boards in dark frames (rounded panels); the building behind is the big plank house s-2021"
   },
   {
    "id": "tolstikhina-s-1994",
@@ -3866,12 +3873,7 @@
     "color": "#644c31",
     "heightM": 1.8,
     "lengthM": 5,
-    "gate": {
-     "type": "double",
-     "color": "#856640",
-     "roofed": false,
-     "wicket": true
-    }
+    "gate": null
    },
    "outbuildings": [],
    "notes": "carved bargeboards; concrete plinth"
