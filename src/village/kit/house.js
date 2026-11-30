@@ -139,8 +139,8 @@ function boardWalls(ctx, spec, openings, random, H) {
 }
 
 function boxWalls(ctx, spec, H, material) {
-  const tint = lin(spec.wall.color);
-  const b = ctx.b(material);
+  const tint = lin(spec.wall.color), mat = material === 'siding' && spec.wall.vertical ? 'verticalSiding' : material;
+  const b = ctx.b(mat);
   b.setColor(tint);
   const faces = { faces: ['px', 'nx', 'pz', 'nz'] }, band = spec.wall.band;
   if (band) {
@@ -149,15 +149,23 @@ function boxWalls(ctx, spec, H, material) {
     const y0 = Math.min(band.fromM, H), y1 = Math.min(band.toM, H);
     if (y0 > 0) b.box(spec.w, y0, spec.d, 0, y0 / 2, 0, faces);
     if (y1 < H) b.box(spec.w, H - y1, spec.d, 0, (y1 + H) / 2, 0, faces);
-    const bb = ctx.b(material);
+    const bb = ctx.b(mat);
     bb.setColor(lin(band.color));
     bb.box(spec.w + .004, y1 - y0, spec.d + .004, 0, (y0 + y1) / 2, 0, faces);
+    if (spec.wall.vertical) {
+      // Crisp horizontal flashing trim strips separating the green band from the blue-grey siding.
+      const fl = ctx.b('paintedMetal');
+      fl.setColor(lin(band.color).map(v => v * .72));
+      fl.box(spec.w + .04, .028, spec.d + .04, 0, y0, 0, faces);
+      fl.box(spec.w + .04, .028, spec.d + .04, 0, y1, 0, faces);
+    }
   } else b.box(spec.w, H, spec.d, 0, H / 2, 0, faces);
   if (material === 'siding') {
-    // Vinyl corner trims matching the siding and a starter strip.
+    // Vinyl or metal corner trims and a starter strip.
     const t = ctx.b('painted');
-    t.setColor(brighten(tint, 1.04));
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) t.box(.08, H, .08, sx * (spec.w / 2 + .012), H / 2, sz * (spec.d / 2 + .012));
+    const trimC = spec.wall.vertical ? lin('#c8ccd0') : brighten(tint, 1.04);
+    t.setColor(trimC);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) t.box(.09, H, .09, sx * (spec.w / 2 + .012), H / 2, sz * (spec.d / 2 + .012));
     t.box(spec.w + .05, .05, spec.d + .05, 0, .025, 0, { faces: ['px', 'nx', 'pz', 'nz'] });
   }
   return { H, surf: .012 };
@@ -167,7 +175,7 @@ function boxWalls(ctx, spec, H, material) {
 
 // Window in a wall frame (local z outward, surf = outer wall face). Recessed glass, reveal
 // boards, a T-shaped casement, the наличник by style, wooden or roller shutters.
-function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 0, random, crown = 0, shutters = true, cut = true, panes = 0 }) {
+function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 0, random, crown = 0, shutters = true, cut = true, panes = 0, blind = false }) {
   const at = (lx, ly, lz) => mul(frameM, T(lx, ly, lz));
   const W = spec.windows, frameC = lin(W.frame), nal = W.nalichnik, nalC = nal ? lin(nal.color) : frameC;
   const T0 = trimTemplates();
@@ -181,7 +189,7 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
     d.box(ww + .02, wh + .02, .02, 0, wh / 2, 0);
   } else {
     const g = ctx.b('kitGlass', at(x, y0, glassZ));
-    g.setColor([lit, random(), 0]);
+    g.setColor([lit, panes >= 2 && !blind ? 0 : random(), 0]);
     g.quad([[-ww / 2, 0, 0], [ww / 2, 0, 0], [ww / 2, wh, 0], [-ww / 2, wh, 0]], [[0, 0], [1, 0], [1, 1], [0, 1]]);
   }
   // Reveal boards (обсада on log walls) from the glass to the wall face.
@@ -197,7 +205,7 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
   sb.setColor(frameC);
   sb.box(ww, .055, .04, 0, .028, 0); sb.box(ww, .055, .04, 0, wh - .028, 0);
   sb.box(.055, wh, .04, -ww / 2 + .028, wh / 2, 0); sb.box(.055, wh, .04, ww / 2 - .028, wh / 2, 0);
-  if (panes === 3) {
+  if (panes === 3 && blind) {
     const x1 = -ww / 2 + ww * .2, x2 = -ww / 2 + ww * .72;
     sb.box(.065, wh, .04, x1, wh / 2, .004);
     sb.box(.065, wh, .04, x2, wh / 2, .004);
@@ -206,6 +214,9 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
     const bl = ctx.b('painted', at(x, y0, glassZ + .005));
     bl.setColor(lin('#d6d4c8'));
     bl.box(x2 - (-ww / 2) - .06, wh - .08, .01, (-ww / 2 + x2) / 2, wh / 2, 0);
+  } else if (panes >= 2) {
+    // Modern multi-pane PVC window (east/022-024 S wide 3-pane shop windows): crisp vertical mullions.
+    for (let i = 1; i < panes; i++) sb.box(.06, wh, .042, -ww / 2 + ww * i / panes, wh / 2, .005);
   } else {
     sb.box(.045, wh * .68, .035, 0, wh * .34, .004);
     sb.box(ww, .05, .035, 0, wh * .68, .004);
@@ -377,8 +388,13 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
       box.setColor(rc);
       box.box(.035, wh, .04, -ww / 2 + .005, wh / 2, -.045); box.box(.035, wh, .04, ww / 2 - .005, wh / 2, -.045);
     } else {
-      box.box(ww + .16, .2, .2, 0, wh + .1, 0);
-      box.box(.04, wh, .05, -ww / 2 - .04, wh / 2, -.06); box.box(.04, wh, .05, ww / 2 + .04, wh / 2, -.06);
+      // Compact painted metal roller-shutter cassette box above the window + vertical guide channels.
+      box.setColor(brighten(rc, 1.05));
+      box.box(ww + .18, .22, .22, 0, wh + .14, .01);
+      box.setColor(rc.map(v => v * .48));
+      box.box(ww + .17, .035, .21, 0, wh + .025, .01);
+      box.setColor(rc);
+      box.box(.05, wh + .04, .055, -ww / 2 - .038, wh / 2, -.055); box.box(.05, wh + .04, .055, ww / 2 + .038, wh / 2, -.055);
     }
     if (sh.closed) {
       const r = ctx.b('roller', at(x, y0, surf + .042));
@@ -898,9 +914,11 @@ export function buildKitHouse(B, ground, plot) {
     openings[name].push({ x0: x - wdt / 2 - .05, x1: x + wdt / 2 + .05, y0: y0 - .05, y1: y0 + hh + .05 });
     wins.push({ name, x, y0, hh, wdt, kind });
   });
+  const canopies = spec.canopies || [];
+  const canopyAvoid = side => canopies.filter(c => c.side === side).map(c => [c.atM - (c.widthM ?? 3) / 2 - .5, c.atM + (c.widthM ?? 3) / 2 + .5]);
   // windows.streetSpanM: the ref shows the street windows in one part of the front only.
   const span = W.streetSpan;
-  addWin('front', span ? windowSlots(span[1] - span[0], lowerStreet, ww, { margin: 0 }).map(x => x + (span[0] + span[1]) / 2) : windowSlots(w, lowerStreet, ww), sill);
+  addWin('front', span ? windowSlots(span[1] - span[0], lowerStreet, ww, { margin: 0 }).map(x => x + (span[0] + span[1]) / 2) : windowSlots(w, lowerStreet, ww, { avoid: canopyAvoid('front') }), sill);
   if (spec.floors >= 2) addWin('front', windowSlots(w, Math.floor(W.street / 2), ww), sill + 2.75);
   const yardSide = plot.yardSide ?? 1;
   const doorWall = spec.porch?.side === 'front' ? 'front' : (spec.porch?.side === 'left' ? 'left' : spec.porch?.side === 'right' ? 'right' : (yardSide > 0 ? 'right' : 'left'));
@@ -908,13 +926,13 @@ export function buildKitHouse(B, ground, plot) {
   const doorX = doorWall === 'front' ? (yardSide * (w / 2 - .9)) : doorWall === 'right' ? d / 2 - 1.1 : -d / 2 + 1.1;
   const veranda = spec.veranda || spec.annex;
   for (const name of ['left', 'right']) {
-    const avoid = name === doorWall ? [[doorX - .7, doorX + .7]] : [];
+    const avoid = [...(name === doorWall && !canopies.length ? [[doorX - .7, doorX + .7]] : []), ...canopyAvoid(name)];
     addWin(name, windowSlots(d, W.side, ww, { avoid }), sill);
     if (spec.floors >= 2) addWin(name, windowSlots(d, W.side, ww), sill + 2.75);
   }
   if (w > 7) addWin('back', windowSlots(w, 1, ww), sill);
   const annexSide = spec.annex?.side === 'right' ? 'right' : spec.annex?.side === 'left' ? 'left' : (yardSide > 0 ? 'right' : 'left');
-  const hasDoor = !(veranda && doorWall === annexSide);
+  const hasDoor = !canopies.length && !(veranda && doorWall === annexSide);
   if (hasDoor) openings[doorWall].push({ x0: doorX - .5, x1: doorX + .5, y0: -.1, y1: 2.0 });
 
   // Plinth (цоколь) from below the lowest ground point to the floor.
@@ -932,7 +950,7 @@ export function buildKitHouse(B, ground, plot) {
 
   for (const win of wins) {
     const lit = random() < .6 ? .5 + random() * .5 : 0;
-    kitWindow(ctx, frames[win.name].m, win.x, win.y0, win.wdt, win.hh, spec, { surf, log, lit, random, crown, shutters: win.name !== 'back', cut: m === 'log' || m === 'planks' });
+    kitWindow(ctx, frames[win.name].m, win.x, win.y0, win.wdt, win.hh, spec, { surf, log, lit, random, crown, shutters: win.name !== 'back', cut: m === 'log' || m === 'planks', panes: W.panes });
   }
   if (hasDoor) doorAt(ctx, frames[doorWall].m, doorX, .9, 1.95, spec, { surf, log, random });
 
@@ -944,7 +962,7 @@ export function buildKitHouse(B, ground, plot) {
     const up = W.upper;
     const uh = up?.heightM ?? 1.05, uw = up?.widthM ?? Math.min(1.25, w * .2), ux = up?.xM ?? 0;
     const y0 = up?.topGapM !== undefined && rg.kneeY ? rg.kneeY - PLATE_LIFT - up.topGapM - uh : spec.wallH + .65;
-    kitWindow(ctx, mul(frames.front.m, T(0, 0, 0)), ux, y0, uw, uh, { ...spec, windows: { ...W, shutters: null } }, { surf, log: false, lit: random() < .3 ? .6 : 0, random, crown, cut: false, panes: up?.panes ?? 0 });
+    kitWindow(ctx, mul(frames.front.m, T(0, 0, 0)), ux, y0, uw, uh, { ...spec, windows: { ...W, shutters: null } }, { surf, log: false, lit: random() < .3 ? .6 : 0, random, crown, cut: false, panes: up?.panes ?? 0, blind: true });
   }
   const chimneyTop = spec.chimney ? chimney(ctx, spec, rg, random) : null;
   for (const dm of spec.roof.dormers || []) dormer(ctx, spec, rg, dm, deco, random);
@@ -959,6 +977,14 @@ export function buildKitHouse(B, ground, plot) {
     extraRects.push({ x: ax, z: az, w: af.w, d: af.d, angle, kind: 'annex', id: `${p.id}-annex` });
   }
   if (spec.porch) porch(ctx, ground, spec, frames[doorWall].m, doorWall, doorX, surf, deco, random);
+  for (const [ci, c] of canopies.entries()) {
+    canopyEntrance(ctx, ground, spec, frames[c.side].m, c, surf, random);
+    const cw = c.widthM ?? 3, cd = c.depthM ?? 1.85;
+    const lx = c.side === 'left' ? -w / 2 - cd / 2 : c.side === 'right' ? w / 2 + cd / 2 : c.atM;
+    const lz = c.side === 'left' ? c.atM : c.side === 'right' ? -c.atM : d / 2 + cd / 2;
+    const [cx, cz] = frame.world(lx, lz);
+    extraRects.push({ x: cx, z: cz, w: c.side === 'front' ? cw : cd, d: c.side === 'front' ? cd : cw, angle, kind: 'porch', id: `${p.id}-canopy${ci}` });
+  }
   if (spec.dish) satelliteDish(ctx, spec, spec.dish);
   const top = new THREE.Vector3(0, rg.ridgeY + .9, 0).applyMatrix4(ctx.M);
   return { base, height: rg.ridgeY, chimneyTop, smoke: !!chimneyTop && random() < .75, extraRects, top: top.toArray(), spec };
@@ -1040,6 +1066,166 @@ function porch(ctx, ground, spec, frameM, wallName, doorX, surf, deco, random) {
     }
   }
   void wallName;
+}
+
+// Commercial entrance with an arched polycarbonate canopy (козырёк), dark door, concrete porch
+// deck, steps and black metal handrails (east/022-024 S shop east entrances).
+function canopyEntrance(ctx, ground, spec, frameM, c, surf, random) {
+  const atX = c.atM, W = c.widthM ?? 3, D = c.depthM ?? 1.85, steps = c.steps ?? 'left';
+  const at = (lx, ly, lz) => mul(frameM, T(lx, ly, lz));
+  const worldM = mul(ctx.M, frameM);
+  const footDrops = [[-W / 2, D], [W / 2, D], [-W / 2 - 1.1, D / 2], [W / 2 + 1.1, D / 2], [0, D + 1.1]].map(([lx, lz]) => {
+    const p = new THREE.Vector3(atX + lx, 0, surf + lz).applyMatrix4(worldM);
+    return p.y - ground(p.x, p.z);
+  });
+  const rise = Math.min(1.5, Math.max(.42, Math.max(...footDrops)));
+
+  // Commercial entrance door centred under the canopy.
+  const dw = 1.05, dh = 2.08;
+  const dr = ctx.b('paintedMetal', at(atX, 0, surf + .018));
+  dr.setColor(lin('#423630'));
+  dr.box(dw, dh, .045, 0, dh / 2, 0);
+  const dfr = ctx.b('darkMetal', at(atX, 0, surf + .03));
+  dfr.setColor([.7, .7, .72]);
+  dfr.box(.08, dh + .08, .06, -dw / 2 - .04, dh / 2, 0); dfr.box(.08, dh + .08, .06, dw / 2 + .04, dh / 2, 0);
+  dfr.box(dw + .16, .09, .06, 0, dh + .045, 0);
+  const dg = ctx.b('kitGlass', at(atX, 1.18, surf + .044));
+  dg.setColor([0, random(), 0]);
+  dg.quad([[-.28, 0, 0], [.28, 0, 0], [.28, .66, 0], [-.28, .66, 0]], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+
+  // Concrete porch deck & foundation skirt down into the ground.
+  const conc = ctx.b('concrete', at(atX, 0, surf));
+  conc.setColor(lin('#7e7b76').map(v => v / .58));
+  conc.box(W, rise + .35, D, 0, -(rise + .35) / 2, D / 2);
+  conc.setColor(lin('#9c9891').map(v => v / .58));
+  conc.box(W + .08, .08, D + .06, 0, -.02, D / 2 + .02);
+
+  // Concrete steps and black metal handrails.
+  const n = Math.max(3, Math.round(rise / .18)), tread = .28, run = n * tread;
+  const railC = lin('#1c1e20');
+  const sideStepDirs = steps === 'both' ? [-1, 1] : steps === 'left' ? [-1] : steps === 'right' ? [1] : [];
+  for (const dir of sideStepDirs) {
+    const sd = D - .14;
+    for (let k = 1; k <= n; k++) {
+      const top = -rise * k / (n + .25), x = dir * (W / 2 + (k - .5) * tread), sh = top + rise + .35;
+      conc.setColor(lin(k % 2 ? '#8a8680' : '#807c76').map(v => v / .58));
+      conc.box(tread + .02, sh, sd, x, top - sh / 2, D / 2);
+    }
+    // Outer sloped black handrail + balusters descending along the steps.
+    const zR = D - .08, dy = rise * n / (n + .25), ang = Math.atan2(-dy, run), len = Math.hypot(run, dy);
+    for (const yOff of [.94, .72, .16]) {
+      const hr = ctx.b('paintedMetal', mul(at(atX + dir * (W / 2 + run / 2), yOff - dy / 2, surf + zR), new THREE.Matrix4().makeRotationZ(dir * ang)));
+      hr.setColor(railC);
+      hr.box(len + .06, .032, .032);
+    }
+    const rl = ctx.b('paintedMetal', at(atX, 0, surf));
+    rl.setColor(railC);
+    for (let k = 1; k <= n; k++) {
+      const top = -rise * k / (n + .25), x = dir * (W / 2 + (k - .5) * tread);
+      rl.box(.02, .94, .02, x, top + .47, zR);
+    }
+    rl.box(.045, .98 + .3, .045, dir * (W / 2 + run), -dy + .34, zR);
+  }
+  if (steps === 'front') {
+    const sw = Math.min(W - .4, 1.8);
+    for (let k = 1; k <= n; k++) {
+      const top = -rise * k / (n + .25), z = D + (k - .5) * tread, sh = top + rise + .35;
+      conc.setColor(lin('#86827c').map(v => v / .58));
+      conc.box(sw, sh, tread + .02, 0, top - sh / 2, z);
+    }
+    const dy = rise * n / (n + .25), ang = Math.atan2(dy, run), len = Math.hypot(run, dy);
+    for (const sx of [-1, 1]) {
+      const xR = sx * (sw / 2 + .06);
+      for (const yOff of [.94, .72]) {
+        const hr = ctx.b('paintedMetal', mul(at(atX + xR, yOff - dy / 2, surf + D + run / 2), new THREE.Matrix4().makeRotationX(ang)));
+        hr.setColor(railC);
+        hr.box(.032, .032, len + .06);
+      }
+      const rl = ctx.b('paintedMetal', at(atX, 0, surf));
+      rl.setColor(railC);
+      for (let k = 1; k <= n; k++) rl.box(.02, .94, .02, xR, -rise * k / (n + .25) + .47, D + (k - .5) * tread);
+      rl.box(.045, .98 + .3, .045, xR, -dy + .34, D + run);
+    }
+  }
+  // Deck perimeter black metal railings (front + any unstepped sides).
+  const deckRail = (x0, z0, x1, z1) => {
+    const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz);
+    if (L < .25) return;
+    const m = mul(at(atX + (x0 + x1) / 2, 0, surf + (z0 + z1) / 2), RY(-Math.atan2(dz, dx)));
+    const b = ctx.b('paintedMetal', m);
+    b.setColor(railC);
+    for (const y of [.14, .72, .94]) b.box(L, .032, .032, 0, y, 0);
+    const nb = Math.max(1, Math.round(L / .16));
+    for (let k = 0; k < nb; k++) b.box(.018, .8, .018, -L / 2 + (k + .5) * L / nb, .54, 0);
+  };
+  if (steps === 'front') {
+    const sw = Math.min(W - .4, 1.8);
+    deckRail(-W / 2 + .04, D - .07, -sw / 2 - .06, D - .07);
+    deckRail(sw / 2 + .06, D - .07, W / 2 - .04, D - .07);
+  } else deckRail(-W / 2 + .04, D - .07, W / 2 - .04, D - .07);
+  if (!sideStepDirs.includes(-1)) deckRail(-W / 2 + .05, .08, -W / 2 + .05, D - .07);
+  if (!sideStepDirs.includes(1)) deckRail(W / 2 - .05, .08, W / 2 - .05, D - .07);
+  if (c.sign) {
+    // Pale signboard mounted on the outer porch railing (east/022 S first entrance).
+    const sb = ctx.b('painted', at(atX + W * .12, .56, surf + D - .02));
+    sb.setColor(lin('#d8d4c8'));
+    sb.box(1.12, .54, .03);
+    const sf = ctx.b('paintedMetal', at(atX, 0, surf));
+    sf.setColor(railC);
+    sf.box(1.18, .04, .045, W * .12, .85, D - .02); sf.box(1.18, .04, .045, W * .12, .27, D - .02);
+  }
+
+  // Yellow barrel-vault arched polycarbonate canopy on dark steel posts and arch ribs.
+  const eaveY = Math.min(spec.wallH - .82, 2.26), rx = W / 2 + .14, ry = Math.min(.92, W * .29);
+  const z0 = -.03, z1 = D + .18;
+  const st = ctx.b('darkMetal', at(atX, 0, surf));
+  st.setColor([.75, .75, .78]);
+  for (const sx of [-1, 1]) {
+    const px = sx * (W / 2 - .05);
+    st.box(.055, eaveY + .04, .055, px, eaveY / 2, D - .07);
+    st.box(.05, .75, .05, px, eaveY - .35, .05);
+    st.box(.05, .055, z1 - z0, px, eaveY, (z0 + z1) / 2);
+  }
+  st.box(rx * 2, .055, .055, 0, eaveY, z1 - .04);
+  const segs = 14, pts = [];
+  for (let i = 0; i <= segs; i++) {
+    const a = Math.PI * i / segs;
+    pts.push([-Math.cos(a) * rx, eaveY + Math.sin(a) * ry]);
+  }
+  const polyC = lin(c.color), polyIn = polyC.map(v => v * .72), polyFront = polyC.map(v => v * .94);
+  const cp = ctx.b('canopyPoly', at(atX, 0, surf));
+  let arcLen = 0;
+  for (let i = 0; i < segs; i++) {
+    const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], dl = Math.hypot(x1 - x0, y1 - y0);
+    cp.setColor(polyC);
+    cp.quad([[x0, y0, z0], [x0, y0, z1], [x1, y1, z1], [x1, y1, z0]], [[arcLen, z0], [arcLen, z1], [arcLen + dl, z1], [arcLen + dl, z0]]);
+    // Shaded warm underside offset slightly inward.
+    const nx = -(y1 - y0) / (dl || 1) * .025, ny = (x1 - x0) / (dl || 1) * .025;
+    cp.setColor(polyIn);
+    cp.quad([[x1 - nx, y1 - ny, z0], [x1 - nx, y1 - ny, z1], [x0 - nx, y0 - ny, z1], [x0 - nx, y0 - ny, z0]], [[arcLen + dl, z0], [arcLen + dl, z1], [arcLen, z1], [arcLen, z0]], .88);
+    arcLen += dl;
+    // Steel arch ribs at front, middle and back of the vault.
+    for (const zr of [z0 + .05, (z0 + z1) / 2, z1 - .02]) {
+      const m = mul(at(atX + (x0 + x1) / 2, (y0 + y1) / 2, surf + zr), new THREE.Matrix4().makeRotationZ(Math.atan2(y1 - y0, x1 - x0)));
+      const rb = ctx.b('darkMetal', m);
+      rb.setColor([.65, .65, .68]);
+      rb.box(dl + .02, .042, .042);
+    }
+  }
+  // Arched yellow front spandrel / lunette + slim dark vertical mullions.
+  cp.setColor(polyFront);
+  const zf = z1 - .04;
+  for (let i = 0; i < segs; i++) {
+    const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
+    cp.triangle([[0, eaveY, zf], [x1, y1, zf], [x0, y0, zf]], [[.5, 0], [x1 / (2 * rx) + .5, (y1 - eaveY) / ry], [x0 / (2 * rx) + .5, (y0 - eaveY) / ry]]);
+    cp.triangle([[0, eaveY, zf - .015], [x0, y0, zf - .015], [x1, y1, zf - .015]], [[.5, 0], [x0 / (2 * rx) + .5, (y0 - eaveY) / ry], [x1 / (2 * rx) + .5, (y1 - eaveY) / ry]], .75);
+  }
+  const vm = ctx.b('darkMetal', at(atX, 0, surf));
+  vm.setColor([.7, .7, .72]);
+  for (const fx of [-.48, 0, .48]) {
+    const x = fx * rx, h = ry * Math.sqrt(Math.max(0, 1 - fx * fx));
+    vm.box(.03, h, .04, x, eaveY + h / 2, zf);
+  }
 }
 
 // --------------------------------------------------------- outbuildings ----

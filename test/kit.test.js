@@ -545,17 +545,35 @@ test('east/032-034 S: fan picket, plank fences, plank gate + wicket west of the 
   assert.ok(barn.blankFront && barn.material === 'log' && Math.abs(barn.local.z + barn.local.d / 2 - s1913.zFacade) < .3, 'blank log barn wall on the street line');
 });
 
-test('east/024 S: shop s-2144 hipped, grey-blue siding with a green window band, green then blue-grey profiled fence to s-2104, no railing at the shop', async () => {
+test('east/022-024 S: shop s-2144 long hipped volume, vertical grey-blue siding with green band, 3-pane roller-box windows, two east yellow canopies, ornamental black fence, open side street east, green then blue-grey profiled fence to s-2104, no railing at the shop', async () => {
   const plot = id => main.plots.find(p => p.id === id);
-  const shop = plot('tolstikhina-s-2144'), s2104 = plot('tolstikhina-s-2104');
+  const shop = plot('tolstikhina-s-2144'), s2104 = plot('tolstikhina-s-2104'), s2163 = plot('tolstikhina-s-2163');
   const spec = resolveHouse(shop.passport);
   assert.equal(spec.roof.shape, 'hip');
+  assert.equal(spec.roof.ridge, 'perpendicular');
+  assert.ok(spec.wall.vertical, 'vertical profiled siding');
   assert.ok(spec.wall.band && spec.wall.band.fromM < spec.windows.sill + .3 && spec.wall.band.toM > spec.windows.sill + spec.windows.height - .2, 'band through the window row');
-  assert.ok(roofGeometry(spec).ridges.length === 1, 'short ridge between the hips');
-  const green = s2104.fences.find(f => f.color === '#1f3a2a'), blue = s2104.fences.find(f => f.color === '#2a4048');
-  assert.ok(green && blue, 'green and blue-grey runs');
-  // Band only on box walls.
+  assert.equal(spec.windows.panes, 3);
+  assert.equal(spec.windows.shutters?.type, 'roller');
+  assert.equal(spec.canopies.length, 2);
+  assert.ok(spec.canopies.every(c => c.side === 'left'), 'two yellow entrance canopies on east wall');
+  assert.ok(roofGeometry(spec).ridges.length === 1, 'ridge between the two hip ends');
+  assert.ok(shop.fences.some(f => f.role === 'front' && f.type === 'metal-rail' && f.ornamental), 'ornamental black metal fence in front');
+  assert.ok(shop.fences.filter(f => f.role === 'side' && f.type === 'metal-rail' && f.ornamental).length >= 2, 'east ornamental fence split at canopy entrances');
+  assert.ok(shop.sideStreetCorridor && !main.plots.some(p => p.filler && (p.id === 'tolstikhina-s-2163-gap' || p.id === 'tolstikhina-s-2144-gap')), 'open dirt side street east of shop without filler fence');
+  assert.ok(s2163.s1 < 10, 's-2163 fence stops at east edge of side street');
+  const green = s2104.fences.find(f => f.role === 'extra' && f.type === 'profiled'), blue = s2104.fences.find(f => f.role === 'yard' && f.type === 'profiled');
+  assert.ok(green && blue && green.color === '#185a35' && blue.color === '#36565c', 'green and blue-grey runs');
+  assert.ok(s2104.passport.fence.hidesFacade && s2104.plan.kind === 'front', 's-2104 behind its slate blue-grey fence');
+  // Band only on box walls; schema rejects invalid shop kit values.
   assert.ok(validatePassport({ ...house({ wall: { material: 'log', color: '#443322', cornerJoint: 'saddle', band: { color: '#00ff00', fromM: 1, toM: 2 } } }), side: 'S' }).some(e => /band/.test(e)));
+  const badShop = structuredClone(shop.passport);
+  badShop.house.wall.material = 'plaster';
+  badShop.house.windows.panes = 7;
+  badShop.house.canopies[0].steps = 'diagonal';
+  badShop.sideStreet = 'north';
+  const badErr = validatePassport(badShop).join('\n');
+  for (const k of ['wall.vertical', 'windows.panes', 'canopy.steps', 'sideStreet']) assert.match(badErr, new RegExp(k.replace('.', '\\.')));
   const { sidewalkRuns, railGapBreaks } = await import('../src/village/street.js');
   const { MAIN_STREET_WIDTH } = await import('../src/village/plan.js');
   const { toLocal } = await import('../src/geo.js');

@@ -43,7 +43,7 @@ export function resolveHouse(p) {
   const material = wallIn.material;
   const logD = (wallIn.logDiameterCm ?? 24) / 100;
   const wall = {
-    material, color: wallIn.color, logD, band: wallIn.band ?? null,
+    material, color: wallIn.color, logD, band: wallIn.band ?? null, vertical: !!wallIn.vertical,
     corner: wallIn.cornerJoint ?? (material === 'log' ? 'saddle' : material === 'planks' ? 'boxed' : null),
   };
   const wh = wallHeight(material, floors, logD, h.wallHeightM ?? null);
@@ -84,6 +84,7 @@ export function resolveHouse(p) {
       street: w >= 4 ? Math.max(2, win.street) : win.street, side: win.side, frame: win.frameColor,
       streetSpan: win.streetSpanM ?? null,
       empty: win.empty === true,
+      panes: win.panes ?? 0,
       upper: win.upper ?? null,
       nalichnik: nal.style === 'none' ? null : { style: nal.style, color: nal.color, crown: nal.crownColor ?? nal.color, shape: nal.crownShape ?? null, type: nal.type ?? null, insert: nal.insertColor ?? null },
       shutters: sh ? { type: sh.type, color: sh.color, closed: !!sh.closed, panels: sh.panels ?? null, panelColor: sh.panelColor ?? null } : null,
@@ -95,6 +96,7 @@ export function resolveHouse(p) {
     chimneyCount: h.chimneyCount ?? 1,
     chimneyColor: h.chimneyColor ?? null,
     porch: h.porch ?? null,
+    canopies: h.canopies ?? [],
     veranda: h.veranda ?? false,
     verandaSide: h.verandaSide ?? null,
     annex: h.annex ?? null,
