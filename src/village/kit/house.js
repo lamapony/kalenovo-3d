@@ -922,7 +922,9 @@ export function buildKitOutbuilding(B, ground, r) {
   const wallHex = om ? r.color : r.kind === 'garage' && !isRawWood(r.color) ? '#7a6a55' : r.color;
   const tint = woodTint(wallHex), mat = om === 'metal' ? 'paintedMetal' : om === 'siding' ? 'siding' : om === 'log' ? 'logs' : woodMat(wallHex);
   const pl = ctx.b('concrete');
-  pl.setColor([1, 1, 1]);
+  // Wooden sheds and log barns stand on dark sills and stones where the ground drops (west/031 S,
+  // west/033 N: grass and shadow under the boards, no pale concrete band); metal/siding garages keep it.
+  pl.setColor(om === 'metal' || om === 'siding' ? [1, 1, 1] : [.34, .31, .27]);
   pl.box(w + .04, .06 - (gs.min - base) + .2, d + .04, 0, (gs.min - base - .2 + .06) / 2, 0, { faces: ['px', 'nx', 'pz', 'nz', 'py'] });
   const core = ctx.b(mat);
   core.setColor(om === 'metal' || om === 'siding' ? lin(wallHex) : tint.map(v => v * .5));
@@ -987,7 +989,7 @@ export function buildKitOutbuilding(B, ground, r) {
     g.box(.85, 1.85, .05, (random() - .5) * Math.max(0, w - 1.4), .93, .05);
   }
   const roofMat = om === 'metal' ? 'roof-corrugated' : random() < .5 ? 'roof-slate' : 'roof-corrugated', rc = random() < .5 ? '#a9aaa6' : '#b9b8b2', roofC = lin(r.roofColor ?? rc);
-  const spec = { w, d, wallH: H, roof: { shape: r.roof === 'gable' ? 'gable' : 'shed', ridge: w >= d ? 'parallel' : 'perpendicular', pitchDeg: r.roof === 'gable' ? 26 : 12, material: roofMat.slice(5), color: '#000000', overhang: .3 } };
+  const spec = { w, d, wallH: H, roof: { shape: r.roof === 'gable' ? 'gable' : 'shed', ridge: w >= d ? 'parallel' : 'perpendicular', pitchDeg: r.pitchDeg ?? (r.roof === 'gable' ? 26 : 12), material: roofMat.slice(5), color: '#000000', overhang: .3 } };
   const rg = roofGeometry(spec);
   // roofFlip: the ref shows the lean-to's high side at the other end (roof turned 180 degrees).
   const map = q => { const m = ridgeToHouse(spec.roof.ridge, q); return r.roofFlip ? [-m[0], m[1], -m[2]] : m; };

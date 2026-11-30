@@ -229,6 +229,8 @@ export function validatePassport(p) {
       opt(g.railBreak, v => { if (typeof v !== 'boolean') err('gate.railBreak must be boolean'); });
       // Gate width seen in the ref when it differs from the type default (GATE_WIDTH).
       opt(g.widthM, v => num(v, 'gate.widthM', 1.5, 6));
+      // Wicket in other boards than the gate (west/033 N: brown plank door beside a green gate).
+      opt(g.wicketColor, v => { hex(v, 'gate.wicketColor'); if (!g.wicket) err('gate.wicketColor needs a wicket'); });
     };
     opt(f.gate, gateCheck);
     opt(f.picketTop, v => oneOf(v, ENUMS.picketTop, 'fence.picketTop'));
@@ -322,6 +324,8 @@ export function validatePassport(p) {
     opt(o.doorWidthM, v => num(v, 'outbuilding.doorWidthM', .6, 4));
     opt(o.heightM, v => num(v, 'outbuilding.heightM', 1.6, 5));
     opt(o.roofFlip, v => { if (typeof v !== 'boolean') err('outbuilding.roofFlip must be boolean'); });
+    // pitchDeg: the ref shows a steeper (or flatter) roof than the kind default (west/033 N log shed lean-to).
+    opt(o.pitchDeg, v => num(v, 'outbuilding.pitchDeg', 5, 45));
     // blankFront: the ref shows a plain wall to the street (doors open into the yard).
     opt(o.blankFront, v => { if (typeof v !== 'boolean') err('outbuilding.blankFront must be boolean'); });
   }

@@ -221,7 +221,7 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
     for (const [k, o] of (p.outbuildings || []).entries()) {
       const [ow, od] = o.sizeM ?? OUTBUILDING_SIZE[o.kind] ?? [3, 3.4];
       let ox = o.approxOffsetM[0], oz = -o.approxOffsetM[1];
-      const make = () => localRect(frame, ox - ow / 2, ox + ow / 2, oz - od / 2, oz + od / 2, { kind: o.kind, id: `${p.id}-ob${k}`, roof: o.roof, color: o.color, material: o.material, doorColor: o.doorColor, doorTrim: o.doorTrim, doorWidthM: o.doorWidthM, roofFlip: o.roofFlip, blankFront: o.blankFront, heightM: o.heightM, roofColor: o.roofColor, seed: it.seed + k * 17 });
+      const make = () => localRect(frame, ox - ow / 2, ox + ow / 2, oz - od / 2, oz + od / 2, { kind: o.kind, id: `${p.id}-ob${k}`, roof: o.roof, color: o.color, material: o.material, doorColor: o.doorColor, doorTrim: o.doorTrim, doorWidthM: o.doorWidthM, roofFlip: o.roofFlip, blankFront: o.blankFront, heightM: o.heightM, roofColor: o.roofColor, pitchDeg: o.pitchDeg, seed: it.seed + k * 17 });
       let r = make();
       for (let tries = 0; tries < 12 && [...rects, ...outbuildings].some(q => rectsOverlap(q, r, .05)); tries++) {
         if (Math.abs(ox) >= Math.abs(oz)) ox += Math.sign(ox || 1) * .6; else oz -= .6;
@@ -405,10 +405,12 @@ function placeGates(run, gate) {
   // the wicket on that side of the gate (east/007 N); default: wicket first from the run start.
   const dir = Math.sign(run.x1 - run.x0) || 1;
   const wicketAfter = gate.wicketSide !== undefined && (gate.wicketSide === 'right') === (dir > 0);
-  if (gate.wicket && !wicketAfter) wants.push({ type: 'wicket', width: WICKET_WIDTH, color: gate.color, roofed: false, ...pat });
+  // gate.wicketColor: the ref shows the wicket in other boards than the gate (west/033 N brown plank door).
+  const wc = gate.wicketColor ?? gate.color;
+  if (gate.wicket && !wicketAfter) wants.push({ type: 'wicket', width: WICKET_WIDTH, color: wc, roofed: false, ...pat });
   // gate.widthM: the ref shows a wider (or narrower) gate than the type default (east/015 N 4.4 m double).
   wants.push({ type: gate.type, width: gate.widthM ?? GATE_WIDTH[gate.type] ?? 3, color: gate.color, roofed: gate.roofed, ...pat });
-  if (gate.wicket && wicketAfter) wants.push({ type: 'wicket', width: WICKET_WIDTH, color: gate.color, roofed: false, ...pat });
+  if (gate.wicket && wicketAfter) wants.push({ type: 'wicket', width: WICKET_WIDTH, color: wc, roofed: false, ...pat });
   let t = run.gateStart ?? .35;
   for (const g of wants) {
     if (t + g.width + .2 > L) { g.width = Math.max(0, L - t - .25); if (g.width < .9) break; }

@@ -1051,3 +1051,23 @@ test('west/030-031: n-0824 sheet-clad house with a plank garage flush on its wes
   assert.ok(shed && barn && shed.local.w >= 9 && shed.local.z > barn.local.z, 'long shed in front, barn behind');
   assert.ok(doc.poleRefs.some(p => p.ref.startsWith('west/030 N')) && doc.poleRefs.some(p => p.ref.startsWith('west/031 S')), 'poles pinned from the refs');
 });
+
+test('west/032-033: n-0781 lattice garden deep in front of the house, tree on its west; n-0743 weathered plank fence, log lean-to shed on the street line, brown plank door, tall green double gate, lower green fence', () => {
+  const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
+  const h = plot('n-0781');
+  assert.ok(h.garden >= 3, 'lattice garden ~3.5 m deep');
+  assert.ok(h.passport.trees[0].offsetM[0] < -h.passport.house.widthM / 2, 'leafy tree west of the house');
+  const n = plot('n-0743');
+  const shed = n.outbuildings.find(o => o.kind === 'shed');
+  assert.ok(shed && shed.material === 'log' && shed.pitchDeg >= 15, 'log shed with a steep lean-to');
+  assert.ok(shed.local.z + shed.local.d / 2 >= -.1, 'shed front on the street line');
+  const lx = ([x, z]) => (x - n.frame.x) * Math.cos(n.frame.angle) + (z - n.frame.z) * Math.sin(n.frame.angle);
+  const mid = f => (lx(f.a) + lx(f.b)) / 2;
+  const left = n.fences.find(f => f.role === 'extra' && mid(f) < shed.local.x);
+  const right = n.fences.find(f => f.role === 'extra' && mid(f) > shed.local.x);
+  assert.ok(left && left.type === 'plank' && left.color === '#4a3d30', 'weathered plank fence west of the shed');
+  const yard = n.fences.find(f => f.role === 'yard');
+  const wicket = yard.gates.find(g => g.type === 'wicket'), gate = yard.gates.find(g => g.type === 'double');
+  assert.ok(wicket && gate && wicket.color !== gate.color && wicket.lx < gate.lx, 'brown door west of the green gate');
+  assert.ok(right && right.height < yard.height && Math.min(lx(right.a), lx(right.b)) > gate.lx, 'lower green fence east of the gate');
+});
