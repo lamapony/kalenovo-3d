@@ -589,3 +589,30 @@ test('east/040-042 S: s-1795 behind a pink-white stripe then teal plank fence wi
   assert.ok(!near(51.7565822, 107.1115247, 5), 'no railing in front of s-1795 west half and the field');
   assert.ok(near(51.7566700, 107.1112460, 3), 'railing in front of the hut');
 });
+
+test('east/044-046 S: s-1723 long log house with open grass east, grey plank + green wicket and double gate west, lean-to and log barn on the line; s-1679 one fence to the s-1669 hut; railing runs on in front of the gate', async () => {
+  const plot = id => main.plots.find(p => p.id === id);
+  const a = plot('tolstikhina-s-1723'), b = plot('tolstikhina-s-1679'), c = plot('tolstikhina-s-1669');
+  const spec = resolveHouse(a.passport);
+  assert.ok(spec.w > 9 && spec.windows.street === 6 && spec.annex?.side === 'right', 'long house, 6 street windows, west annex');
+  assert.ok(!a.fences.some(f => f.type === 'none'), 'the none extra only cuts the line');
+  const yard = a.fences.find(f => f.gates?.some(g => g.type === 'double'));
+  assert.ok(yard && yard.gates.some(g => g.type === 'wicket') && yard.gates.every(g => g.railBreak === false), 'wicket + double gate, rail runs on');
+  assert.ok(a.outbuildings.length === 2 && a.outbuildings.some(o => o.kind === 'barn' && o.blankFront), 'lean-to and log barn');
+  assert.ok(b.fences.some(f => f.role === 'extra' && f.color === '#3e3224') && b.fences.some(f => f.role === 'yard' && f.color === '#5c5446'), 'dark leaning part + grey plank part');
+  assert.equal(resolveHouse(c.passport).windows.street, 0, 'hut without a street window');
+  const ok = validatePassport({ ...house(), side: 'S', fence: { type: 'plank', color: '#777777', heightM: 1.8, lengthM: 3, gate: null, extra: [{ type: 'none', color: '#777777', side: 'left', lengthM: 2 }] } });
+  assert.deepEqual(ok.filter(e => /extra/.test(e)), [], 'none is a valid extra');
+  const { sidewalkRuns, railGapBreaks } = await import('../src/village/street.js');
+  const { MAIN_STREET_WIDTH } = await import('../src/village/plan.js');
+  const { toLocal } = await import('../src/geo.js');
+  const gatesOf = keep => main.plots.flatMap(p => p.fences.flatMap(f => f.gates.filter(keep).map(g => {
+    const len = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]) || 1;
+    return { x: f.a[0] + (f.b[0] - f.a[0]) * g.t / len, z: f.a[1] + (f.b[1] - f.a[1]) * g.t / len, w: g.type === 'wicket' ? 1.2 : g.width + 1.5 };
+  })));
+  const ends = doc.sidewalkEnds.map(([lat, lon]) => toLocal(lon, lat, meta));
+  const { railings, curbs } = sidewalkRuns(lines, ends, { roadHalf: MAIN_STREET_WIDTH / 2, gates: [...gatesOf(g => g.railBreak !== false), ...railGapBreaks(doc.railGaps, meta)] });
+  const [gx, gz] = [gatesOf(g => g.railBreak === false && g.type === 'double')[0]].map(g => [g.x, g.z])[0];
+  const dmin = list => Math.min(...list.flatMap(q => q.pts.map(p => Math.hypot(p[0] - gx, p[1] - gz))));
+  assert.ok(dmin(railings) - dmin(curbs) < .6, `railing in front of the green gate (${dmin(railings)} vs curb ${dmin(curbs)})`);
+});

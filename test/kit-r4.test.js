@@ -109,7 +109,7 @@ test('round 4 passport fields are validated', () => {
   const bad = structuredClone(base);
   bad.house.chimneyType = 'clay'; bad.house.chimneyCount = 5; bad.house.verandaSide = 'east';
   bad.fence.picketTop = 'star'; bad.fence.diamonds = 'white'; bad.fence.gate.pattern = 'zigzag';
-  bad.fence.extra = [{ type: 'none', color: '#fff', side: 'up', lengthM: 99 }];
+  bad.fence.extra = [{ type: 'wattle', color: '#fff', side: 'up', lengthM: 99 }];
   bad.outbuildings[0].material = 'glass';
   const errors = validatePassport(bad).join('\n');
   for (const k of ['chimneyType', 'chimneyCount', 'verandaSide', 'picketTop', 'fence.diamonds', 'gate.pattern', 'extra.type', 'extra.color', 'extra.side', 'extra.lengthM', 'outbuilding.material']) assert.match(errors, new RegExp(k.replace('.', '\\.')));

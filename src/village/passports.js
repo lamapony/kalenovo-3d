@@ -193,6 +193,8 @@ export function validatePassport(p) {
       opt(g.pattern, v => oneOf(v, ENUMS.gatePattern, 'gate.pattern'));
       opt(g.patternColor, v => hex(v, 'gate.patternColor'));
       opt(g.material, v => oneOf(v, ENUMS.gateMaterial, 'gate.material'));
+      // railBreak false: the ref shows the street railing running on in front of this gate (east/044 S).
+      opt(g.railBreak, v => { if (typeof v !== 'boolean') err('gate.railBreak must be boolean'); });
     };
     opt(f.gate, gateCheck);
     opt(f.picketTop, v => oneOf(v, ENUMS.picketTop, 'fence.picketTop'));
@@ -208,7 +210,9 @@ export function validatePassport(p) {
       if (!Array.isArray(list)) return err('fence.extra must be an array');
       for (const x of list) {
         // 'poles' (прясло: posts and two long rails) only as an extra run (east/042 S broken rail fence).
-        oneOf(x.type, [...ENUMS.fence.filter(t => t !== 'none'), 'poles'], 'fence.extra.type');
+        // 'none': the ref shows no fence on this end of the street line (east/044 S: open grass in
+        // front of the east block of s-1723); it only cuts the line back.
+        oneOf(x.type, [...ENUMS.fence, 'poles'], 'fence.extra.type');
         hex(x.color, 'fence.extra.color');
         oneOf(x.side, ['left', 'right'], 'fence.extra.side');
         num(x.lengthM, 'fence.extra.lengthM', .5, 40);

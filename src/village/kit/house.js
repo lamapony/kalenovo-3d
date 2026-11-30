@@ -738,7 +738,8 @@ export function buildKitHouse(B, ground, plot) {
   const W = spec.windows, ww = W.width, wh = W.height, sill = W.sill;
   const openings = { front: [], back: [], left: [], right: [] }, wins = [];
   const upperStreet = spec.floors >= 1.5 && spec.floors < 2 && spec.roof.ridge === 'perpendicular' ? 1 : 0;
-  const lowerStreet = Math.max(1, W.street - upperStreet - (spec.floors >= 2 ? Math.floor(W.street / 2) : 0));
+  // A hut under 4 m may show no street window at all (east/046 S s-1669; spec.js keeps 2+ on bigger fronts).
+  const lowerStreet = W.street === 0 ? 0 : Math.max(1, W.street - upperStreet - (spec.floors >= 2 ? Math.floor(W.street / 2) : 0));
   const addWin = (name, xs, y0, hh = wh, wdt = ww, kind = 'window') => xs.forEach(x => {
     openings[name].push({ x0: x - wdt / 2 - .05, x1: x + wdt / 2 + .05, y0: y0 - .05, y1: y0 + hh + .05 });
     wins.push({ name, x, y0, hh, wdt, kind });

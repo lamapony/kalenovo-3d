@@ -120,7 +120,7 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
   if (options.poles !== false) {
     const gates = main.plots.flatMap(p => p.fences.flatMap(f => f.gates.map(g => {
       const len = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]) || 1;
-      return { x: f.a[0] + (f.b[0] - f.a[0]) * g.t / len, z: f.a[1] + (f.b[1] - f.a[1]) * g.t / len, w: g.type === 'wicket' ? 1.2 : g.width + 1.5 };
+      return { x: f.a[0] + (f.b[0] - f.a[0]) * g.t / len, z: f.a[1] + (f.b[1] - f.a[1]) * g.t / len, w: g.type === 'wicket' ? 1.2 : g.width + 1.5, noRailBreak: g.railBreak === false };
     })));
     const layout = powerLineLayout(mainLines, {
       fences: main.colliders, rects: [...main.rects, ...plan.rects, ...mainRects], roadHalf: MAIN_STREET_WIDTH / 2,
@@ -129,7 +129,7 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
     const street = buildStreetPoles(B, layout, ground);
     // East part: curb and railing sections on the south side (observed east002-east042).
     const ends = passportDoc.sidewalkEnds?.map(([lat, lon]) => toLocal(lon, lat, meta));
-    const breaks = [...gates, ...railGapBreaks(passportDoc.railGaps, meta)];
+    const breaks = [...gates.filter(g => !g.noRailBreak), ...railGapBreaks(passportDoc.railGaps, meta)];
     sidewalkPieces = buildSidewalks(B, sidewalkRuns(mainLines, ends, { roadHalf: MAIN_STREET_WIDTH / 2, gates: breaks }), ground);
     poleBuild.count += street.count; poleBuild.wires = poleBuild.wires.concat(street.wires);
   }

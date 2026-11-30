@@ -3,8 +3,8 @@
  "street": "улица Толстихина",
  "source": "own observation of public street imagery, Aug 2021; satellite where no street imagery",
  "centrelineSource": "capture positions of the public street imagery (metadata only): lateral offset from the OSM way, smoothed, shifted 0.5 m south because the capture car drove on the north half",
- "sidewalkSource": "street imagery east002-east042 (south-facing frames): concrete curb, a 1.5 m walkway and black metal railing sections on the south side only",
- "sidewalkEnds": [[51.7536535, 107.121074], [51.7570027, 107.1102278]],
+ "sidewalkSource": "street imagery east002-east042 (south-facing frames): concrete curb, a 1.5 m walkway and black metal railing sections on the south side only; east/046 S: curb, walkway and railing run on past the west edge of the frame",
+ "sidewalkEnds": [[51.7536535, 107.121074], [51.7570499, 107.1100713]],
  "railGapsSource": "street imagery east/022 S and east/024 S: no railing in front of the shop s-2144, the side street and the pedestrian crossing; railing seen again in east/020 S and east/026 S; east/040 S: railing only at the left (east) edge, none in front of s-1795 and the open field west of it; east/042 S: one railing section in front of the hut s-1757 only; east/044 S: railing again from the green gate westward",
  "railGaps": [{"from": [51.7550149, 107.1165085], "to": [51.7552021, 107.1158654]}, {"from": [51.7565169, 107.1117374], "to": [51.7566537, 107.1112995]}, {"from": [51.7566814, 107.1112099], "to": [51.7568152, 107.1107711]}],
  "centreline": [[51.7536535, 107.121074], [51.7538217, 107.120571], [51.753988, 107.1200698], [51.7541502, 107.1195616], [51.7543101, 107.1190538], [51.754472, 107.1185393], [51.7546317, 107.118025], [51.7547868, 107.117518], [51.7549403, 107.1170104], [51.7550909, 107.1165019], [51.7552419, 107.1159917], [51.7554358, 107.1153571], [51.755592, 107.1148504], [51.7557482, 107.1143453], [51.7559063, 107.1138359], [51.756063, 107.1133276], [51.7562181, 107.1128201], [51.7563708, 107.1123228], [51.7565553, 107.111718], [51.7566873, 107.1112755], [51.7568445, 107.1107536], [51.7570027, 107.1102278], [51.7575769, 107.1083011], [51.7577642, 107.1076642], [51.7579117, 107.1071597], [51.7580629, 107.1066473], [51.7582524, 107.1060162], [51.7584068, 107.105509], [51.7585961, 107.1048741], [51.7587366, 107.1043608], [51.7588518, 107.1037355], [51.7589314, 107.1031574], [51.7588303, 107.1026035], [51.7587364, 107.1011017], [51.7588015, 107.1006841], [51.7589182, 107.0997807], [51.7589895, 107.0992234], [51.7590606, 107.0986713], [51.7591287, 107.0981186], [51.7591948, 107.0975655]],
@@ -5384,86 +5384,134 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7566916,
-   "lon": 107.1107467,
+   "lat": 51.7566519,
+   "lon": 107.1107529,
    "side": "S",
    "setbackM": 14.4,
    "facadeYawDeg": 154.3,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": {
-    "widthM": 6.4,
-    "depthM": 8,
+    "widthM": 9.2,
+    "depthM": 7,
     "floors": 1,
     "wall": {
      "material": "log",
-     "color": "#3e3525",
+     "color": "#4a3f30",
      "logDiameterCm": 24,
      "cornerJoint": "saddle"
     },
     "roof": {
      "shape": "gable",
      "ridge": "parallel",
-     "pitchDeg": 33,
+     "pitchDeg": 26,
      "material": "corrugated",
-     "color": "#7a5f46",
+     "color": "#86664b",
      "overhangM": 0.4,
      "gableFinish": "log",
      "gableColor": "#2d2319"
     },
     "windows": {
-     "street": 5,
+     "street": 6,
      "side": 2,
-     "frameColor": "#687878",
+     "frameColor": "#5c4a2e",
      "nalichnik": {
       "style": "plain",
-      "color": "#6d7982"
+      "color": "#93abb8"
      },
      "shutters": {
       "type": "none",
       "color": "#bdb9ac"
-     }
+     },
+     "widthM": 0.85,
+     "heightM": 1.15
     },
     "chimney": true,
     "porch": null,
     "veranda": false,
     "basementM": 0.3,
-    "notes": ""
+    "notes": "one long log house under one rusty corrugated roof: east block with 3 big windows in light blue frames, west block (log ends at the join) with 3 smaller windows behind a grey plank fence; small yellow annex with a white window at the west end",
+    "annex": {
+     "side": "right",
+     "widthM": 1.6,
+     "depthM": 3,
+     "color": "#b59c58",
+     "glazed": false
+    }
    },
    "fence": {
     "type": "plank",
-    "color": "#65563c",
+    "color": "#6e685a",
     "heightM": 1.8,
-    "lengthM": 3.1,
+    "lengthM": 18,
+    "gardenM": 0.8,
+    "hidesFacade": true,
     "gate": {
-     "type": "swing",
-     "color": "#374a16",
+     "type": "double",
+     "color": "#5f7048",
      "roofed": false,
-     "wicket": false
+     "wicket": true,
+     "railBreak": false
     },
-    "gateSide": "right"
+    "gateSide": "right",
+    "gateOffsetM": -1.2,
+    "extra": [
+     {
+      "type": "none",
+      "color": "#6e685a",
+      "side": "left",
+      "lengthM": 21.6
+     },
+     {
+      "type": "plank",
+      "color": "#4a3826",
+      "side": "right",
+      "lengthM": 6.6,
+      "heightM": 1.8
+     }
+    ]
    },
    "outbuildings": [
     {
      "kind": "shed",
      "roof": "shed",
-     "color": "#61503a",
+     "color": "#4a3826",
+     "material": "boards",
+     "roofColor": "#6e5240",
+     "sizeM": [
+      3,
+      2.8
+     ],
+     "heightM": 2.3,
+     "blankFront": true,
      "approxOffsetM": [
-      8,
-      2
+      8.2,
+      -2.6
      ]
     },
     {
      "kind": "barn",
      "roof": "gable",
-     "color": "#3e3323",
-     "approxOffsetM": [
-      11,
+     "color": "#4f4434",
+     "material": "log",
+     "roofColor": "#7a6a58",
+     "sizeM": [
+      4.9,
       5
+     ],
+     "heightM": 3,
+     "blankFront": true,
+     "approxOffsetM": [
+      12.2,
+      -1.5
      ]
     }
    ],
-   "notes": "red brick chimney"
+   "notes": "east/044 S: long log house ~16 m from the camera (facade 140-680 px), red brick chimney; grey plank fence in front of the west block, green wicket and green plank double gate in front of the west end, brown plank fence with a rusty lean-to roof behind it, then a log barn with a plank upper gable on the street line; open grass with a stump and broken sticks in front of the east block; railing runs on in front of the gate",
+   "plotExtentM": {
+    "left": 16.4,
+    "right": 9.8
+   }
   },
   {
    "id": "tolstikhina-n-1706",
@@ -5541,8 +5589,8 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7569237,
-   "lon": 107.1102113,
+   "lat": 51.7568178,
+   "lon": 107.1103158,
    "side": "S",
    "setbackM": 11.2,
    "facadeYawDeg": 154.3,
@@ -5551,13 +5599,37 @@
    "house": null,
    "fence": {
     "type": "plank",
-    "color": "#6e5f4d",
-    "heightM": 1.8,
-    "lengthM": 10.3,
-    "gate": null
+    "color": "#5c5446",
+    "heightM": 1.9,
+    "lengthM": 41.6,
+    "gate": null,
+    "spanPlot": true,
+    "extra": [
+     {
+      "type": "plank",
+      "color": "#3e3224",
+      "side": "left",
+      "lengthM": 26.6,
+      "heightM": 1.6
+     }
+    ]
    },
    "outbuildings": [],
-   "notes": "long slab plank fence, field behind"
+   "notes": "east/046 S and east/044 S: one fence from the s-1723 barn to the s-1669 log building: east part dark leaning slab planks, west part vertical grey planks; field behind, a young leafy tree behind the west end",
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      16.6,
+      3
+     ],
+     "scale": 1.2
+    }
+   ],
+   "plotExtentM": {
+    "left": 0.3,
+    "right": 0.3
+   }
   },
   {
    "id": "tolstikhina-s-1669",
@@ -5566,36 +5638,37 @@
    ],
    "source": "street",
    "confidence": "low",
-   "lat": 51.7569089,
-   "lon": 107.1100354,
+   "lat": 51.7568816,
+   "lon": 107.1099932,
    "side": "S",
    "setbackM": 15.2,
    "facadeYawDeg": 154.3,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": {
-    "widthM": 6.5,
+    "widthM": 3.9,
     "depthM": 5.5,
     "floors": 1,
     "wall": {
      "material": "log",
-     "color": "#473a2c",
+     "color": "#4f4030",
      "logDiameterCm": 24,
      "cornerJoint": "saddle"
     },
     "roof": {
      "shape": "gable",
      "ridge": "parallel",
-     "pitchDeg": 27,
+     "pitchDeg": 22,
      "material": "corrugated",
-     "color": "#a8a49b",
+     "color": "#b0a490",
      "overhangM": 0.4,
      "gableFinish": "planks",
-     "gableColor": "#3f563f"
+     "gableColor": "#6a5c4b",
+     "trimColor": "#3f9a80"
     },
     "windows": {
-     "street": 2,
-     "side": 1,
+     "street": 0,
+     "side": 0,
      "frameColor": "#dcd9d0",
      "nalichnik": null,
      "shutters": {
@@ -5607,24 +5680,26 @@
     "porch": null,
     "veranda": false,
     "basementM": 0.3,
-    "notes": "",
-    "chimneyType": "metal-pipe"
+    "notes": "small low log hut (summer kitchen or banya, front under 4 m): no street window, grey corrugated roof with a teal fascia board, metal chimney pipe, brown plank gable",
+    "chimneyType": "metal-pipe",
+    "wallHeightM": 2
    },
    "fence": {
-    "type": "profiled",
-    "color": "#27472d",
+    "type": "plank",
+    "color": "#2e5c40",
     "heightM": 1.9,
-    "lengthM": 2.6,
+    "lengthM": 6,
     "gate": {
      "type": "swing",
-     "color": "#2a472e",
+     "color": "#2f7a5c",
      "roofed": false,
      "wicket": false
     },
-    "gateSide": "right"
+    "gateSide": "right",
+    "gateOffsetM": 0.1
    },
    "outbuildings": [],
-   "notes": "small log building, no street window visible"
+   "notes": "east/046 S: low log building on the fence line, teal vertical board gate against its west end, then a tall green plank fence; a big grey roof further back on the right"
   },
   {
    "id": "tolstikhina-n-1668",

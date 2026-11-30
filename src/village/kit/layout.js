@@ -379,7 +379,7 @@ export function vergePlacements(p, zLine) {
 // Gate (and wicket first) on a run, from its x0 end (or run.gateStart).
 function placeGates(run, gate) {
   const L = Math.hypot(run.x1 - run.x0, run.z1 - run.z0);
-  const pat = { pattern: gate.pattern, patternColor: gate.patternColor, material: gate.material ?? 'metal' };
+  const pat = { pattern: gate.pattern, patternColor: gate.patternColor, material: gate.material ?? 'metal', ...(gate.railBreak === false ? { railBreak: false } : {}) };
   const wants = [];
   if (gate.wicket) wants.push({ type: 'wicket', width: WICKET_WIDTH, color: gate.color, roofed: false, ...pat });
   wants.push({ type: gate.type, width: GATE_WIDTH[gate.type] ?? 3, color: gate.color, roofed: gate.roofed, ...pat });
@@ -420,6 +420,7 @@ export function applyExtraRuns(runs, extras, { s0, s1, zLine }) {
       if (forward) { r.x0 = keep[0]; r.x1 = keep[1]; } else { r.x0 = keep[1]; r.x1 = keep[0]; }
     }
     for (let i = runs.length - 1; i >= 0; i--) if (runs[i].dead) runs.splice(i, 1);
+    if (x.type === 'none') continue;
     // A run with a gate starts at the end nearer the house, so the gate sits next to it.
     const [x0, x1] = right || !x.gate ? [a, b] : [b, a];
     runs.push({
