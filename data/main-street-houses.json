@@ -3,8 +3,9 @@
  "street": "улица Толстихина",
  "source": "own observation of public street imagery, Aug 2021; satellite where no street imagery",
  "centrelineSource": "capture positions of the public street imagery (metadata only): lateral offset from the OSM way, smoothed, shifted 0.5 m south because the capture car drove on the north half",
- "sidewalkSource": "street imagery east002-east042 (south-facing frames): concrete curb, a 1.5 m walkway and black metal railing sections on the south side only; east/046 S: curb, walkway and railing run on past the west edge of the frame",
- "sidewalkEnds": [[51.7536535, 107.121074], [51.7570499, 107.1100713]],
+ "sidewalkSource": "street imagery east002-east042 (south-facing frames; east/004 S: railing runs on past the east edge of the frame): concrete curb, a 1.5 m walkway and black metal railing sections on the south side only; east/046 S: curb, walkway and railing run on past the west edge of the frame",
+ "sidewalkEnds": [[51.7535435, 107.121391], [51.7570499, 107.1100713]],
+ "railPatternAnchor": [51.7536535, 107.121074],
  "railGapsSource": "street imagery east/022 S and east/024 S: no railing in front of the shop s-2144, the side street and the pedestrian crossing; railing seen again in east/020 S and east/026 S; east/040 S: railing only at the left (east) edge, none in front of s-1795 and the open field west of it; east/042 S: one railing section in front of the hut s-1757 only; east/044 S: railing again from the green gate westward",
  "railGaps": [{"from": [51.7550149, 107.1165085], "to": [51.7552021, 107.1158654]}, {"from": [51.7565169, 107.1117374], "to": [51.7566537, 107.1112995]}, {"from": [51.7566814, 107.1112099], "to": [51.7568152, 107.1107711]}],
  "centreline": [[51.7536535, 107.121074], [51.7538217, 107.120571], [51.753988, 107.1200698], [51.7541502, 107.1195616], [51.7543101, 107.1190538], [51.754472, 107.1185393], [51.7546317, 107.118025], [51.7547868, 107.117518], [51.7549403, 107.1170104], [51.7550909, 107.1165019], [51.7552419, 107.1159917], [51.7554358, 107.1153571], [51.755592, 107.1148504], [51.7557482, 107.1143453], [51.7559063, 107.1138359], [51.756063, 107.1133276], [51.7562181, 107.1128201], [51.7563708, 107.1123228], [51.7565553, 107.111718], [51.7566873, 107.1112755], [51.7568445, 107.1107536], [51.7570027, 107.1102278], [51.7575769, 107.1083011], [51.7577642, 107.1076642], [51.7579117, 107.1071597], [51.7580629, 107.1066473], [51.7582524, 107.1060162], [51.7584068, 107.105509], [51.7585961, 107.1048741], [51.7587366, 107.1043608], [51.7588518, 107.1037355], [51.7589314, 107.1031574], [51.7588303, 107.1026035], [51.7587364, 107.1011017], [51.7588015, 107.1006841], [51.7589182, 107.0997807], [51.7589895, 107.0992234], [51.7590606, 107.0986713], [51.7591287, 107.0981186], [51.7591948, 107.0975655]],
@@ -269,15 +270,15 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7534866,
-   "lon": 107.1210797,
+   "lat": 51.7534573,
+   "lon": 107.121077,
    "side": "S",
-   "setbackM": 13.4,
+   "setbackM": 16.4,
    "facadeYawDeg": 153.3,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": {
-    "widthM": 5.5,
+    "widthM": 7.3,
     "depthM": 7,
     "floors": 1,
     "wall": {
@@ -297,7 +298,7 @@
      "gableColor": "#291d15"
     },
     "windows": {
-     "street": 2,
+     "street": 3,
      "side": 2,
      "frameColor": "#bdb9ac",
      "nalichnik": {
@@ -308,8 +309,13 @@
      },
      "shutters": {
       "type": "wooden",
-      "color": "#1c5a7c"
-     }
+      "color": "#1c5a7c",
+      "closed": true
+     },
+     "streetSpanM": [
+      -3.2,
+      0.9
+     ]
     },
     "chimney": true,
     "porch": null,
@@ -320,12 +326,28 @@
    "fence": {
     "type": "plank",
     "color": "#8a6840",
-    "heightM": 1.8,
-    "lengthM": 6,
-    "gate": null
+    "heightM": 1.9,
+    "lengthM": 18,
+    "gardenM": 3,
+    "gate": null,
+    "hidesFacade": true,
+    "extra": [
+     {
+      "type": "picket",
+      "color": "#2f6a58",
+      "side": "left",
+      "lengthM": 10.6,
+      "heightM": 1.2,
+      "picketTop": "flat"
+     }
+    ]
    },
    "outbuildings": [],
-   "notes": ""
+   "notes": "east/004 S: dark log house ~16 m out, ridge along the street, rusty grey corrugated roof, brick chimney; 3 windows in its east part with blue round-arch crowns and closed blue shutters; pale weathered plank fence ~13 m out from its middle west to the teal fence of s-2501, a low teal picket in front of its east end",
+   "plotExtentM": {
+    "left": 6,
+    "right": 7.65
+   }
   },
   {
    "id": "tolstikhina-n-2506",
@@ -498,10 +520,10 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7535701,
-   "lon": 107.1208442,
+   "lat": 51.7535584,
+   "lon": 107.1207689,
    "side": "S",
-   "setbackM": 12.4,
+   "setbackM": 15.9,
    "facadeYawDeg": 153.3,
    "footprintIndex": null,
    "mergedFootprint": false,
@@ -516,7 +538,7 @@
     },
     "roof": {
      "shape": "gable",
-     "ridge": "perpendicular",
+     "ridge": "parallel",
      "pitchDeg": 33,
      "material": "corrugated",
      "color": "#99978a",
@@ -547,16 +569,42 @@
     "type": "profiled",
     "color": "#134d4f",
     "heightM": 1.9,
-    "lengthM": 5.5,
+    "lengthM": 16,
+    "gardenM": 2.5,
+    "gateSide": "left",
+    "gateOffsetM": -4.3,
+    "hidesFacade": true,
     "gate": {
-     "type": "swing",
-     "color": "#b98932",
+     "type": "double",
+     "color": "#14595a",
      "roofed": false,
-     "wicket": true
+     "wicket": true,
+     "wicketSide": "left",
+     "material": "metal",
+     "pattern": "frame",
+     "patternColor": "#c9a63a"
     }
    },
    "outbuildings": [],
-   "notes": "yellow-and-teal gate"
+   "notes": "east/004 S: teal plank house behind the long teal profiled fence ~13 m out, light grey-green roof along the street; a teal wicket in a yellow frame, a bench in front; a huge leafy tree behind the fence east of the house; tall leafy trees west of it at the left edge of east/006",
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      -8,
+      4
+     ],
+     "scale": 3.1
+    },
+    {
+     "kind": "leafy",
+     "offsetM": [
+      7.6,
+      5
+     ],
+     "scale": 2.6
+    }
+   ]
   },
   {
    "id": "tolstikhina-n-2477",
@@ -649,10 +697,10 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7537265,
-   "lon": 107.1204626,
+   "lat": 51.7537028,
+   "lon": 107.120458,
    "side": "S",
-   "setbackM": 8.7,
+   "setbackM": 11.2,
    "facadeYawDeg": 153.3,
    "footprintIndex": null,
    "mergedFootprint": false,
@@ -674,19 +722,21 @@
      "overhangM": 0.4,
      "gableFinish": "planks",
      "gableColor": "#6d756c",
-     "gableBoards": "horizontal"
+     "gableBoards": "sunburst"
     },
     "windows": {
      "street": 3,
      "side": 2,
      "frameColor": "#c3bba9",
      "nalichnik": {
-      "style": "plain",
-      "color": "#c3bba9"
+      "style": "carved-crown",
+      "color": "#a9bccb",
+      "type": "east-007"
      },
      "shutters": {
       "type": "wooden",
-      "color": "#144e7f"
+      "color": "#1f5fa8",
+      "closed": true
      }
     },
     "chimney": false,
@@ -727,10 +777,10 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7537402,
-   "lon": 107.1203462,
+   "lat": 51.7537162,
+   "lon": 107.1202942,
    "side": "S",
-   "setbackM": 11.7,
+   "setbackM": 15.7,
    "facadeYawDeg": 153.3,
    "footprintIndex": null,
    "mergedFootprint": false,
@@ -773,14 +823,15 @@
    "fence": {
     "type": "plank",
     "color": "#41372c",
-    "heightM": 1.5,
+    "heightM": 1.9,
     "lengthM": 3.9,
     "gate": null,
     "pattern": "horizontal",
-    "gardenM": 2
+    "gardenM": 2.5,
+    "hidesFacade": true
    },
    "outbuildings": [],
-   "notes": "red brick chimney; horizontal log-slab fence"
+   "notes": "east/006 S: log house ~17 m out behind a leaning horizontal log-slab fence ~14.5 m out that hides its facade; grey corrugated roof along the street, red brick chimney"
   },
   {
    "id": "tolstikhina-s-2443",

@@ -61,8 +61,10 @@ export function railGapBreaks(gaps, meta) {
 // Curb and railing runs along the south edge of the street between the two observed ends (east
 // part: a concrete curb, a walkway and black metal railing sections on the south side, broken at
 // every gate and drive and now and then). lines: local polylines; ends: two [x, z] points;
-// gates: [{ x, z, w }] gate centres (world). Returns { curbs, railings }: [{ side, pts }].
-export function sidewalkRuns(lines, ends, { roadHalf = 5, gates = [], seed = 5, step = 1 } = {}) {
+// gates: [{ x, z, w }] gate centres (world). anchor: [x, z] where the random section pattern
+// starts; the run before it (an end extended later from a ref, east/004 S) has no random breaks,
+// so the sections further along stay where they were. Returns { curbs, railings }: [{ side, pts }].
+export function sidewalkRuns(lines, ends, { roadHalf = 5, gates = [], seed = 5, step = 1, anchor = null } = {}) {
   const curbs = [], railings = [];
   if (!ends || ends.length < 2) return { curbs, railings };
   let state = seed >>> 0 || 1;
@@ -71,6 +73,8 @@ export function sidewalkRuns(lines, ends, { roadHalf = 5, gates = [], seed = 5, 
     const a = project(ends[0], line), b = project(ends[1], line);
     if (a.d > 10 || b.d > 10) continue;
     const s0 = Math.min(a.s, b.s), s1 = Math.max(a.s, b.s);
+    const an = anchor ? project(anchor, line) : null;
+    const sAnchor = an && an.d <= 10 && an.s - s0 < s1 - an.s ? an.s : -Infinity;
     // Sample the polyline every `step` metres between s0 and s1: point, tangent, north normal.
     const samples = [];
     let acc = 0;
@@ -91,9 +95,10 @@ export function sidewalkRuns(lines, ends, { roadHalf = 5, gates = [], seed = 5, 
         .filter(o => o.d < roadHalf + 25 && sideOf(o.g, line, o.s) === side);
       const pts = samples.map(q => [q.x + q.nx * off, q.z + q.nz * off]);
       curbs.push({ side, pts });
-      let run = [], left = 6 + random() * 18, gap = 0;
+      let run = [], left = Infinity, gap = 0, started = false;
       for (let k = 0; k < samples.length; k++) {
         const q = samples[k];
+        if (!started && q.s >= sAnchor) { started = true; left = 6 + random() * 18; }
         const blocked = gap > 0 || gateAt.some(o => Math.abs(o.s - q.s) < o.g.w / 2 + 1.2);
         if (gap > 0) gap -= step;
         if (blocked) { if (run.length > 2) railings.push({ side, pts: run }); run = []; continue; }

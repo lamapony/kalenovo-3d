@@ -130,7 +130,8 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
     // East part: curb and railing sections on the south side (observed east002-east042).
     const ends = passportDoc.sidewalkEnds?.map(([lat, lon]) => toLocal(lon, lat, meta));
     const breaks = [...gates.filter(g => !g.noRailBreak), ...railGapBreaks(passportDoc.railGaps, meta)];
-    sidewalkPieces = buildSidewalks(B, sidewalkRuns(mainLines, ends, { roadHalf: MAIN_STREET_WIDTH / 2, gates: breaks }), ground);
+    const anchor = passportDoc.railPatternAnchor && toLocal(passportDoc.railPatternAnchor[1], passportDoc.railPatternAnchor[0], meta);
+    sidewalkPieces = buildSidewalks(B, sidewalkRuns(mainLines, ends, { roadHalf: MAIN_STREET_WIDTH / 2, gates: breaks, anchor }), ground);
     poleBuild.count += street.count; poleBuild.wires = poleBuild.wires.concat(street.wires);
   }
 

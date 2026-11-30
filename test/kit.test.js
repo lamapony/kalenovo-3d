@@ -561,7 +561,7 @@ test('east/024 S: shop s-2144 hipped, grey-blue siding with a green window band,
   assert.equal(breaks.length, 3);
   assert.ok(breaks[0].w > 40 && breaks[0].w < 50, `gap ${breaks[0].w}`);
   const ends = doc.sidewalkEnds.map(([lat, lon]) => toLocal(lon, lat, meta));
-  const { railings } = sidewalkRuns(lines, ends, { roadHalf: MAIN_STREET_WIDTH / 2, gates: breaks });
+  const { railings } = sidewalkRuns(lines, ends, { roadHalf: MAIN_STREET_WIDTH / 2, anchor: toLocal(doc.railPatternAnchor[1], doc.railPatternAnchor[0], meta), gates: breaks });
   const [sx, sz] = toLocal(107.1161607, 51.7549512, meta); // in front of the shop
   for (const r of railings) for (const p of r.pts) assert.ok(Math.hypot(p[0] - sx, p[1] - sz) > 15, 'no railing in front of the shop');
   assert.ok(railings.reduce((a, r) => a + r.pts.length, 0) > 200, 'railing elsewhere');
@@ -584,7 +584,7 @@ test('east/040-042 S: s-1795 behind a pink-white stripe then teal plank fence wi
   const { MAIN_STREET_WIDTH } = await import('../src/village/plan.js');
   const { toLocal } = await import('../src/geo.js');
   const ends = doc.sidewalkEnds.map(([lat, lon]) => toLocal(lon, lat, meta));
-  const { railings } = sidewalkRuns(lines, ends, { roadHalf: MAIN_STREET_WIDTH / 2, gates: railGapBreaks(doc.railGaps, meta) });
+  const { railings } = sidewalkRuns(lines, ends, { roadHalf: MAIN_STREET_WIDTH / 2, anchor: toLocal(doc.railPatternAnchor[1], doc.railPatternAnchor[0], meta), gates: railGapBreaks(doc.railGaps, meta) });
   const near = (lat, lon, r) => { const [x, z] = toLocal(lon, lat, meta); return railings.some(q => q.pts.some(p => Math.hypot(p[0] - x, p[1] - z) < r)); };
   assert.ok(!near(51.7565822, 107.1115247, 5), 'no railing in front of s-1795 west half and the field');
   assert.ok(near(51.7566700, 107.1112460, 3), 'railing in front of the hut');
@@ -611,7 +611,7 @@ test('east/044-046 S: s-1723 long log house with open grass east, grey plank + g
     return { x: f.a[0] + (f.b[0] - f.a[0]) * g.t / len, z: f.a[1] + (f.b[1] - f.a[1]) * g.t / len, w: g.type === 'wicket' ? 1.2 : g.width + 1.5 };
   })));
   const ends = doc.sidewalkEnds.map(([lat, lon]) => toLocal(lon, lat, meta));
-  const { railings, curbs } = sidewalkRuns(lines, ends, { roadHalf: MAIN_STREET_WIDTH / 2, gates: [...gatesOf(g => g.railBreak !== false), ...railGapBreaks(doc.railGaps, meta)] });
+  const { railings, curbs } = sidewalkRuns(lines, ends, { roadHalf: MAIN_STREET_WIDTH / 2, anchor: toLocal(doc.railPatternAnchor[1], doc.railPatternAnchor[0], meta), gates: [...gatesOf(g => g.railBreak !== false), ...railGapBreaks(doc.railGaps, meta)] });
   const [gx, gz] = [gatesOf(g => g.railBreak === false && g.type === 'double')[0]].map(g => [g.x, g.z])[0];
   const dmin = list => Math.min(...list.flatMap(q => q.pts.map(p => Math.hypot(p[0] - gx, p[1] - gz))));
   assert.ok(dmin(railings) - dmin(curbs) < .6, `railing in front of the green gate (${dmin(railings)} vs curb ${dmin(curbs)})`);
@@ -687,4 +687,31 @@ test('east/003-007 N: n-2505 teal picket, teal plank, brown double gate with the
   const raw = doc.houses.find(h => h.id === 'tolstikhina-n-2427');
   const bad = { ...raw, fence: { ...raw.fence, gate: { ...raw.fence.gate, wicket: false } } };
   assert.ok(validatePassports({ ...doc, houses: [bad] }).some(e => e.includes('wicketSide')));
+});
+
+test('east/004-006 S: s-2520 behind a pale plank fence with a teal picket east, s-2501 teal fence with the wicket east of the gate, s-2462 hidden behind its slab fence; railing from past the east edge of east/004', async () => {
+  const plot = id => main.plots.find(p => p.id === id);
+  const a = plot('tolstikhina-s-2520'), b = plot('tolstikhina-s-2501'), d = plot('tolstikhina-s-2462');
+  const ya = a.fences.find(f => f.role === 'yard');
+  assert.ok(a.plan.kind === 'front' && a.garden >= 2.5 && ya.type === 'plank' && a.fences.some(f => f.role === 'extra' && f.type === 'picket'), 'plank fence in front of the house, teal picket east');
+  const sa = resolveHouse(a.passport);
+  assert.ok(sa.windows.street === 3 && sa.windows.shutters.closed && sa.w > 7, 'three windows with closed shutters on a 7 m+ front');
+  const yb = b.fences.find(f => f.role === 'yard');
+  const order = [...yb.gates].sort((p, q) => p.lx - q.lx).map(g => g.type);
+  assert.deepEqual(order, ['wicket', 'double'], 'wicket east (left) of the gate');
+  assert.ok(yb.gates.find(g => g.type === 'wicket').lx < -1.5, 'wicket in front of the east corner');
+  assert.ok(d.passport.fence.hidesFacade && d.garden >= 2, 'slab fence in front of the house');
+  // The railing starts east of east/004 but the sections further west keep their pattern.
+  const { sidewalkRuns } = await import('../src/village/street.js');
+  const { MAIN_STREET_WIDTH } = await import('../src/village/plan.js');
+  const { toLocal } = await import('../src/geo.js');
+  const anchorLL = doc.railPatternAnchor, anchor = toLocal(anchorLL[1], anchorLL[0], meta);
+  const ends = doc.sidewalkEnds.map(([lat, lon]) => toLocal(lon, lat, meta));
+  const opts = { roadHalf: MAIN_STREET_WIDTH / 2 };
+  const ext = sidewalkRuns(lines, ends, { ...opts, anchor }).railings;
+  const old = sidewalkRuns(lines, [anchor, ends[1]], opts).railings;
+  const key = r => r.pts.at(-1).map(v => v.toFixed(2)).join(',');
+  assert.deepEqual(ext.slice(1).map(key), old.slice(1).map(key), 'same sections past the first');
+  const cam = toLocal(107.1210745, 51.7536541, meta);
+  assert.ok(Math.hypot(ext[0].pts[0][0] - cam[0], ext[0].pts[0][1] - cam[1]) > 15, 'railing runs on east of the east/004 camera');
 });
