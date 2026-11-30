@@ -1809,6 +1809,69 @@
    ]
   },
   {
+   "id": "tolstikhina-n-2336",
+   "refs": [
+    "east/013"
+   ],
+   "source": "street",
+   "confidence": "medium",
+   "lat": 51.7546363,
+   "lon": 107.1190007,
+   "side": "N",
+   "setbackM": 27.6,
+   "facadeYawDeg": -26.7,
+   "footprintIndex": null,
+   "mergedFootprint": false,
+   "house": {
+    "widthM": 7,
+    "depthM": 6,
+    "floors": 1,
+    "wall": {
+     "material": "planks",
+     "color": "#9fb0bd",
+     "cornerJoint": "boxed"
+    },
+    "roof": {
+     "shape": "hip",
+     "ridge": "parallel",
+     "pitchDeg": 24,
+     "material": "corrugated",
+     "color": "#c58c5e",
+     "overhangM": 0.35,
+     "gableFinish": "planks",
+     "gableColor": "#9fb0bd"
+    },
+    "windows": {
+     "street": 2,
+     "side": 1,
+     "frameColor": "#e6e6e0",
+     "nalichnik": {
+      "style": "plain",
+      "color": "#2f5f8f"
+     },
+     "shutters": {
+      "type": "wooden",
+      "color": "#2f5f8f"
+     }
+    },
+    "chimney": false,
+    "porch": null,
+    "veranda": false,
+    "basementM": 0.2,
+    "annex": {
+     "side": "left",
+     "widthM": 2.4,
+     "depthM": 4.5,
+     "color": "#4f4034",
+     "glazed": false
+    },
+    "notes": "east/013 N right: pale blue vertical-plank walls, rusty corrugated hip roof, a window with blue shutters and white panels in the west half (east half hidden by the birch), lower dark log annex on its west end"
+   },
+   "fence": null,
+   "outbuildings": [],
+   "notes": "east/013 N right: house far back (~27 m from the camera, window height vs n-2343 in east/011) behind the long white picket and a grey plank fence of n-2343, west of n-2343 and hidden behind it and its tree in east/011"
+  },
+  {
    "id": "tolstikhina-n-2343",
    "refs": [
     "east/011",
@@ -1867,7 +1930,7 @@
     "type": "picket",
     "color": "#e3e1da",
     "heightM": 1.1,
-    "lengthM": 10.5,
+    "lengthM": 25,
     "gate": {
      "type": "double",
      "color": "#bab7af",
@@ -1875,7 +1938,8 @@
      "wicket": false
     },
     "yardType": "plank",
-    "yardColor": "#b3b2aa"
+    "yardColor": "#b3b2aa",
+    "gardenM": 5.3
    },
    "outbuildings": [
     {
@@ -1895,7 +1959,7 @@
      "blankFront": true
     }
    ],
-   "notes": "blue-painted log walls; roof colour differs between the two shots (pale grey vs orange-brown); east/011 N: grey plank yard fence runs east to the green profiled fence of n-2382 (~8.7 m right of the camera), leafy trees and a spruce behind it, no open field; behind that fence a low blue-grey plank house with its gable to the street and a pale corrugated roof (GBA footprint), a rowan in front of it",
+   "notes": "blue-painted log walls; east/011 N: grey plank yard fence runs east to the green profiled fence of n-2382 (~8.7 m right of the camera), leafy trees and a spruce behind it, no open field; behind that fence a low blue-grey plank house with its gable to the street and a pale corrugated roof (GBA footprint), a rowan in front of it; east/011 + east/013 N: the white picket ~12.5 m from the camera runs ~25 m, from the end of the n-2314 teal plank fence (east/013 right) to the car east of this house (east/011); the rusty-roofed pale blue plank house in east/013 is n-2336 behind it, not this house; east/013 N right edge: a tall birch in front of the west half of the white picket line, over the east part of n-2336",
    "cars": [
     {
      "kind": "car",
@@ -1904,6 +1968,7 @@
     }
    ],
    "plotExtentM": {
+    "left": 16.65,
     "right": 18
    },
    "trees": [
@@ -1922,6 +1987,14 @@
       9.5
      ],
      "scale": 2
+    },
+    {
+     "kind": "birch",
+     "offsetM": [
+      -11.5,
+      5.6
+     ],
+     "scale": 1
     }
    ]
   },

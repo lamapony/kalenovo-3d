@@ -153,7 +153,8 @@ export function buildYards(B, ground, plots) {
       case 'woodpile': woodpile(B, ground, r, random); break;
       case 'appleTree': tree(B, ground, r, random, false, birches); break;
       case 'shrub': tree(B, ground, r, random, true, birches); break;
-      case 'birch': tree(B, ground, r, random, false, birches); break; // small garden tree
+      // Passport birch: a full-size white-trunk birch from forest.js (east/013 N), any season.
+      case 'birch': birches.push({ x: r.x, z: r.z, scale: r.local.scale }); break;
       case 'spruce': birches.push({ x: r.x, z: r.z, scale: r.local.scale, angle: random() * Math.PI * 2, spruce: true, lift: r.local.lift }); break; // forest.js builds it, any season
       case 'outhouse': buildKitOutbuilding(B, ground, { ...r, kind: 'outhouse', roof: 'shed', color: random() < .3 ? '#5d7a8a' : '#6e6252', w: 1.2, d: 1.3 }); break;
       case 'barn':

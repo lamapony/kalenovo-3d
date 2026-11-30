@@ -765,3 +765,24 @@ test('east/009 N: green profiled fence of n-2382 and the weathered picket of n-2
   assert.ok(h.plan.kind === 'palisade' && h.garden === 2, 'low picket garden ~2 m deep');
   assert.ok(g.passport.trees.some(t => t.kind === 'leafy' && t.scale >= 3) && e.verge.some(v => v.kind === 'slab' && v.l >= 5), 'big leafy tree behind the green fence, long slab on the verge');
 });
+
+test('east/013 N: the pale blue plank house n-2336 stands ~27 m out behind the long white picket of n-2343, which starts at the end of the n-2314 teal fence; a tall birch in front of it', async () => {
+  const { toLocal } = await import('../src/geo.js');
+  const plot = id => main.plots.find(p => p.id === id);
+  const n = plot('tolstikhina-n-2336'), b = plot('tolstikhina-n-2343'), t = plot('tolstikhina-n-2314');
+  const [cx, cz] = toLocal(107.1185433, 51.7544769, meta), y = -26.7 * Math.PI / 180;
+  const D = ([x, z]) => -(x - cx) * Math.sin(y) - (z - cz) * Math.cos(y);
+  const L = ([x, z]) => (x - cx) * Math.cos(y) - (z - cz) * Math.sin(y);
+  const w = n.passport.house.widthM / 2, front = [n.frame.world(-w, n.zFacade), n.frame.world(w, n.zFacade)];
+  assert.ok(D(front[0]) > 25 && D(front[0]) < 29, `n-2336 facade ${D(front[0]).toFixed(1)} m out`);
+  const sx = p => .5 + .5 * L(p) / D(p);
+  assert.ok(sx(front[0]) > .76 && sx(front[0]) < .84 && sx(front[1]) < 1, 'n-2336 in the right part of the frame');
+  assert.ok(!n.fences.some(f => ['front', 'yard', 'return'].includes(f.role)) && n.passport.house.roof.shape === 'hip' && n.passport.house.annex?.side === 'left', 'no street fence of its own, hip roof, west annex');
+  const pick = b.fences.find(f => f.type === 'picket' && f.role === 'front' && Math.abs(D(f.a) - D(f.b)) < .1);
+  const ends = [L(pick.a), L(pick.b)].sort((p, q) => p - q);
+  assert.ok(D(pick.a) > 11 && D(pick.a) < 14 && ends[0] < 8.5 && ends[1] - ends[0] > 20, `white picket ${D(pick.a).toFixed(1)} m out from L ${ends[0].toFixed(1)}`);
+  const teal = t.fences.filter(f => f.color === t.passport.fence.yardColor).map(f => Math.max(L(f.a), L(f.b)));
+  assert.ok(Math.abs(Math.max(...teal) - 9.3) < 1, 'teal fence of n-2314 ends where the picket begins on screen');
+  const birch = b.yard.find(r => r.kind === 'birch');
+  assert.ok(birch && sx([birch.x, birch.z]) > .9 && D([birch.x, birch.z]) < D(front[0]) - 5, 'birch in front of the east part of n-2336');
+});
