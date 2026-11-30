@@ -226,15 +226,16 @@ export function buildPavedDrives(B, ground, drives) {
       // Counter-clockwise from above: +u then +v is clockwise in xz (y up), so go u0v1 -> u1v1 -> u1v0 -> u0v0.
       slab.quad([P(u0, v1, .03), P(u1, v1, .03), P(u1, v0, .03), P(u0, v0, .03)], [[u0, v1], [u1, v1], [u1, v0], [u0, v0]]);
     }
-    // Kerbstones: 1 m long, 10 cm wide, 8 cm above the pavers, on the outer (street) part.
-    const kerb = B.get('concrete', dr.x, dr.z).setColor([.72, .72, .7]);
-    const stone = (u, v, rot) => {
+    // Flush concrete kerbstones: low edging along the outer sides and a flat kerb beam across the road end.
+    const kerb = B.get('concrete', dr.x, dr.z).setColor([.62, .6, .56]);
+    const stone = (u, v, rot, width = .12, topLift = .045) => {
       const [x, z] = W(u, v);
-      kerb.setMatrix(mul(T(x, ground(x, z) - .04, z), new THREE.Matrix4().makeRotationY(-(dr.angle + rot))));
-      kerb.box(.98, .15, .1, 0, .075, 0);
+      kerb.setMatrix(mul(T(x, ground(x, z) - .06, z), new THREE.Matrix4().makeRotationY(-(dr.angle + rot))));
+      const h = .06 + topLift;
+      kerb.box(.98, h, width, 0, h / 2, 0);
     };
     const uGate = -hl + dr.inner;
-    for (const side of [-1, 1]) for (let u = uGate + .5; u < hl - .05; u += 1) stone(u, side * (hw + .05), 0);
-    if (dr.kerbEnd) for (let v = -hw - .1 + .5; v < hw + .1; v += 1) stone(hl + .05, Math.min(v, hw + .1 - .5), Math.PI / 2);
+    for (const side of [-1, 1]) for (let u = uGate + .5; u < hl - .05; u += 1) stone(u, side * (hw + .06), 0, .1, .035);
+    if (dr.kerbEnd) for (let v = -hw - .12 + .5; v < hw + .12; v += 1) stone(hl + .08, Math.min(v, hw + .12 - .5), Math.PI / 2, .18, .05);
   }
 }

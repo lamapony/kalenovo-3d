@@ -2021,7 +2021,7 @@
     "floors": 1,
     "wall": {
      "material": "log",
-     "color": "#3e3126",
+     "color": "#4c3c2d",
      "logDiameterCm": 24,
      "cornerJoint": "saddle"
     },
@@ -2030,7 +2030,7 @@
      "ridge": "parallel",
      "pitchDeg": 25,
      "material": "corrugated",
-     "color": "#9c7556",
+     "color": "#a87650",
      "overhangM": 0.4,
      "gableFinish": null,
      "gableColor": null
@@ -2038,15 +2038,16 @@
     "windows": {
      "street": 3,
      "side": 2,
-     "frameColor": "#c9c5bc",
+     "frameColor": "#dbd8cf",
      "nalichnik": {
       "style": "carved-crown",
-      "color": "#839a9b",
-      "type": "east-003"
+      "color": "#98c0cb",
+      "type": "east-003",
+      "insertColor": "#ecebe4"
      },
      "shutters": {
       "type": "wooden",
-      "color": "#7a9097"
+      "color": "#8fb8c4"
      }
     },
     "chimney": true,
@@ -2056,8 +2057,9 @@
     "notes": ""
    },
    "fence": {
+    "footWeeds": 0.2,
     "type": "picket",
-    "color": "#788e93",
+    "color": "#82aab5",
     "heightM": 1.2,
     "lengthM": 7.5,
     "gate": {
@@ -2108,11 +2110,11 @@
    "house": null,
    "fence": {
     "type": "picket",
-    "color": "#2c8a4c",
+    "color": "#248b47",
     "heightM": 1.3,
     "lengthM": 8,
     "picketTop": "flat",
-    "capColor": "#b08a4a",
+    "capColor": "#c49f55",
     "spanPlot": true,
     "gate": null
    },
@@ -2180,21 +2182,25 @@
     "notes": "east/013: only a dark log wall with a teal frame shows through the leaves, on the yard line; roof hidden by the tree (colour not seen)"
    },
    "fence": {
+    "footWeeds": 0.15,
     "type": "picket",
-    "color": "#78b0a0",
-    "heightM": 1,
+    "color": "#5ab8a8",
+    "heightM": 1.1,
+    "picketGapM": 0.045,
     "lengthM": 6.5,
     "gardenM": 4.5,
     "yardType": "plank",
-    "yardColor": "#75a99c",
+    "yardColor": "#58b5a6",
+    "yardHeightM": 1.85,
     "gateSide": "left",
     "gateOffsetM": 1.3,
     "gate": {
      "type": "double",
-     "color": "#75a99c",
+     "color": "#58b7a8",
      "roofed": false,
      "wicket": true,
-     "pattern": "diamond"
+     "pattern": "chevron-diamond",
+     "patternColor": "#eae5d6"
     },
     "yardLengthM": 6.25
    },
@@ -2202,7 +2208,8 @@
     {
      "kind": "garage",
      "roof": "shed",
-     "color": "#d3c6a6",
+     "color": "#d6c29c",
+     "roofColor": "#cfc09f",
      "approxOffsetM": [
       -11.5,
       -0.75
@@ -2211,7 +2218,7 @@
       4.5,
       4.5
      ],
-     "heightM": 1.9,
+     "heightM": 2.05,
      "blankFront": true,
      "material": "metal",
      "doorColor": "#b9ab8e",
@@ -2222,10 +2229,50 @@
     {
      "kind": "leafy",
      "offsetM": [
-      -0.5,
-      1.5
+      0,
+      1.8
      ],
-     "scale": 2.6
+     "scale": 2.5
+    },
+    {
+     "kind": "apple",
+     "offsetM": [
+      -5.8,
+      5.6
+     ],
+     "scale": 2.5
+    }
+   ],
+   "verge": [
+    {
+     "kind": "slab",
+     "offsetM": [
+      -2.8,
+      2.7
+     ],
+     "lengthM": 5,
+     "widthM": 0.22,
+     "heightM": 0.11
+    },
+    {
+     "kind": "slab",
+     "offsetM": [
+      2.5,
+      2.7
+     ],
+     "lengthM": 5,
+     "widthM": 0.22,
+     "heightM": 0.11
+    },
+    {
+     "kind": "slab",
+     "offsetM": [
+      7.8,
+      2.7
+     ],
+     "lengthM": 5,
+     "widthM": 0.22,
+     "heightM": 0.11
     }
    ],
    "notes": "east/013 N: beige garage with a plain street wall on the yard line (doors into the yard), teal plank double gate with diamonds + wicket, low teal picket front garden ~4.5 m deep under a big leafy tree, dark log house behind it on the yard line, teal plank fence on to the white picket of n-2343; yard line ~15.6 m from the camera (gate foot vs horizon), front picket ~11 m",
@@ -2538,31 +2585,50 @@
    "lon": 107.1183007,
    "side": "N",
    "setbackM": 17.6,
-   "facadeYawDeg": -19,
+   "facadeYawDeg": -26.7,
    "footprintIndex": 263,
    "mergedFootprint": true,
    "house": {
     "widthM": 8.6,
     "depthM": 11.6,
     "floors": 1.5,
+    "wallHeightM": 2.55,
     "wall": {
      "material": "siding",
-     "color": "#a98b62",
+     "color": "#997e59",
      "cornerJoint": null
     },
     "roof": {
      "shape": "mansard",
      "ridge": "perpendicular",
-     "pitchDeg": 72,
+     "pitchDeg": 68,
+     "upperPitchDeg": 25.5,
      "material": "metal-tile",
-     "color": "#934a51",
+     "color": "#8c221d",
      "overhangM": 0.45,
      "gableFinish": "siding",
-     "gableColor": "#a88a61",
+     "gableColor": "#997e59",
      "dormers": [
       {
        "side": "left",
-       "at": 0.84
+       "at": 0.72,
+       "kind": "skylight",
+       "widthM": 0.7,
+       "heightM": 1.15
+      },
+      {
+       "side": "right",
+       "at": 0.68,
+       "kind": "inset",
+       "widthM": 1,
+       "heightM": 1.1
+      },
+      {
+       "side": "right",
+       "at": 0.32,
+       "kind": "inset",
+       "widthM": 0.95,
+       "heightM": 1.05
       }
      ],
      "hipUpper": true,
@@ -2571,41 +2637,76 @@
     "windows": {
      "street": 4,
      "side": 1,
-     "frameColor": "#b9b6a0",
+     "widthM": 0.96,
+     "heightM": 1.32,
+     "streetSpanM": [
+      -2.75,
+      3.05
+     ],
+     "upper": {
+      "widthM": 2.45,
+      "heightM": 1.12,
+      "xM": 0.12,
+      "topGapM": 0.16,
+      "panes": 3
+     },
+     "frameColor": "#e2dfd6",
      "nalichnik": {
-      "style": "plain",
-      "color": "#b9b6a0"
+      "style": "lace",
+      "color": "#eeece4",
+      "insertColor": "#6e5c45"
      },
      "shutters": {
       "type": "roller",
-      "color": "#c5bdae",
+      "color": "#b5ac9c",
       "closed": true
      }
     },
     "chimney": true,
+    "chimneyColor": "#5e2226",
     "porch": null,
     "veranda": false,
     "basementM": 0.3,
-    "notes": "owner passport: position and size from the owner model (satellite fit, about 5 m uncertainty); appearance from the street photo; living floor inside the mansard",
+    "notes": "owner passport: position and size from the owner model (satellite fit, about 5 m uncertainty); appearance from the street photo; living floor inside the mansard; distinctive white lacy наличники around all four street windows, wide 3-bay upper window, west skylight and two east inset dormers",
     "plinthColor": "#8d8b84"
    },
    "fence": {
     "footWeeds": 0,
     "type": "picket",
-    "color": "#dcd9d0",
+    "color": "#dcd9ce",
     "heightM": 1.2,
+    "picketTop": "rounded",
+    "picketGapM": 0.045,
     "lengthM": 22,
+    "returnAtM": 4.25,
+    "gateOffsetM": 0.08,
     "gate": {
      "type": "swing",
-     "color": "#6c3429",
+     "color": "#662d23",
      "roofed": false,
-     "wicket": true
+     "wicket": true,
+     "pattern": "vertical",
+     "widthM": 3.35
     },
     "yardType": "profiled",
-    "yardColor": "#6c3429",
+    "yardColor": "#5c1f24",
+    "yardHeightM": 1.95,
     "gateSide": "left",
     "gardenM": 7.6,
-    "drive": "paving"
+    "drive": "paving",
+    "extra": [
+     {
+      "type": "picket",
+      "color": "#dcd9ce",
+      "side": "right",
+      "lengthM": 4.5,
+      "heightM": 1.15,
+      "offsetM": 1.6,
+      "picketTop": "rounded",
+      "picketGapM": 0.045,
+      "keepLine": true
+     }
+    ]
    },
    "outbuildings": [],
    "notes": "Толстихина, 45. Red-brown profiled gate with a wicket on the west side of the house; red profiled fence to the east behind the picket.",
@@ -2636,7 +2737,7 @@
     "floors": 1,
     "wall": {
      "material": "log",
-     "color": "#372c1f",
+     "color": "#4c3c2b",
      "logDiameterCm": 24,
      "cornerJoint": "saddle"
     },
@@ -2645,10 +2746,10 @@
      "ridge": "perpendicular",
      "pitchDeg": 35,
      "material": "profiled",
-     "color": "#194c20",
+     "color": "#1c6d2c",
      "overhangM": 0.4,
      "gableFinish": "planks",
-     "gableColor": "#194b20"
+     "gableColor": "#1a782d"
     },
     "windows": {
      "street": 3,
@@ -2656,14 +2757,14 @@
      "frameColor": "#d8cbba",
      "nalichnik": {
       "style": "carved-crown",
-      "color": "#1d6a26",
+      "color": "#1d7a2d",
       "type": "east-016",
-      "crownColor": "#1d6a26",
+      "crownColor": "#1d7a2d",
       "insertColor": "#e6e6e0"
      },
      "shutters": {
       "type": "wooden",
-      "color": "#1d6a26",
+      "color": "#1d7a2d",
       "panelColor": "#e6e6e0"
      }
     },
@@ -2674,8 +2775,9 @@
     "notes": ""
    },
    "fence": {
+    "footWeeds": 0.15,
     "type": "picket",
-    "color": "#244418",
+    "color": "#1d7b31",
     "heightM": 1.1,
     "lengthM": 3.9,
     "gate": {
@@ -2712,7 +2814,13 @@
     {
      "kind": "garage",
      "roof": "shed",
-     "color": "#dbccb7",
+     "color": "#dcccb0",
+     "roofColor": "#9c6740",
+     "sizeM": [
+      4.2,
+      5
+     ],
+     "heightM": 1.9,
      "approxOffsetM": [
       -13,
       -3
@@ -2744,7 +2852,8 @@
      ],
      "lengthM": 4.2,
      "widthM": 3,
-     "heightM": 0.5
+     "heightM": 0.32,
+     "color": "#786950"
     },
     {
      "kind": "board",
@@ -2783,7 +2892,7 @@
     "floors": 1,
     "wall": {
      "material": "log",
-     "color": "#27574a",
+     "color": "#1f5a42",
      "logDiameterCm": 24,
      "cornerJoint": "saddle"
     },
@@ -2795,20 +2904,24 @@
      "color": "#c9c6be",
      "overhangM": 0.4,
      "gableFinish": "planks",
-     "gableColor": "#4f7f73"
+     "gableColor": "#5e7466",
+     "trimColor": "#aebdb2"
     },
     "windows": {
      "street": 3,
      "side": 1,
-     "frameColor": "#beb9af",
+     "frameColor": "#d6d4cc",
      "nalichnik": {
       "style": "carved",
-      "color": "#2d6b57",
-      "type": "east-012"
+      "color": "#1e634c",
+      "type": "east-016",
+      "insertColor": "#9cc4b0"
      },
      "shutters": {
       "type": "wooden",
-      "color": "#27574a"
+      "color": "#1e634c",
+      "panels": "inset",
+      "panelColor": "#a8ceb9"
      }
     },
     "chimney": true,
@@ -2819,9 +2932,10 @@
     "annex": {
      "side": "right",
      "widthM": 2.4,
-     "depthM": 6,
-     "color": "#2c6a57",
-     "glazed": true
+     "depthM": 10.5,
+     "color": "#206249",
+     "glazed": true,
+     "glazingColor": "#c8cac4"
     },
     "chimneyType": "metal-pipe",
     "chimneyCount": 2
@@ -2829,30 +2943,33 @@
    "fence": {
     "footWeeds": 0,
     "type": "stripe",
-    "color": "#cb931c",
-    "color2": "#2e5630",
+    "color": "#cca016",
+    "color2": "#186c34",
+    "capColor": "#186c34",
+    "picketGapM": 0.012,
     "heightM": 1.8,
     "lengthM": 9,
     "gate": {
      "type": "double",
-     "color": "#23885a",
+     "color": "#186b3f",
      "roofed": false,
      "wicket": true,
      "wicketSide": "left",
      "pattern": "frame",
-     "patternColor": "#e3e3dc",
+     "patternColor": "#e4e4dc",
      "widthM": 4.4
     },
     "gateSide": "right",
     "gateOffsetM": 4.1,
-    "pillarColor": "#2e9a5e",
+    "pillarColor": "#167a3f",
+    "pillarStyle": "round-gate",
     "gardenM": 3.1,
     "apronM": 12,
     "extra": [
      {
       "type": "mesh",
       "color": "#5f7f70",
-      "capColor": "#2e9a5e",
+      "capColor": "#197e48",
       "side": "left",
       "lengthM": 11.75,
       "heightM": 1
@@ -2863,10 +2980,16 @@
     {
      "kind": "shed",
      "roof": "gable",
-     "color": "#b9b9b4",
+     "color": "#64584a",
+     "roofColor": "#aba79d",
+     "sizeM": [
+      3.5,
+      4.2
+     ],
+     "heightM": 2.35,
      "approxOffsetM": [
-      12.9,
-      1.3
+      12.5,
+      2
      ]
     }
    ],
@@ -2895,7 +3018,7 @@
     "floors": 1,
     "wall": {
      "material": "log",
-     "color": "#3f3024",
+     "color": "#4a3a2b",
      "logDiameterCm": 24,
      "cornerJoint": "saddle"
     },
@@ -2904,23 +3027,23 @@
      "ridge": "parallel",
      "pitchDeg": 27,
      "material": "corrugated",
-     "color": "#9a9b96",
+     "color": "#c4c3bc",
      "overhangM": 0.4,
      "gableFinish": "planks",
-     "gableColor": "#423326"
+     "gableColor": "#4a3a2b"
     },
     "windows": {
      "street": 5,
      "side": 2,
-     "frameColor": "#c2bba9",
+     "frameColor": "#d2cdc0",
      "nalichnik": {
       "style": "carved",
-      "color": "#346b67",
+      "color": "#4aa5a0",
       "type": "east-016"
      },
      "shutters": {
       "type": "wooden",
-      "color": "#346b67"
+      "color": "#4aa5a0"
      }
     },
     "chimney": false,
