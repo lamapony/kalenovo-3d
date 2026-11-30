@@ -841,12 +841,14 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
       for (const [fx, fz] of fenceCells.get(`${Math.floor(x / fcell) + i},${Math.floor(z / fcell) + j}`) || []) if ((fx - x) ** 2 + (fz - z) ** 2 < r * r) return true;
     return false;
   };
+  const laneRects = plots.filter(p => p.lane && p.rect).map(p => p.rect);
+  const inLane = (x, z) => laneRects.some(r => Math.abs(r.x - x) < 80 && Math.abs(r.z - z) < 80 && inRect(x, z, r, 1));
   const villageTree = (x, z, scale, pr, pineChance = .2) => {
-    if (buildings.some(b => Math.abs(b.x - x) < 16 && Math.abs(b.z - z) < 16 && inBuilding(x, z, b, 2.6)) || nearPath(x, z, .5) || nearFence(x, z, 1.4)) return;
+    if (buildings.some(b => Math.abs(b.x - x) < 16 && Math.abs(b.z - z) < 16 && inBuilding(x, z, b, 2.6)) || nearPath(x, z, .5) || nearFence(x, z, 1.4) || inLane(x, z)) return;
     trees.push({ x, y: ground(x, z), z, scale, angle: pr() * 6.28, birch: pr() > pineChance });
   };
   for (const plot of plots) {
-    if (plot.filler) continue;
+    if (plot.filler || plot.lane) continue;
     const pr = randomGenerator(plot.seed ^ 0x9e3779b9);
     const r = plot.rect, c = Math.cos(r.angle), s = Math.sin(r.angle);
     const at = (u, v) => [r.x + u * c - v * s, r.z + u * s + v * c];
@@ -865,8 +867,8 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
   }
   const streetRandom = randomGenerator(5150);
   for (const line of wayLines(features, meta)) {
-    // улица Толстихина is drawn from the street imagery: no invented roadside trees there.
-    if (line.kind !== 'road' || line.foot || line.name === 'улица Толстихина') continue;
+    // улица Толстихина and the observed Школьная–Таёжная lane: no invented roadside trees there.
+    if (line.kind !== 'road' || line.foot || line.name === 'улица Толстихина' || line.lane) continue;
     for (let i = 1; i < line.points.length; i++) {
       const [ax, az] = line.points[i - 1], [bx, bz] = line.points[i], len = Math.hypot(bx - ax, bz - az) || 1;
       const nx = -(bz - az) / len, nz = (bx - ax) / len;

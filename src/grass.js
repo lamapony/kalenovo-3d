@@ -199,7 +199,7 @@ export function createGrass({ plots, buildings, ground, lines = [], nearPath, me
   const pushWeed = (x, z, thistleChance = .25) => {
     if (!season.summer || blocked(x, z)) return;
     const w = { x, z, y: ground(x, z), s: .8 + random() * .5, a: random() * 6.28, thistle: random() < thistleChance };
-    if (!trodden(x, z)) weeds.push(w);
+    if (!trodden(x, z) && !(nearPath && nearPath(x, z, -2.6))) weeds.push(w);
   };
   // Along fences, both sides, skipping gates.
   for (const plot of plots) for (const f of plot.fences) {

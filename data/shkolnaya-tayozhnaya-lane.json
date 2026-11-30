@@ -1,0 +1,686 @@
+{
+  "version": 1,
+  "id": "shkolnaya-tayozhnaya-lane",
+  "source": "Derived layout parameters from LANE-LAYOUT.md (north-south unnamed dirt lane between Tayozhnaya and Shkolnaya; southern ~85 m has palisades and generic set-back yards only).",
+  "origin": { "lat": 51.76041, "lon": 107.12256 },
+  "southEnd": { "lat": 51.75920, "lon": 107.12256 },
+  "centreline": [
+    [107.12256, 51.76041],
+    [107.12256, 51.75981],
+    [107.12256, 51.75920]
+  ],
+  "houses": [
+    {
+      "id": "lane-a1",
+      "refId": "A1",
+      "e": -28.0,
+      "s": -18.5,
+      "facadeYawDeg": -3,
+      "yardSide": 1,
+      "house": {
+        "widthM": 12.0,
+        "depthM": 9.0,
+        "floors": 1,
+        "wallHeightM": 2.8,
+        "wall": { "material": "planks", "color": "#614532", "cornerJoint": "boxed" },
+        "roof": {
+          "shape": "gable",
+          "ridge": "parallel",
+          "pitchDeg": 32,
+          "material": "profiled",
+          "color": "#62a5a2",
+          "overhangM": 0.45,
+          "gableFinish": "planks",
+          "gableColor": "#78563a",
+          "gableBoards": "vertical",
+          "trimColor": "#cfd3cf"
+        },
+        "windows": {
+          "street": 3,
+          "side": 3,
+          "frameColor": "#eceae2",
+          "widthM": 0.85,
+          "heightM": 1.15,
+          "nalichnik": { "style": "plain", "color": "#eceae2" },
+          "shutters": null
+        },
+        "chimney": false,
+        "veranda": false,
+        "basementM": 0.35,
+        "notes": "A1: one-storey brown plank/log house with light teal metal roof and white window frames, west of lane north of Tayozhnaya."
+      }
+    },
+    {
+      "id": "lane-a5",
+      "refId": "A5",
+      "e": -2.0,
+      "s": -13.5,
+      "facadeYawDeg": -3,
+      "yardSide": 1,
+      "westCladding": { "spanRatio": 0.42, "color": "#6d4431", "windows": 2, "frameColor": "#b8b0a2" },
+      "extraFlue": { "x": -3.4, "z": 0.55, "heightAboveRidge": 0.4, "radius": 0.08, "kind": "pipe" },
+      "extraBrickChimney": { "x": 2.9, "z": 0.45 },
+      "house": {
+        "widthM": 16.0,
+        "depthM": 8.6,
+        "floors": 1,
+        "wallHeightM": 2.85,
+        "wall": { "material": "planks", "color": "#558a5c", "cornerJoint": "boxed" },
+        "roof": {
+          "shape": "gable",
+          "ridge": "parallel",
+          "pitchDeg": 30,
+          "material": "corrugated",
+          "color": "#919795",
+          "overhangM": 0.45,
+          "gableFinish": "planks",
+          "gableColor": "#48392e",
+          "gableBoards": "vertical",
+          "trimColor": "#5a5046"
+        },
+        "windows": {
+          "street": 2,
+          "side": 1,
+          "streetSpanM": [-0.8, 6.8],
+          "frameColor": "#ecebe5",
+          "widthM": 1.05,
+          "heightM": 1.3,
+          "nalichnik": { "style": "plain", "color": "#ecebe5" },
+          "shutters": null
+        },
+        "chimney": false,
+        "veranda": false,
+        "basementM": 0.35,
+        "notes": "A5: green one-storey house opposite lane mouth; red-brown west wall part, two white-framed windows on green part, light grey corrugated roof, brick chimney + small second flue, dark board east gable."
+      }
+    },
+    {
+      "id": "lane-a10",
+      "refId": "A10",
+      "e": 28.0,
+      "s": -13.0,
+      "facadeYawDeg": -3,
+      "yardSide": -1,
+      "brickAnnex": { "side": "left", "widthM": 3.4, "depthM": 8.4, "heightM": 2.85, "color": "#b46a4d", "roofColor": "#8c9091" },
+      "balcony": { "widthM": 8.2, "depthM": 1.05, "floorY": 2.8, "railH": 1.05, "color": "#b46a4d", "railColor": "#44484b" },
+      "house": {
+        "widthM": 9.4,
+        "depthM": 10.6,
+        "floors": 2,
+        "wallHeightM": 5.5,
+        "wall": { "material": "brick", "color": "#b46a4d", "cornerJoint": null },
+        "roof": {
+          "shape": "gable",
+          "ridge": "perpendicular",
+          "pitchDeg": 28,
+          "material": "corrugated",
+          "color": "#8c9091",
+          "overhangM": 0.45,
+          "gableFinish": "planks",
+          "gableColor": "#483329",
+          "gableBoards": "vertical",
+          "trimColor": "#483329"
+        },
+        "windows": {
+          "street": 4,
+          "side": 2,
+          "frameColor": "#e9eae6",
+          "widthM": 1.35,
+          "heightM": 1.45,
+          "panes": 2,
+          "nalichnik": { "style": "none", "color": "#e9eae6" },
+          "shutters": null
+        },
+        "chimney": true,
+        "chimneyType": "brick",
+        "chimneyCount": 1,
+        "veranda": false,
+        "basementM": 0.35,
+        "notes": "A10: two-storey red-orange brick house on both floors, dark brown vertical-board gable triangle, long upper balcony with railing, one-storey brick annex on west side, grey roof, brick chimney."
+      }
+    },
+    {
+      "id": "lane-c3",
+      "refId": "C3",
+      "e": -7.6,
+      "s": 15.0,
+      "facadeYawDeg": 90,
+      "yardSide": -1,
+      "extraFlue": { "x": 4.2, "z": 0.55, "heightAboveRidge": 0.95, "radius": 0.075, "kind": "pipe" },
+      "house": {
+        "widthM": 18.0,
+        "depthM": 6.8,
+        "floors": 1,
+        "wallHeightM": 2.45,
+        "wall": { "material": "planks", "color": "#59473a", "cornerJoint": "boxed" },
+        "roof": {
+          "shape": "gable",
+          "ridge": "parallel",
+          "pitchDeg": 18,
+          "material": "corrugated",
+          "color": "#8f8881",
+          "overhangM": 0.4,
+          "gableFinish": "planks",
+          "gableColor": "#5c4b3d",
+          "gableBoards": "vertical"
+        },
+        "windows": {
+          "street": 2,
+          "side": 1,
+          "frameColor": "#d6d2c7",
+          "widthM": 0.9,
+          "heightM": 1.15,
+          "nalichnik": { "style": "plain", "color": "#d6d2c7" },
+          "shutters": null
+        },
+        "chimney": true,
+        "chimneyType": "brick",
+        "chimneyCount": 1,
+        "veranda": false,
+        "basementM": 0.25,
+        "notes": "C3: long low house along west side of lane behind C1, grey/brown corrugated roof, red-brick chimney and metal flue."
+      }
+    },
+    {
+      "id": "lane-c7",
+      "refId": "C7",
+      "e": -22.5,
+      "s": 12.5,
+      "facadeYawDeg": 177,
+      "yardSide": -1,
+      "house": {
+        "widthM": 9.0,
+        "depthM": 10.5,
+        "floors": 1,
+        "wallHeightM": 2.8,
+        "wall": { "material": "log", "color": "#45352a", "logDiameterCm": 24, "cornerJoint": "saddle" },
+        "roof": {
+          "shape": "gable",
+          "ridge": "perpendicular",
+          "pitchDeg": 40,
+          "material": "slate",
+          "color": "#5c5853",
+          "overhangM": 0.45,
+          "gableFinish": "planks",
+          "gableColor": "#48372b",
+          "gableBoards": "vertical"
+        },
+        "windows": {
+          "street": 2,
+          "side": 2,
+          "frameColor": "#d5d0c5",
+          "nalichnik": { "style": "plain", "color": "#d5d0c5" },
+          "shutters": null
+        },
+        "chimney": true,
+        "chimneyType": "brick",
+        "chimneyCount": 1,
+        "veranda": false,
+        "basementM": 0.3,
+        "notes": "C7: larger dark log/plank house with steep gable west of C3 along Tayozhnaya."
+      }
+    },
+    {
+      "id": "lane-c7-west",
+      "refId": "C7",
+      "e": -34.0,
+      "s": 12.5,
+      "facadeYawDeg": 177,
+      "yardSide": -1,
+      "house": {
+        "widthM": 7.5,
+        "depthM": 7.0,
+        "floors": 1,
+        "wallHeightM": 2.6,
+        "wall": { "material": "planks", "color": "#5b8280", "cornerJoint": "boxed" },
+        "roof": {
+          "shape": "gable",
+          "ridge": "parallel",
+          "pitchDeg": 28,
+          "material": "slate",
+          "color": "#828786",
+          "overhangM": 0.4,
+          "gableFinish": "planks",
+          "gableColor": "#567a78",
+          "gableBoards": "vertical"
+        },
+        "windows": {
+          "street": 2,
+          "side": 1,
+          "frameColor": "#dce0de",
+          "nalichnik": { "style": "plain", "color": "#dce0de" },
+          "shutters": null
+        },
+        "chimney": false,
+        "veranda": false,
+        "basementM": 0.25,
+        "notes": "C7: teal/grey building further west along south side of Tayozhnaya."
+      }
+    },
+    {
+      "id": "lane-d6",
+      "refId": "D6",
+      "e": 16.0,
+      "s": 54.0,
+      "facadeYawDeg": -90,
+      "yardSide": -1,
+      "house": {
+        "widthM": 9.5,
+        "depthM": 7.5,
+        "floors": 1,
+        "wallHeightM": 2.75,
+        "wall": { "material": "log", "color": "#4f3b2d", "logDiameterCm": 24, "cornerJoint": "saddle" },
+        "roof": {
+          "shape": "gable",
+          "ridge": "parallel",
+          "pitchDeg": 32,
+          "material": "corrugated",
+          "color": "#878986",
+          "overhangM": 0.45,
+          "gableFinish": "planks",
+          "gableColor": "#48372a",
+          "gableBoards": "vertical"
+        },
+        "windows": {
+          "street": 2,
+          "side": 1,
+          "frameColor": "#d9d5ca",
+          "nalichnik": { "style": "plain", "color": "#d9d5ca" },
+          "shutters": null
+        },
+        "chimney": true,
+        "chimneyType": "brick",
+        "chimneyCount": 1,
+        "veranda": false,
+        "basementM": 0.3,
+        "notes": "D6: log house with grey gable roof set back behind east palisade, 40-60 m south."
+      }
+    },
+    {
+      "id": "lane-e1-house",
+      "refId": "E1",
+      "e": 4.8,
+      "s": 145.5,
+      "facadeYawDeg": 175,
+      "yardSide": 1,
+      "house": {
+        "widthM": 8.6,
+        "depthM": 8.0,
+        "floors": 1,
+        "wallHeightM": 2.8,
+        "wall": { "material": "planks", "color": "#4d8a5b", "cornerJoint": "boxed" },
+        "roof": {
+          "shape": "gable",
+          "ridge": "perpendicular",
+          "pitchDeg": 33,
+          "material": "slate",
+          "color": "#898d8a",
+          "overhangM": 0.45,
+          "gableFinish": "planks",
+          "gableColor": "#569c67",
+          "gableBoards": "sunburst",
+          "frieze": true,
+          "trimColor": "#ebe8df"
+        },
+        "windows": {
+          "street": 2,
+          "side": 2,
+          "frameColor": "#ebe8df",
+          "nalichnik": { "style": "carved", "color": "#ebe8df" },
+          "shutters": null
+        },
+        "chimney": true,
+        "chimneyType": "brick",
+        "chimneyCount": 1,
+        "veranda": false,
+        "basementM": 0.3,
+        "notes": "E1: house with ornate green gable across south end at Shkolnaya (side of Shkolnaya uncertain, placed on south side)."
+      }
+    }
+  ],
+  "outbuildings": [
+    {
+      "id": "lane-a8",
+      "refId": "A8",
+      "e": 14.5,
+      "s": -8.0,
+      "facadeYawDeg": -3,
+      "w": 4.8,
+      "d": 6.4,
+      "heightM": 2.65,
+      "kind": "garage",
+      "material": "siding",
+      "color": "#e1e5e6",
+      "roof": "gable",
+      "roofColor": "#98a0a1",
+      "doorColor": "#3a2923",
+      "doorWidthM": 2.8
+    },
+    {
+      "id": "lane-d2",
+      "refId": "D2",
+      "e": 6.1,
+      "s": 11.0,
+      "facadeYawDeg": -90,
+      "w": 7.0,
+      "d": 4.0,
+      "heightM": 2.2,
+      "kind": "shed",
+      "material": "boards",
+      "color": "#6b4d37",
+      "roof": "shed",
+      "roofColor": "#56534f",
+      "blankFront": true
+    },
+    {
+      "id": "lane-d2-back",
+      "refId": "D2",
+      "e": 13.5,
+      "s": 13.5,
+      "facadeYawDeg": -90,
+      "w": 7.5,
+      "d": 6.5,
+      "heightM": 3.0,
+      "kind": "barn",
+      "material": "boards",
+      "color": "#4c3b2f",
+      "roof": "gable",
+      "roofColor": "#4e4844",
+      "blankFront": true
+    },
+    {
+      "id": "lane-d6-shed",
+      "refId": "D6",
+      "e": 10.0,
+      "s": 45.5,
+      "facadeYawDeg": -90,
+      "w": 5.5,
+      "d": 3.8,
+      "heightM": 2.2,
+      "kind": "shed",
+      "material": "boards",
+      "color": "#5e4c3d",
+      "roof": "shed",
+      "roofColor": "#7c7b77",
+      "blankFront": true
+    },
+    {
+      "id": "lane-c4",
+      "refId": "C4",
+      "e": -8.6,
+      "s": 40.0,
+      "facadeYawDeg": 90,
+      "w": 15.0,
+      "d": 7.8,
+      "heightM": 3.4,
+      "kind": "barn",
+      "material": "boards",
+      "color": "#4a392d",
+      "roof": "gable",
+      "roofColor": "#8d908d",
+      "blankFront": true
+    },
+    {
+      "id": "lane-c6-roof",
+      "refId": "C6",
+      "e": -10.5,
+      "s": 56.0,
+      "facadeYawDeg": 90,
+      "w": 7.5,
+      "d": 6.0,
+      "heightM": 2.6,
+      "kind": "barn",
+      "material": "boards",
+      "color": "#4b3d32",
+      "roof": "gable",
+      "roofColor": "#696763",
+      "blankFront": true
+    },
+    {
+      "id": "lane-e1-shed",
+      "refId": "E1",
+      "e": -5.5,
+      "s": 143.5,
+      "facadeYawDeg": 175,
+      "w": 7.0,
+      "d": 5.0,
+      "heightM": 2.5,
+      "kind": "shed",
+      "material": "boards",
+      "color": "#33946c",
+      "roof": "gable",
+      "roofColor": "#838785",
+      "blankFront": true
+    }
+  ],
+  "fences": [
+    {
+      "id": "lane-a2",
+      "refId": "A2",
+      "a": [-38.0, -7.4],
+      "b": [-21.0, -6.55],
+      "inside": [-29.5, -14.0],
+      "type": "plank",
+      "color": "#4e9b97",
+      "heightM": 1.75
+    },
+    {
+      "id": "lane-a3-west",
+      "refId": "A3",
+      "a": [-21.0, -6.55],
+      "b": [-15.0, -6.25],
+      "inside": [-18.0, -12.0],
+      "type": "plank",
+      "color": "#b7c7c4",
+      "heightM": 1.25,
+      "gates": [{ "type": "wicket", "t": 2.0, "width": 1.0, "color": "#cbd5d2", "material": "wood", "roofed": false }]
+    },
+    {
+      "id": "lane-a3",
+      "refId": "A3",
+      "a": [-15.0, -6.25],
+      "b": [4.5, -5.25],
+      "inside": [-5.0, -12.0],
+      "type": "picket",
+      "picketTop": "pointed",
+      "color": "#e6e8e4",
+      "heightM": 1.2
+    },
+    {
+      "id": "lane-a7",
+      "refId": "A7",
+      "a": [4.5, -5.25],
+      "b": [12.1, -4.85],
+      "inside": [8.3, -11.0],
+      "type": "profiled",
+      "color": "#3f2e28",
+      "heightM": 1.9
+    },
+    {
+      "id": "lane-a9-west",
+      "refId": "A9",
+      "a": [16.9, -4.6],
+      "b": [21.5, -4.35],
+      "inside": [19.2, -11.0],
+      "type": "plank",
+      "color": "#6b6257",
+      "heightM": 1.8
+    },
+    {
+      "id": "lane-a9-maroon",
+      "refId": "A9",
+      "a": [21.5, -4.35],
+      "b": [27.5, -4.05],
+      "inside": [24.5, -11.0],
+      "type": "profiled",
+      "color": "#5a2429",
+      "heightM": 2.0
+    },
+    {
+      "id": "lane-a9-east",
+      "refId": "A9",
+      "a": [27.5, -4.05],
+      "b": [38.0, -3.5],
+      "inside": [32.8, -11.0],
+      "type": "plank",
+      "color": "#766e64",
+      "heightM": 1.75
+    },
+    {
+      "id": "lane-c1-north",
+      "refId": "C1",
+      "a": [-3.5, 4.2],
+      "b": [-20.0, 3.35],
+      "inside": [-11.5, 11.0],
+      "type": "plank",
+      "color": "#7c756c",
+      "heightM": 1.95,
+      "gates": [{ "type": "double", "t": 13.5, "width": 3.0, "color": "#878986", "material": "wood", "roofed": false }]
+    },
+    {
+      "id": "lane-c7-fence",
+      "refId": "C7",
+      "a": [-20.0, 3.35],
+      "b": [-30.5, 2.8],
+      "inside": [-25.0, 11.0],
+      "type": "plank",
+      "color": "#562d26",
+      "heightM": 1.9,
+      "gates": [{ "type": "double", "t": 4.0, "width": 3.2, "color": "#5b3129", "material": "wood", "roofed": false }]
+    },
+    {
+      "id": "lane-ne-return",
+      "refId": "D2",
+      "a": [3.5, 4.4],
+      "b": [11.5, 4.8],
+      "inside": [7.5, 11.0],
+      "type": "plank",
+      "color": "#7d7468",
+      "heightM": 1.95
+    },
+    {
+      "id": "lane-c1-lane",
+      "refId": "C1",
+      "a": [-3.5, 4.2],
+      "b": [-3.5, 28.0],
+      "inside": [-9.0, 16.0],
+      "type": "plank",
+      "color": "#7c756c",
+      "heightM": 1.95
+    },
+    {
+      "id": "lane-c5-north",
+      "refId": "C5",
+      "a": [-3.5, 28.0],
+      "b": [-3.5, 48.0],
+      "inside": [-9.0, 38.0],
+      "type": "palisade",
+      "color": "#847c70",
+      "heightM": 1.95
+    },
+    {
+      "id": "lane-c6",
+      "refId": "C6",
+      "a": [-3.5, 48.0],
+      "b": [-3.5, 58.5],
+      "inside": [-9.0, 53.0],
+      "type": "leaning-palisade",
+      "color": "#827a6e",
+      "heightM": 1.95,
+      "leanDeg": 12,
+      "props": [2.2, 5.6, 8.8]
+    },
+    {
+      "id": "lane-c5-south",
+      "refId": "C5",
+      "a": [-3.5, 58.5],
+      "b": [-3.5, 130.5],
+      "inside": [-9.0, 95.0],
+      "type": "palisade",
+      "color": "#857d71",
+      "heightM": 1.9
+    },
+    {
+      "id": "lane-d3-north",
+      "refId": "D3",
+      "a": [3.5, 4.4],
+      "b": [3.5, 36.4],
+      "inside": [9.0, 20.0],
+      "type": "palisade",
+      "color": "#8a8173",
+      "heightM": 2.0,
+      "endPostStart": true
+    },
+    {
+      "id": "lane-d5",
+      "refId": "D5",
+      "a": [3.5, 36.4],
+      "b": [3.5, 40.0],
+      "inside": [9.0, 38.2],
+      "type": "plank",
+      "color": "#9e9584",
+      "heightM": 1.8,
+      "gates": [{ "type": "double", "t": 1.8, "width": 3.2, "color": "#a89e8c", "material": "wood", "roofed": false }]
+    },
+    {
+      "id": "lane-d3-south",
+      "refId": "D3",
+      "a": [3.5, 40.0],
+      "b": [3.5, 130.5],
+      "inside": [9.0, 85.0],
+      "type": "palisade",
+      "color": "#887f72",
+      "heightM": 1.95
+    },
+    {
+      "id": "lane-e1-fence",
+      "refId": "E1",
+      "a": [-9.5, 139.8],
+      "b": [-0.2, 139.0],
+      "inside": [-5.0, 145.0],
+      "type": "profiled",
+      "color": "#2f966d",
+      "heightM": 1.85
+    }
+  ],
+  "trees": [
+    { "id": "lane-a4", "refId": "A4", "kind": "spruce", "e": -6.2, "s": -8.8, "scale": 0.72, "liftM": 1.6 }
+  ],
+  "verge": [
+    { "id": "lane-a9-sand", "refId": "A9", "kind": "heap", "e": 35.0, "s": -2.4, "lengthM": 5.0, "widthM": 2.4, "heightM": 0.65, "yawDeg": -3, "color": "#bfa87e" }
+  ],
+  "fixtures": [
+    { "id": "lane-yield-sign", "refId": "Y", "kind": "yield-sign", "e": 3.25, "s": 3.6, "yawDeg": 0, "heightM": 2.15 },
+    { "id": "lane-c2", "refId": "C2", "kind": "concrete-pit", "e": -2.5, "s": 10.5, "w": 1.7, "d": 2.2, "h": 0.34, "holeW": 1.0, "holeD": 1.1 }
+  ],
+  "poles": [
+    { "id": "pole-a6-west", "refId": "A6", "kind": "stub", "e": -25.0, "s": -5.6, "heightM": 8.0, "armYawDeg": 90 },
+    { "id": "pole-a6", "refId": "A6", "kind": "aframe", "e": 4.5, "s": -5.8, "heightM": 8.2, "armYawDeg": 90, "spanAxis": "ns", "baseSpanM": 2.1 },
+    { "id": "pole-a10", "refId": "A10", "kind": "stub", "e": 36.5, "s": -3.1, "heightM": 8.0, "armYawDeg": 90 },
+    { "id": "pole-d1", "refId": "D1", "kind": "stub", "e": 2.65, "s": 4.4, "heightM": 8.2, "armYawDeg": 0 },
+    { "id": "pole-d4", "refId": "D4", "kind": "braced-stub", "e": 2.85, "s": 29.0, "heightM": 8.2, "armYawDeg": 0, "braceDirS": -1.4 },
+    { "id": "pole-e3", "refId": "D-south", "kind": "stub", "e": 2.9, "s": 56.0, "heightM": 7.8, "armYawDeg": 0 },
+    { "id": "pole-e4", "refId": "D-south", "kind": "strut", "e": 2.9, "s": 86.0, "heightM": 7.8, "armYawDeg": 0, "strutDirS": 2.4 },
+    { "id": "pole-e5", "refId": "D-south", "kind": "stub", "e": 2.9, "s": 122.0, "heightM": 7.8, "armYawDeg": 0 }
+  ],
+  "wireSpans": [
+    ["pole-a6-west", "pole-a6"],
+    ["pole-a6", "pole-a10"],
+    ["pole-a6", "pole-d1"],
+    ["pole-d1", "pole-d4"],
+    ["pole-d4", "pole-e3"],
+    ["pole-e3", "pole-e4"],
+    ["pole-e4", "pole-e5"]
+  ],
+  "reserved": [
+    { "id": "lane-corridor", "e0": -4.4, "e1": 4.4, "s0": -2.0, "s1": 136.0 },
+    { "id": "lane-north-west", "e0": -39.0, "e1": -20.0, "s0": -28.0, "s1": -2.0 },
+    { "id": "lane-north-east", "e0": -20.0, "e1": 39.0, "s0": -22.0, "s1": -2.0 },
+    { "id": "lane-nw-c3", "e0": -12.0, "e1": -3.5, "s0": 2.0, "s1": 26.0 },
+    { "id": "lane-nw-c7", "e0": -39.0, "e1": -12.0, "s0": 2.0, "s1": 20.0 },
+    { "id": "lane-west-c4-c6", "e0": -16.0, "e1": -3.5, "s0": 26.0, "s1": 61.0 },
+    { "id": "lane-ne-d2", "e0": 3.5, "e1": 18.0, "s0": 2.0, "s1": 20.0 },
+    { "id": "lane-east-d6", "e0": 3.5, "e1": 22.0, "s0": 42.0, "s1": 62.0 },
+    { "id": "lane-south-e1", "e0": -11.0, "e1": 11.0, "s0": 138.0, "s1": 152.0 }
+  ]
+}
