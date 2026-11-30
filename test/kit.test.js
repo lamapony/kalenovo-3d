@@ -746,3 +746,22 @@ test('east/017 N: teal house n-2219 with a diamond gate, small log house n-2234 
   assert.ok(b.plan.kind === 'front' && b.passport.fence.hidesFacade && back('tolstikhina-n-2244') > back('tolstikhina-n-2234') + 2, 'long building behind its fence, further back than the log house');
   assert.equal(overlappingHouses(passports, meta).filter(pair => pair.some(id => /n-22(19|27|34|44)$/.test(id))).length, 0);
 });
+
+test('east/009 N: green profiled fence of n-2382 and the weathered picket of n-2394 on one line ~15-16 m out, the picket running to the west wall of n-2401 behind its facade; low picket garden in front of n-2401', async () => {
+  const { toLocal } = await import('../src/geo.js');
+  const plot = id => main.plots.find(p => p.id === id);
+  const g = plot('tolstikhina-n-2382'), e = plot('tolstikhina-n-2394'), h = plot('tolstikhina-n-2401');
+  const [cx, cz] = toLocal(107.119565, 51.7541544, meta), y = -26.7 * Math.PI / 180;
+  const D = ([x, z]) => -(x - cx) * Math.sin(y) - (z - cz) * Math.cos(y);
+  const L = ([x, z]) => (x - cx) * Math.cos(y) - (z - cz) * Math.sin(y);
+  const green = g.fences.find(f => f.role === 'yard' && f.type === 'profiled'), pick = e.fences.find(f => f.role === 'yard' && f.type === 'picket');
+  assert.ok(D(green.a) > 15 && D(green.a) < 18, `green fence ${D(green.a).toFixed(1)} m out`);
+  assert.ok(D(pick.a) > 13.5 && D(pick.a) < 17 && Math.abs(D(pick.a) - D(green.a)) < 2, 'picket on the green fence line');
+  const ends = f => [L(f.a), L(f.b)].sort((p, q) => p - q);
+  assert.ok(Math.abs(ends(green)[1] - ends(pick)[0]) < 1, 'green fence meets the picket');
+  const west = L(h.frame.world(-h.passport.house.widthM / 2, h.zFacade));
+  assert.ok(Math.abs(ends(pick)[1] - west) < .5, 'picket ends at the west wall of n-2401');
+  assert.ok(D(h.frame.world(0, h.zFacade)) < D(pick.a) - 1.5, 'house front in front of the picket line');
+  assert.ok(h.plan.kind === 'palisade' && h.garden === 2, 'low picket garden ~2 m deep');
+  assert.ok(g.passport.trees.some(t => t.kind === 'leafy' && t.scale >= 3) && e.verge.some(v => v.kind === 'slab' && v.l >= 5), 'big leafy tree behind the green fence, long slab on the verge');
+});

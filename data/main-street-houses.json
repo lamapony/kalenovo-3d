@@ -1380,8 +1380,8 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7542414,
-   "lon": 107.1197538,
+   "lat": 51.7542458,
+   "lon": 107.1198012,
    "side": "N",
    "setbackM": 13.5,
    "facadeYawDeg": -26.7,
@@ -1402,10 +1402,10 @@
      "ridge": "perpendicular",
      "pitchDeg": 33,
      "material": "corrugated",
-     "color": "#b7aea0",
+     "color": "#a8957c",
      "overhangM": 0.4,
      "gableFinish": "planks",
-     "gableColor": "#7c5438"
+     "gableColor": "#4f3726"
     },
     "windows": {
      "street": 2,
@@ -1431,13 +1431,14 @@
    },
    "fence": {
     "type": "picket",
-    "color": "#8a7e72",
+    "color": "#a59fa0",
     "heightM": 1.2,
     "lengthM": 3.3,
-    "gate": null
+    "gate": null,
+    "gardenM": 2
    },
    "outbuildings": [],
-   "notes": ""
+   "notes": "east/009 N: dark log house gable to the street, its front ~2 m behind the weathered picket line (the picket meets its west wall), pale rusty corrugated roof, dark broken plank gable, two windows with pale lilac-grey carved frames and closed shutters; low pale grey picket front garden ~2 m deep"
   },
   {
    "id": "tolstikhina-n-2394",
@@ -1446,8 +1447,8 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7542157,
-   "lon": 107.1196266,
+   "lat": 51.7542723,
+   "lon": 107.119671,
    "side": "N",
    "setbackM": 10.5,
    "facadeYawDeg": -26.7,
@@ -1456,13 +1457,26 @@
    "house": null,
    "fence": {
     "type": "picket",
-    "color": "#694d2c",
+    "color": "#75604b",
     "heightM": 1.8,
-    "lengthM": 7.1,
+    "lengthM": 13.2,
     "gate": null
    },
    "outbuildings": [],
-   "notes": "empty plot behind a plank fence, field behind"
+   "notes": "east/009 N: empty plot behind one tall weathered picket (~15 m from the camera, same line as the green profiled fence of n-2382 on its west end), running east to the west wall of n-2401; open field behind with a small rusty-roofed plank shed far back; a long concrete slab lies on the verge in front",
+   "verge": [
+    {
+     "kind": "slab",
+     "offsetM": [
+      -4.9,
+      3.2
+     ],
+     "lengthM": 5.5,
+     "widthM": 0.5,
+     "heightM": 0.25,
+     "yawDeg": 3
+    }
+   ]
   },
   {
    "id": "tolstikhina-s-2388",
@@ -1615,10 +1629,24 @@
     "color": "#125128",
     "heightM": 1.9,
     "lengthM": 4.3,
-    "gate": null
+    "gate": null,
+    "gardenM": 7.6
    },
    "outbuildings": [],
-   "notes": "orange-brown boarded gable, lower walls dark"
+   "notes": "orange-brown boarded gable, lower walls dark; east/009 N: two-panel green profiled fence ~16.5 m from the camera, ~7.5 m in front of the house, meeting the weathered picket of n-2394; a big leafy tree behind the east part of the fence",
+   "plotExtentM": {
+    "right": 10.5
+   },
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      9,
+      5
+     ],
+     "scale": 3
+    }
+   ]
   },
   {
    "id": "tolstikhina-s-2361",
