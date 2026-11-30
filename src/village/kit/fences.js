@@ -152,6 +152,7 @@ function fenceSpan(B, ground, f, o) {
     const postTint = f.postColor ? woodTint(f.postColor) : color.map(v => v * .8);
     count += posts(B, f, { s0, s1, P, M, key: f.postColor ? woodKey(f.postColor) : key, tint: postTint, h: fan ? h * 1.02 : h, size: f.type === 'plank' ? .14 : f.postColor ? .12 : .1 });
     if (f.diamonds && f.type === 'picket') count += diamondInserts(B, f, { s0, s1, P, M, plotSide, h, tint: woodTint(f.diamonds) });
+    if (f.braces && f.type === 'picket') count += braceInserts(B, f, { s0, s1, P, M, plotSide, h, tint: woodTint(f.braces) });
     if (f.type === 'plank' && f.pattern === 'horizontal') {
       // Horizontal slabs (горбыль) between the posts, uneven widths, ends overlapping the posts.
       const m = Math.max(1, Math.ceil(L / 2.4));
@@ -307,6 +308,23 @@ function diamondInserts(B, f, { s0, s1, P, M, plotSide, h, tint }) {
     n += 5;
   }
   return n;
+}
+
+// Crossed braces (X) over the pickets on the street side, one X per ~3 m section between the
+// rails, as on the teal palisade of west/010 S.
+function braceInserts(B, f, { s0, s1, P, M, plotSide, h, tint }) {
+  const L = s1 - s0, n = Math.max(1, Math.round(L / 3)), key = isRawWood(f.braces) ? 'logs' : 'painted', zf = -plotSide * .035;
+  const y0 = .3, y1 = h - .3;
+  for (let i = 0; i < n; i++) {
+    const a = s0 + L * i / n, c = s0 + L * (i + 1) / n, W = c - a, b = B.get(key, ...P(a));
+    const len = Math.hypot(W, y1 - y0), ang = Math.atan2(y1 - y0, W);
+    b.setColor(tint);
+    for (const sgn of [1, -1]) {
+      b.setMatrix(M((a + c) / 2, 0).multiply(new THREE.Matrix4().makeTranslation(0, (y0 + y1) / 2, zf + sgn * .006)).multiply(new THREE.Matrix4().makeRotationZ(sgn * ang)));
+      b.box(len, .07, .02);
+    }
+  }
+  return 2 * n;
 }
 
 function gate(B, ground, f, g, { P, M, plotSide, random }) {

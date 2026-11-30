@@ -848,3 +848,17 @@ test('east/021 N: n-2151 is one long red-brown house behind the mesh and the blu
   const barn = b.outbuildings[0];
   assert.ok(barn.local.w > barn.local.d && barn.heightM <= 2.5, 'barn long along the street and low');
 });
+
+test('west/009-010: teal fence of n-1351 runs on to the pink annex of the plank shop n-1361 with its red dish; s-1349 teal palisade with white X braces; s-1363 grey plank gate and wicket', () => {
+  const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
+  const n51 = plot('n-1351'), n61 = plot('n-1361'), s49 = plot('s-1349'), s63 = plot('s-1363');
+  assert.ok(n51.fences.find(f => f.role === 'yard' && f.type === 'profiled').t1 > 15, 'long teal profiled fence');
+  const spec = resolveHouse(n61.passport);
+  assert.ok(spec.dish && spec.annex?.side === 'left' && !spec.annex.glazed && spec.wall.material === 'planks', 'plank shop with a plastered annex west and a dish');
+  assert.ok(n61.plan.kind === 'palisade' && n61.fences.some(f => f.type === 'picket' && f.role === 'front'), 'carved picket garden in front');
+  assert.ok(s49.fences.filter(f => f.role === 'front' && f.type === 'picket').every(f => f.braces), 'X braces on the teal palisade');
+  assert.ok(Math.abs(s49.garden - 3.7) < .01, 'garden ~3.7 m deep');
+  const gates = s63.fences.flatMap(f => f.gates);
+  assert.deepEqual(gates.map(g => g.type), ['double', 'wicket']);
+  assert.ok(gates.every(g => g.material === 'wood'), 'weathered plank gates');
+});

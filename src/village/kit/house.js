@@ -706,6 +706,25 @@ function annex(ctx, spec, a, deco, random, gsMin) {
   return { H };
 }
 
+// Satellite dish on a short arm off the street wall near one corner, under the eaves, turned
+// up and toward the side (west/009 N n-1361: red dish at the green corner of the shop).
+function satelliteDish(ctx, spec, dish) {
+  const side = dish.side === 'left' ? -1 : 1, x = side * (spec.w / 2 - .45), y = spec.wallH - .55, z = spec.d / 2;
+  const arm = ctx.b('darkMetal', T(x, y - .12, z + .16));
+  arm.setColor([1.4, 1.4, 1.4]);
+  arm.box(.04, .04, .32);
+  const m = mul(T(x, y, z + .34), new THREE.Matrix4().makeRotationY(side * .35).multiply(new THREE.Matrix4().makeRotationX(-.25)));
+  const b = ctx.b('painted', m);
+  b.setColor(lin(dish.color));
+  const R = .32, dep = .07, n = 16;
+  for (let i = 0; i < n; i++) {
+    const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2;
+    const A = [Math.cos(a0) * R, Math.sin(a0) * R, 0], Bv = [Math.cos(a1) * R, Math.sin(a1) * R, 0], C = [0, 0, -dep];
+    b.triangle([C, A, Bv], [[.5, .5], [0, 0], [1, 0]]);
+    b.triangle([C, Bv, A], [[.5, .5], [1, 0], [0, 0]], .7);
+  }
+}
+
 // ----------------------------------------------------------------- house ----
 
 export function buildKitHouse(B, ground, plot) {
@@ -803,6 +822,7 @@ export function buildKitHouse(B, ground, plot) {
     extraRects.push({ x: ax, z: az, w: af.w, d: af.d, angle, kind: 'annex', id: `${p.id}-annex` });
   }
   if (spec.porch) porch(ctx, ground, spec, frames[doorWall].m, doorWall, doorX, surf, deco, random);
+  if (spec.dish) satelliteDish(ctx, spec, spec.dish);
   const top = new THREE.Vector3(0, rg.ridgeY + .9, 0).applyMatrix4(ctx.M);
   return { base, height: rg.ridgeY, chimneyTop, smoke: !!chimneyTop && random() < .75, extraRects, top: top.toArray(), spec };
 }

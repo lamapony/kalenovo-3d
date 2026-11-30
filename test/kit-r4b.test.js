@@ -50,10 +50,11 @@ test('metal gates by default with welded frames; the board patterns only where s
   const gates = main.plots.flatMap(p => p.fences.flatMap(f => f.gates));
   assert.ok(gates.length > 50 && gates.every(g => g.material === 'metal' || g.material === 'wood'));
   // Owner: mostly metal. Wooden board gates only where the ref shows them (east/016 S, 031 N,
-  // 032 S, 034 S, 035 N, 039 N, 041 N weathered plank gates in plank fences; 017 N pale grey-green board gate).
+  // 032 S, 034 S, 035 N, 039 N, 041 N weathered plank gates in plank fences; 017 N pale grey-green board gate;
+  // west/010 S grey plank double gate and wicket of s-1363).
   assert.ok(gates.filter(g => g.material === 'metal').length / gates.length > .8);
   const woodOwners = new Set(main.plots.flatMap(p => p.fences.filter(f => f.gates.some(g => g.material === 'wood')).map(f => f.owner)));
-  const refWood = ['s-2266', 's-1954', 'n-1944', 's-1913', 'n-1870', 'n-1789', 'n-1754', 'n-2234'].map(s => `tolstikhina-${s}`);
+  const refWood = ['s-2266', 's-1954', 'n-1944', 's-1913', 'n-1870', 'n-1789', 'n-1754', 'n-2234', 's-1363'].map(s => `tolstikhina-${s}`);
   assert.deepEqual([...woodOwners].filter(id => !refWood.includes(id)), []);
   for (const pat of ['frame', 'rails']) {
     const o = gateOverlay(pat, 1.5, 1.9);

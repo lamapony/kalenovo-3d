@@ -7626,7 +7626,7 @@
     "floors": 1,
     "wall": {
      "material": "planks",
-     "color": "#8d775c",
+     "color": "#6e5643",
      "logDiameterCm": 24,
      "cornerJoint": "saddle"
     },
@@ -7635,7 +7635,7 @@
      "ridge": "parallel",
      "pitchDeg": 28,
      "material": "corrugated",
-     "color": "#c4c0b6",
+     "color": "#8d725e",
      "overhangM": 0.4,
      "gableFinish": "planks",
      "gableColor": "#82684c"
@@ -7654,17 +7654,33 @@
     "porch": null,
     "veranda": false,
     "basementM": 0.3,
-    "notes": ""
+    "notes": "",
+    "chimneyType": "brick"
    },
    "fence": {
     "type": "plank",
-    "color": "#8a745c",
-    "heightM": 1.8,
-    "lengthM": 7.8,
-    "gate": null
+    "color": "#6f6a60",
+    "heightM": 2,
+    "lengthM": 14,
+    "gate": {
+     "type": "double",
+     "color": "#6b665d",
+     "material": "wood",
+     "roofed": false,
+     "wicket": true,
+     "wicketSide": "right",
+     "widthM": 2.9
+    },
+    "gardenM": 2.5,
+    "hidesFacade": true,
+    "gateSide": "right",
+    "gateOffsetM": 0.85
    },
    "outbuildings": [],
-   "notes": "red brick chimney"
+   "notes": "west/010 S: weathered brown log house with a rusty corrugated roof and a red brick chimney, behind a tall grey plank fence; grey wooden double gate and wicket west of the house with a dirt drive in front, grey plank fence on to the teal palisade of s-1349",
+   "plotExtentM": {
+    "right": 5.4
+   }
   },
   {
    "id": "tolstikhina-n-1361",
@@ -7673,8 +7689,8 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7583546,
-   "lon": 107.106206,
+   "lat": 51.7583269,
+   "lon": 107.106232,
    "side": "N",
    "setbackM": 9,
    "facadeYawDeg": -25.7,
@@ -7682,19 +7698,19 @@
    "mergedFootprint": false,
    "house": {
     "widthM": 7,
-    "depthM": 7,
+    "depthM": 6,
     "floors": 1,
     "wall": {
-     "material": "plaster",
-     "color": "#b5ab9c",
+     "material": "planks",
+     "color": "#7a3b28",
      "cornerJoint": null
     },
     "roof": {
      "shape": "gable",
      "ridge": "parallel",
      "pitchDeg": 27,
-     "material": "slate",
-     "color": "#bdbebf",
+     "material": "corrugated",
+     "color": "#a7a399",
      "overhangM": 0.4,
      "gableFinish": null,
      "gableColor": null
@@ -7702,14 +7718,16 @@
     "windows": {
      "street": 2,
      "side": 1,
-     "frameColor": "#c0c0bc",
+     "frameColor": "#5aa83a",
      "nalichnik": {
       "style": "plain",
-      "color": "#2c3c14"
+      "color": "#5aa83a"
      },
      "shutters": {
-      "type": "none",
-      "color": "#c0c0bc"
+      "type": "wooden",
+      "color": "#5aa83a",
+      "panels": "inset",
+      "panelColor": "#a5452c"
      }
     },
     "chimney": true,
@@ -7717,18 +7735,40 @@
     "veranda": false,
     "basementM": 0.3,
     "notes": "",
-    "chimneyType": "metal-pipe"
+    "chimneyType": "metal-pipe",
+    "annex": {
+     "side": "left",
+     "widthM": 1.8,
+     "depthM": 4.5,
+     "color": "#c49585",
+     "glazed": false
+    },
+    "dish": {
+     "color": "#d42f2a",
+     "side": "left"
+    }
    },
    "fence": {
     "type": "picket",
-    "color": "#946a3f",
-    "heightM": 1.2,
-    "lengthM": 2.5,
+    "color": "#c8935f",
+    "heightM": 1.4,
+    "lengthM": 7,
     "gate": null,
-    "picketTop": "rounded"
+    "picketTop": "rounded",
+    "gardenM": 3
    },
    "outbuildings": [],
-   "notes": "small building with a telecom sign on the wall; part of the wall maroon planks; carved wooden picket"
+   "notes": "west/009 N: red-brown plank house with green window frames, green corner and red shutter panels in green frames (the shop), a red satellite dish at its west corner; a pink-beige plastered lower annex on its west side up to the end of the teal fence of n-1351; grey corrugated roof; carved light orange picket garden in front, a big leafy tree in it hides the east half",
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      -0.4,
+      0
+     ],
+     "scale": 2.4
+    }
+   ]
   },
   {
    "id": "tolstikhina-n-1351",
@@ -7737,8 +7777,8 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7583489,
-   "lon": 107.1060414,
+   "lat": 51.7583526,
+   "lon": 107.1060289,
    "side": "N",
    "setbackM": 7,
    "facadeYawDeg": -25.7,
@@ -7749,11 +7789,29 @@
     "type": "profiled",
     "color": "#35888b",
     "heightM": 2,
-    "lengthM": 10.3,
+    "lengthM": 15.6,
     "gate": null
    },
    "outbuildings": [],
-   "notes": "long teal profiled fence"
+   "notes": "west/009 N: long tall teal profiled fence from beyond the left edge of the frame to the old wooden gate at the pink annex of n-1361; two big leafy trees behind its east half",
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      3.6,
+      6
+     ],
+     "scale": 3.2
+    },
+    {
+     "kind": "leafy",
+     "offsetM": [
+      8.7,
+      6.5
+     ],
+     "scale": 3
+    }
+   ]
   },
   {
    "id": "tolstikhina-s-1349",
@@ -7799,7 +7857,7 @@
       "type": "east-003"
      },
      "shutters": {
-      "type": "wooden",
+      "type": "none",
       "color": "#3d8867"
      }
     },
@@ -7811,13 +7869,17 @@
    },
    "fence": {
     "type": "picket",
-    "color": "#3a8a80",
-    "heightM": 1.2,
+    "color": "#3b9c90",
+    "heightM": 1.25,
     "lengthM": 5.7,
-    "gate": null
+    "gate": null,
+    "gardenM": 3.7,
+    "gateSide": "left",
+    "returnAtM": 3.5,
+    "braces": "#d9dccf"
    },
    "outbuildings": [],
-   "notes": "teal picket with white diagonal braces"
+   "notes": "west/010 S: dark log house gable to the street, teal carved-crown platbands, no outer shutters; teal picket garden ~4 m deep with white crossed braces (X) over each section, running from left of the house corner across the front"
   },
   {
    "id": "tolstikhina-s-1325",

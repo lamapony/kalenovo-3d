@@ -93,6 +93,7 @@ export function resolveHouse(p) {
     veranda: h.veranda ?? false,
     verandaSide: h.verandaSide ?? null,
     annex: h.annex ?? null,
+    dish: h.dish ?? null,
     basement: h.basementM ?? .3,
     plinthColor: h.plinthColor ?? (material === 'log' || material === 'planks' ? '#57514a' : '#8b8a84'),
   };

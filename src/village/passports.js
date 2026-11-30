@@ -181,6 +181,8 @@ export function validatePassport(p) {
         opt(a.color, v => hex(v, 'annex.color'));
         if (typeof a.glazed !== 'boolean') err('annex.glazed must be boolean');
       });
+      // Satellite dish on the street wall (west/009 N n-1361: red dish at the green corner).
+      opt(h.dish, v => { hex(v.color, 'dish.color'); oneOf(v.side, ENUMS.annexSide.slice(0, 2), 'dish.side'); });
       if (typeof h.notes !== 'string') err('house.notes must be a string');
     }
   }
@@ -222,6 +224,8 @@ export function validatePassport(p) {
     opt(f.picketTop, v => oneOf(v, ENUMS.picketTop, 'fence.picketTop'));
     opt(f.picketGapM, v => num(v, 'fence.picketGapM', .01, .3));
     opt(f.diamonds, v => hex(v, 'fence.diamonds'));
+    // Two crossed braces nailed over each picket section (west/010 S s-1349: white X on teal).
+    opt(f.braces, v => hex(v, 'fence.braces'));
     opt(f.postColor, v => hex(v, 'fence.postColor'));
     // Painted cap board along the top of a picket fence (a different colour in the ref).
     opt(f.capColor, v => hex(v, 'fence.capColor'));

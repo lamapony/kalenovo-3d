@@ -147,7 +147,7 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
       const own = type === fence?.type && color === fence?.color;
       runs.push({
         x0, z0, x1, z1, type, color, color2, height, role, gates: [], pattern: type === fence?.type ? fence?.pattern : undefined, pillars: role === 'yard' ? fence?.pillarColor : undefined,
-        ...(own ? { picketTop: fence.picketTop, diamonds: fence.diamonds, postColor: fence.postColor, capColor: fence.capColor, gapM: fence.picketGapM } : {}),
+        ...(own ? { picketTop: fence.picketTop, diamonds: fence.diamonds, braces: fence.braces, postColor: fence.postColor, capColor: fence.capColor, gapM: fence.picketGapM } : {}),
       });
     };
     if (fence && plan) {
@@ -285,7 +285,7 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
     // World segments.
     for (const r of runs) {
       const a = frame.world(r.x0, r.z0), b = frame.world(r.x1, r.z1), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const f = { a, b, t0: 0, t1: len, pattern: r.pattern, type: r.type, color: r.color, color2: r.color2, height: r.height, role: r.role, gates: r.gates, owner: p.id, pillars: r.pillars, picketTop: r.picketTop, diamonds: r.diamonds, postColor: r.postColor, capColor: r.capColor, gapM: r.gapM, lowSpans: r.lowSpans };
+      const f = { a, b, t0: 0, t1: len, pattern: r.pattern, type: r.type, color: r.color, color2: r.color2, height: r.height, role: r.role, gates: r.gates, owner: p.id, pillars: r.pillars, picketTop: r.picketTop, diamonds: r.diamonds, braces: r.braces, postColor: r.postColor, capColor: r.capColor, gapM: r.gapM, lowSpans: r.lowSpans };
       plot.fences.push(f);
       let spans = [[0, len]];
       for (const g of r.gates) {
@@ -442,7 +442,7 @@ export function applyExtraRuns(runs, extras, { s0, s1, zLine }) {
     const [x0, x1] = right || !x.gate ? [a, b] : [b, a];
     runs.push({
       x0, z0: z, x1, z1: z, type: x.type, color: x.color, color2: x.color2 ?? null, height: x.heightM ?? 1.5, role: 'extra', gates: [],
-      picketTop: x.picketTop, diamonds: x.diamonds, postColor: x.postColor, capColor: x.capColor, extraGate: x.gate,
+      picketTop: x.picketTop, diamonds: x.diamonds, braces: x.braces, postColor: x.postColor, capColor: x.capColor, extraGate: x.gate,
     });
   }
   return runs;
