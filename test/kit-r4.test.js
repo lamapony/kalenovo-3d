@@ -13,7 +13,9 @@ const doc = JSON.parse(fs.readFileSync(new URL('../data/main-street-houses.json'
 const byId = id => structuredClone(doc.houses.find(p => p.id === `tolstikhina-${id}`));
 
 test('metal flues: type and count resolve, positions spread along the ridge on the roof', () => {
-  const spec = resolveHouse(byId('n-2267'));
+  // n-2267 has two metal pipes; checked with its ridge along the street (x) for the spread.
+  const base = byId('n-2267'); base.house.roof.ridge = 'parallel';
+  const spec = resolveHouse(base);
   assert.equal(spec.chimneyType, 'metal-pipe');
   assert.equal(spec.chimneyCount, 2);
   const pos = chimneyPositions(spec, spec.w, () => .5);
@@ -21,7 +23,7 @@ test('metal flues: type and count resolve, positions spread along the ridge on t
   assert.ok(Math.abs(pos[0].x - pos[1].x) > spec.w * .4, 'two pipes apart along the ridge');
   for (const p of pos) { assert.ok(Math.abs(p.x) < spec.w / 2); assert.ok(p.z > 0 && p.z < spec.d / 2, 'street-side slope'); }
   // Default stays one brick stack.
-  const plain = resolveHouse({ ...byId('n-2267'), house: { ...byId('n-2267').house, chimneyType: undefined, chimneyCount: undefined } });
+  const plain = resolveHouse({ ...base, house: { ...base.house, chimneyType: undefined, chimneyCount: undefined } });
   assert.equal(plain.chimneyType, 'brick'); assert.equal(plain.chimneyCount, 1);
 });
 

@@ -394,7 +394,8 @@ function placeGates(run, gate) {
   const dir = Math.sign(run.x1 - run.x0) || 1;
   const wicketAfter = gate.wicketSide !== undefined && (gate.wicketSide === 'right') === (dir > 0);
   if (gate.wicket && !wicketAfter) wants.push({ type: 'wicket', width: WICKET_WIDTH, color: gate.color, roofed: false, ...pat });
-  wants.push({ type: gate.type, width: GATE_WIDTH[gate.type] ?? 3, color: gate.color, roofed: gate.roofed, ...pat });
+  // gate.widthM: the ref shows a wider (or narrower) gate than the type default (east/015 N 4.4 m double).
+  wants.push({ type: gate.type, width: gate.widthM ?? GATE_WIDTH[gate.type] ?? 3, color: gate.color, roofed: gate.roofed, ...pat });
   if (gate.wicket && wicketAfter) wants.push({ type: 'wicket', width: WICKET_WIDTH, color: gate.color, roofed: false, ...pat });
   let t = run.gateStart ?? .35;
   for (const g of wants) {
@@ -438,7 +439,7 @@ export function applyExtraRuns(runs, extras, { s0, s1, zLine }) {
     const [x0, x1] = right || !x.gate ? [a, b] : [b, a];
     runs.push({
       x0, z0: z, x1, z1: z, type: x.type, color: x.color, color2: x.color2 ?? null, height: x.heightM ?? 1.5, role: 'extra', gates: [],
-      picketTop: x.picketTop, diamonds: x.diamonds, postColor: x.postColor, extraGate: x.gate,
+      picketTop: x.picketTop, diamonds: x.diamonds, postColor: x.postColor, capColor: x.capColor, extraGate: x.gate,
     });
   }
   return runs;

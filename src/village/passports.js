@@ -205,6 +205,8 @@ export function validatePassport(p) {
       opt(g.wicketSide, v => { oneOf(v, ['left', 'right'], 'gate.wicketSide'); if (!g.wicket) err('gate.wicketSide needs a wicket'); });
       // railBreak false: the ref shows the street railing running on in front of this gate (east/044 S).
       opt(g.railBreak, v => { if (typeof v !== 'boolean') err('gate.railBreak must be boolean'); });
+      // Gate width seen in the ref when it differs from the type default (GATE_WIDTH).
+      opt(g.widthM, v => num(v, 'gate.widthM', 1.5, 6));
     };
     opt(f.gate, gateCheck);
     opt(f.picketTop, v => oneOf(v, ENUMS.picketTop, 'fence.picketTop'));
@@ -229,6 +231,7 @@ export function validatePassport(p) {
         opt(x.heightM, v => num(v, 'fence.extra.heightM', .3, 3.5));
         opt(x.offsetM, v => num(v, 'fence.extra.offsetM', -10, 10));
         opt(x.picketTop, v => oneOf(v, ENUMS.picketTop, 'fence.extra.picketTop'));
+        opt(x.capColor, v => hex(v, 'fence.extra.capColor'));
         // A second gate seen in the ref on this run (from its end nearer the house).
         opt(x.gate, gateCheck);
       }

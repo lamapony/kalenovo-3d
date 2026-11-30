@@ -165,7 +165,9 @@ test('main street fences: gates are gaps in the colliders, gates fit their runs'
     for (const g of f.gates) {
       gates++;
       assert.ok(g.t - g.width / 2 >= 0 && g.t + g.width / 2 <= f.t1 + 1e-6, `${plot.id} gate outside its run`);
-      assert.ok(g.width <= (GATE_WIDTH[g.type] ?? 1) + 1e-6);
+      // gate.widthM (passport) may widen a gate to the width seen in the ref.
+      const seen = [plot.passport.fence?.gate, ...(plot.passport.fence?.extra ?? []).map(x => x.gate)].filter(q => q?.type === g.type && q.widthM).map(q => q.widthM);
+      assert.ok(g.width <= Math.max(GATE_WIDTH[g.type] ?? 1, ...seen) + 1e-6);
       const [gx, gz] = [f.a[0] + (f.b[0] - f.a[0]) * g.t / f.t1, f.a[1] + (f.b[1] - f.a[1]) * g.t / f.t1];
       const blocked = main.colliders.some(c => {
         const dx = c.b[0] - c.a[0], dz = c.b[1] - c.a[1], L2 = dx * dx + dz * dz || 1;
@@ -730,7 +732,7 @@ test('east/001 N: across the junction one long street fence, dark brown, then ta
   assert.ok(a.passport.trees.length === 3);
 });
 
-test('east/017 N: teal house n-2219 with a diamond gate, small log house n-2234 gable to the street behind a picket garden and a big tree, n-2244 far back behind the teal plank fence', () => {
+test('east/017 N: teal house n-2219 with a diamond gate, small log house n-2234 gable to the street behind a picket garden and a big tree, then only the teal plank fence of n-2244 up to n-2267', () => {
   const plot = id => main.plots.find(p => p.id === id);
   const t = plot('tolstikhina-n-2219'), a = plot('tolstikhina-n-2234'), b = plot('tolstikhina-n-2244');
   const yt = t.fences.find(f => f.role === 'yard');
@@ -742,9 +744,30 @@ test('east/017 N: teal house n-2219 with a diamond gate, small log house n-2234 
   assert.ok(ya.type === 'plank' && ya.color === '#1d5a58' && ya.gates.length === 1 && ya.gates[0].lx > 0, 'teal plank yard line, board gate east of the house');
   assert.ok(a.fences.some(f => f.role === 'front' && f.type === 'plank' && f.color === '#1d5a58'), 'teal plank west of the house on the facade line');
   assert.ok(a.passport.trees.some(tr => tr.kind === 'leafy' && tr.scale >= 2.4 && tr.offsetM[0] > 0), 'big leafy tree over the east half of the house');
-  const back = id => { const [x, z] = passportLocal(passports.find(q => q.id === id), meta); const { point } = nearestOnLines(x, z, lines); return Math.hypot(point[0] - x, point[1] - z); };
-  assert.ok(b.plan.kind === 'front' && b.passport.fence.hidesFacade && back('tolstikhina-n-2244') > back('tolstikhina-n-2234') + 2, 'long building behind its fence, further back than the log house');
-  assert.equal(overlappingHouses(passports, meta).filter(pair => pair.some(id => /n-22(19|27|34|44)$/.test(id))).length, 0);
+  // The long building behind the teal plank fence is the west side of n-2267 (east/015): no second house.
+  const yb = b.fences.find(f => f.role === 'yard');
+  assert.ok(!b.house && yb.type === 'plank' && yb.color === '#2d5a50' && yb.height >= 1.8, 'n-2244 owns only the tall teal plank fence');
+  assert.equal(overlappingHouses(passports, meta).filter(pair => pair.some(id => /n-22(19|27|34|67)$/.test(id))).length, 0);
+});
+
+test('east/015 N: n-2267 is one long teal log house gable to the street; low green mesh in front, green pillars, wicket and a wide white-framed double gate east of it, the stripe fence on to the red gate of house 45', () => {
+  const plot = id => main.plots.find(p => p.id === id);
+  const t = plot('tolstikhina-n-2267'), h = plot('tolstikhina-45');
+  const spec = t.passport.house;
+  assert.ok(spec.roof.ridge === 'perpendicular' && spec.depthM >= 15 && spec.widthM < 8.5, 'long house, gable to the street');
+  assert.ok(spec.annex.glazed && spec.annex.side === 'right', 'glazed veranda on the east side');
+  const yard = t.fences.find(f => f.role === 'yard'), mesh = t.fences.find(f => f.role === 'extra');
+  assert.ok(yard.type === 'stripe' && mesh.type === 'mesh' && mesh.capColor && mesh.height <= 1.2, 'stripe yard line, low green-framed mesh in front of the house');
+  const [wk, dbl] = yard.gates;
+  assert.ok(wk.type === 'wicket' && dbl.type === 'double' && dbl.width > 4 && dbl.pattern === 'frame' && wk.lx < dbl.lx, 'wicket west of a wide framed double gate');
+  assert.ok(wk.lx > spec.widthM / 2 + 3, 'gate east of the house corner, in front of its side wall');
+  assert.ok(yard.pillars, 'pillars at the gate');
+  // The stripe fence runs on to the red gate of 45 (no red profiled piece west of that gate).
+  const red = h.fences.find(f => f.role === 'yard');
+  const g = red.gates.find(q => q.type === 'swing');
+  assert.ok(red.t1 - (g.t + g.width / 2) < .5, 'red yard run ends at its gate');
+  const end = Math.min(...[red.a, red.b].flatMap(p => [yard.a, yard.b].map(q => Math.hypot(p[0] - q[0], p[1] - q[1]))));
+  assert.ok(end < 2.5, `stripe meets the red gate run (${end.toFixed(2)} m)`);
 });
 
 test('east/009 N: green profiled fence of n-2382 and the weathered picket of n-2394 on one line ~15-16 m out, the picket running to the west wall of n-2401 behind its facade; low picket garden in front of n-2401', async () => {
