@@ -1032,3 +1032,22 @@ test('west/028-029: n-0867 gable to the street with a plank annex west, picket a
   assert.ok(lf && lf.capColor && lf.postColor, 'lattice in a painted frame');
   assert.ok(lat.fences.some(f => f.role === 'extra' && f.type === 'profiled'), 'blue profiled fence set back west of the lattice');
 });
+
+test('west/030-031: n-0824 sheet-clad house with a plank garage flush on its west, dark slab fence west of it, rail garden, green fence east on the facade line; s-0828 garage flush with the house, s-0817 long low shed on the street line then a plank fence, barn behind', () => {
+  const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
+  const n = plot('n-0824');
+  assert.equal(n.passport.house.widthM, 6.9);
+  const g = n.outbuildings.find(o => o.kind === 'garage');
+  assert.ok(g && g.local.x < 0, 'garage on the west (view left)');
+  assert.ok(Math.abs(g.local.x + g.local.w / 2 + n.passport.house.widthM / 2) < 1, 'garage against the west wall');
+  assert.ok(g.local.z + g.local.d / 2 >= n.passport.house.depthM / 2, 'garage front flush with (or ahead of) the house front');
+  const prof = n.fences.filter(f => f.type === 'profiled' && (f.role === 'yard' || f.role === 'front'));
+  assert.equal(prof.length, 1, 'one green profiled run, east of the house only');
+  assert.ok(n.fences.some(f => f.role === 'extra' && f.type === 'plank'), 'dark slab fence west of the garage');
+  assert.ok(n.fences.some(f => f.role === 'front' && f.type === 'metal-rail'), 'rail garden');
+  const s = plot('s-0828'), sg = s.outbuildings.find(o => o.kind === 'garage');
+  assert.ok(sg && sg.local.z + sg.local.d / 2 >= s.passport.house.depthM / 2 - .5, 's-0828 garage flush with the house');
+  const t = plot('s-0817'), shed = t.outbuildings.find(o => o.kind === 'shed'), barn = t.outbuildings.find(o => o.kind === 'barn');
+  assert.ok(shed && barn && shed.local.w >= 9 && shed.local.z > barn.local.z, 'long shed in front, barn behind');
+  assert.ok(doc.poleRefs.some(p => p.ref.startsWith('west/030 N')) && doc.poleRefs.some(p => p.ref.startsWith('west/031 S')), 'poles pinned from the refs');
+});

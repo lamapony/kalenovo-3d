@@ -8,7 +8,7 @@
  "railPatternAnchor": [51.7536535, 107.121074],
  "railGapsSource": "street imagery east/022 S and east/024 S: no railing in front of the shop s-2144, the side street and the pedestrian crossing; railing seen again in east/020 S and east/026 S; east/040 S: railing only at the left (east) edge, none in front of s-1795 and the open field west of it; east/042 S: one railing section in front of the hut s-1757 only; east/044 S: railing again from the green gate westward",
  "railGaps": [{"from": [51.7550149, 107.1165085], "to": [51.7552021, 107.1158654]}, {"from": [51.7565169, 107.1117374], "to": [51.7566537, 107.1112995]}, {"from": [51.7566814, 107.1112099], "to": [51.7568152, 107.1107711]}],
- "poleRefs": [{"lat": 51.7577959, "lon": 107.1077678, "ref": "west/003 N: pole at 0.92 of the frame, ~5.8 m out, in front of the orange porch of n-1488"}, {"lat": 51.7586331, "lon": 107.1049496, "ref": "west/013 N: pole at 0.78 of the frame, ~5 m from the camera on the N verge, in front of the dark plank fence east of the teal gate of n-1258"}, {"lat": 51.7588064, "lon": 107.1044233, "ref": "west/015 N: pole with a strut leaning to its right at 0.61 of the frame, on the grass ~1.5 m in front of the faded teal board fence of n-1227, right of its brown gate"}, {"lat": 51.7587803, "lon": 107.1037215, "ref": "west/018 S: pole at 0.43 of the frame, ~9 m out on the S verge, in front of the east end of the green plank fence of s-1192 by the whitewashed garage"}],
+ "poleRefs": [{"lat": 51.7577959, "lon": 107.1077678, "ref": "west/003 N: pole at 0.92 of the frame, ~5.8 m out, in front of the orange porch of n-1488"}, {"lat": 51.7586331, "lon": 107.1049496, "ref": "west/013 N: pole at 0.78 of the frame, ~5 m from the camera on the N verge, in front of the dark plank fence east of the teal gate of n-1258"}, {"lat": 51.7588064, "lon": 107.1044233, "ref": "west/015 N: pole with a strut leaning to its right at 0.61 of the frame, on the grass ~1.5 m in front of the faded teal board fence of n-1227, right of its brown gate"}, {"lat": 51.7587803, "lon": 107.1037215, "ref": "west/018 S: pole at 0.43 of the frame, ~9 m out on the S verge, in front of the east end of the green plank fence of s-1192 by the whitewashed garage"}, {"lat": 51.7591546, "lon": 107.0988659, "ref": "west/030 N: pole at 0.95 of the frame, on the line of the green profiled fence east of n-0824"}, {"lat": 51.7589866, "lon": 107.0985457, "ref": "west/031 S: pole at 0.79 of the frame, in front of the plank fence by the east end of the long low shed of s-0817"}],
  "centreline": [[51.7536535, 107.121074], [51.7538217, 107.120571], [51.753988, 107.1200698], [51.7541502, 107.1195616], [51.7543101, 107.1190538], [51.754472, 107.1185393], [51.7546317, 107.118025], [51.7547868, 107.117518], [51.7549403, 107.1170104], [51.7550909, 107.1165019], [51.7552419, 107.1159917], [51.7554358, 107.1153571], [51.755592, 107.1148504], [51.7557482, 107.1143453], [51.7559063, 107.1138359], [51.756063, 107.1133276], [51.7562181, 107.1128201], [51.7563708, 107.1123228], [51.7565553, 107.111718], [51.7566873, 107.1112755], [51.7568445, 107.1107536], [51.7570027, 107.1102278], [51.7575769, 107.1083011], [51.7577642, 107.1076642], [51.7579117, 107.1071597], [51.7580629, 107.1066473], [51.7582524, 107.1060162], [51.7584068, 107.105509], [51.7585961, 107.1048741], [51.7587366, 107.1043608], [51.7588518, 107.1037355], [51.7589314, 107.1031574], [51.7588303, 107.1026035], [51.7587364, 107.1011017], [51.7588015, 107.1006841], [51.7589182, 107.0997807], [51.7589895, 107.0992234], [51.7590606, 107.0986713], [51.7591287, 107.0981186], [51.7591948, 107.0975655]],
  "houses": [
   {
@@ -10793,15 +10793,23 @@
     {
      "kind": "garage",
      "roof": "shed",
-     "color": "#4f9a72",
+     "color": "#6a5540",
+     "doorColor": "#4f9a72",
+     "roofColor": "#c8c6bf",
+     "doorWidthM": 3.4,
      "approxOffsetM": [
-      5,
-      0
+      4.4,
+      -0.4
      ],
-     "roofColor": "#c8c6bf"
+     "sizeM": [
+      4.1,
+      6
+     ],
+     "heightM": 2.1,
+     "roofFlip": true
     }
    ],
-   "notes": "blue painted log walls, bright green roof; plank garage with green doors attached on the west"
+   "notes": "west/031 S left: blue painted log house, bright green seam roof, teal carved platbands and shutters; plank garage with green double doors attached on the west, flush with the house, low pale corrugated lean-to roof"
   },
   {
    "id": "tolstikhina-n-0824",
@@ -10818,23 +10826,23 @@
    "footprintIndex": 396,
    "mergedFootprint": false,
    "house": {
-    "widthM": 5.5,
+    "widthM": 6.9,
     "depthM": 7,
     "floors": 1,
     "wall": {
      "material": "siding",
-     "color": "#949588",
+     "color": "#858987",
      "cornerJoint": null
     },
     "roof": {
      "shape": "gable",
      "ridge": "perpendicular",
-     "pitchDeg": 38,
-     "material": "profiled",
-     "color": "#412415",
-     "overhangM": 0.4,
+     "pitchDeg": 39,
+     "material": "corrugated",
+     "color": "#4b4844",
+     "overhangM": 0.5,
      "gableFinish": "planks",
-     "gableColor": "#5c331c",
+     "gableColor": "#6b4029",
      "gableBoards": "vertical"
     },
     "windows": {
@@ -10854,7 +10862,8 @@
     "porch": null,
     "veranda": false,
     "basementM": 0.3,
-    "notes": ""
+    "notes": "",
+    "wallHeightM": 3.2
    },
    "fence": {
     "type": "metal-rail",
@@ -10863,20 +10872,51 @@
     "lengthM": 6.8,
     "gate": null,
     "yardType": "profiled",
-    "yardColor": "#2a521e"
+    "yardColor": "#2a7a2e",
+    "gardenM": 5,
+    "gateSide": "right",
+    "yardHeightM": 1.9,
+    "extra": [
+     {
+      "type": "none",
+      "color": "#4e4234",
+      "side": "left",
+      "lengthM": 12
+     },
+     {
+      "type": "plank",
+      "color": "#4e4234",
+      "side": "left",
+      "lengthM": 7.2,
+      "heightM": 1.9,
+      "offsetM": 1
+     }
+    ]
    },
    "outbuildings": [
     {
      "kind": "garage",
-     "roof": "gable",
-     "color": "#6b4022",
+     "roof": "shed",
+     "color": "#8a5a35",
+     "doorColor": "#7d5233",
+     "roofColor": "#a9aaa6",
+     "doorWidthM": 3.2,
+     "doorTrim": "#5a3a22",
      "approxOffsetM": [
-      -6,
-      0
-     ]
+      -5.85,
+      -0.6
+     ],
+     "sizeM": [
+      4.1,
+      6
+     ],
+     "heightM": 2.6
     }
    ],
-   "notes": "walls clad in galvanised corrugated sheet; sunflower decorations on the garden fence; green profiled fence to the east"
+   "notes": "west/030 N: house clad in galvanised vertical-rib sheet with two white windows, tall gable of weathered red-brown vertical boards, dark grey corrugated roof; plank garage with a double door attached on the west, front flush with the house, low lean-to roof; dark slab fence west of the garage; teal rail garden with sunflower boards in front; green profiled fence east of the house on the facade line",
+   "plotExtentM": {
+    "left": 12
+   }
   },
   {
    "id": "tolstikhina-s-0817",
@@ -10895,23 +10935,54 @@
    "house": null,
    "fence": {
     "type": "plank",
-    "color": "#644d35",
-    "heightM": 2.4,
-    "lengthM": 9.3,
-    "gate": null
+    "color": "#6e5a42",
+    "heightM": 1.9,
+    "lengthM": 17.5,
+    "gate": null,
+    "extra": [
+     {
+      "type": "plank",
+      "color": "#6e5a42",
+      "side": "right",
+      "lengthM": 9,
+      "heightM": 1.9
+     }
+    ]
    },
    "outbuildings": [
+    {
+     "kind": "shed",
+     "roof": "shed",
+     "color": "#7a6247",
+     "roofColor": "#b9b8b2",
+     "approxOffsetM": [
+      0.5,
+      1.3
+     ],
+     "sizeM": [
+      9.4,
+      4
+     ],
+     "heightM": 2.4,
+     "blankFront": true
+    },
     {
      "kind": "barn",
      "roof": "gable",
      "color": "#634a33",
+     "roofColor": "#b9b8b2",
      "approxOffsetM": [
-      6,
-      6
-     ]
+      8,
+      7
+     ],
+     "sizeM": [
+      12,
+      7
+     ],
+     "heightM": 3
     }
    ],
-   "notes": "plank fence, plank shed and a large plank barn"
+   "notes": "west/031 S centre: long low plank shed on the street line with a pale corrugated low-slope roof, then a lower plank fence; a long plank barn with a pale roof behind"
   },
   {
    "id": "tolstikhina-n-0781",
