@@ -1071,3 +1071,22 @@ test('west/032-033: n-0781 lattice garden deep in front of the house, tree on it
   assert.ok(wicket && gate && wicket.color !== gate.color && wicket.lx < gate.lx, 'brown door west of the green gate');
   assert.ok(right && right.height < yard.height && Math.min(lx(right.a), lx(right.b)) > gate.lx, 'lower green fence east of the gate');
 });
+
+test('east/033 N: n-1904 set back behind its fence line with a pale blue chevron wicket and double gate, horizontal planks either side; n-1914 pale blue picket in front of a narrow spruce, teal house behind', () => {
+  const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
+  const a = plot('n-1904'), b = plot('n-1914');
+  assert.equal(a.plan.kind, 'front');
+  assert.ok(a.garden >= 2, 'house ~2.3 m behind the fence line');
+  const yard = a.fences.find(f => f.role === 'yard');
+  const wicket = yard.gates.find(g => g.type === 'wicket'), gate = yard.gates.find(g => g.type === 'double');
+  assert.ok(wicket && gate && gate.material === 'wood' && gate.pattern === 'chevron' && wicket.lx < gate.lx, 'wicket west of the chevron gate');
+  // The gate stands east of the house front's middle (the ref shows it in front of the house's east end and the yard).
+  assert.ok(gate.lx > 0, 'gate on the east side');
+  const extra = a.fences.find(f => f.role === 'extra');
+  assert.ok(yard.pattern === 'horizontal' && extra?.pattern === 'horizontal' && extra.color !== yard.color, 'dark and brown horizontal planks');
+  const picket = b.fences.find(f => f.role === 'front' && f.type === 'picket');
+  assert.ok(picket && picket.color !== '#c5cdd0' && b.garden >= 4.5, 'pale blue picket well in front of the house');
+  const spruce = b.passport.trees.find(t => t.kind === 'spruce');
+  assert.ok(spruce.crownWidth < 1 && spruce.offsetM[1] < 3, 'narrow spruce just behind the picket');
+  assert.ok(validatePassport({ ...b.passport, trees: [{ kind: 'leafy', offsetM: [0, 1], scale: 1, crownWidth: .8 }] }).some(e => /crownWidth/.test(e)), 'crownWidth only for spruces');
+});

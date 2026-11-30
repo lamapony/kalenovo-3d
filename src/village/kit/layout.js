@@ -268,7 +268,7 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
           ...[0, 1, 2, 3].map(i => { const a = i * 1.57 + tr() * .9; return ['shrub', Math.cos(a) * R, Math.sin(a) * R * .55, t.scale * (.75 + tr() * .2)]; })];
       for (const [kind, dx, dz, s] of parts) {
         const x = t.offsetM[0] + dx, z = tz + dz, w = 1.2 * s;
-        const item = { kind, x, z, w, d: w, scale: s, seed: Math.floor(tr() * 1e6), ...(t.liftM ? { lift: t.liftM } : {}) };
+        const item = { kind, x, z, w, d: w, scale: s, seed: Math.floor(tr() * 1e6), ...(t.liftM ? { lift: t.liftM } : {}), ...(t.crownWidth ? { crownWidth: t.crownWidth } : {}) };
         plot.yard.push(localRect(frame, x - w / 2, x + w / 2, z - w / 2, z + w / 2, { kind, id: `${p.id}-tree${k}-${plot.yard.length}`, local: item }));
       }
     }
@@ -454,6 +454,8 @@ export function applyExtraRuns(runs, extras, { s0, s1, zLine }) {
     runs.push({
       x0, z0: z, x1, z1: z, type: x.type, color: x.color, color2: x.color2 ?? null, height: x.heightM ?? 1.5, role: 'extra', gates: [],
       picketTop: x.picketTop, diamonds: x.diamonds, braces: x.braces, postColor: x.postColor, capColor: x.capColor, extraGate: x.gate,
+      // x.pattern: the ref shows this run in its own boards (east/033 N horizontal planks either side of the gate).
+      ...(x.pattern ? { pattern: x.pattern } : {}),
     });
     if (x.returnEnd) {
       const xi = right ? a : b;

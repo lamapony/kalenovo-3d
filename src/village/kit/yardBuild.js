@@ -155,7 +155,7 @@ export function buildYards(B, ground, plots) {
       case 'shrub': tree(B, ground, r, random, true, birches); break;
       // Passport birch: a full-size white-trunk birch from forest.js (east/013 N), any season.
       case 'birch': birches.push({ x: r.x, z: r.z, scale: r.local.scale }); break;
-      case 'spruce': birches.push({ x: r.x, z: r.z, scale: r.local.scale, angle: random() * Math.PI * 2, spruce: true, lift: r.local.lift }); break; // forest.js builds it, any season
+      case 'spruce': birches.push({ x: r.x, z: r.z, scale: r.local.scale, angle: random() * Math.PI * 2, spruce: true, lift: r.local.lift, crownWidth: r.local.crownWidth }); break; // forest.js builds it, any season
       case 'outhouse': buildKitOutbuilding(B, ground, { ...r, kind: 'outhouse', roof: 'shed', color: random() < .3 ? '#5d7a8a' : '#6e6252', w: 1.2, d: 1.3 }); break;
       case 'barn':
         // Long board barn: gable (generic barn) or single slope falling to the back (generic shed).

@@ -323,7 +323,8 @@ function youngPineVariant(seed) {
 // Siberian spruce in a front garden (Street View east/033): ~12 m, a narrow dense cone
 // (base width ~0.4 of the height) of drooping needle tiers from ~1 m up to a thin spire; the
 // trunk only shows at the foot. Mature pine needle cards, many whorls, no see-through gaps.
-function spruceVariant(seed, crownBase = .5) {
+// width: crown reach factor (passport tree.crownWidth; the east/033 spruce is narrower than the cone).
+function spruceVariant(seed, crownBase = .5, width = 1) {
   const random = randomGenerator(seed);
   const H = 12;
   const trunk = new THREE.CylinderGeometry(.04, .16, H - 1.5, 7, 4);
@@ -336,7 +337,7 @@ function spruceVariant(seed, crownBase = .5) {
     for (let k = 0; k < nb; k++) {
       const a = spin + k / nb * Math.PI * 2 + (random() - .5) * .5;
       // Cone outline with ragged jitter; spruce branches sweep down and lift at the tip.
-      const reach = (1 - t) ** 1.1 * 3.4 * (.75 + random() * .45) + .3;
+      const reach = ((1 - t) ** 1.1 * 3.4 * (.75 + random() * .45) + .3) * width;
       const ca = Math.cos(a), sa = Math.sin(a), size = .5 + reach * .17;
       // Three small tufts along the branch (tip, middle, inner) sagging to the tip: fine layered
       // tiers, not big fronds.
@@ -897,7 +898,7 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
   // Garden birches chosen by the main-street yard layout.
   // Garden tree / shrub crowns (summer; trunks and limbs are in the yard geometry).
   for (const t of options.trees || []) {
-    if (t.spruce) trees.push({ x: t.x, y: ground(t.x, t.z), z: t.z, scale: t.scale, angle: t.angle ?? random() * 6.28, spruce: true, lift: t.lift });
+    if (t.spruce) trees.push({ x: t.x, y: ground(t.x, t.z), z: t.z, scale: t.scale, angle: t.angle ?? random() * 6.28, spruce: true, lift: t.lift, crownWidth: t.crownWidth });
     else if (t.garden) trees.push({ x: t.x, y: t.y + .15, z: t.z, scale: t.scale, angle: t.angle, garden: true, shrub: t.shrub, birch: true });
     else trees.push({ x: t.x, y: ground(t.x, t.z), z: t.z, scale: t.scale, angle: random() * 6.28, birch: true });
   }
@@ -1032,11 +1033,13 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
       // Tufts droop ~1 m (model units) below their branch: start the whorls that much higher
       // so the lowest needles end near liftM.
       const base = t.lift ? Math.round((t.lift / t.scale + 1) * 10) / 10 : .5;
-      if (!byBase.has(base)) byBase.set(base, []);
-      byBase.get(base).push(t);
+      const key = `${base}|${t.crownWidth ?? 1}`;
+      if (!byBase.has(key)) byBase.set(key, []);
+      byBase.get(key).push(t);
     }
-    for (const [base, list] of byBase) {
-      const v = spruceVariant(5100, base);
+    for (const [key, list] of byBase) {
+      const [base, width] = key.split('|').map(Number);
+      const v = spruceVariant(5100, base, width);
       group.add(makeMesh(v.bark, mats.youngBark, list, o), makeMesh(v.crown, mats.spruceNeedles, list, o));
     }
   }

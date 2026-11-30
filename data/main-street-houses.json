@@ -5242,21 +5242,31 @@
   },
   {
    "id": "tolstikhina-n-1914",
-   "trees": [{"kind": "spruce", "offsetM": [-0.5, 4.5], "scale": 1}],
+   "trees": [
+    {
+     "kind": "spruce",
+     "offsetM": [
+      -0.3,
+      1.8
+     ],
+     "scale": 1,
+     "crownWidth": 0.8
+    }
+   ],
    "refs": [
     "east/033"
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7562089,
-   "lon": 107.1134419,
+   "lat": 51.7562279,
+   "lon": 107.1134615,
    "side": "N",
    "setbackM": 13.4,
    "facadeYawDeg": -26.7,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": {
-    "widthM": 5.5,
+    "widthM": 6.4,
     "depthM": 7,
     "floors": 1,
     "wall": {
@@ -5295,7 +5305,7 @@
    },
    "fence": {
     "type": "picket",
-    "color": "#c5cdd0",
+    "color": "#84a9c2",
     "heightM": 1.1,
     "lengthM": 3.9,
     "gate": {
@@ -5303,10 +5313,13 @@
      "color": "#487067",
      "roofed": false,
      "wicket": false
-    }
+    },
+    "gardenM": 5.3,
+    "returnAtM": 2.9,
+    "gateSide": "right"
    },
    "outbuildings": [],
-   "notes": "behind a spruce"
+   "notes": "east/033 N: teal board house gable to the street with a carved bargeboard, behind a Siberian spruce that stands just behind a pale blue picket front garden; teal profiled fence on the facade line to the right"
   },
   {
    "id": "tolstikhina-s-1913",
@@ -5418,8 +5431,8 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7562437,
-   "lon": 107.1133087,
+   "lat": 51.7562863,
+   "lon": 107.1133011,
    "side": "N",
    "setbackM": 13.4,
    "facadeYawDeg": -26.7,
@@ -5467,20 +5480,51 @@
    },
    "fence": {
     "type": "plank",
-    "color": "#60462e",
-    "heightM": 1.8,
-    "lengthM": 2,
+    "color": "#2e261d",
+    "heightM": 1.7,
+    "lengthM": 14,
     "gate": {
      "type": "double",
-     "color": "#7fb2c8",
+     "color": "#829dab",
      "roofed": false,
-     "wicket": false,
-     "pattern": "chevron"
+     "wicket": true,
+     "pattern": "chevron",
+     "wicketSide": "left",
+     "patternColor": "#98b0bc",
+     "material": "wood",
+     "widthM": 3.4
     },
-    "pattern": "horizontal"
+    "pattern": "horizontal",
+    "gardenM": 2.3,
+    "hidesFacade": true,
+    "gateSide": "right",
+    "gateOffsetM": -3.1,
+    "extra": [
+     {
+      "type": "plank",
+      "color": "#5e432d",
+      "side": "right",
+      "lengthM": 2.6,
+      "heightM": 1.6,
+      "pattern": "horizontal"
+     }
+    ]
    },
    "outbuildings": [],
-   "notes": "light blue gate boarded in a diagonal pattern"
+   "notes": "east/033 N left: dark log house with a pale corrugated roof, red brick chimney and bright blue window frames, set ~2.3 m behind its street fence with bushes in front; on the fence line a dark horizontal-plank fence, a pale blue wicket and a pale blue double gate with chevron boards and tall posts, then a brown horizontal-plank fence up to the n-1914 garden",
+   "plotExtentM": {
+    "right": 4.6
+   },
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      6,
+      1.6
+     ],
+     "scale": 1.3
+    }
+   ]
   },
   {
    "id": "tolstikhina-n-1885",

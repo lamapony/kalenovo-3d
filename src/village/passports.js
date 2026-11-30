@@ -258,6 +258,7 @@ export function validatePassport(p) {
         opt(x.offsetM, v => num(v, 'fence.extra.offsetM', -10, 10));
         opt(x.picketTop, v => oneOf(v, ENUMS.picketTop, 'fence.extra.picketTop'));
         opt(x.capColor, v => hex(v, 'fence.extra.capColor'));
+        opt(x.pattern, v => oneOf(v, ENUMS.fencePattern, 'fence.extra.pattern'));
         // keepLine: the ref shows this run standing in front of (offsetM) the street line, which
         // carries on behind it (west/015 N lattice garden before the teal boards); returnEnd: it
         // turns back to the line at its inner end.
@@ -288,6 +289,8 @@ export function validatePassport(p) {
       num(t.scale, 'tree.scale', t.kind === 'spruce' ? .35 : .5, 3.5);
       // liftM (spruce): the ref shows the lower branches gone up to this height above the ground.
       opt(t.liftM, v => { if (t.kind !== 'spruce') err('tree.liftM is for spruces'); num(v, 'tree.liftM', 0, 4); });
+      // crownWidth (spruce): the ref shows a narrower (or wider) crown than the default cone (east/033 N).
+      opt(t.crownWidth, v => { if (t.kind !== 'spruce') err('tree.crownWidth is for spruces'); num(v, 'tree.crownWidth', .5, 1.3); });
     }
   });
   // Things lying in the verge in front of the street fence, as seen in the ref: concrete
