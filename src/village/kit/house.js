@@ -174,15 +174,24 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
   // Log and clapboard walls are cut around the opening (recessed glass); box walls (siding,
   // brick, plaster) are not, so their glass sits just proud of the wall face.
   const glassZ = log ? -.02 : cut ? surf - .06 : surf + .006;
-  const g = ctx.b('kitGlass', at(x, y0, glassZ));
-  g.setColor([lit, random(), 0]);
-  g.quad([[-ww / 2, 0, 0], [ww / 2, 0, 0], [ww / 2, wh, 0], [-ww / 2, wh, 0]], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  if (W.empty) {
+    // Empty opening (windows.empty, derelict hut at east/042 S): a dark interior, no glass.
+    const d = ctx.b('painted', at(x, y0, glassZ - .04));
+    d.setColor(lin('#16120e'));
+    d.box(ww + .02, wh + .02, .02, 0, wh / 2, 0);
+  } else {
+    const g = ctx.b('kitGlass', at(x, y0, glassZ));
+    g.setColor([lit, random(), 0]);
+    g.quad([[-ww / 2, 0, 0], [ww / 2, 0, 0], [ww / 2, wh, 0], [-ww / 2, wh, 0]], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  }
   // Reveal boards (обсада on log walls) from the glass to the wall face.
   const depth = Math.max(.03, surf - glassZ + .01);
   const rv = ctx.b('painted', at(x, y0, cut ? (glassZ + surf) / 2 : surf + .015));
   rv.setColor(log ? brighten(frameC, .85) : frameC);
   rv.box(ww + .1, .05, depth, 0, -.025, 0); rv.box(ww + .1, .05, depth, 0, wh + .025, 0);
   rv.box(.05, wh, depth, -ww / 2 - .025, wh / 2, 0); rv.box(.05, wh, depth, ww / 2 + .025, wh / 2, 0);
+  // No casement, наличник or shutters in an empty opening.
+  if (W.empty) return;
   // Casement: frame, centre mullion below the transom, transom (T-shaped переплёт).
   const sb = ctx.b('painted', at(x, y0, glassZ + .022));
   sb.setColor(frameC);
@@ -519,7 +528,8 @@ function buildGables(ctx, spec, rg, deco, surfOff, random) {
       }
     }
     // Cornice shelf at the gable base (street gable and every gable of a log house).
-    if (gw.axis === 'x' && (street || spec.wall.material === 'log') && rg.shape !== 'shed' && spec.wall.material !== 'siding') {
+    // roof.bareGable: the ref shows the logs running up into the gable with no shelf (east/042 S hut).
+    if (gw.axis === 'x' && (street || spec.wall.material === 'log') && rg.shape !== 'shed' && spec.wall.material !== 'siding' && !r.bareGable) {
       const hs = rg.S / 2, y0 = rg.y0, archH = street && r.gableArch ? Math.min(1.1, rg.rise * .36) : 0;
       const proj = .3, n = archH ? 18 : 1, pts = [];
       for (let i = 0; i <= n; i++) {

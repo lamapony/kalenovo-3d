@@ -61,6 +61,7 @@ export function resolveHouse(p) {
     gableBoards: r.gableBoards ?? 'vertical',
     gableArch: r.gableArch ?? false,
     frieze: r.frieze ?? false,
+    bareGable: r.bareGable ?? false,
     trimColor: r.trimColor ?? null,
     dormers: r.dormers ?? [],
     hipUpper: r.hipUpper ?? false,
@@ -81,6 +82,7 @@ export function resolveHouse(p) {
       // Owner: every house shows windows to the street (at least two on a 4 m+ front).
       street: w >= 4 ? Math.max(2, win.street) : win.street, side: win.side, frame: win.frameColor,
       streetSpan: win.streetSpanM ?? null,
+      empty: win.empty === true,
       nalichnik: nal.style === 'none' ? null : { style: nal.style, color: nal.color, crown: nal.crownColor ?? nal.color, shape: nal.crownShape ?? null, type: nal.type ?? null, insert: nal.insertColor ?? null },
       shutters: sh ? { type: sh.type, color: sh.color, closed: !!sh.closed, panels: sh.panels ?? null, panelColor: sh.panelColor ?? null } : null,
       width: win.widthM ?? (material === 'log' ? .92 : 1.0), height: win.heightM ?? (material === 'log' ? 1.22 : 1.3), sill: material === 'log' ? .74 : .9,

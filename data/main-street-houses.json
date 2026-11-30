@@ -8,7 +8,7 @@
  "railPatternAnchor": [51.7536535, 107.121074],
  "railGapsSource": "street imagery east/022 S and east/024 S: no railing in front of the shop s-2144, the side street and the pedestrian crossing; railing seen again in east/020 S and east/026 S; east/040 S: railing only at the left (east) edge, none in front of s-1795 and the open field west of it; east/042 S: one railing section in front of the hut s-1757 only; east/044 S: railing again from the green gate westward",
  "railGaps": [{"from": [51.7550149, 107.1165085], "to": [51.7552021, 107.1158654]}, {"from": [51.7565169, 107.1117374], "to": [51.7566537, 107.1112995]}, {"from": [51.7566814, 107.1112099], "to": [51.7568152, 107.1107711]}],
- "poleRefs": [{"lat": 51.7577959, "lon": 107.1077678, "ref": "west/003 N: pole at 0.92 of the frame, ~5.8 m out, in front of the orange porch of n-1488"}, {"lat": 51.7586331, "lon": 107.1049496, "ref": "west/013 N: pole at 0.78 of the frame, ~5 m from the camera on the N verge, in front of the dark plank fence east of the teal gate of n-1258"}, {"lat": 51.7588064, "lon": 107.1044233, "ref": "west/015 N: pole with a strut leaning to its right at 0.61 of the frame, on the grass ~1.5 m in front of the faded teal board fence of n-1227, right of its brown gate"}, {"lat": 51.7587803, "lon": 107.1037215, "ref": "west/018 S: pole at 0.43 of the frame, ~9 m out on the S verge, in front of the east end of the green plank fence of s-1192 by the whitewashed garage"}, {"lat": 51.7591546, "lon": 107.0988659, "ref": "west/030 N: pole at 0.95 of the frame, on the line of the green profiled fence east of n-0824"}, {"lat": 51.7589866, "lon": 107.0985457, "ref": "west/031 S: pole at 0.79 of the frame, in front of the plank fence by the east end of the long low shed of s-0817"}],
+ "poleRefs": [{"lat": 51.7577959, "lon": 107.1077678, "ref": "west/003 N: pole at 0.92 of the frame, ~5.8 m out, in front of the orange porch of n-1488"}, {"lat": 51.7586331, "lon": 107.1049496, "ref": "west/013 N: pole at 0.78 of the frame, ~5 m from the camera on the N verge, in front of the dark plank fence east of the teal gate of n-1258"}, {"lat": 51.7588064, "lon": 107.1044233, "ref": "west/015 N: pole with a strut leaning to its right at 0.61 of the frame, on the grass ~1.5 m in front of the faded teal board fence of n-1227, right of its brown gate"}, {"lat": 51.7587803, "lon": 107.1037215, "ref": "west/018 S: pole at 0.43 of the frame, ~9 m out on the S verge, in front of the east end of the green plank fence of s-1192 by the whitewashed garage"}, {"lat": 51.7591546, "lon": 107.0988659, "ref": "west/030 N: pole at 0.95 of the frame, on the line of the green profiled fence east of n-0824"}, {"lat": 51.7589866, "lon": 107.0985457, "ref": "west/031 S: pole at 0.79 of the frame, in front of the plank fence by the east end of the long low shed of s-0817"}, {"lat": 51.756584, "lon": 107.1112614, "ref": "east/042 S: leaning pole at 0.30 of the frame, ~11 m out, in front of the broken grey plank fence east of the s-1757 hut"}],
  "centreline": [[51.7536535, 107.121074], [51.7538217, 107.120571], [51.753988, 107.1200698], [51.7541502, 107.1195616], [51.7543101, 107.1190538], [51.754472, 107.1185393], [51.7546317, 107.118025], [51.7547868, 107.117518], [51.7549403, 107.1170104], [51.7550909, 107.1165019], [51.7552419, 107.1159917], [51.7554358, 107.1153571], [51.755592, 107.1148504], [51.7557482, 107.1143453], [51.7559063, 107.1138359], [51.756063, 107.1133276], [51.7562181, 107.1128201], [51.7563708, 107.1123228], [51.7565553, 107.111718], [51.7566873, 107.1112755], [51.7568445, 107.1107536], [51.7570027, 107.1102278], [51.7575769, 107.1083011], [51.7577642, 107.1076642], [51.7579117, 107.1071597], [51.7580629, 107.1066473], [51.7582524, 107.1060162], [51.7584068, 107.105509], [51.7585961, 107.1048741], [51.7587366, 107.1043608], [51.7588518, 107.1037355], [51.7589314, 107.1031574], [51.7588303, 107.1026035], [51.7587364, 107.1011017], [51.7588015, 107.1006841], [51.7589182, 107.0997807], [51.7589895, 107.0992234], [51.7590606, 107.0986713], [51.7591287, 107.0981186], [51.7591948, 107.0975655]],
  "houses": [
   {
@@ -6371,31 +6371,33 @@
     "floors": 1,
     "wall": {
      "material": "log",
-     "color": "#4b3e30",
+     "color": "#57493a",
      "logDiameterCm": 24,
      "cornerJoint": "saddle"
     },
     "roof": {
      "shape": "gable",
      "ridge": "perpendicular",
-     "pitchDeg": 38,
+     "pitchDeg": 30,
      "material": "profiled",
-     "color": "#4a453f",
+     "color": "#3d3833",
      "overhangM": 0.3,
      "gableFinish": "log",
-     "gableColor": "#43372a"
+     "gableColor": "#43372a",
+     "bareGable": true
     },
     "windows": {
      "street": 3,
      "side": 1,
-     "frameColor": "#c8c4b8",
-     "widthM": 0.6,
-     "heightM": 1.0,
+     "frameColor": "#6a5a47",
+     "widthM": 0.62,
+     "heightM": 1,
      "nalichnik": {
       "style": "none",
       "color": "#c8c4b8"
      },
-     "shutters": null
+     "shutters": null,
+     "empty": true
     },
     "chimney": false,
     "porch": null,
@@ -6405,8 +6407,8 @@
    },
    "fence": {
     "type": "plank",
-    "color": "#8a7458",
-    "heightM": 1.4,
+    "color": "#a08a6a",
+    "heightM": 1.75,
     "lengthM": 5,
     "gate": null,
     "gardenM": 0.6,
@@ -6429,7 +6431,7 @@
     ]
    },
    "outbuildings": [],
-   "notes": "east/042 S: derelict small log hut, gable end to the street with three empty window openings, a weathered plank fence directly in front of it, broken plank and rail fences either side"
+   "notes": "east/042 S: derelict small log hut, gable end to the street, weathered log gable, three bare openings (no glass), a pale weathered plank fence directly in front of it up to the sills, broken plank and rail fences either side"
   },
   {
    "id": "tolstikhina-n-1754",
@@ -6576,6 +6578,13 @@
       "side": "right",
       "lengthM": 6.6,
       "heightM": 1.8
+     },
+     {
+      "type": "plank",
+      "color": "#5f5447",
+      "side": "left",
+      "lengthM": 13,
+      "heightM": 1.9
      }
     ]
    },
@@ -6612,6 +6621,24 @@
      "approxOffsetM": [
       12.2,
       -1.5
+     ]
+    },
+    {
+     "kind": "barn",
+     "roof": "gable",
+     "color": "#3f342a",
+     "material": "log",
+     "roofColor": "#a4a49d",
+     "sizeM": [
+      7.5,
+      6
+     ],
+     "heightM": 2.8,
+     "pitchDeg": 24,
+     "blankFront": true,
+     "approxOffsetM": [
+      -8.5,
+      3.2
      ]
     }
    ],
@@ -12446,10 +12473,10 @@
     "windows": {
      "street": 2,
      "side": 1,
-     "frameColor": "#cfcbc0",
+     "frameColor": "#8fb3c4",
      "nalichnik": {
       "style": "plain",
-      "color": "#cfcbc0"
+      "color": "#8fb3c4"
      },
      "shutters": null
     }
@@ -12459,7 +12486,8 @@
     "color": "#4f9a96",
     "heightM": 1.1,
     "lengthM": 6,
-    "gate": null
+    "gate": null,
+    "gardenM": 8
    },
    "outbuildings": [],
    "notes": "added from vision review; cut off at the left edge of east/042 and at the right edge of east/040 (log walls, light grey roof), teal picket in front"

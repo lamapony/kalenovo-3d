@@ -143,7 +143,7 @@ export function validatePassport(p) {
           if (!Array.isArray(v)) return err('roof.dormers must be an array');
           for (const dm of v) { oneOf(dm.side, ['left', 'right'], 'dormer.side'); opt(dm.at, a => num(a, 'dormer.at', 0, 1)); }
         });
-        for (const k of ['gableArch', 'frieze', 'hipUpper']) opt(r[k], v => { if (typeof v !== 'boolean') err(`roof.${k} must be boolean`); });
+        for (const k of ['gableArch', 'frieze', 'hipUpper', 'bareGable']) opt(r[k], v => { if (typeof v !== 'boolean') err(`roof.${k} must be boolean`); });
       }
       if (h.windows === null) { if (!sat) err('house.windows required'); } else {
         const w = h.windows;
@@ -160,6 +160,8 @@ export function validatePassport(p) {
           if (!(v[1] - v[0] >= 1)) err('windows.streetSpanM must span at least 1 m');
           if (Math.max(Math.abs(v[0]), Math.abs(v[1])) > h.widthM / 2) err('windows.streetSpanM must stay on the front');
         });
+        // empty: the ref shows bare openings with no glass or casement (east/042 S derelict hut).
+        opt(w?.empty, v => { if (typeof v !== 'boolean') err('windows.empty must be boolean'); });
         opt(w?.nalichnik, n => { oneOf(n.style, ENUMS.nalichnik, 'nalichnik.style'); hex(n.color, 'nalichnik.color'); opt(n.crownColor, v => hex(v, 'nalichnik.crownColor')); opt(n.crownShape, v => oneOf(v, ENUMS.crownShape, 'nalichnik.crownShape')); opt(n.type, v => oneOf(v, ENUMS.nalichnikType, 'nalichnik.type')); opt(n.insertColor, v => hex(v, 'nalichnik.insertColor')); });
         opt(w?.shutters, s => {
           oneOf(s.type, ENUMS.shutters, 'shutters.type'); hex(s.color, 'shutters.color');
