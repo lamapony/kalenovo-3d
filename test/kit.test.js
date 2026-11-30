@@ -648,3 +648,25 @@ test('east/039-041 N: n-1789 house hidden behind the big tree, broken picket, ta
   assert.ok(c.s1 - c.s0 > 30 && c.fences.some(f => f.type === 'plank' && f.height >= 2), 'one long tall plank fence');
   assert.ok(c.fences.flatMap(f => f.gates).some(g => g.material === 'wood' && g.type === 'double'), 'wooden gate');
 });
+
+test('east/043-045 N: n-1706 long dark log house behind a blue profiled fence with a swing gate, teal picket west, plank fence nearer the street east; n-1668 long gable house, pale fence then grey slabs', () => {
+  const plot = id => main.plots.find(p => p.id === id);
+  const a = plot('tolstikhina-n-1706'), b = plot('tolstikhina-n-1668');
+  assert.ok(a.house && a.plan.kind === 'front' && a.garden >= 4, 'house ~5 m behind the blue fence');
+  assert.equal(a.passport.house.roof.shape, 'hip');
+  const len = f => Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]);
+  const blue = a.fences.filter(f => f.role === 'yard' && f.type === 'profiled');
+  assert.ok(blue.length === 1 && blue[0].gates.some(g => g.type === 'swing' && g.material === 'metal'), 'blue swing gate');
+  assert.ok(a.fences.some(f => f.role === 'extra' && f.type === 'picket' && len(f) > 8), 'teal picket west of the blue run');
+  const plank = a.fences.find(f => f.role === 'extra' && f.type === 'plank');
+  assert.ok(plank && len(plank) > 15 && a.passport.fence.extra.find(x => x.type === 'plank').offsetM >= 3, 'plank fence ~3 m nearer the street, running east');
+  assert.ok(a.outbuildings.length === 2 && a.outbuildings.every(o => o.material === 'log'), 'pale timber stacks');
+  // Street windows only in the east half of the long front.
+  assert.deepEqual(resolveHouse(a.passport).windows.streetSpan, [-0.9, 3.9]);
+  assert.ok(b.passport.house.depthM >= 12 && b.passport.house.roof.ridge === 'perpendicular', 'long gable house');
+  const bRuns = b.fences.filter(f => f.role === 'yard' || f.role === 'extra').map(f => f.color);
+  assert.ok(bRuns.includes('#977346') && bRuns.includes('#6e665a'), 'pale plank then grey slabs');
+  const raw = doc.houses.find(h => h.id === 'tolstikhina-n-1706');
+  const bad = { ...raw, house: { ...raw.house, windows: { ...raw.house.windows, streetSpanM: [2, 2.5] } } };
+  assert.ok(validatePassports({ ...doc, houses: [bad] }).some(e => e.includes('streetSpanM')));
+});

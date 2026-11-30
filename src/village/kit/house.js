@@ -744,7 +744,9 @@ export function buildKitHouse(B, ground, plot) {
     openings[name].push({ x0: x - wdt / 2 - .05, x1: x + wdt / 2 + .05, y0: y0 - .05, y1: y0 + hh + .05 });
     wins.push({ name, x, y0, hh, wdt, kind });
   });
-  addWin('front', windowSlots(w, lowerStreet, ww), sill);
+  // windows.streetSpanM: the ref shows the street windows in one part of the front only.
+  const span = W.streetSpan;
+  addWin('front', span ? windowSlots(span[1] - span[0], lowerStreet, ww, { margin: 0 }).map(x => x + (span[0] + span[1]) / 2) : windowSlots(w, lowerStreet, ww), sill);
   if (spec.floors >= 2) addWin('front', windowSlots(w, Math.floor(W.street / 2), ww), sill + 2.75);
   const yardSide = plot.yardSide ?? 1;
   const doorWall = spec.porch?.side === 'front' ? 'front' : (spec.porch?.side === 'left' ? 'left' : spec.porch?.side === 'right' ? 'right' : (yardSide > 0 ? 'right' : 'left'));

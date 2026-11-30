@@ -5669,7 +5669,25 @@
     }
    },
    "outbuildings": [],
-   "notes": "east/041 N: one long tall weathered plank fence across the whole frame ~14 m from the camera, a lighter plank double gate and a plank wicket with hinge straps in the middle; field behind"
+   "notes": "east/041 N: one long tall weathered plank fence across the whole frame ~14 m from the camera, a lighter plank double gate and a plank wicket with hinge straps in the middle; field behind; a big round dense leafy tree group far behind the fence, seen left of the centre in east/041 and on the right of east/043",
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      -4,
+      29.5
+     ],
+     "scale": 2.6
+    },
+    {
+     "kind": "leafy",
+     "offsetM": [
+      2,
+      30
+     ],
+     "scale": 2.3
+    }
+   ]
   },
   {
    "id": "tolstikhina-s-1723",
@@ -5816,32 +5834,32 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7570252,
-   "lon": 107.1107229,
+   "lat": 51.7570872,
+   "lon": 107.1107074,
    "side": "N",
-   "setbackM": 11.6,
+   "setbackM": 17.35,
    "facadeYawDeg": -25.7,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": {
-    "widthM": 6.7,
-    "depthM": 5.5,
+    "widthM": 9,
+    "depthM": 7.5,
     "floors": 1,
     "wall": {
      "material": "log",
-     "color": "#2c2219",
+     "color": "#3a2a1f",
      "logDiameterCm": 24,
      "cornerJoint": "saddle"
     },
     "roof": {
-     "shape": "gable",
+     "shape": "hip",
      "ridge": "parallel",
-     "pitchDeg": 27,
-     "material": "corrugated",
-     "color": "#9a8d7a",
+     "pitchDeg": 32,
+     "material": "slate",
+     "color": "#a8a7a1",
      "overhangM": 0.4,
      "gableFinish": "planks",
-     "gableColor": "#261d17"
+     "gableColor": "#3a2a1f"
     },
     "windows": {
      "street": 2,
@@ -5849,33 +5867,107 @@
      "frameColor": "#bfbcb3",
      "nalichnik": {
       "style": "plain",
-      "color": "#336c64"
+      "color": "#3c9a90"
      },
      "shutters": {
       "type": "none",
       "color": "#bfbcb3"
-     }
+     },
+     "streetSpanM": [
+      -0.9,
+      3.9
+     ]
     },
     "chimney": false,
     "porch": null,
     "veranda": false,
     "basementM": 0.3,
-    "notes": ""
+    "notes": "long dark log house under a grey wavy slate hip roof (the east end slopes back); the two teal-framed street windows are in its east half, logs only to the west"
    },
    "fence": {
     "type": "profiled",
     "color": "#053a74",
     "heightM": 1.9,
-    "lengthM": 3.6,
+    "lengthM": 6.7,
+    "gardenM": 5,
+    "hidesFacade": true,
+    "gateOffsetM": -1.7,
     "gate": {
      "type": "swing",
      "color": "#053b78",
      "roofed": false,
      "wicket": false
-    }
+    },
+    "extra": [
+     {
+      "type": "picket",
+      "color": "#5aa39b",
+      "side": "left",
+      "lengthM": 9,
+      "heightM": 1.5,
+      "picketTop": "flat"
+     },
+     {
+      "type": "plank",
+      "color": "#5e564c",
+      "side": "right",
+      "lengthM": 19.8,
+      "heightM": 1.8,
+      "offsetM": 3.3
+     }
+    ]
    },
-   "outbuildings": [],
-   "notes": "yard with timber stacks to the east"
+   "outbuildings": [
+    {
+     "kind": "barn",
+     "roof": "shed",
+     "color": "#c9a466",
+     "material": "log",
+     "roofColor": "#bf9a60",
+     "sizeM": [
+      3,
+      4
+     ],
+     "heightM": 2.7,
+     "blankFront": true,
+     "approxOffsetM": [
+      7.5,
+      -0.8
+     ]
+    },
+    {
+     "kind": "barn",
+     "roof": "shed",
+     "color": "#c49a5e",
+     "material": "log",
+     "roofColor": "#b8935c",
+     "sizeM": [
+      8,
+      5
+     ],
+     "heightM": 2.4,
+     "blankFront": true,
+     "approxOffsetM": [
+      -2.4,
+      22
+     ]
+    }
+   ],
+   "notes": "east/043 N: dark log house ~19 m from the camera, its east gable at ~450 px; blue profiled fence with a blue double gate ~13.5 m out in front of its east corner, a dirt drive to the gate, teal picket in front of its west part; a weathered plank fence ~3 m nearer the street runs east from the gate to past the frame edge, yard with timber stacks and a young leafy tree behind it; a pale block of stacked new sawn timber right of the house corner hides its east wall; more pale timber stacks far behind, also on the right of east/045",
+   "plotExtentM": {
+    "left": 1.9,
+    "right": 30
+   },
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      13.35,
+      2
+     ],
+     "scale": 1.4
+    }
+   ]
   },
   {
    "id": "tolstikhina-s-1679",
@@ -6003,8 +6095,8 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7571643,
-   "lon": 107.1102261,
+   "lat": 51.757201,
+   "lon": 107.1102015,
    "side": "N",
    "setbackM": 9.8,
    "facadeYawDeg": -25.7,
@@ -6012,7 +6104,7 @@
    "mergedFootprint": false,
    "house": {
     "widthM": 5.7,
-    "depthM": 7.1,
+    "depthM": 13,
     "floors": 1,
     "wall": {
      "material": "log",
@@ -6032,7 +6124,7 @@
     },
     "windows": {
      "street": 3,
-     "side": 2,
+     "side": 0,
      "frameColor": "#b8b8b0",
      "nalichnik": {
       "style": "carved",
@@ -6052,7 +6144,7 @@
     "porch": null,
     "veranda": false,
     "basementM": 0.3,
-    "notes": "",
+    "notes": "east/045 N: gable to the street with three windows, the long east wall runs ~14 m back (pale painted front logs, dark log rear part) under one long roof",
     "chimneyType": "metal-pipe"
    },
    "fence": {
@@ -6060,10 +6152,22 @@
     "color": "#977346",
     "heightM": 2,
     "lengthM": 13.1,
-    "gate": null
+    "gate": null,
+    "extra": [
+     {
+      "type": "plank",
+      "color": "#6e665a",
+      "side": "right",
+      "lengthM": 18.3,
+      "heightM": 1.9
+     }
+    ]
    },
    "outbuildings": [],
-   "notes": "log walls painted pale cream; carved blue frames with orange inserts; roof window"
+   "notes": "log walls painted pale cream; carved blue frames with orange inserts; roof window; east/045 N: the new pale plank fence ends ~1 m right of the image centre, then an old grey weathered slab fence with uneven tops and small gaps runs on east to the frame edge",
+   "plotExtentM": {
+    "right": 27.7
+   }
   },
   {
    "id": "tolstikhina-s-1531",

@@ -144,6 +144,14 @@ export function validatePassport(p) {
         hex(w?.frameColor, 'windows.frameColor');
         opt(w?.heightM, v => num(v, 'windows.heightM', .5, 2.6));
         opt(w?.widthM, v => num(v, 'windows.widthM', .4, 2));
+        // streetSpanM [x0, x1]: house-local span of the street windows when the ref shows them in one
+        // part of a long front only (east/043 N n-1706: two windows in the east half, logs to the west).
+        opt(w?.streetSpanM, v => {
+          if (!Array.isArray(v) || v.length !== 2) return err('windows.streetSpanM must be [x0, x1]');
+          num(v[0], 'windows.streetSpanM[0]', -15, 15); num(v[1], 'windows.streetSpanM[1]', -15, 15);
+          if (!(v[1] - v[0] >= 1)) err('windows.streetSpanM must span at least 1 m');
+          if (Math.max(Math.abs(v[0]), Math.abs(v[1])) > h.widthM / 2) err('windows.streetSpanM must stay on the front');
+        });
         opt(w?.nalichnik, n => { oneOf(n.style, ENUMS.nalichnik, 'nalichnik.style'); hex(n.color, 'nalichnik.color'); opt(n.crownColor, v => hex(v, 'nalichnik.crownColor')); opt(n.crownShape, v => oneOf(v, ENUMS.crownShape, 'nalichnik.crownShape')); opt(n.type, v => oneOf(v, ENUMS.nalichnikType, 'nalichnik.type')); opt(n.insertColor, v => hex(v, 'nalichnik.insertColor')); });
         opt(w?.shutters, s => {
           oneOf(s.type, ENUMS.shutters, 'shutters.type'); hex(s.color, 'shutters.color');
