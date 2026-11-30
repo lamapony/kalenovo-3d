@@ -63,6 +63,7 @@ export function resolveHouse(p) {
     frieze: r.frieze ?? false,
     bareGable: r.bareGable ?? false,
     trimColor: r.trimColor ?? null,
+    upperPitchDeg: r.upperPitchDeg ?? MANSARD_UPPER_PITCH,
     dormers: r.dormers ?? [],
     hipUpper: r.hipUpper ?? false,
   };
@@ -83,6 +84,7 @@ export function resolveHouse(p) {
       street: w >= 4 ? Math.max(2, win.street) : win.street, side: win.side, frame: win.frameColor,
       streetSpan: win.streetSpanM ?? null,
       empty: win.empty === true,
+      upper: win.upper ?? null,
       nalichnik: nal.style === 'none' ? null : { style: nal.style, color: nal.color, crown: nal.crownColor ?? nal.color, shape: nal.crownShape ?? null, type: nal.type ?? null, insert: nal.insertColor ?? null },
       shutters: sh ? { type: sh.type, color: sh.color, closed: !!sh.closed, panels: sh.panels ?? null, panelColor: sh.panelColor ?? null } : null,
       width: win.widthM ?? (material === 'log' ? .92 : 1.0), height: win.heightM ?? (material === 'log' ? 1.22 : 1.3), sill: material === 'log' ? .74 : .9,
@@ -91,6 +93,7 @@ export function resolveHouse(p) {
     // Most flues on the street are thin metal pipes (round 4 review); brick only where seen.
     chimneyType: h.chimneyType ?? 'brick',
     chimneyCount: h.chimneyCount ?? 1,
+    chimneyColor: h.chimneyColor ?? null,
     porch: h.porch ?? null,
     veranda: h.veranda ?? false,
     verandaSide: h.verandaSide ?? null,
@@ -149,12 +152,12 @@ export function roofGeometry(spec) {
   const out = { slopes: [], gableWalls: [], rakes: [], ridges: [], hips: [], eaves: [], L, S, e, g, y0, shape };
   if (shape === 'mansard') {
     const lowerRun = S * .11, k = hs - lowerRun, yk = y0 + lift + lowerRun * t;
-    const tu = Math.tan(MANSARD_UPPER_PITCH * Math.PI / 180), yR = yk + k * tu, yE = y0 + lift - e * t;
+    const tu = Math.tan((r.upperPitchDeg ?? MANSARD_UPPER_PITCH) * Math.PI / 180), yR = yk + k * tu, yE = y0 + lift - e * t;
     // hipUpper: the shallow upper roof is hipped at both ends (house 45), so the end walls
     // stop at the knee and the red roof wraps over the top of the street end.
     // The hip ends are steeper than the shallow upper slopes (about half the run), as seen
     // on house 45 from the street.
-    const hip = !!r.hipUpper, X = hl + g, c = hip ? k * .5 : 0;
+    const hip = !!r.hipUpper, X = hl + g, c = hip ? k * .58 : 0;
     for (const s of [-1, 1]) {
       const eA = [-X, yE, s * (hs + e)], eB = [X, yE, s * (hs + e)];
       const kA = [-X, yk, s * k], kB = [X, yk, s * k], rA = [-X + c, yR, 0], rB = [X - c, yR, 0];

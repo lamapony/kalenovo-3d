@@ -1130,3 +1130,27 @@ test('east/022 S: open side street between the blue house s-2163 and the shop s-
   assert.ok(validatePassport({ ...blue.passport, plotExtentM: undefined }).some(e => /sideLane needs plotExtentM/.test(e)), 'lane needs the plot extent on its side');
   assert.ok(validatePassport({ ...blue.passport, sideLane: { side: 'west', widthM: 10, depthM: 20 } }).some(e => /sideLane.side/.test(e)));
 });
+
+test('east/015-013 house 45 & neighbours: lace наличники, wide 3-bay upper window, skylight/inset dormers, round gate pillars, chevron-diamond gate', () => {
+  const p45 = doc.houses.find(h => h.id === 'tolstikhina-45');
+  const s45 = resolveHouse(p45), rg45 = roofGeometry(s45);
+  assert.equal(s45.windows.nalichnik.style, 'lace');
+  assert.equal(s45.windows.upper.panes, 3);
+  assert.ok(s45.windows.upper.widthM > 2 && s45.chimneyColor);
+  assert.ok(s45.roof.dormers.some(d => d.kind === 'skylight' && d.side === 'left'));
+  assert.equal(s45.roof.dormers.filter(d => d.kind === 'inset' && d.side === 'right').length, 2);
+  assert.ok(rg45.ridgeY > 6 && rg45.ridgeY < 7.2, `house 45 ridge ${rg45.ridgeY.toFixed(2)}`);
+  const n2267 = main.plots.find(p => p.id === 'tolstikhina-n-2267');
+  assert.equal(n2267.fences.find(f => f.role === 'yard').pillarStyle, 'round-gate');
+  const n2314 = main.plots.find(p => p.id === 'tolstikhina-n-2314');
+  assert.ok(n2314.fences.find(f => f.role === 'yard').gates.every(g => g.pattern === 'chevron-diamond'));
+  // Schema rejects invalid values for the new kit options.
+  const bad = structuredClone(p45);
+  bad.house.roof.upperPitchDeg = 80;
+  bad.house.roof.dormers[0].kind = 'turret';
+  bad.house.windows.upper.panes = 9;
+  bad.house.chimneyColor = 'red';
+  bad.fence.pillarStyle = 'ionic';
+  const e = validatePassport(bad).join('\n');
+  for (const k of ['upperPitchDeg', 'dormer.kind', 'upper.panes', 'chimneyColor', 'pillarStyle']) assert.match(e, new RegExp(k.replace('.', '\\.')));
+});

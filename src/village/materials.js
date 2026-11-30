@@ -51,13 +51,13 @@ export function createVillageMaterials() {
     logs: pbrMaterial({ set: 'logs', scale: [.9, 1.9], tintNode: tint, roughness: 1, normalScale: 1.3, name: 'logs' }),
     planks: pbrMaterial({ set: 'planks', scale: [2.2, 2.2], tintNode: tint, snow: true, normalScale: 1.2, name: 'planks' }),
     painted: pbrMaterial({ set: 'painted', scale: [1.3, 1.3], tintNode: tint, snow: true, snowThreshold: .7, name: 'painted' }),
-    // Horizontal lap siding: painted wood with a dark groove every 16 cm.
+    // Horizontal lap siding: smooth painted siding with a crisp shadow groove every 12 cm.
     siding: pbrMaterial({
-      set: 'painted', scale: [1.6, 1.6], tintNode: tint, name: 'siding',
+      set: 'painted', scale: [2.2, 2.2], tintNode: tint, normalScale: .35, name: 'siding',
       colorize: (c) => {
-        const v = fract(uv().y.div(.16));
-        const groove = smoothstep(0, .07, v).mul(smoothstep(1, .9, v)).mul(.35).add(.65);
-        return c.mul(groove);
+        const v = fract(uv().y.div(.12));
+        const groove = smoothstep(0, .09, v).mul(smoothstep(1, .88, v)).mul(.28).add(.72);
+        return mix(vec3(1), c, .35).mul(groove);
       },
     }),
     metal: pbrMaterial({ set: 'metal', scale: [1.1, 1.1], tintNode: tint, metalness: .45, roughness: .85, roughnessBias: .05, name: 'metal roof' }),

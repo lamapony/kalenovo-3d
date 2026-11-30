@@ -20,7 +20,7 @@ export const ENUMS = {
   ridge: ['parallel', 'perpendicular'],
   roofMaterial: ['slate', 'profiled', 'metal-tile', 'seam', 'soft-tile', 'corrugated', 'rusty-corrugated'],
   gableFinish: ['planks', 'siding', 'log'],
-  nalichnik: ['none', 'plain', 'carved', 'carved-crown'],
+  nalichnik: ['none', 'plain', 'carved', 'carved-crown', 'lace'],
   shutters: ['none', 'wooden', 'roller'],
   porchSide: ['front', 'left', 'right'],
   fence: ['picket', 'plank', 'profiled', 'stripe', 'lattice', 'mesh', 'metal-rail', 'concrete', 'none'],
@@ -37,13 +37,15 @@ export const ENUMS = {
   chimneyType: ['brick', 'metal-pipe'],
   verandaSide: ['left', 'right'],
   picketTop: ['pointed', 'flat', 'rounded', 'fan'],
-  gatePattern: ['vertical', 'chevron', 'x', 'diamond', 'frame', 'rails'],
+  gatePattern: ['vertical', 'chevron', 'x', 'diamond', 'frame', 'rails', 'chevron-diamond'],
   outbuildingMaterial: ['boards', 'metal', 'siding', 'log'],
   vergeItem: ['slab', 'stone', 'board', 'heap'],
   // Round 4b: наличник library (src/village/kit/nalichniki.js) and shutter panels.
   nalichnikType: ['east-003', 'east-004', 'east-005', 'east-007', 'east-012', 'east-016', 'east-027', 'east-030', 'west-024'],
   shutterPanels: ['raised', 'outlined', 'inset', 'plain'],
   gateMaterial: ['metal', 'wood'],
+  dormerKind: ['gable', 'skylight', 'inset'],
+  pillarStyle: ['brick', 'round-gate'],
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -139,9 +141,16 @@ export function validatePassport(p) {
         opt(r.gableColor, v => hex(v, 'roof.gableColor'));
         opt(r.gableBoards, v => oneOf(v, ENUMS.gableBoards, 'roof.gableBoards'));
         opt(r.trimColor, v => hex(v, 'roof.trimColor'));
+        opt(r.upperPitchDeg, v => num(v, 'roof.upperPitchDeg', 10, 50));
         opt(r.dormers, v => {
           if (!Array.isArray(v)) return err('roof.dormers must be an array');
-          for (const dm of v) { oneOf(dm.side, ['left', 'right'], 'dormer.side'); opt(dm.at, a => num(a, 'dormer.at', 0, 1)); }
+          for (const dm of v) {
+            oneOf(dm.side, ['left', 'right'], 'dormer.side');
+            opt(dm.at, a => num(a, 'dormer.at', 0, 1));
+            opt(dm.kind, k => oneOf(k, ENUMS.dormerKind, 'dormer.kind'));
+            opt(dm.widthM, w2 => num(w2, 'dormer.widthM', .4, 3));
+            opt(dm.heightM, h2 => num(h2, 'dormer.heightM', .5, 2.5));
+          }
         });
         for (const k of ['gableArch', 'frieze', 'hipUpper', 'bareGable']) opt(r[k], v => { if (typeof v !== 'boolean') err(`roof.${k} must be boolean`); });
       }
@@ -162,6 +171,14 @@ export function validatePassport(p) {
         });
         // empty: the ref shows bare openings with no glass or casement (east/042 S derelict hut).
         opt(w?.empty, v => { if (typeof v !== 'boolean') err('windows.empty must be boolean'); });
+        opt(w?.upper, u => {
+          if (!u || typeof u !== 'object') return err('windows.upper must be an object');
+          opt(u.widthM, v => num(v, 'windows.upper.widthM', .5, 4));
+          opt(u.heightM, v => num(v, 'windows.upper.heightM', .5, 2.2));
+          opt(u.xM, v => num(v, 'windows.upper.xM', -6, 6));
+          opt(u.topGapM, v => num(v, 'windows.upper.topGapM', .05, 2));
+          opt(u.panes, v => { if (!(Number.isInteger(v) && v >= 1 && v <= 4)) err('windows.upper.panes must be 1..4'); });
+        });
         opt(w?.nalichnik, n => { oneOf(n.style, ENUMS.nalichnik, 'nalichnik.style'); hex(n.color, 'nalichnik.color'); opt(n.crownColor, v => hex(v, 'nalichnik.crownColor')); opt(n.crownShape, v => oneOf(v, ENUMS.crownShape, 'nalichnik.crownShape')); opt(n.type, v => oneOf(v, ENUMS.nalichnikType, 'nalichnik.type')); opt(n.insertColor, v => hex(v, 'nalichnik.insertColor')); });
         opt(w?.shutters, s => {
           oneOf(s.type, ENUMS.shutters, 'shutters.type'); hex(s.color, 'shutters.color');
@@ -172,6 +189,7 @@ export function validatePassport(p) {
       for (const k of ['chimney', 'veranda']) if (!(sat && h[k] === null) && typeof h[k] !== 'boolean') err(`house.${k} must be boolean`);
       opt(h.chimneyType, v => oneOf(v, ENUMS.chimneyType, 'house.chimneyType'));
       opt(h.chimneyCount, v => { if (!(Number.isInteger(v) && v >= 1 && v <= 3)) err('house.chimneyCount must be 1..3'); });
+      opt(h.chimneyColor, v => hex(v, 'house.chimneyColor'));
       opt(h.verandaSide, v => oneOf(v, ENUMS.verandaSide, 'house.verandaSide'));
       opt(h.porch, v => { oneOf(v.side, ENUMS.porchSide, 'porch.side'); if (typeof v.roofed !== 'boolean') err('porch.roofed must be boolean'); });
       if (!(sat && h.basementM === null)) num(h.basementM, 'house.basementM', 0, 2);
@@ -181,6 +199,7 @@ export function validatePassport(p) {
         oneOf(a.side, ENUMS.annexSide, 'annex.side');
         opt(a.widthM, v => num(v, 'annex.widthM', 1, 12)); opt(a.depthM, v => num(v, 'annex.depthM', 1, 15));
         opt(a.color, v => hex(v, 'annex.color'));
+        opt(a.glazingColor, v => hex(v, 'annex.glazingColor'));
         if (typeof a.glazed !== 'boolean') err('annex.glazed must be boolean');
       });
       // Satellite dish on the street wall (west/009 N n-1361: red dish at the green corner).
@@ -218,6 +237,7 @@ export function validatePassport(p) {
       num(v.heightM, 'fence.sideFence.heightM', .8, 3);
     });
     opt(f.pillarColor, v => hex(v, 'fence.pillarColor'));
+    opt(f.pillarStyle, v => oneOf(v, ENUMS.pillarStyle, 'fence.pillarStyle'));
     const gateCheck = g => {
       oneOf(g.type, ENUMS.gate, 'gate.type');
       hex(g.color, 'gate.color');
@@ -262,6 +282,7 @@ export function validatePassport(p) {
         // stands in the gap; a 'none' extra of that length clears the line there).
         opt(x.insetM, v => num(v, 'fence.extra.insetM', 0, 30));
         opt(x.picketTop, v => oneOf(v, ENUMS.picketTop, 'fence.extra.picketTop'));
+        opt(x.picketGapM, v => num(v, 'fence.extra.picketGapM', .01, .3));
         opt(x.capColor, v => hex(v, 'fence.extra.capColor'));
         opt(x.pattern, v => oneOf(v, ENUMS.fencePattern, 'fence.extra.pattern'));
         // keepLine: the ref shows this run standing in front of (offsetM) the street line, which

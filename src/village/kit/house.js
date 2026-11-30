@@ -10,7 +10,7 @@ import { lin, jitter } from '../materials.js';
 import { context, groundStats, wallFrames, T, RY, S, mul, basis } from '../house.js';
 import { season } from '../../season.js';
 import { nalichnikType, nalichnikParts, NALICHNIK_TYPES } from './nalichniki.js';
-import { resolveHouse, roofGeometry, ridgeToHouse, windowSlots, boardPolygons, hashString, annexFootprint, chimneyPositions } from './spec.js';
+import { resolveHouse, roofGeometry, ridgeToHouse, windowSlots, boardPolygons, hashString, annexFootprint, chimneyPositions, PLATE_LIFT } from './spec.js';
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -154,11 +154,11 @@ function boxWalls(ctx, spec, H, material) {
     bb.box(spec.w + .004, y1 - y0, spec.d + .004, 0, (y0 + y1) / 2, 0, faces);
   } else b.box(spec.w, H, spec.d, 0, H / 2, 0, faces);
   if (material === 'siding') {
-    // Vinyl corner trims and a starter strip.
+    // Vinyl corner trims matching the siding and a starter strip.
     const t = ctx.b('painted');
-    t.setColor(lin(spec.windows.frame));
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) t.box(.09, H, .09, sx * (spec.w / 2 + .015), H / 2, sz * (spec.d / 2 + .015));
-    t.box(spec.w + .06, .06, spec.d + .06, 0, .03, 0, { faces: ['px', 'nx', 'pz', 'nz'] });
+    t.setColor(brighten(tint, 1.04));
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) t.box(.08, H, .08, sx * (spec.w / 2 + .012), H / 2, sz * (spec.d / 2 + .012));
+    t.box(spec.w + .05, .05, spec.d + .05, 0, .025, 0, { faces: ['px', 'nx', 'pz', 'nz'] });
   }
   return { H, surf: .012 };
 }
@@ -167,7 +167,7 @@ function boxWalls(ctx, spec, H, material) {
 
 // Window in a wall frame (local z outward, surf = outer wall face). Recessed glass, reveal
 // boards, a T-shaped casement, the наличник by style, wooden or roller shutters.
-function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 0, random, crown = 0, shutters = true, cut = true }) {
+function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 0, random, crown = 0, shutters = true, cut = true, panes = 0 }) {
   const at = (lx, ly, lz) => mul(frameM, T(lx, ly, lz));
   const W = spec.windows, frameC = lin(W.frame), nal = W.nalichnik, nalC = nal ? lin(nal.color) : frameC;
   const T0 = trimTemplates();
@@ -192,18 +192,67 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
   rv.box(.05, wh, depth, -ww / 2 - .025, wh / 2, 0); rv.box(.05, wh, depth, ww / 2 + .025, wh / 2, 0);
   // No casement, наличник or shutters in an empty opening.
   if (W.empty) return;
-  // Casement: frame, centre mullion below the transom, transom (T-shaped переплёт).
+  // Casement: 3-bay modern plastic window when panes === 3 (house 45 upper window), else T-shaped переплёт.
   const sb = ctx.b('painted', at(x, y0, glassZ + .022));
   sb.setColor(frameC);
   sb.box(ww, .055, .04, 0, .028, 0); sb.box(ww, .055, .04, 0, wh - .028, 0);
   sb.box(.055, wh, .04, -ww / 2 + .028, wh / 2, 0); sb.box(.055, wh, .04, ww / 2 - .028, wh / 2, 0);
-  sb.box(.045, wh * .68, .035, 0, wh * .34, .004);
-  sb.box(ww, .05, .035, 0, wh * .68, .004);
-  if (ww > .8) sb.box(.04, wh * .32, .03, -ww * .18, wh * .84, .004);
+  if (panes === 3) {
+    const x1 = -ww / 2 + ww * .2, x2 = -ww / 2 + ww * .72;
+    sb.box(.065, wh, .04, x1, wh / 2, .004);
+    sb.box(.065, wh, .04, x2, wh / 2, .004);
+    // Horizontal bar in the open right bay; pale roller blind / frosted curtain in left and middle bays.
+    sb.box(ww / 2 - x2, .04, .035, (x2 + ww / 2) / 2, wh * .48, .004);
+    const bl = ctx.b('painted', at(x, y0, glassZ + .005));
+    bl.setColor(lin('#d6d4c8'));
+    bl.box(x2 - (-ww / 2) - .06, wh - .08, .01, (-ww / 2 + x2) / 2, wh / 2, 0);
+  } else {
+    sb.box(.045, wh * .68, .035, 0, wh * .34, .004);
+    sb.box(ww, .05, .035, 0, wh * .68, .004);
+    if (ww > .8) sb.box(.04, wh * .32, .03, -ww * .18, wh * .84, .004);
+  }
   const z = surf + .016;
   const typed = nal && nalichnikType(nal, spec.id);
   if (typed) typedNalichnik(ctx, at, x, y0, z, ww, wh, nal, typed);
-  else if (nal) {
+  else if (nal && nal.style === 'lace') {
+    // Distinctive 4-sided white lacy/filigree flat surround (east/015 N house 45):
+    // flat white casing on all four sides with a dark-shaded recessed scroll/lattice band
+    // and repeating white filigree diamonds so the lacy border reads cleanly from the street.
+    const bw = .088, W2 = ww + 2 * bw, H2 = wh + 2 * bw;
+    const o = ctx.b('painted', at(x, y0, z));
+    o.setColor(nalC);
+    o.box(bw, H2, .022, -ww / 2 - bw / 2, wh / 2, .006);
+    o.box(bw, H2, .022, ww / 2 + bw / 2, wh / 2, .006);
+    o.box(W2, bw, .022, 0, wh + bw / 2, .006);
+    o.box(W2, bw, .022, 0, -bw / 2, .006);
+    // Recessed darker lace-shadow groove inside each white strip (simulating pierced fretwork).
+    const shd = ctx.b('painted', at(x, y0, z + .018));
+    shd.setColor(nal.insert ? lin(nal.insert) : nalC.map(v => v * .52));
+    const iw = bw * .54;
+    shd.box(iw, H2 - bw * .45, .006, -ww / 2 - bw / 2, wh / 2, 0);
+    shd.box(iw, H2 - bw * .45, .006, ww / 2 + bw / 2, wh / 2, 0);
+    shd.box(W2 - bw * .45, iw, .006, 0, wh + bw / 2, 0);
+    shd.box(W2 - bw * .45, iw, .006, 0, -bw / 2, 0);
+    // Repeating white filigree diamond links along all four borders.
+    const fil = ctx.b('painted', at(x, y0, z + .022));
+    fil.setColor(nalC);
+    const step = .095, dsz = iw * .68;
+    const placeDot = (px, py) => {
+      const dm = mul(at(x + px, y0 + py, z + .022), new THREE.Matrix4().makeRotationZ(Math.PI / 4));
+      const d = ctx.b('painted', dm);
+      d.setColor(nalC);
+      d.box(dsz, dsz, .008);
+    };
+    const ny = Math.max(4, Math.round(wh / step)), nx = Math.max(4, Math.round(ww / step));
+    for (const s of [-1, 1]) {
+      const px = s * (ww / 2 + bw / 2);
+      for (let i = 0; i <= ny; i++) placeDot(px, -bw * .35 + (wh + bw * .7) * i / ny);
+    }
+    for (const py of [-bw / 2, wh + bw / 2]) {
+      for (let i = 0; i <= nx; i++) placeDot(-ww / 2 - bw * .25 + (ww + bw * .5) * i / nx, py);
+    }
+    void fil;
+  } else if (nal) {
     // Casing boards stand 4-5 cm proud of the wall; a projecting cornice shelf (полочка) with a
     // moulding under it, and a thick sill board with a drip strip, so they cast real shadows.
     const o = ctx.b('painted', at(x, y0, z));
@@ -316,15 +365,25 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
       for (const hy of [wh * .18, wh * .82]) hg.box(.2, .035, .01, hx, hy, 0);
     }
   } else if (sh && shutters && sh.type === 'roller') {
-    const rc = lin(sh.color);
-    const box = ctx.b('painted', at(x, y0, surf + .1));
+    const rc = lin(sh.color), laced = nal?.style === 'lace';
+    const box = ctx.b('painted', at(x, y0, surf + (laced ? .08 : .1)));
     box.setColor(rc);
-    box.box(ww + .16, .2, .2, 0, wh + .1, 0);
-    box.box(.04, wh, .05, -ww / 2 - .04, wh / 2, -.06); box.box(.04, wh, .05, ww / 2 + .04, wh / 2, -.06);
+    if (laced) {
+      // Compact roller cassette box sitting cleanly above the top lacy surround, with a crisp shadow lip under it.
+      box.setColor(brighten(rc, 1.08));
+      box.box(ww + .26, .14, .18, 0, wh + .155, .02);
+      box.setColor(rc.map(v => v * .55));
+      box.box(ww + .24, .028, .17, 0, wh + .082, .015);
+      box.setColor(rc);
+      box.box(.035, wh, .04, -ww / 2 + .005, wh / 2, -.045); box.box(.035, wh, .04, ww / 2 - .005, wh / 2, -.045);
+    } else {
+      box.box(ww + .16, .2, .2, 0, wh + .1, 0);
+      box.box(.04, wh, .05, -ww / 2 - .04, wh / 2, -.06); box.box(.04, wh, .05, ww / 2 + .04, wh / 2, -.06);
+    }
     if (sh.closed) {
-      const r = ctx.b('roller', at(x, y0, surf + .045));
+      const r = ctx.b('roller', at(x, y0, surf + .042));
       r.setColor(rc);
-      r.box(ww + .06, wh, .02, 0, wh / 2, 0);
+      r.box(laced ? ww - .02 : ww + .06, wh - (laced ? .01 : 0), .02, 0, wh / 2, 0);
     }
   }
 }
@@ -386,7 +445,8 @@ function buildRoof(ctx, spec, rg, deco, random) {
   const map = q => ridgeToHouse(spec.roof.ridge, q);
   const roofKey = `roof-${spec.roof.material}`, tint = lin(spec.roof.color);
   const t = .05, T0 = trimTemplates();
-  const fasciaC = deco.trim, soffitC = [.12, .1, .085];
+  const fasciaC = deco.trim, whiteSoffit = spec.wall.material === 'siding' && !!spec.roof.trimColor;
+  const soffitC = whiteSoffit ? deco.trim.map(v => v * .94) : [.12, .1, .085];
   for (const s of rg.slopes) {
     let pts = s.pts.map(map);
     const eave = map(s.eave), down = map(s.down), o = map(s.eaveA);
@@ -403,7 +463,7 @@ function buildRoof(ctx, spec, rg, deco, random) {
       const mid = scl(add(a, c), .5), outv = sub(mid, centre);
       fan(b, [a, c, top[(i + 1) % pts.length], top[i]], [[0, 0], [1, 0], [1, .05], [0, .05]], outv, .8);
     }
-    const so = ctx.b('logs');
+    const so = ctx.b(whiteSoffit ? 'painted' : 'logs');
     so.setColor(soffitC);
     fan(so, pts, pts.map(uvOf), scl(n, -1));
     if (!season.summer && n[1] > .28) {
@@ -426,16 +486,26 @@ function buildRoof(ctx, spec, rg, deco, random) {
     const a = map(e.a), c = map(e.b), out = map(e.out), len = Math.hypot(...sub(c, a));
     let X = unit(sub(c, a));
     if (dot(cross(X, [0, 1, 0]), out) < 0) X = scl(X, -1);
-    const mid = add(scl(add(a, c), .5), [0, -.07, 0]);
+    const hipKnee = rg.shape === 'mansard' && rg.kneeY && Math.abs(e.a[1] - rg.kneeY) < .05;
+    const fh = hipKnee ? .11 : .19;
+    const mid = add(scl(add(a, c), .5), [0, hipKnee ? -.045 : -.07, 0]);
     const f = ctx.b('painted', basis(V3(add(mid, scl(out, -.005))), V3(X), new THREE.Vector3(0, 1, 0)));
-    f.setColor(fasciaC);
-    f.box(len, .19, .03);
+    f.setColor(hipKnee ? fasciaC.map(v => v * .9) : fasciaC);
+    f.box(len, fh, .03);
     if (deco.frieze) {
       const start = add(add(mid, scl(X, -len / 2)), [0, -.07, 0]);
       const v = ctx.b('painted', basis(V3(add(start, scl(out, .01))), V3(X), new THREE.Vector3(0, 1, 0)), 'detail');
       v.setColor(fasciaC);
       v.geometry(T0.rake, S(len, .9, 1));
     }
+  }
+  // White gutter downspout at the front-left corner of a trimmed siding mansard (house 45, east/015 N).
+  if (whiteSoffit && rg.shape === 'mansard' && spec.roof.ridge === 'perpendicular') {
+    const dp = ctx.b('painted');
+    dp.setColor(fasciaC);
+    const px = -spec.w / 2 - .055, pz = spec.d / 2 + .03;
+    dp.cylinder(.042, .042, -.05, spec.wallH - .05, px, pz, 8);
+    dp.box(.26, .07, .07, px - .1, spec.wallH - .03, pz);
   }
   // Rake (verge) boards: carved причелины on decorated houses, plain boards otherwise.
   for (const r of rg.rakes) {
@@ -563,14 +633,60 @@ function buildGables(ctx, spec, rg, deco, surfOff, random) {
   }
 }
 
-// Small dormer on a side slope (house 45: on the west slope near the street): a vertical
-// window face standing on the slope, siding cheeks, a little gable cap.
+// Roof windows / dormers on a side slope: flush skylight (east/015 N house 45 west slope),
+// recessed inset dormer with white cheeks (east/013 N house 45 east slope), or small gable dormer.
 function dormer(ctx, spec, rg, dm, deco, random) {
   const side = dm.side === 'right' ? 1 : -1, ridgeAlongZ = spec.roof.ridge === 'perpendicular';
   if (!ridgeAlongZ) return;
-  const { w, d } = spec, y0 = spec.wallH + .08;
-  const zc = ((dm.at ?? .8) - .5) * d, half = (dm.widthM ?? .9) / 2, hgt = dm.heightM ?? 1.25;
+  const { w, d } = spec, y0 = spec.wallH + PLATE_LIFT;
+  const zc = ((dm.at ?? .8) - .5) * d, half = (dm.widthM ?? (dm.kind === 'skylight' ? .68 : dm.kind === 'inset' ? 1.0 : .9)) / 2;
+  const hgt = dm.heightM ?? (dm.kind === 'skylight' ? 1.15 : dm.kind === 'inset' ? 1.15 : 1.25);
   const pitch = spec.roof.pitchDeg * Math.PI / 180, inset = 1 / Math.tan(pitch);
+  const xSlope = y => side * (w / 2 - (y - y0) * inset);
+  const nSlope = [side * Math.sin(pitch), Math.cos(pitch), 0];
+  if (dm.kind === 'skylight') {
+    const yb = y0 + .45, yt = Math.min((rg.kneeY ?? y0 + 2.4) - .18, yb + hgt);
+    const off = .075, pt = (y, dz, o = off) => [xSlope(y) + nSlope[0] * o, y + nSlope[1] * o, zc + dz];
+    const trim = ctx.b('painted');
+    trim.setColor(deco.trim);
+    const frame = [pt(yb, -half), pt(yb, half), pt(yt, half), pt(yt, -half)];
+    fan(trim, frame, [[0, 0], [1, 0], [1, 1], [0, 1]], nSlope);
+    // Thin raised surround lip.
+    const inner = .07, gPts = [pt(yb + inner, -half + inner, off + .012), pt(yb + inner, half - inner, off + .012), pt(yt - inner, half - inner, off + .012), pt(yt - inner, -half + inner, off + .012)];
+    const gl = ctx.b('kitGlass');
+    gl.setColor([0, random(), 0]);
+    fan(gl, gPts, [[0, 0], [1, 0], [1, 1], [0, 1]], nSlope);
+    return;
+  }
+  if (dm.kind === 'inset') {
+    // Recessed dormer in a steep mansard slope (east/013 N house 45): vertical window at top depth,
+    // crisp white sloped cheeks and sill standing slightly proud of the tiles with a slim dark surround.
+    const yb = y0 + .48, yt = Math.min((rg.kneeY ?? y0 + 2.4) - .2, yb + hgt);
+    const xBot = xSlope(yb) + nSlope[0] * .065, xTop = xSlope(yt) + nSlope[0] * .065;
+    const trim = ctx.b('painted');
+    trim.setColor(deco.trim);
+    // Bottom sill ledge and side cheeks facing inward/outward into the cutout.
+    fan(trim, [[xTop, yb, zc - half], [xTop, yb, zc + half], [xBot, yb, zc + half], [xBot, yb, zc - half]], [[0, 0], [1, 0], [1, 1], [0, 1]], [0, 1, 0]);
+    for (const sz of [-1, 1]) {
+      const cheek = [[xTop, yb, zc + sz * half], [xBot, yb, zc + sz * half], [xTop, yt, zc + sz * half]];
+      fan(trim, cheek, [[0, 0], [1, 0], [0, 1]], [0, 0, -sz]);
+      fan(trim, cheek, [[0, 0], [1, 0], [0, 1]], [0, 0, sz], .85);
+    }
+    // White outer flashing rim on the slope plane and vertical window glass at xTop.
+    const off = .072, pt = (y, dz) => [xSlope(y) + nSlope[0] * off, y + nSlope[1] * off, zc + dz];
+    const fw = .08;
+    fan(trim, [pt(yt, -half - fw), pt(yt, half + fw), pt(yt + fw, half + fw), pt(yt + fw, -half - fw)], [[0, 0], [1, 0], [1, 1], [0, 1]], nSlope);
+    fan(trim, [pt(yb - fw, -half - fw), pt(yb - fw, half + fw), pt(yb, half + fw), pt(yb, -half - fw)], [[0, 0], [1, 0], [1, 1], [0, 1]], nSlope);
+    for (const sz of [-1, 1]) {
+      const a = sz > 0 ? half : -half - fw, b = sz > 0 ? half + fw : -half;
+      fan(trim, [pt(yb, a), pt(yb, b), pt(yt, b), pt(yt, a)], [[0, 0], [1, 0], [1, 1], [0, 1]], nSlope);
+    }
+    const gl = ctx.b('kitGlass');
+    gl.setColor([0, random(), 0]);
+    const gm = .06;
+    fan(gl, [[xTop + side * .01, yb + gm, zc - half + gm], [xTop + side * .01, yb + gm, zc + half - gm], [xTop + side * .01, yt - gm, zc + half - gm], [xTop + side * .01, yt - gm, zc - half + gm]], [[0, 0], [1, 0], [1, 1], [0, 1]], [side, 0, 0]);
+    return;
+  }
   const xFace = side * (w / 2 - .02), yb = y0 + .3, yt = yb + hgt;
   const xIn = side * (w / 2 - (yt - y0) * inset - .25);
   const wall = ctx.b(spec.roof.gableFinish === 'siding' ? 'siding' : 'painted');
@@ -587,7 +703,6 @@ function dormer(ctx, spec, rg, dm, deco, random) {
   }
   const frameM = mul(T(xFace, 0, zc), RY(side > 0 ? Math.PI / 2 : -Math.PI / 2));
   kitWindow(ctx, frameM, 0, yb + .22, half * 1.2, hgt - .42, { ...spec, windows: { ...spec.windows, shutters: null, nalichnik: null } }, { surf: .01, log: false, lit: 0, random, cut: false });
-  void deco;
 }
 
 // Height of the roof surface above the floor at house-local (x, z) for gable-type roofs
@@ -644,7 +759,16 @@ function chimney(ctx, spec, rg, random) {
 }
 
 function brickChimney(ctx, spec, rg, at, random) {
-  const x = at.x, z = at.z, y0 = spec.wallH - .3, top = rg.ridgeY + .6 + random() * .2;
+  const x = at.x, z = at.z, y0 = spec.wallH - .3, top = rg.ridgeY + (spec.chimneyColor ? .42 : .6 + random() * .2);
+  if (spec.chimneyColor) {
+    // Metal-clad painted chimney matching the roof (east/015 N house 45).
+    const c = lin(spec.chimneyColor), b = ctx.b('paintedMetal');
+    b.setColor(c);
+    b.box(.48, top - y0, .48, x, (top + y0) / 2, z);
+    b.setColor(c.map(v => v * .5));
+    b.box(.58, .08, .58, x, top + .02, z);
+    return new THREE.Vector3(x, top + .25, z).applyMatrix4(ctx.M).toArray();
+  }
   const b = ctx.b('brick');
   b.setColor(jitter(lin('#8f4f3c'), random, .08));
   b.box(.52, top - y0, .52, x, (top + y0) / 2, z, { uo: random() * 2, vo: random() * 2 });
@@ -683,11 +807,12 @@ function annex(ctx, spec, a, deco, random, gsMin) {
       const p = (s, y, o = 0) => [fx + ux * s + nx * o, y, fz + uz * s + nz * o];
       gl.quad([p(-L / 2, .92, -.03), p(L / 2, .92, -.03), p(L / 2, H - .3, -.03), p(-L / 2, H - .3, -.03)], [[0, 0], [1, 0], [1, 1], [0, 1]]);
       const bars = ctx.b('painted', mul(T(fx, 0, fz), RY(Math.atan2(nx, nz))));
-      bars.setColor(deco.glazing);
+      const glazeC = spec.annex?.glazingColor ? lin(spec.annex.glazingColor) : deco.glazing;
+      bars.setColor(glazeC);
       const gh = H - 1.22;
       for (let i = 0; i <= n; i++) bars.box(i % n ? .06 : .09, gh, .06, -L / 2 + L * i / n, .92 + gh / 2, 0);
       const fine = ctx.b('painted', mul(T(fx, 0, fz), RY(Math.atan2(nx, nz))), 'detail');
-      fine.setColor(deco.glazing);
+      fine.setColor(glazeC);
       for (let i = 0; i < n; i++) fine.box(.025, gh, .03, -L / 2 + L * (i + .5) / n, .92 + gh / 2, 0);
       for (const f of [.42, .74]) bars.box(L, .035, .04, 0, .92 + gh * f, 0);
       bars.box(L, .06, .08, 0, .92, .01);
@@ -816,8 +941,10 @@ export function buildKitHouse(B, ground, plot) {
   buildRoof(ctx, spec, rg, deco, random);
   buildGables(ctx, spec, rg, deco, log ? surf * .9 : surf, random);
   if (upperStreet) {
-    const uh = 1.05, uw = Math.min(1.25, w * .2), y0 = spec.wallH + .65;
-    kitWindow(ctx, mul(frames.front.m, T(0, 0, 0)), 0, y0, uw, uh, { ...spec, windows: { ...W, shutters: null } }, { surf, log: false, lit: random() < .3 ? .6 : 0, random, crown, cut: false });
+    const up = W.upper;
+    const uh = up?.heightM ?? 1.05, uw = up?.widthM ?? Math.min(1.25, w * .2), ux = up?.xM ?? 0;
+    const y0 = up?.topGapM !== undefined && rg.kneeY ? rg.kneeY - PLATE_LIFT - up.topGapM - uh : spec.wallH + .65;
+    kitWindow(ctx, mul(frames.front.m, T(0, 0, 0)), ux, y0, uw, uh, { ...spec, windows: { ...W, shutters: null } }, { surf, log: false, lit: random() < .3 ? .6 : 0, random, crown, cut: false, panes: up?.panes ?? 0 });
   }
   const chimneyTop = spec.chimney ? chimney(ctx, spec, rg, random) : null;
   for (const dm of spec.roof.dormers || []) dormer(ctx, spec, rg, dm, deco, random);
@@ -931,20 +1058,23 @@ export function buildKitOutbuilding(B, ground, r) {
   const { w, d } = r, H = r.heightM ?? (r.kind === 'barn' ? 3 : r.kind === 'garage' ? (om === 'metal' || om === 'siding' ? 2.25 : 2.5) : 2.2);
   const wallHex = om ? r.color : r.kind === 'garage' && !isRawWood(r.color) ? '#7a6a55' : r.color;
   const tint = woodTint(wallHex), mat = om === 'metal' ? 'paintedMetal' : om === 'siding' ? 'siding' : om === 'log' ? 'logs' : woodMat(wallHex);
+  const metalGarage = om === 'metal' && r.kind === 'garage' && r.roof !== 'gable';
+  const yDrop = metalGarage ? Math.min(0, gs.min - base - .08) : 0;
   const pl = ctx.b('concrete');
   // Wooden sheds and log barns stand on dark sills and stones where the ground drops (west/031 S,
   // west/033 N: grass and shadow under the boards, no pale concrete band); metal/siding garages keep it.
   pl.setColor(om === 'metal' || om === 'siding' ? [1, 1, 1] : [.34, .31, .27]);
-  pl.box(w + .04, .06 - (gs.min - base) + .2, d + .04, 0, (gs.min - base - .2 + .06) / 2, 0, { faces: ['px', 'nx', 'pz', 'nz', 'py'] });
+  if (!metalGarage) pl.box(w + .04, .06 - (gs.min - base) + .2, d + .04, 0, (gs.min - base - .2 + .06) / 2, 0, { faces: ['px', 'nx', 'pz', 'nz', 'py'] });
+  const wallSpanH = H - yDrop;
   const core = ctx.b(mat);
   core.setColor(om === 'metal' || om === 'siding' ? lin(wallHex) : tint.map(v => v * .5));
-  core.box(w, H, d, 0, H / 2, 0, { faces: ['px', 'nx', 'pz', 'nz'] });
+  core.box(w, wallSpanH, d, 0, yDrop + wallSpanH / 2, 0, { faces: ['px', 'nx', 'pz', 'nz'] });
   if (om === 'metal') {
     // Ribbed sheet: thin vertical ribs proud of the painted core.
     for (const [, f] of Object.entries(wallFrames(w, d))) {
       const b = ctx.b('paintedMetal', f.m);
       b.setColor(lin(wallHex).map(v => v * 1.06));
-      for (let x = -f.L / 2 + .12; x < f.L / 2 - .05; x += .24) b.box(.035, H - .02, .02, x, H / 2, .012, { faces: ['pz', 'px', 'nx'] });
+      for (let x = -f.L / 2 + .12; x < f.L / 2 - .05; x += .24) b.box(.035, wallSpanH - .02, .02, x, yDrop + wallSpanH / 2, .012, { faces: ['pz', 'px', 'nx'] });
     }
   } else if (!om || om === 'boards') {
     // Vertical boards with small gaps and uneven tops.
@@ -1013,7 +1143,7 @@ export function buildKitOutbuilding(B, ground, r) {
     g.box(.85, 1.85, .05, (random() - .5) * Math.max(0, w - 1.4), .93, .05);
   }
   const roofMat = r.rustyRoof ? 'roof-rusty-corrugated' : om === 'metal' ? 'roof-corrugated' : random() < .5 ? 'roof-slate' : 'roof-corrugated', rc = random() < .5 ? '#a9aaa6' : '#b9b8b2', roofC = lin(r.roofColor ?? rc);
-  const spec = { w, d, wallH: H, roof: { shape: r.roof === 'gable' ? 'gable' : 'shed', ridge: w >= d ? 'parallel' : 'perpendicular', pitchDeg: r.pitchDeg ?? (r.roof === 'gable' ? 26 : 12), material: roofMat.slice(5), color: '#000000', overhang: .3 } };
+  const spec = { w, d, wallH: H, roof: { shape: r.roof === 'gable' ? 'gable' : 'shed', ridge: w >= d ? 'parallel' : 'perpendicular', pitchDeg: r.pitchDeg ?? (r.roof === 'gable' ? 26 : metalGarage ? 4.5 : 12), material: roofMat.slice(5), color: '#000000', overhang: .3 } };
   const rg = roofGeometry(spec);
   // roofFlip: the ref shows the lean-to's high side at the other end (roof turned 180 degrees).
   const map = q => { const m = ridgeToHouse(spec.roof.ridge, q); return r.roofFlip ? [-m[0], m[1], -m[2]] : m; };
@@ -1026,8 +1156,18 @@ export function buildKitOutbuilding(B, ground, r) {
     const b = ctx.b(roofMat);
     b.setColor(roofC);
     fan(b, top, top.map(q => [dot(sub(q, o), eave), -dot(sub(q, o), down)]), n);
-    const so = ctx.b('logs');
-    so.setColor([.12, .1, .085]);
+    if (metalGarage) {
+      // Neat fascia edges along a low metal garage roof (east/013 N beige garage).
+      const fa = ctx.b('paintedMetal');
+      fa.setColor(lin(r.roofColor ?? wallHex).map(v => v * .92));
+      const centre = pts.reduce((a, q) => add(a, scl(q, 1 / pts.length)), [0, 0, 0]);
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], c = pts[(i + 1) % pts.length], mid = scl(add(a, c), .5);
+        fan(fa, [add(a, [0, -.09, 0]), add(c, [0, -.09, 0]), top[(i + 1) % pts.length], top[i]], [[0, 0], [1, 0], [1, .1], [0, .1]], sub(mid, centre));
+      }
+    }
+    const so = ctx.b(metalGarage ? 'paintedMetal' : 'logs');
+    so.setColor(metalGarage ? lin(r.roofColor ?? wallHex).map(v => v * .8) : [.12, .1, .085]);
     fan(so, pts, pts.map(q => [q[0], q[2]]), scl(n, -1));
     if (!season.summer && n[1] > .55) {
       const sb = ctx.b('snow');

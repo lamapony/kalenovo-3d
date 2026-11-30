@@ -151,13 +151,13 @@ function pavingMaterial() {
   const uu = u.add(row.mul(.1)), cell = vec2(floor(uu.div(.2)), row);
   const fu = fract(uu.div(.2)), fv = fract(v.div(.1));
   const joint = smoothstep(0, .05, fu).mul(smoothstep(1, .95, fu)).mul(smoothstep(0, .1, fv)).mul(smoothstep(1, .9, fv));
-  // Worn and dusty: the beige bricks are a dull ochre close to the red in brightness, in fewer
+  // Worn and dusty: the beige bricks are a dull ochre close to the red in brightness, in loose
   // patches, so the drive reads as even worn brick (the ref at street distance), not camouflage.
-  const beige = step(.66, mx_cell_noise_float(vec3(floor(u.div(.6)), floor(v.div(.4)), 9.1)).mul(.7).add(mx_cell_noise_float(vec3(cell, 4.2)).mul(.3)));
+  const beige = step(.60, mx_cell_noise_float(vec3(floor(u.div(.6)), floor(v.div(.4)), 9.1)).mul(.7).add(mx_cell_noise_float(vec3(cell, 4.2)).mul(.3)));
   const tone = mx_cell_noise_float(vec3(cell, 5.5)).mul(.12).add(.94);
   const dirt = mx_noise_float(positionWorld.xz.mul(.8)).mul(.08).add(1);
-  const brick = mix(vec3(.37, .2, .115), vec3(.42, .33, .13), beige).mul(tone).mul(dirt);
-  m.colorNode = mix(vec3(.3, .23, .13), brick, joint);
+  const brick = mix(vec3(.30, .20, .145), vec3(.41, .35, .21), beige).mul(tone).mul(dirt);
+  m.colorNode = mix(vec3(.28, .23, .15), brick, joint);
   m.name = 'brick pavers';
   return m;
 }
