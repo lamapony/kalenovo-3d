@@ -912,6 +912,26 @@ test('west/015-016: n-1227 lattice garden stands out in front of its teal boards
   assert.ok(s20.yard.some(t => t.local.kind === 'spruce'), 'spruce in the garden');
 });
 
+test('west/017-018: n-1182 teal picket garden in front of a tall teal profiled fence with a metal double gate; s-1192 tall green fence on the street line stops at the whitewashed garage, s-1173 green fence with a chevron wicket and gate', () => {
+  const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
+  const n82 = plot('n-1182'), s92 = plot('s-1192'), s73 = plot('s-1173');
+  const prof = n82.fences.find(f => f.role === 'yard' && f.type === 'profiled');
+  assert.ok(prof && prof.height >= 1.9, 'tall teal profiled fence');
+  assert.deepEqual(prof.gates.map(g => [g.type, g.material]), [['double', 'metal']]);
+  assert.ok(n82.fences.some(f => f.role === 'extra' && f.type === 'picket') && n82.fences.some(f => f.role === 'return' && f.type === 'picket'), 'picket garden standing out in front, turning back');
+  assert.ok(n82.yard.filter(t => t.local.kind === 'appleTree').length >= 2, 'big leafy tree mass');
+  assert.equal(s92.plan.kind, 'front');
+  const green = s92.fences.find(f => f.role === 'yard' && f.type === 'plank');
+  assert.ok(green && green.height >= 2 && s92.passport.fence.hidesFacade, 'tall green fence in front of the house');
+  const garage = s92.outbuildings.find(o => o.local.kind === 'garage');
+  assert.ok(garage && garage.material === 'siding' && Math.abs(garage.local.z + garage.local.d / 2 - s92.zFront) < .3, 'whitewashed garage front on the fence line');
+  const lx = p => { const dx = p[0] - s92.frame.x, dz = p[1] - s92.frame.z, a = s92.frame.yaw * Math.PI / 180; return dx * Math.cos(a) - dz * Math.sin(a); };
+  assert.ok(Math.max(lx(green.a), lx(green.b)) <= garage.local.x - garage.local.w / 2 + .3, 'the green fence stops at the garage');
+  const y73 = s73.fences.find(f => f.role === 'yard' && f.type === 'plank');
+  assert.deepEqual(y73.gates.map(g => [g.type, g.material]), [['wicket', 'wood'], ['double', 'wood']]);
+  assert.equal(s73.passport.fence.gate.pattern, 'chevron');
+});
+
 test('fence.extra.returnEnd needs offsetM; fence.yardHeightM is range checked', () => {
   const base = JSON.parse(JSON.stringify(doc.houses.find(h => h.id === 'tolstikhina-n-1227')));
   base.fence.extra[1].offsetM = 0;

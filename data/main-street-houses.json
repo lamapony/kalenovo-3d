@@ -8,7 +8,7 @@
  "railPatternAnchor": [51.7536535, 107.121074],
  "railGapsSource": "street imagery east/022 S and east/024 S: no railing in front of the shop s-2144, the side street and the pedestrian crossing; railing seen again in east/020 S and east/026 S; east/040 S: railing only at the left (east) edge, none in front of s-1795 and the open field west of it; east/042 S: one railing section in front of the hut s-1757 only; east/044 S: railing again from the green gate westward",
  "railGaps": [{"from": [51.7550149, 107.1165085], "to": [51.7552021, 107.1158654]}, {"from": [51.7565169, 107.1117374], "to": [51.7566537, 107.1112995]}, {"from": [51.7566814, 107.1112099], "to": [51.7568152, 107.1107711]}],
- "poleRefs": [{"lat": 51.7577959, "lon": 107.1077678, "ref": "west/003 N: pole at 0.92 of the frame, ~5.8 m out, in front of the orange porch of n-1488"}, {"lat": 51.7586331, "lon": 107.1049496, "ref": "west/013 N: pole at 0.78 of the frame, ~5 m from the camera on the N verge, in front of the dark plank fence east of the teal gate of n-1258"}, {"lat": 51.7588064, "lon": 107.1044233, "ref": "west/015 N: pole with a strut leaning to its right at 0.61 of the frame, on the grass ~1.5 m in front of the faded teal board fence of n-1227, right of its brown gate"}],
+ "poleRefs": [{"lat": 51.7577959, "lon": 107.1077678, "ref": "west/003 N: pole at 0.92 of the frame, ~5.8 m out, in front of the orange porch of n-1488"}, {"lat": 51.7586331, "lon": 107.1049496, "ref": "west/013 N: pole at 0.78 of the frame, ~5 m from the camera on the N verge, in front of the dark plank fence east of the teal gate of n-1258"}, {"lat": 51.7588064, "lon": 107.1044233, "ref": "west/015 N: pole with a strut leaning to its right at 0.61 of the frame, on the grass ~1.5 m in front of the faded teal board fence of n-1227, right of its brown gate"}, {"lat": 51.7587803, "lon": 107.1037215, "ref": "west/018 S: pole at 0.43 of the frame, ~9 m out on the S verge, in front of the east end of the green plank fence of s-1192 by the whitewashed garage"}],
  "centreline": [[51.7536535, 107.121074], [51.7538217, 107.120571], [51.753988, 107.1200698], [51.7541502, 107.1195616], [51.7543101, 107.1190538], [51.754472, 107.1185393], [51.7546317, 107.118025], [51.7547868, 107.117518], [51.7549403, 107.1170104], [51.7550909, 107.1165019], [51.7552419, 107.1159917], [51.7554358, 107.1153571], [51.755592, 107.1148504], [51.7557482, 107.1143453], [51.7559063, 107.1138359], [51.756063, 107.1133276], [51.7562181, 107.1128201], [51.7563708, 107.1123228], [51.7565553, 107.111718], [51.7566873, 107.1112755], [51.7568445, 107.1107536], [51.7570027, 107.1102278], [51.7575769, 107.1083011], [51.7577642, 107.1076642], [51.7579117, 107.1071597], [51.7580629, 107.1066473], [51.7582524, 107.1060162], [51.7584068, 107.105509], [51.7585961, 107.1048741], [51.7587366, 107.1043608], [51.7588518, 107.1037355], [51.7589314, 107.1031574], [51.7588303, 107.1026035], [51.7587364, 107.1011017], [51.7588015, 107.1006841], [51.7589182, 107.0997807], [51.7589895, 107.0992234], [51.7590606, 107.0986713], [51.7591287, 107.0981186], [51.7591948, 107.0975655]],
  "houses": [
   {
@@ -8764,8 +8764,8 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7587028,
-   "lon": 107.1038076,
+   "lat": 51.7587128,
+   "lon": 107.1038303,
    "side": "S",
    "setbackM": 14.5,
    "facadeYawDeg": 164,
@@ -8777,15 +8777,15 @@
     "floors": 1,
     "wall": {
      "material": "planks",
-     "color": "#6495a3",
+     "color": "#79a3c9",
      "cornerJoint": "boxed"
     },
     "roof": {
      "shape": "hip",
      "ridge": "parallel",
-     "pitchDeg": 25,
+     "pitchDeg": 30,
      "material": "corrugated",
-     "color": "#cfcdc8",
+     "color": "#aaa9a3",
      "overhangM": 0.4,
      "gableFinish": null,
      "gableColor": null
@@ -8812,27 +8812,78 @@
    },
    "fence": {
     "type": "plank",
-    "color": "#1b682e",
-    "heightM": 1.9,
-    "lengthM": 6.1,
-    "gate": null
+    "color": "#1f7f36",
+    "heightM": 2,
+    "lengthM": 12,
+    "gate": null,
+    "gardenM": 2,
+    "hidesFacade": true,
+    "gateSide": "right",
+    "extra": [
+     {
+      "type": "none",
+      "color": "#1f7f36",
+      "side": "right",
+      "lengthM": 4.2
+     }
+    ]
    },
    "outbuildings": [
     {
+     "kind": "garage",
+     "roof": "shed",
+     "material": "siding",
+     "color": "#e4e2dc",
+     "doorColor": "#1f7f36",
+     "roofColor": "#2f9fa3",
+     "sizeM": [
+      4.2,
+      1.5
+     ],
+     "heightM": 2,
+     "approxOffsetM": [
+      11.6,
+      -4
+     ]
+    },
+    {
      "kind": "shed",
      "roof": "shed",
-     "color": "#cecac1",
+     "color": "#2f9fa3",
+     "roofColor": "#2f9a9a",
+     "sizeM": [
+      4.5,
+      4
+     ],
+     "heightM": 3.3,
      "approxOffsetM": [
-      9,
-      0
+      11.6,
+      -1.0499999999999998
      ]
     }
    ],
-   "notes": "west roof end hipped; white plastered shed with green double doors to the west"
+   "notes": "west/018 S: light blue vertical-board house, hipped grey corrugated roof with a metal chimney, no windows seen on the street wall above a tall bright green plank fence on the street line; west of it on the same line a whitewashed block garage with a green chevron plank double door and teal plank walls and a teal single-pitch roof above"
   },
   {
    "id": "tolstikhina-n-1182",
-   "trees": [{"kind": "leafy", "offsetM": [-4.5, 2.5], "scale": 2.6}],
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      0.5,
+      1.2
+     ],
+     "scale": 3
+    },
+    {
+     "kind": "leafy",
+     "offsetM": [
+      -7,
+      2
+     ],
+     "scale": 3
+    }
+   ],
    "refs": [
     "west/017"
    ],
@@ -8847,19 +8898,70 @@
    "mergedFootprint": false,
    "house": null,
    "fence": {
-    "type": "picket",
-    "color": "#327063",
-    "heightM": 1.2,
-    "lengthM": 9,
+    "type": "profiled",
+    "color": "#2f9f9c",
+    "heightM": 2,
+    "lengthM": 20,
     "gate": {
      "type": "double",
-     "color": "#5c9d9e",
+     "color": "#2f9f9c",
      "roofed": false,
-     "wicket": false
-    }
+     "wicket": false,
+     "material": "metal",
+     "widthM": 2.7
+    },
+    "gateSide": "right",
+    "gateOffsetM": 3.4,
+    "extra": [
+     {
+      "type": "picket",
+      "color": "#2a9c92",
+      "capColor": "#d9ddd6",
+      "side": "left",
+      "lengthM": 11.6,
+      "heightM": 1.25,
+      "offsetM": 2.8,
+      "keepLine": true,
+      "returnEnd": true
+     }
+    ]
    },
-   "outbuildings": [],
-   "notes": "house hidden by a tree; teal profiled fence continues east"
+   "outbuildings": [
+    {
+     "kind": "shed",
+     "roof": "shed",
+     "color": "#33a6a3",
+     "roofColor": "#9fa29f",
+     "sizeM": [
+      3,
+      4
+     ],
+     "heightM": 2.6,
+     "approxOffsetM": [
+      8.5,
+      3
+     ]
+    },
+    {
+     "kind": "shed",
+     "roof": "gable",
+     "color": "#5aa874",
+     "roofColor": "#c8c6c0",
+     "sizeM": [
+      4,
+      5
+     ],
+     "heightM": 2.6,
+     "approxOffsetM": [
+      12.5,
+      3.5
+     ]
+    }
+   ],
+   "notes": "west/017 N: no house in view, a huge leafy tree over the left two thirds of the frame; teal picket garden with white rails standing ~3 m out in front at the left, turning back at its right end; behind it a tall teal profiled fence on the street line with a teal metal double gate in tube frames and a dirt drive, profiled fence on to the right edge; teal plank shed and a green plank gable shed with a pale roof just behind the fence on the right",
+   "plotExtentM": {
+    "left": 0.3
+   }
   },
   {
    "id": "tolstikhina-s-1173",
@@ -8868,28 +8970,28 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7587333,
-   "lon": 107.1035409,
+   "lat": 51.7587352,
+   "lon": 107.1035304,
    "side": "S",
    "setbackM": 15.5,
    "facadeYawDeg": 164,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": {
-    "widthM": 9.5,
-    "depthM": 7.1,
+    "widthM": 8,
+    "depthM": 8.5,
     "floors": 1,
     "wall": {
      "material": "planks",
-     "color": "#4b797b",
+     "color": "#4fb3a8",
      "cornerJoint": "boxed"
     },
     "roof": {
      "shape": "hip",
      "ridge": "parallel",
-     "pitchDeg": 25,
+     "pitchDeg": 27,
      "material": "corrugated",
-     "color": "#d4d6d2",
+     "color": "#b4b5b1",
      "overhangM": 0.4,
      "gableFinish": null,
      "gableColor": null
@@ -8897,46 +8999,64 @@
     "windows": {
      "street": 3,
      "side": 2,
-     "frameColor": "#c5c1b7",
+     "frameColor": "#e8e8e4",
      "nalichnik": {
       "style": "carved-crown",
-      "color": "#7eb6d0",
+      "color": "#3d6fbf",
       "type": "east-003"
      },
      "shutters": {
       "type": "wooden",
-      "color": "#8ec4d8"
+      "color": "#3d6fbf"
      }
     },
     "chimney": false,
     "porch": null,
     "veranda": false,
     "basementM": 0.3,
-    "notes": ""
+    "notes": "",
+    "annex": {
+     "side": "left",
+     "widthM": 2.6,
+     "depthM": 4.5,
+     "color": "#4fb3a8",
+     "glazed": false
+    }
    },
    "fence": {
     "type": "plank",
-    "color": "#245a2e",
-    "heightM": 1.9,
-    "lengthM": 4.6,
+    "color": "#1f7f36",
+    "heightM": 2,
+    "lengthM": 14,
     "gate": {
      "type": "double",
-     "color": "#245f30",
+     "color": "#1f7f36",
      "roofed": false,
-     "wicket": true
+     "wicket": true,
+     "material": "wood",
+     "pattern": "chevron",
+     "wicketSide": "right",
+     "widthM": 2.4
     },
     "extra": [
      {
       "type": "picket",
-      "color": "#4f7fb5",
+      "color": "#3f74b8",
       "side": "right",
-      "lengthM": 2.5,
-      "heightM": 1.1
+      "lengthM": 3,
+      "heightM": 1.4
      }
-    ]
+    ],
+    "gardenM": 3.8,
+    "hidesFacade": true,
+    "gateSide": "left",
+    "gateOffsetM": -0.7
    },
    "outbuildings": [],
-   "notes": "east roof end hipped; large white-framed windows"
+   "notes": "west/018 S: mint plank house with white multi-pane windows, blue carved crowned platbands and blue shutters, large grey corrugated roof, a lower annex with a white window and a brown door on its east end; tall green plank fence on the street line with a green chevron plank double gate and wicket between blue posts east of the house, blue picket further west",
+   "plotExtentM": {
+    "left": 4
+   }
   },
   {
    "id": "tolstikhina-s-1130",
