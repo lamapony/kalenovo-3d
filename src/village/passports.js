@@ -207,7 +207,8 @@ export function validatePassport(p) {
     opt(f.extra, list => {
       if (!Array.isArray(list)) return err('fence.extra must be an array');
       for (const x of list) {
-        oneOf(x.type, ENUMS.fence.filter(t => t !== 'none'), 'fence.extra.type');
+        // 'poles' (прясло: posts and two long rails) only as an extra run (east/042 S broken rail fence).
+        oneOf(x.type, [...ENUMS.fence.filter(t => t !== 'none'), 'poles'], 'fence.extra.type');
         hex(x.color, 'fence.extra.color');
         oneOf(x.side, ['left', 'right'], 'fence.extra.side');
         num(x.lengthM, 'fence.extra.lengthM', .5, 40);

@@ -5,8 +5,8 @@
  "centrelineSource": "capture positions of the public street imagery (metadata only): lateral offset from the OSM way, smoothed, shifted 0.5 m south because the capture car drove on the north half",
  "sidewalkSource": "street imagery east002-east042 (south-facing frames): concrete curb, a 1.5 m walkway and black metal railing sections on the south side only",
  "sidewalkEnds": [[51.7536535, 107.121074], [51.7570027, 107.1102278]],
- "railGapsSource": "street imagery east/022 S and east/024 S: no railing in front of the shop s-2144, the side street and the pedestrian crossing; railing seen again in east/020 S and east/026 S",
- "railGaps": [{"from": [51.7550149, 107.1165085], "to": [51.7552021, 107.1158654]}],
+ "railGapsSource": "street imagery east/022 S and east/024 S: no railing in front of the shop s-2144, the side street and the pedestrian crossing; railing seen again in east/020 S and east/026 S; east/040 S: railing only at the left (east) edge, none in front of s-1795 and the open field west of it; east/042 S: one railing section in front of the hut s-1757 only; east/044 S: railing again from the green gate westward",
+ "railGaps": [{"from": [51.7550149, 107.1165085], "to": [51.7552021, 107.1158654]}, {"from": [51.7565169, 107.1117374], "to": [51.7566537, 107.1112995]}, {"from": [51.7566814, 107.1112099], "to": [51.7568152, 107.1107711]}],
  "centreline": [[51.7536535, 107.121074], [51.7538217, 107.120571], [51.753988, 107.1200698], [51.7541502, 107.1195616], [51.7543101, 107.1190538], [51.754472, 107.1185393], [51.7546317, 107.118025], [51.7547868, 107.117518], [51.7549403, 107.1170104], [51.7550909, 107.1165019], [51.7552419, 107.1159917], [51.7554358, 107.1153571], [51.755592, 107.1148504], [51.7557482, 107.1143453], [51.7559063, 107.1138359], [51.756063, 107.1133276], [51.7562181, 107.1128201], [51.7563708, 107.1123228], [51.7565553, 107.111718], [51.7566873, 107.1112755], [51.7568445, 107.1107536], [51.7570027, 107.1102278], [51.7575769, 107.1083011], [51.7577642, 107.1076642], [51.7579117, 107.1071597], [51.7580629, 107.1066473], [51.7582524, 107.1060162], [51.7584068, 107.105509], [51.7585961, 107.1048741], [51.7587366, 107.1043608], [51.7588518, 107.1037355], [51.7589314, 107.1031574], [51.7588303, 107.1026035], [51.7587364, 107.1011017], [51.7588015, 107.1006841], [51.7589182, 107.0997807], [51.7589895, 107.0992234], [51.7590606, 107.0986713], [51.7591287, 107.0981186], [51.7591948, 107.0975655]],
  "houses": [
   {
@@ -5148,16 +5148,16 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7564073,
-   "lon": 107.1116771,
+   "lat": 51.756382,
+   "lon": 107.1116679,
    "side": "S",
    "setbackM": 15.3,
    "facadeYawDeg": 153.3,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": {
-    "widthM": 7,
-    "depthM": 5.5,
+    "widthM": 8,
+    "depthM": 5,
     "floors": 1,
     "wall": {
      "material": "planks",
@@ -5168,7 +5168,7 @@
     "roof": {
      "shape": "hip",
      "ridge": "parallel",
-     "pitchDeg": 25,
+     "pitchDeg": 30,
      "material": "corrugated",
      "color": "#cdc8c0",
      "overhangM": 0.4,
@@ -5176,34 +5176,64 @@
      "gableColor": null
     },
     "windows": {
-     "street": 4,
+     "street": 3,
      "side": 2,
-     "frameColor": "#beb9ad",
+     "frameColor": "#d8d4ca",
      "nalichnik": {
       "style": "plain",
-      "color": "#27564d"
+      "color": "#2f8f86"
      },
      "shutters": {
       "type": "none",
       "color": "#beb9ad"
-     }
+     },
+     "widthM": 0.8,
+     "heightM": 1.05
     },
     "chimney": false,
     "porch": null,
-    "veranda": true,
+    "veranda": false,
     "basementM": 0.3,
-    "notes": ""
+    "notes": "",
+    "annex": {
+     "side": "left",
+     "widthM": 1.8,
+     "depthM": 4,
+     "color": "#3f9c98",
+     "glazed": true
+    }
    },
    "fence": {
-    "type": "stripe",
-    "color": "#2a9a90",
-    "heightM": 1.6,
-    "lengthM": 2.3,
-    "gate": null,
-    "color2": "#e7a4ae"
+    "type": "plank",
+    "color": "#33a091",
+    "heightM": 1.1,
+    "lengthM": 6,
+    "gate": {
+     "type": "swing",
+     "color": "#33a091",
+     "roofed": false,
+     "wicket": true
+    },
+    "gardenM": 2,
+    "gateSide": "right",
+    "gateOffsetM": 0.6,
+    "extra": [
+     {
+      "type": "stripe",
+      "color": "#d99aa0",
+      "color2": "#e6e2da",
+      "side": "left",
+      "lengthM": 5.6,
+      "heightM": 1.1
+     }
+    ]
    },
    "outbuildings": [],
-   "notes": "glazed porch on the east side; short red-and-white striped picket; blue profiled fence further east"
+   "notes": "east/040 S: brown plank house with a pale hip roof ~17 m from the camera (facade 450 px), glazed teal veranda on the east end, door and window frames pink then teal, white sign; pink-white striped picket in front of the east half, low teal plank fence in front of the west half with a teal wicket just past the west corner; open field with broken fences west of it",
+   "plotExtentM": {
+    "left": 2.0,
+    "right": 2.0
+   }
   },
   {
    "id": "tolstikhina-n-1789",
@@ -5243,33 +5273,78 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7565896,
-   "lon": 107.1112078,
+   "lat": 51.7565551,
+   "lon": 107.111183,
    "side": "S",
    "setbackM": 14.5,
    "facadeYawDeg": 153.3,
    "footprintIndex": null,
    "mergedFootprint": false,
-   "house": null,
+   "house": {
+    "widthM": 4.6,
+    "depthM": 5,
+    "floors": 1,
+    "wall": {
+     "material": "log",
+     "color": "#4b3e30",
+     "logDiameterCm": 24,
+     "cornerJoint": "saddle"
+    },
+    "roof": {
+     "shape": "gable",
+     "ridge": "perpendicular",
+     "pitchDeg": 38,
+     "material": "profiled",
+     "color": "#4a453f",
+     "overhangM": 0.3,
+     "gableFinish": "log",
+     "gableColor": "#43372a"
+    },
+    "windows": {
+     "street": 3,
+     "side": 1,
+     "frameColor": "#c8c4b8",
+     "widthM": 0.6,
+     "heightM": 1.0,
+     "nalichnik": {
+      "style": "none",
+      "color": "#c8c4b8"
+     },
+     "shutters": null
+    },
+    "chimney": false,
+    "porch": null,
+    "veranda": false,
+    "basementM": 0.2,
+    "notes": ""
+   },
    "fence": {
     "type": "plank",
-    "color": "#7c613c",
-    "heightM": 1.5,
-    "lengthM": 11.2,
-    "gate": null
+    "color": "#8a7458",
+    "heightM": 1.4,
+    "lengthM": 5,
+    "gate": null,
+    "gardenM": 0.6,
+    "hidesFacade": true,
+    "extra": [
+     {
+      "type": "plank",
+      "color": "#76705f",
+      "side": "left",
+      "lengthM": 4.6,
+      "heightM": 1.2
+     },
+     {
+      "type": "poles",
+      "color": "#7d776c",
+      "side": "right",
+      "lengthM": 8.2,
+      "heightM": 1.2
+     }
+    ]
    },
-   "outbuildings": [
-    {
-     "kind": "shed",
-     "roof": "gable",
-     "color": "#403627",
-     "approxOffsetM": [
-      0,
-      3
-     ]
-    }
-   ],
-   "notes": "derelict: small log hut with empty windows, broken plank fences"
+   "outbuildings": [],
+   "notes": "east/042 S: derelict small log hut, gable end to the street with three empty window openings, a weathered plank fence directly in front of it, broken plank and rail fences either side"
   },
   {
    "id": "tolstikhina-n-1754",
@@ -9985,8 +10060,8 @@
    ],
    "source": "street",
    "confidence": "low",
-   "lat": 51.7564924,
-   "lon": 107.1113581,
+   "lat": 51.7564711,
+   "lon": 107.1113587,
    "side": "S",
    "setbackM": 16.5,
    "facadeYawDeg": 153.3,
@@ -10035,7 +10110,7 @@
     "gate": null
    },
    "outbuildings": [],
-   "notes": "added from vision review; cut off at the left edge of the frame, teal picket in front"
+   "notes": "added from vision review; cut off at the left edge of east/042 and at the right edge of east/040 (log walls, light grey roof), teal picket in front"
   },
   {
    "id": "tolstikhina-s-v008c",

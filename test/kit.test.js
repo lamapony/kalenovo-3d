@@ -558,11 +558,34 @@ test('east/024 S: shop s-2144 hipped, grey-blue siding with a green window band,
   const { MAIN_STREET_WIDTH } = await import('../src/village/plan.js');
   const { toLocal } = await import('../src/geo.js');
   const breaks = railGapBreaks(doc.railGaps, meta);
-  assert.equal(breaks.length, 1);
+  assert.equal(breaks.length, 3);
   assert.ok(breaks[0].w > 40 && breaks[0].w < 50, `gap ${breaks[0].w}`);
   const ends = doc.sidewalkEnds.map(([lat, lon]) => toLocal(lon, lat, meta));
   const { railings } = sidewalkRuns(lines, ends, { roadHalf: MAIN_STREET_WIDTH / 2, gates: breaks });
   const [sx, sz] = toLocal(107.1161607, 51.7549512, meta); // in front of the shop
   for (const r of railings) for (const p of r.pts) assert.ok(Math.hypot(p[0] - sx, p[1] - sz) > 15, 'no railing in front of the shop');
   assert.ok(railings.reduce((a, r) => a + r.pts.length, 0) > 200, 'railing elsewhere');
+});
+
+test('east/040-042 S: s-1795 behind a pink-white stripe then teal plank fence with a wicket, glazed teal annex east; s-1757 gable-end log hut behind its plank fence; railing only in front of the hut', async () => {
+  const plot = id => main.plots.find(p => p.id === id);
+  const s1795 = plot('tolstikhina-s-1795'), s1757 = plot('tolstikhina-s-1757');
+  const spec = resolveHouse(s1795.passport);
+  assert.ok(spec.annex?.glazed && spec.annex.side === 'left', 'glazed annex on the east end');
+  assert.ok(s1795.plan.kind === 'front' && s1795.garden >= 1.5, 'fence in front of the facade');
+  const stripe = s1795.fences.find(f => f.type === 'stripe'), teal = s1795.fences.find(f => f.type === 'plank' && f.color === '#33a091' && f.role === 'yard');
+  assert.ok(stripe && teal, 'stripe and teal runs');
+  assert.ok(teal.gates.length === 1 && teal.gates[0].type === 'wicket', 'only a wicket past the west corner');
+  const hut = resolveHouse(s1757.passport);
+  assert.equal(hut.roof.ridge, 'perpendicular');
+  assert.ok(s1757.fences.some(f => f.type === 'poles'), 'rail fence west of the hut');
+  assert.ok(validatePassport({ ...house(), side: 'S', fence: { type: 'poles', color: '#777777', heightM: 1, lengthM: 3, gate: null } }).some(e => /fence/.test(e)), 'poles only as an extra run');
+  const { sidewalkRuns, railGapBreaks } = await import('../src/village/street.js');
+  const { MAIN_STREET_WIDTH } = await import('../src/village/plan.js');
+  const { toLocal } = await import('../src/geo.js');
+  const ends = doc.sidewalkEnds.map(([lat, lon]) => toLocal(lon, lat, meta));
+  const { railings } = sidewalkRuns(lines, ends, { roadHalf: MAIN_STREET_WIDTH / 2, gates: railGapBreaks(doc.railGaps, meta) });
+  const near = (lat, lon, r) => { const [x, z] = toLocal(lon, lat, meta); return railings.some(q => q.pts.some(p => Math.hypot(p[0] - x, p[1] - z) < r)); };
+  assert.ok(!near(51.7565822, 107.1115247, 5), 'no railing in front of s-1795 west half and the field');
+  assert.ok(near(51.7566700, 107.1112460, 3), 'railing in front of the hut');
 });
