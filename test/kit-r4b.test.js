@@ -49,7 +49,9 @@ test('types resolve from the passport, the crown shape or the id; plain trims st
 test('metal gates by default with welded frames; the board patterns only where set', () => {
   const gates = main.plots.flatMap(p => p.fences.flatMap(f => f.gates));
   assert.ok(gates.length > 50 && gates.every(g => g.material === 'metal' || g.material === 'wood'));
-  assert.ok(gates.filter(g => g.material === 'metal').length / gates.length > .9);
+  // Owner: mostly metal. Wooden board gates only where the ref shows them (east/016 S, 031 N,
+  // 032 S, 034 S, 035 N weathered plank gate in the plank fence).
+  assert.ok(gates.filter(g => g.material === 'metal').length / gates.length > .85);
   for (const pat of ['frame', 'rails']) {
     const o = gateOverlay(pat, 1.5, 1.9);
     assert.ok(o.length >= 3 && o.every(b => Math.abs(b.x) <= .76 && b.y >= 0 && b.y <= 1.9));

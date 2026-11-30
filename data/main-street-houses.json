@@ -4738,16 +4738,16 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7563077,
-   "lon": 107.1130556,
+   "lat": 51.7563269,
+   "lon": 107.1131264,
    "side": "N",
-   "setbackM": 12,
+   "setbackM": 16.1,
    "facadeYawDeg": -26.7,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": {
-    "widthM": 6.5,
-    "depthM": 5.5,
+    "widthM": 8,
+    "depthM": 6,
     "floors": 1,
     "wall": {
      "material": "log",
@@ -4760,7 +4760,7 @@
      "ridge": "parallel",
      "pitchDeg": 28,
      "material": "corrugated",
-     "color": "#b3b4af",
+     "color": "#a9a79f",
      "overhangM": 0.4,
      "gableFinish": "planks",
      "gableColor": "#382b1f"
@@ -4768,7 +4768,7 @@
     "windows": {
      "street": 2,
      "side": 2,
-     "frameColor": "#b9b9b6",
+     "frameColor": "#8a7a62",
      "nalichnik": null,
      "shutters": {
       "type": "none",
@@ -4779,17 +4779,30 @@
     "porch": null,
     "veranda": false,
     "basementM": 0.3,
-    "notes": ""
+    "notes": "long low dark log house under a wavy grey corrugated roof; the street wall shows only logs in the ref (west part behind a plank fence)"
    },
    "fence": {
     "type": "plank",
-    "color": "#46311e",
-    "heightM": 1.6,
-    "lengthM": 4.5,
-    "gate": null
+    "color": "#6f6555",
+    "heightM": 1.7,
+    "lengthM": 6,
+    "gardenM": 1.4,
+    "hidesFacade": true,
+    "gate": null,
+    "extra": [
+     {
+      "type": "none",
+      "color": "#6f6555",
+      "side": "right",
+      "lengthM": 9.6
+     }
+    ]
    },
    "outbuildings": [],
-   "notes": "red brick chimney"
+   "notes": "east/035 N: long dark log wall from ~1515 px to past the right edge, ~16 m from the camera, red brick chimney on the ridge; weathered plank fence in front of its west part, running on from the shed",
+   "plotExtentM": {
+    "left": 2.5
+   }
   },
   {
    "id": "tolstikhina-s-1873",
@@ -4925,38 +4938,90 @@
    ],
    "source": "street",
    "confidence": "low",
-   "lat": 51.7563122,
-   "lon": 107.1128235,
+   "lat": 51.7563545,
+   "lon": 107.1128976,
    "side": "N",
-   "setbackM": 8,
+   "setbackM": 14.5,
    "facadeYawDeg": -26.7,
    "footprintIndex": 336,
    "mergedFootprint": true,
    "house": null,
    "fence": {
     "type": "plank",
-    "color": "#433720",
-    "heightM": 1.6,
-    "lengthM": 7.5,
+    "color": "#6f6656",
+    "heightM": 1.9,
+    "lengthM": 6.1,
+    "gateOffsetM": 0.5,
     "gate": {
-     "type": "swing",
-     "color": "#534328",
+     "type": "double",
+     "color": "#7d7464",
      "roofed": false,
-     "wicket": false
-    }
+     "wicket": true,
+     "material": "wood",
+     "pattern": "vertical"
+    },
+    "extra": [
+     {
+      "type": "picket",
+      "color": "#8a8478",
+      "side": "left",
+      "lengthM": 8.4,
+      "heightM": 1.3,
+      "picketTop": "pointed"
+     }
+    ]
    },
    "outbuildings": [
     {
-     "kind": "shed",
+     "kind": "barn",
      "roof": "gable",
-     "color": "#45331f",
-     "approxOffsetM": [
-      10,
+     "color": "#5a4330",
+     "material": "log",
+     "roofColor": "#aeaca5",
+     "doorColor": "#9a6234",
+     "doorTrim": "#5d8a80",
+     "doorWidthM": 1.3,
+     "sizeM": [
+      5.6,
       4
+     ],
+     "heightM": 1.8,
+     "approxOffsetM": [
+      5.85,
+      2.5
      ]
     }
    ],
-   "notes": "overgrown plot; small log shed near the street"
+   "notes": "east/035 N: grey weathered pointed picket behind a dense leafy thicket on the west, then a plank wicket and a wide grey plank double gate (house number plate) ~12.5 m from the camera, a short plank piece, then a low log building with a wavy grey roof and orange-brown double doors in a teal frame just behind the fence line; leafy tree rising behind the east end of the shed, just west of the n-1885 roof",
+   "plotExtentM": {
+    "right": 5.8
+   },
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      -8.5,
+      2.5
+     ],
+     "scale": 2.4
+    },
+    {
+     "kind": "leafy",
+     "offsetM": [
+      -3.7,
+      1.5
+     ],
+     "scale": 1.8
+    },
+    {
+     "kind": "leafy",
+     "offsetM": [
+      9.2,
+      4.5
+     ],
+     "scale": 1.5
+    }
+   ]
   },
   {
    "id": "tolstikhina-n-1836",
@@ -4965,10 +5030,10 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7565085,
-   "lon": 107.1124285,
+   "lat": 51.7565222,
+   "lon": 107.1124331,
    "side": "N",
-   "setbackM": 11.8,
+   "setbackM": 13.3,
    "facadeYawDeg": -26.7,
    "footprintIndex": 329,
    "mergedFootprint": true,
@@ -5016,7 +5081,7 @@
     "type": "picket",
     "color": "#346860",
     "heightM": 1.2,
-    "lengthM": 9.6,
+    "lengthM": 16,
     "gate": {
      "type": "double",
      "color": "#33655c",
@@ -5025,10 +5090,29 @@
      "pattern": "x",
      "patternColor": "#d9dcd4"
     },
-    "diamonds": "#e2e0d8"
+    "diamonds": "#e2e0d8",
+    "gardenM": 4.3
    },
    "outbuildings": [],
-   "notes": "sunburst gable; teal picket with white diamonds"
+   "notes": "east/037 N: sunburst gable; teal picket with white diamonds; big Siberian spruce in the front garden left of the house, tall leafy tree behind the teal gate; the picket runs on west in front of the spruce to the frame edge",
+   "trees": [
+    {
+     "kind": "spruce",
+     "offsetM": [
+      -7.6,
+      5
+     ],
+     "scale": 1.6
+    },
+    {
+     "kind": "leafy",
+     "offsetM": [
+      7,
+      5
+     ],
+     "scale": 2.6
+    }
+   ]
   },
   {
    "id": "tolstikhina-s-1836",

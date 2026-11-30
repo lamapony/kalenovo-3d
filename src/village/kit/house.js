@@ -929,7 +929,7 @@ export function buildKitOutbuilding(B, ground, r) {
   if (r.blankFront) {
     // No door on the street side (east/034 S log barn).
   } else if (r.kind === 'garage' || r.kind === 'barn') {
-    const gw = Math.min(w - .5, om ? 2.6 : 2.8), gh = Math.min(H - (om ? .2 : .3), r.doorTrim ? 1.9 : 9);
+    const gw = Math.min(w - .5, r.doorWidthM ?? (om ? 2.6 : 2.8)), gh = Math.min(H - (om ? .2 : .3), r.doorTrim ? 1.9 : 9);
     const g = ctx.b('painted', frames.front.m);
     g.setColor(doorC);
     for (const s of [-1, 1]) g.box(gw / 2 - .02, gh, .05, s * gw / 4, gh / 2, .05);

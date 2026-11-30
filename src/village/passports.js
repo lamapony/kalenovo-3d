@@ -273,6 +273,8 @@ export function validatePassport(p) {
     opt(o.sizeM, v => { if (!Array.isArray(v) || v.length !== 2) return err('outbuilding.sizeM must be [w, d]'); num(v[0], 'outbuilding.sizeM[0]', 1.5, 12); num(v[1], 'outbuilding.sizeM[1]', 1.5, 12); });
     // doorTrim: painted frame around each door leaf plus a middle rail (garage/barn double doors).
     opt(o.doorTrim, v => hex(v, 'outbuilding.doorTrim'));
+    // doorWidthM: the ref shows a narrower double door than the kind default (east/035 N log shed).
+    opt(o.doorWidthM, v => num(v, 'outbuilding.doorWidthM', .6, 4));
     opt(o.heightM, v => num(v, 'outbuilding.heightM', 1.6, 5));
     opt(o.roofFlip, v => { if (typeof v !== 'boolean') err('outbuilding.roofFlip must be boolean'); });
     // blankFront: the ref shows a plain wall to the street (doors open into the yard).
