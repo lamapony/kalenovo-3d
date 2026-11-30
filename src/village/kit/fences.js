@@ -282,8 +282,39 @@ function fenceSpan(B, ground, f, o) {
     }
     rails(B, f, { s0, s1, P, M, plotSide, key: 'paintedMetal', tint: color, heights: [h], size: [.03, .03] });
   } else if (f.type === 'metal-rail') {
-    count += posts(B, f, { s0, s1, P, M, h, size: .06, key: 'paintedMetal', tint: color });
-    rails(B, f, { s0, s1, P, M, plotSide, key: 'paintedMetal', tint: color, heights: [.35, h * .6, h - .05], size: [.04, .04] });
+    // Black or painted wrought-iron / welded metal rail fence: slender square posts, bottom/mid/top
+    // rails, thin vertical pickets, and (when ornamental) a scalloped arch/scroll top frieze
+    // (east/022-024 S shop front and east fence).
+    const step = f.ornamental ? 2.1 : 2.4;
+    count += posts(B, f, { s0, s1, P, M, h: f.ornamental ? h + .04 : h, size: .05, key: 'paintedMetal', tint: color, step });
+    const yBot = .14, yMid = h * .72, yTop = h - .03;
+    rails(B, f, { s0, s1, P, M, plotSide: 0, key: 'paintedMetal', tint: color, heights: f.ornamental ? [yBot, yMid, yTop] : [yBot, h * .55, yTop], size: [.032, .032] });
+    const barPitch = .16, nb = Math.max(1, Math.round(L / barPitch)), barH = yTop - yBot;
+    for (let k = 0; k < nb; k++) {
+      const t = s0 + (k + .5) * L / nb, [x, z] = P(t), b = B.get('paintedMetal', x, z);
+      b.setMatrix(M(t)); b.setColor(color);
+      b.box(.018, barH, .018, 0, yBot + barH / 2, 0);
+      count++;
+    }
+    if (f.ornamental) {
+      // Decorative arch/scroll frieze between yMid and yTop (one arch spanning every two picket bays).
+      const archPitch = barPitch * 2, na = Math.max(1, Math.round(L / archPitch)), bh = yTop - yMid;
+      const radX = archPitch * .48, radY = bh * .88;
+      for (let k = 0; k < na; k++) {
+        const t = s0 + (k + .5) * L / na, [x, z] = P(t), b = B.get('paintedMetal', x, z, 'detail');
+        b.setColor(color);
+        const segs = 4;
+        for (let s = 0; s < segs; s++) {
+          const a0 = Math.PI * s / segs, a1 = Math.PI * (s + 1) / segs;
+          const x0 = Math.cos(a0) * radX, y0 = yMid + Math.sin(a0) * radY;
+          const x1 = Math.cos(a1) * radX, y1 = yMid + Math.sin(a1) * radY;
+          const sl = Math.hypot(x1 - x0, y1 - y0) + .012;
+          b.setMatrix(M(t).multiply(new THREE.Matrix4().makeTranslation((x0 + x1) / 2, (y0 + y1) / 2, 0)).multiply(new THREE.Matrix4().makeRotationZ(Math.atan2(y1 - y0, x1 - x0))));
+          b.box(sl, .016, .016);
+        }
+        count++;
+      }
+    }
   } else if (f.type === 'poles') {
     // Field fence (прясло): split posts every ~3 m and two long poles, weathered grey.
     const n = Math.max(1, Math.ceil(L / 3.2));

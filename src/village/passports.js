@@ -127,6 +127,11 @@ export function validatePassport(p) {
           if (!(b.toM > b.fromM)) err('wall.band.toM must be above fromM');
           if (h.wall.material === 'log' || h.wall.material === 'planks') err('wall.band only on box walls');
         });
+        // wall.vertical: vertical profiled/corrugated metal siding (east/024 S shop).
+        opt(h.wall?.vertical, v => {
+          if (typeof v !== 'boolean') err('wall.vertical must be boolean');
+          else if (v && h.wall.material !== 'siding') err('wall.vertical only on siding walls');
+        });
       }
       const r = h.roof;
       if (!r || typeof r !== 'object') err('house.roof required');
@@ -160,7 +165,8 @@ export function validatePassport(p) {
         num(w?.side, 'windows.side', 0, 12);
         hex(w?.frameColor, 'windows.frameColor');
         opt(w?.heightM, v => num(v, 'windows.heightM', .5, 2.6));
-        opt(w?.widthM, v => num(v, 'windows.widthM', .4, 2));
+        opt(w?.widthM, v => num(v, 'windows.widthM', .4, 2.8));
+        opt(w?.panes, v => { if (!(Number.isInteger(v) && v >= 1 && v <= 4)) err('windows.panes must be 1..4'); });
         // streetSpanM [x0, x1]: house-local span of the street windows when the ref shows them in one
         // part of a long front only (east/043 N n-1706: two windows in the east half, logs to the west).
         opt(w?.streetSpanM, v => {
@@ -200,6 +206,20 @@ export function validatePassport(p) {
         opt(a.glazingColor, v => hex(v, 'annex.glazingColor'));
         if (typeof a.glazed !== 'boolean') err('annex.glazed must be boolean');
       });
+      // Commercial arched entrance canopies with porch steps and railings (east/022-024 S shop).
+      opt(h.canopies, list => {
+        if (!Array.isArray(list)) return err('house.canopies must be an array');
+        for (const c of list) {
+          if (!c || typeof c !== 'object') { err('canopy must be an object'); continue; }
+          oneOf(c.side, ENUMS.porchSide, 'canopy.side');
+          num(c.atM, 'canopy.atM', -15, 15);
+          opt(c.widthM, v => num(v, 'canopy.widthM', 1.2, 6));
+          opt(c.depthM, v => num(v, 'canopy.depthM', .8, 3.5));
+          hex(c.color, 'canopy.color');
+          opt(c.steps, v => oneOf(v, ['front', 'left', 'right', 'both'], 'canopy.steps'));
+          opt(c.sign, v => { if (typeof v !== 'boolean') err('canopy.sign must be boolean'); });
+        }
+      });
       // Satellite dish on the street wall (west/009 N n-1361: red dish at the green corner).
       opt(h.dish, v => { hex(v.color, 'dish.color'); oneOf(v.side, ENUMS.annexSide.slice(0, 2), 'dish.side'); });
       if (typeof h.notes !== 'string') err('house.notes must be a string');
@@ -227,13 +247,16 @@ export function validatePassport(p) {
     opt(f.overrunM, v => num(v, 'fence.overrunM', 0, 3));
     opt(f.drive, v => oneOf(v, ['gravel', 'paving'], 'fence.drive'));
     opt(f.apronM, v => num(v, 'fence.apronM', 0, 20));
-    // Plot side fence seen in the ref (west/023 S gate bay): starts at the street fence line.
+    // Plot side fence seen in the ref (west/023 S gate bay; east/022-024 S shop east fence): starts at the street fence line.
     opt(f.sideFence, v => {
       if (!v || typeof v !== 'object') return err('fence.sideFence must be an object');
       oneOf(v.side, ['left', 'right'], 'fence.sideFence.side');
       hex(v.color, 'fence.sideFence.color');
       num(v.heightM, 'fence.sideFence.heightM', .8, 3);
+      opt(v.type, t => oneOf(t, ENUMS.fence, 'fence.sideFence.type'));
+      opt(v.lengthM, l => num(l, 'fence.sideFence.lengthM', 1, 40));
     });
+    opt(f.ornamental, v => { if (typeof v !== 'boolean') err('fence.ornamental must be boolean'); });
     opt(f.pillarColor, v => hex(v, 'fence.pillarColor'));
     opt(f.pillarStyle, v => oneOf(v, ENUMS.pillarStyle, 'fence.pillarStyle'));
     const gateCheck = g => {
@@ -292,6 +315,8 @@ export function validatePassport(p) {
 
   // Plot extent beyond the house half (m) on the house-local left (-x) / right (+x), from the ref.
   opt(p.plotExtentM, e => { for (const k of Object.keys(e)) { oneOf(k, ['left', 'right'], 'plotExtentM key'); num(e[k], `plotExtentM.${k}`, .3, 30); } });
+  // Open side street beside this plot (east/022 S east of the shop): keeps both sides clear of filler fences.
+  opt(p.sideStreet, v => oneOf(v, ['left', 'right'], 'sideStreet'));
   opt(p.cars, cars => {
     if (!Array.isArray(cars)) return err('cars must be an array');
     for (const c of cars) { oneOf(c.kind, ['car', 'truck'], 'car.kind'); hex(c.color, 'car.color'); opt(c.yawDeg, v => num(v, 'car.yawDeg', -60, 60)); }

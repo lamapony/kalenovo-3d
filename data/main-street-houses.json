@@ -8,7 +8,7 @@
  "railPatternAnchor": [51.7536535, 107.121074],
  "railGapsSource": "street imagery east/022 S and east/024 S: no railing in front of the shop s-2144, the side street and the pedestrian crossing; railing seen again in east/020 S and east/026 S; east/040 S: railing only at the left (east) edge, none in front of s-1795 and the open field west of it; east/042 S: one railing section in front of the hut s-1757 only; east/044 S: railing again from the green gate westward",
  "railGaps": [{"from": [51.7550149, 107.1165085], "to": [51.7552021, 107.1158654]}, {"from": [51.7565169, 107.1117374], "to": [51.7566537, 107.1112995]}, {"from": [51.7566814, 107.1112099], "to": [51.7568152, 107.1107711]}],
- "poleRefs": [{"lat": 51.7577959, "lon": 107.1077678, "ref": "west/003 N: pole at 0.92 of the frame, ~5.8 m out, in front of the orange porch of n-1488"}, {"lat": 51.7586331, "lon": 107.1049496, "ref": "west/013 N: pole at 0.78 of the frame, ~5 m from the camera on the N verge, in front of the dark plank fence east of the teal gate of n-1258"}, {"lat": 51.7588064, "lon": 107.1044233, "ref": "west/015 N: pole with a strut leaning to its right at 0.61 of the frame, on the grass ~1.5 m in front of the faded teal board fence of n-1227, right of its brown gate"}, {"lat": 51.7587803, "lon": 107.1037215, "ref": "west/018 S: pole at 0.43 of the frame, ~9 m out on the S verge, in front of the east end of the green plank fence of s-1192 by the whitewashed garage"}],
+ "poleRefs": [{"lat": 51.7549901, "lon": 107.1164456, "ref": "east/022 S: pole at 0.44 of the frame, ~11.8 m from the street on the east edge of the side street by the s-2163 fence"}, {"lat": 51.7577959, "lon": 107.1077678, "ref": "west/003 N: pole at 0.92 of the frame, ~5.8 m out, in front of the orange porch of n-1488"}, {"lat": 51.7586331, "lon": 107.1049496, "ref": "west/013 N: pole at 0.78 of the frame, ~5 m from the camera on the N verge, in front of the dark plank fence east of the teal gate of n-1258"}, {"lat": 51.7588064, "lon": 107.1044233, "ref": "west/015 N: pole with a strut leaning to its right at 0.61 of the frame, on the grass ~1.5 m in front of the faded teal board fence of n-1227, right of its brown gate"}, {"lat": 51.7587803, "lon": 107.1037215, "ref": "west/018 S: pole at 0.43 of the frame, ~9 m out on the S verge, in front of the east end of the green plank fence of s-1192 by the whitewashed garage"}],
  "centreline": [[51.7536535, 107.121074], [51.7538217, 107.120571], [51.753988, 107.1200698], [51.7541502, 107.1195616], [51.7543101, 107.1190538], [51.754472, 107.1185393], [51.7546317, 107.118025], [51.7547868, 107.117518], [51.7549403, 107.1170104], [51.7550909, 107.1165019], [51.7552419, 107.1159917], [51.7554358, 107.1153571], [51.755592, 107.1148504], [51.7557482, 107.1143453], [51.7559063, 107.1138359], [51.756063, 107.1133276], [51.7562181, 107.1128201], [51.7563708, 107.1123228], [51.7565553, 107.111718], [51.7566873, 107.1112755], [51.7568445, 107.1107536], [51.7570027, 107.1102278], [51.7575769, 107.1083011], [51.7577642, 107.1076642], [51.7579117, 107.1071597], [51.7580629, 107.1066473], [51.7582524, 107.1060162], [51.7584068, 107.105509], [51.7585961, 107.1048741], [51.7587366, 107.1043608], [51.7588518, 107.1037355], [51.7589314, 107.1031574], [51.7588303, 107.1026035], [51.7587364, 107.1011017], [51.7588015, 107.1006841], [51.7589182, 107.0997807], [51.7589895, 107.0992234], [51.7590606, 107.0986713], [51.7591287, 107.0981186], [51.7591948, 107.0975655]],
  "houses": [
   {
@@ -3658,16 +3658,16 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.754941,
-   "lon": 107.1164595,
+   "lat": 51.7548663,
+   "lon": 107.1165543,
    "side": "S",
-   "setbackM": 12.8,
+   "setbackM": 15,
    "facadeYawDeg": 153.3,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": {
-    "widthM": 7,
-    "depthM": 5.5,
+    "widthM": 7.2,
+    "depthM": 6,
     "floors": 1,
     "wall": {
      "material": "planks",
@@ -3677,9 +3677,9 @@
     "roof": {
      "shape": "gable",
      "ridge": "parallel",
-     "pitchDeg": 27,
-     "material": "profiled",
-     "color": "#cdc8be",
+     "pitchDeg": 26,
+     "material": "slate",
+     "color": "#bcb8ae",
      "overhangM": 0.4,
      "gableFinish": null,
      "gableColor": null
@@ -3706,14 +3706,52 @@
    },
    "fence": {
     "type": "picket",
-    "color": "#dcd9d0",
-    "heightM": 1.2,
-    "lengthM": 4.2,
-    "gate": null
+    "color": "#b4b9b4",
+    "heightM": 1.15,
+    "lengthM": 10,
+    "gardenM": 4.5,
+    "gate": null,
+    "yardType": "plank",
+    "yardColor": "#635a50",
+    "yardHeightM": 1.65,
+    "extra": [
+     {
+      "type": "none",
+      "color": "#635a50",
+      "side": "right",
+      "lengthM": 4.5
+     }
+    ],
+    "sideFence": {
+     "side": "right",
+     "color": "#635a50",
+     "heightM": 1.65
+    }
    },
-   "outbuildings": [],
-   "notes": "blue painted plank walls with a blue eave (index said blue roof: the roof itself is pale grey); large garage door",
-   "trees": [{"kind": "leafy", "offsetM": [-8.5, 4], "scale": 3.5}]
+   "plotExtentM": {
+    "right": 4.5
+   },
+   "outbuildings": [
+    {
+     "kind": "garage",
+     "roof": "shed",
+     "color": "#2f6fa0",
+     "material": "boards",
+     "doorColor": "#aba593",
+     "roofColor": "#9e9f9a",
+     "approxOffsetM": [
+      5.5,
+      -0.3
+     ],
+     "sizeM": [
+      3.8,
+      5.5
+     ],
+     "heightM": 2.35
+    }
+   ],
+   "notes": "blue painted plank walls with a blue eave (index said blue roof: the roof itself is pale grey); large garage door on the west side facing the side street (east/022 S)",
+   "trees": [{"kind": "leafy", "offsetM": [-4.2, 1.2], "scale": 3.0}]
   },
   {
    "id": "tolstikhina-n-2162",
@@ -3874,75 +3912,160 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7549958,
-   "lon": 107.1159207,
+   "lat": 51.7548892,
+   "lon": 107.1158578,
    "side": "S",
-   "setbackM": 18.8,
+   "setbackM": 22.4,
    "facadeYawDeg": 153.3,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": {
-    "widthM": 12,
-    "depthM": 8,
+    "widthM": 13.2,
+    "depthM": 26,
     "floors": 1,
     "wall": {
      "material": "siding",
-     "color": "#928e90",
+     "vertical": true,
+     "color": "#828a9c",
      "cornerJoint": null,
      "band": {
-      "color": "#5c6748",
-      "fromM": 0.8,
-      "toM": 2.15
+      "color": "#5b6d54",
+      "fromM": 0.9,
+      "toM": 2.35
      }
     },
     "roof": {
      "shape": "hip",
-     "ridge": "parallel",
-     "pitchDeg": 20,
-     "material": "profiled",
-     "color": "#928473",
-     "overhangM": 0.4,
+     "ridge": "perpendicular",
+     "pitchDeg": 16,
+     "material": "slate",
+     "color": "#c4c5bd",
+     "overhangM": 0.45,
      "gableFinish": "siding",
-     "gableColor": "#928e90"
+     "gableColor": "#828a9c",
+     "trimColor": "#464d56"
     },
     "windows": {
      "street": 2,
      "side": 4,
-     "frameColor": "#e6e8e4",
+     "widthM": 2.15,
+     "heightM": 1.22,
+     "panes": 3,
+     "streetSpanM": [
+      -6.45,
+      6.55
+     ],
+     "frameColor": "#eef0ec",
      "nalichnik": {
-      "style": "plain",
-      "color": "#3c483c"
+      "style": "none",
+      "color": "#eef0ec"
      },
      "shutters": {
-      "type": "none",
-      "color": "#bfb5a6"
+      "type": "roller",
+      "color": "#345235",
+      "closed": false
      }
     },
     "chimney": true,
+    "chimneyType": "metal-pipe",
+    "chimneyCount": 2,
     "porch": null,
+    "canopies": [
+     {
+      "side": "left",
+      "atM": 8.6,
+      "widthM": 3.3,
+      "depthM": 1.95,
+      "color": "#dca222",
+      "steps": "both",
+      "sign": true
+     },
+     {
+      "side": "left",
+      "atM": -9.6,
+      "widthM": 2.8,
+      "depthM": 1.65,
+      "color": "#dca222",
+      "steps": "left"
+     }
+    ],
     "veranda": false,
-    "basementM": 0.3,
-    "wallHeightM": 3,
-    "notes": "",
-    "chimneyType": "metal-pipe"
+    "basementM": 0.45,
+    "plinthColor": "#8b8682",
+    "wallHeightM": 3.5,
+    "notes": ""
    },
    "fence": {
     "type": "metal-rail",
-    "color": "#2c2e30",
-    "heightM": 1.2,
-    "lengthM": 12,
-    "gardenM": 1.8,
+    "color": "#1c1e20",
+    "heightM": 1,
+    "lengthM": 20,
+    "gardenM": 1.6,
+    "ornamental": true,
+    "footWeeds": 0,
     "gate": null,
     "gateSide": "right",
+    "returnAtM": 6.6,
     "yardType": "profiled",
-    "yardColor": "#1f3a2a"
+    "yardColor": "#185a35",
+    "yardHeightM": 2.35,
+    "sideFence": {
+     "side": "left",
+     "type": "metal-rail",
+     "color": "#1c1e20",
+     "heightM": 1,
+     "lengthM": 26
+    }
    },
    "plotExtentM": {
-    "left": 1,
-    "right": 0.4
+    "left": 2,
+    "right": 0.3
    },
+   "sideStreet": "left",
+   "verge": [
+    {
+     "kind": "slab",
+     "offsetM": [
+      5.35,
+      11.1
+     ],
+     "lengthM": 3.9,
+     "widthM": 2.1,
+     "heightM": 0.05
+    },
+    {
+     "kind": "slab",
+     "offsetM": [
+      9.45,
+      11.1
+     ],
+     "lengthM": 3.9,
+     "widthM": 2.1,
+     "heightM": 0.05
+    },
+    {
+     "kind": "slab",
+     "offsetM": [
+      -2.2,
+      11.1
+     ],
+     "lengthM": 3.2,
+     "widthM": 0.22,
+     "heightM": 0.07
+    },
+    {
+     "kind": "slab",
+     "offsetM": [
+      14.8,
+      11.1
+     ],
+     "lengthM": 4.2,
+     "widthM": 0.22,
+     "heightM": 0.07
+    }
+   ],
    "outbuildings": [],
-   "notes": "non-residential: shop with yellow entrance canopies on the east side; grey-blue siding with a green band through the window row; hipped roof at both ends (short ridge in east/024 S); about 12 m front with two windows, black ornamental metal fence in front, porch steps with railing at the east end; side street east of it (east/022 S)"
+   "notes": "non-residential: long shop extending south along the east side street; vertical blue-grey profiled siding with an olive-green band through the 3-pane white window row with green roller shutter boxes; pale grey hipped roof at both ends with ridge running south; two arched yellow entrance canopies with concrete porch steps and black handrails on the east wall; black ornamental metal fence wrapping the front and east side; open dirt side street east of it and two concrete slabs in the verge (east/022 S, east/024 S)"
   },
   {
    "id": "tolstikhina-n-2123",
@@ -4089,15 +4212,15 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7551294,
-   "lon": 107.1156116,
+   "lat": 51.7550988,
+   "lon": 107.1155499,
    "side": "S",
-   "setbackM": 17.9,
+   "setbackM": 20.5,
    "facadeYawDeg": 153.3,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": {
-    "widthM": 6.5,
+    "widthM": 8.4,
     "depthM": 5.5,
     "floors": 1,
     "wall": {
@@ -4109,9 +4232,9 @@
     "roof": {
      "shape": "gable",
      "ridge": "parallel",
-     "pitchDeg": 27,
-     "material": "profiled",
-     "color": "#9e9c8d",
+     "pitchDeg": 22,
+     "material": "slate",
+     "color": "#a8a496",
      "overhangM": 0.4,
      "gableFinish": "planks",
      "gableColor": "#453a2f"
@@ -4119,41 +4242,46 @@
     "windows": {
      "street": 2,
      "side": 2,
-     "frameColor": "#c1b6a7",
+     "frameColor": "#e4e6e0",
      "nalichnik": {
       "style": "plain",
-      "color": "#2f4131"
+      "color": "#e4e6e0"
      },
      "shutters": {
-      "type": "none",
-      "color": "#c1b6a7"
+      "type": "wooden",
+      "color": "#3b7040"
      }
     },
     "chimney": true,
     "porch": null,
     "veranda": false,
-    "basementM": 0.3,
+    "basementM": 0.4,
+    "wallHeightM": 2.9,
     "notes": "",
     "chimneyType": "metal-pipe"
    },
    "fence": {
     "type": "profiled",
-    "color": "#2a4048",
-    "heightM": 1.9,
-    "lengthM": 8.2,
+    "color": "#36565c",
+    "heightM": 1.95,
+    "lengthM": 12,
+    "gardenM": 1.8,
+    "hidesFacade": true,
+    "footWeeds": 0.2,
     "gate": null,
     "extra": [
      {
       "type": "profiled",
-      "color": "#1f3a2a",
+      "color": "#185a35",
       "side": "left",
-      "lengthM": 7.7,
-      "heightM": 1.9
+      "lengthM": 11.4,
+      "heightM": 2.35,
+      "offsetM": 0.6
      }
     ]
    },
    "outbuildings": [],
-   "notes": "log house behind a slate blue-grey profiled fence that meets the green profiled yard fence of the shop s-2144 (east/024 S)"
+   "notes": "log house behind a slate blue-grey profiled fence that meets the taller green profiled yard fence of the shop s-2144 (east/024 S)"
   },
   {
    "id": "tolstikhina-n-2082",
