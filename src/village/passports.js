@@ -203,6 +203,7 @@ export function validatePassport(p) {
     opt(f.returnAtM, v => num(v, 'fence.returnAtM', 0, 12));
     // Gap (m) along the yard line from the house corner to the first gate, as seen in the ref.
     opt(f.gateOffsetM, v => num(v, 'fence.gateOffsetM', -6, 20));
+    opt(f.overrunM, v => num(v, 'fence.overrunM', 0, 3));
     opt(f.drive, v => oneOf(v, ['gravel', 'paving'], 'fence.drive'));
     opt(f.apronM, v => num(v, 'fence.apronM', 0, 20));
     opt(f.pillarColor, v => hex(v, 'fence.pillarColor'));

@@ -876,3 +876,17 @@ test('west/011-012: tall dark plank fence of n-1322 from n-1306 to its deep turq
   assert.deepEqual(blue.gates.map(g => g.type), ['double', 'wicket']);
   assert.ok(Math.abs(s09.s0 + s09.passport.house.widthM / 2 + .3) < .01, 's-1309 plot starts at its east corner');
 });
+
+test('west/013-014: tall dark plank fence of n-1258 with a teal wicket and double gate runs on into n-1277 (overrunM); s-1278 red gate and garage on its fence line, s-1264 blue-roofed house far back behind a long plank fence', () => {
+  const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
+  const n58 = plot('n-1258'), n77 = plot('n-1277'), s78 = plot('s-1278'), s64 = plot('s-1264');
+  const yard = n58.fences.find(f => f.role === 'yard' && f.type === 'plank');
+  assert.ok(yard && yard.height >= 2 && n58.passport.fence.hidesFacade, 'tall plank fence across the plot');
+  assert.deepEqual(yard.gates.map(g => g.type), ['wicket', 'double']);
+  const len = Math.hypot(yard.b[0] - yard.a[0], yard.b[1] - yard.a[1]);
+  assert.ok(Math.abs(len - (n58.s1 - n58.s0 + n58.passport.fence.overrunM)) < .05, 'the fence runs on past the plot edge');
+  assert.ok(n77.fences.some(f => f.role === 'yard' && f.type === 'plank' && f.height >= 2), 'n-1277 behind the same fence');
+  assert.equal(s78.plan.kind, 'front');
+  assert.ok(s78.outbuildings.some(o => o.local.kind === 'garage' && Math.abs(o.local.z + o.local.d / 2 - s78.zFront) < .3), 'garage door on the fence line');
+  assert.ok(s64.zFront - s64.zFacade >= 8 && s64.fences.some(f => f.role === 'extra' && f.type === 'plank'), 'house far behind the plank fence with the red-brown section');
+});

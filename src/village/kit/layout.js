@@ -185,7 +185,9 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
         run(yardEdge, zFacade + .05, yEnd, zFacade + .05, yardType, yardColor, fence.color2, yardHeight, 'yard');
       } else if (plan.kind === 'front') {
         // House set far back: one fence across the plot; gates start next to the house.
-        const x0 = yardSide > 0 ? s0 : s1, x1 = yardSide > 0 ? s1 : s0;
+        // fence.overrunM: the ref shows one continuous fence into the neighbour's frontage; the far
+        // end runs on that far past the plot edge so the joint stays closed (west/013 N n-1258).
+        const x0 = yardSide > 0 ? s0 : s1, x1 = (yardSide > 0 ? s1 : s0) + yardSide * (fence.overrunM ?? 0);
         run(x0, zFront, x1, zFront, fence.type, fence.color, fence.color2, fence.heightM, 'yard');
         const r = runs[runs.length - 1];
         // fence.gateOffsetM: the ref shows the gate this far past the house's yard-side corner.
