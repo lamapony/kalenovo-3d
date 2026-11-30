@@ -234,7 +234,8 @@ export function validatePassport(p) {
     for (const t of trees) {
       oneOf(t.kind, ['leafy', 'birch', 'spruce', 'apple'], 'tree.kind');
       if (!Array.isArray(t.offsetM) || t.offsetM.length !== 2 || !t.offsetM.every(Number.isFinite)) err('tree.offsetM must be [along, back]');
-      num(t.scale, 'tree.scale', .5, 3.5);
+      // Young spruces (east/038 S, ~5 m) go down to .35 of the ~12 m east/033 spruce.
+      num(t.scale, 'tree.scale', t.kind === 'spruce' ? .35 : .5, 3.5);
       // liftM (spruce): the ref shows the lower branches gone up to this height above the ground.
       opt(t.liftM, v => { if (t.kind !== 'spruce') err('tree.liftM is for spruces'); num(v, 'tree.liftM', 0, 4); });
     }

@@ -93,13 +93,19 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
       const a = row[k - 1], b = row[k];
       if (a.c.line !== b.c.line) continue;
       const gap = (b.c.s - a.c.s) - a.half - b.half;
-      if (gap > 2 * MAX_YARD) continue;
-      const m = Math.max(.3, gap / 2);
-      a.hi = Math.min(MAX_YARD, m); b.lo = Math.min(MAX_YARD, m);
       // plotExtentM { left, right }: the ref shows where the plot boundary is (its own fence,
       // garage or gate run on past the midpoint); the neighbour gets the rest of the gap.
       const own = (i, towardHigher) => i.p.plotExtentM?.[(i.sign > 0) === towardHigher ? 'right' : 'left'];
       const eb = own(b, false), ea = own(a, true);
+      if (gap > 2 * MAX_YARD) {
+        // Far apart: default yards with open ground between, unless the ref shows a plot's
+        // own fence running further (east/036 S teal fence); never into the neighbour's yard.
+        if (ea !== undefined) a.hi = Math.min(ea, gap - b.lo);
+        if (eb !== undefined) b.lo = Math.min(eb, gap - a.hi);
+        continue;
+      }
+      const m = Math.max(.3, gap / 2);
+      a.hi = Math.min(MAX_YARD, m); b.lo = Math.min(MAX_YARD, m);
       if (eb !== undefined) { b.lo = eb; a.hi = Math.max(.3, gap - eb); } else if (ea !== undefined) { a.hi = ea; b.lo = Math.max(.3, gap - ea); }
       a.next = b; b.prev = a;
     }

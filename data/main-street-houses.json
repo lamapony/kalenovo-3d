@@ -4697,10 +4697,10 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7561062,
-   "lon": 107.1126939,
+   "lat": 51.7560893,
+   "lon": 107.1126802,
    "side": "S",
-   "setbackM": 13,
+   "setbackM": 15.1,
    "facadeYawDeg": 153.3,
    "footprintIndex": null,
    "mergedFootprint": false,
@@ -4710,7 +4710,7 @@
     "floors": 1,
     "wall": {
      "material": "planks",
-     "color": "#134022",
+     "color": "#0e6030",
      "cornerJoint": "boxed"
     },
     "roof": {
@@ -4721,7 +4721,7 @@
      "color": "#c3bbb1",
      "overhangM": 0.4,
      "gableFinish": "planks",
-     "gableColor": "#ac9c8d",
+     "gableColor": "#6b613d",
      "gableBoards": "chevron"
     },
     "windows": {
@@ -4754,27 +4754,68 @@
     "type": "lattice",
     "color": "#8faf9c",
     "heightM": 0.8,
-    "lengthM": 3.8,
+    "lengthM": 6.3,
     "gate": {
      "type": "double",
-     "color": "#104628",
+     "color": "#0a6a2e",
      "roofed": false,
-     "wicket": false,
+     "wicket": true,
      "pattern": "chevron"
-    }
+    },
+    "gardenM": 1.8,
+    "yardType": "plank",
+    "yardColor": "#0a6a2e",
+    "gateSide": "left",
+    "gateOffsetM": 3.9,
+    "extra": [
+     {
+      "type": "plank",
+      "color": "#3a7f78",
+      "side": "left",
+      "lengthM": 15.4,
+      "heightM": 1.6
+     },
+     {
+      "type": "plank",
+      "color": "#7a6550",
+      "side": "right",
+      "lengthM": 9,
+      "heightM": 1.6
+     }
+    ]
    },
    "outbuildings": [
     {
      "kind": "shed",
      "roof": "shed",
-     "color": "#514736",
+     "color": "#3a3128",
+     "roofColor": "#514a43",
+     "sizeM": [
+      7.4,
+      4
+     ],
+     "heightM": 1.6,
      "approxOffsetM": [
-      9,
-      3
+      7.1,
+      -1.1
      ]
     }
    ],
-   "notes": "glazed veranda with blue frames on the east side"
+   "notes": "glazed veranda with blue frames on the east side; east/036 S: green plank yard fence with a green chevron double gate and wicket 3.9 m east of the house, teal plank fence on east to the s-1913 slab fence (seen at the right edge of east/034), low dark ruined shed behind a grey-brown slab fence west of the house",
+   "plotExtentM": {
+    "left": 24.3,
+    "right": 9
+   },
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      -14.2,
+      9.7
+     ],
+     "scale": 2.6
+    }
+   ]
   },
   {
    "id": "tolstikhina-n-1870",
@@ -4895,10 +4936,10 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7561369,
-   "lon": 107.1121202,
+   "lat": 51.7560591,
+   "lon": 107.1120472,
    "side": "S",
-   "setbackM": 26.2,
+   "setbackM": 36.2,
    "facadeYawDeg": 153.3,
    "footprintIndex": 337,
    "mergedFootprint": true,
@@ -4945,7 +4986,36 @@
     "gate": null
    },
    "outbuildings": [],
-   "notes": "non-residential single-storey building with a plaque by the door; young spruces in front"
+   "notes": "non-residential single-storey building with a plaque by the door at the west end; east/038 S: ~35 m from the camera (5 windows, 18 m), two young spruces and a bush in front behind the long white picket",
+   "plotExtentM": {
+    "right": 0.4
+   },
+   "trees": [
+    {
+     "kind": "spruce",
+     "offsetM": [
+      1.9,
+      6
+     ],
+     "scale": 0.4
+    },
+    {
+     "kind": "spruce",
+     "offsetM": [
+      6.4,
+      6
+     ],
+     "scale": 0.4
+    },
+    {
+     "kind": "leafy",
+     "offsetM": [
+      -9.4,
+      5
+     ],
+     "scale": 1.4
+    }
+   ]
   },
   {
    "id": "tolstikhina-s-1823",
@@ -4955,10 +5025,10 @@
    ],
    "source": "street",
    "confidence": "low",
-   "lat": 51.7562601,
-   "lon": 107.1120163,
+   "lat": 51.7561627,
+   "lon": 107.111877,
    "side": "S",
-   "setbackM": 19.2,
+   "setbackM": 33.2,
    "facadeYawDeg": 153.3,
    "footprintIndex": null,
    "mergedFootprint": false,
@@ -4968,7 +5038,7 @@
     "floors": 1,
     "wall": {
      "material": "planks",
-     "color": "#425e66",
+     "color": "#5b3427",
      "cornerJoint": "boxed"
     },
     "roof": {
@@ -4998,14 +5068,20 @@
     "notes": ""
    },
    "fence": {
-    "type": "profiled",
-    "color": "#3e5968",
-    "heightM": 1.9,
-    "lengthM": 4.5,
-    "gate": null
+    "type": "plank",
+    "color": "#6f9cc4",
+    "heightM": 2.0,
+    "lengthM": 17.8,
+    "gate": null,
+    "gardenM": 2.5,
+    "hidesFacade": true
    },
    "outbuildings": [],
-   "notes": "blue profiled fence painted with flowers; roof end hipped (uncertain)"
+   "notes": "east/038 S: tall light-blue plank fence painted with sunflowers from the s-1836 corner westward (also at the left of east/040), brown-red plank house with a grey roof well behind it; roof end hipped (uncertain)",
+   "plotExtentM": {
+    "left": 2.45,
+    "right": 7.5
+   }
   },
   {
    "id": "tolstikhina-n-1799",
