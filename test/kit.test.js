@@ -670,3 +670,21 @@ test('east/043-045 N: n-1706 long dark log house behind a blue profiled fence wi
   const bad = { ...raw, house: { ...raw.house, windows: { ...raw.house.windows, streetSpanM: [2, 2.5] } } };
   assert.ok(validatePassports({ ...doc, houses: [bad] }).some(e => e.includes('streetSpanM')));
 });
+
+test('east/003-007 N: n-2505 teal picket, teal plank, brown double gate with the wicket west, brown plank east; n-2427 lattice, tall green fence, green gate with the wicket east', () => {
+  const plot = id => main.plots.find(p => p.id === id);
+  const a = plot('tolstikhina-n-2505'), b = plot('tolstikhina-n-2427');
+  // Gates keep their house-local x (lx: + = east, right in the street view).
+  const order = run => [...run.gates].sort((p, q) => p.lx - q.lx).map(g => g.type);
+  const ya = a.fences.find(f => f.role === 'yard');
+  assert.ok(a.plan.kind === 'front' && ya.type === 'plank' && ya.color === '#86c2c0', 'pale teal plank yard line in front of the house');
+  assert.deepEqual(order(ya), ['wicket', 'double'], 'wicket west of the brown gate');
+  assert.ok(a.fences.some(f => f.role === 'extra' && f.type === 'picket') && a.fences.some(f => f.role === 'extra' && f.color === '#8b5e3c'), 'teal picket west, brown plank east');
+  assert.equal(a.passport.house.annex.side, 'right');
+  const yb = b.fences.find(f => f.role === 'yard');
+  assert.ok(b.plan.kind === 'front' && yb.height >= 1.8 && b.fences.some(f => f.role === 'extra' && f.type === 'lattice'), 'lattice garden then a tall green fence');
+  assert.deepEqual(order(yb), ['double', 'wicket'], 'wicket east of the green gate');
+  const raw = doc.houses.find(h => h.id === 'tolstikhina-n-2427');
+  const bad = { ...raw, fence: { ...raw.fence, gate: { ...raw.fence.gate, wicket: false } } };
+  assert.ok(validatePassports({ ...doc, houses: [bad] }).some(e => e.includes('wicketSide')));
+});

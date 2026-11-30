@@ -201,6 +201,8 @@ export function validatePassport(p) {
       opt(g.pattern, v => oneOf(v, ENUMS.gatePattern, 'gate.pattern'));
       opt(g.patternColor, v => hex(v, 'gate.patternColor'));
       opt(g.material, v => oneOf(v, ENUMS.gateMaterial, 'gate.material'));
+      // Side of the gate the wicket stands on in the street view (east/007 N: right of the gate).
+      opt(g.wicketSide, v => { oneOf(v, ['left', 'right'], 'gate.wicketSide'); if (!g.wicket) err('gate.wicketSide needs a wicket'); });
       // railBreak false: the ref shows the street railing running on in front of this gate (east/044 S).
       opt(g.railBreak, v => { if (typeof v !== 'boolean') err('gate.railBreak must be boolean'); });
     };

@@ -316,7 +316,10 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
       const p0 = a.endPos, p1 = b.endNeg, len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
       // Along-street gap only: plots that meet but whose street lines differ in depth get no
       // diagonal filler (their side fences already close the gap).
-      const along = Math.abs((p1[0] - p0[0]) * a.c.dir[0] + (p1[1] - p0[1]) * a.c.dir[1]);
+      const signed = (p1[0] - p0[0]) * a.c.dir[0] + (p1[1] - p0[1]) * a.c.dir[1], along = Math.abs(signed);
+      // Plots that overlap along the street (a house set back inside the neighbour's observed
+      // frontage, east/003 N n-2506 behind the n-2505 fence) get no filler running backwards.
+      if (signed < 0) continue;
       if (len < .6 || len > 60 || along < 2.5 || along < len * .6) continue;
       const f = { a: p0, b: p1, t0: 0, t1: len, type: 'plank', color: '#6c6153', height: 1.7, role: 'filler', gates: [], owner: `${a.p.id}+` };
       const plot = { id: `${a.p.id}-gap`, filler: true, fences: [f], outbuildings: [], seed: a.seed ^ 0x9e37, frame: a.frame, rect: { x: (p0[0] + p1[0]) / 2, z: (p0[1] + p1[1]) / 2, w: len, d: .8, angle: Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) } };
@@ -381,8 +384,13 @@ function placeGates(run, gate) {
   const L = Math.hypot(run.x1 - run.x0, run.z1 - run.z0);
   const pat = { pattern: gate.pattern, patternColor: gate.patternColor, material: gate.material ?? 'metal', ...(gate.railBreak === false ? { railBreak: false } : {}) };
   const wants = [];
-  if (gate.wicket) wants.push({ type: 'wicket', width: WICKET_WIDTH, color: gate.color, roofed: false, ...pat });
+  // gate.wicketSide ('left' | 'right' in the street view = house-local -x / +x): the ref shows
+  // the wicket on that side of the gate (east/007 N); default: wicket first from the run start.
+  const dir = Math.sign(run.x1 - run.x0) || 1;
+  const wicketAfter = gate.wicketSide !== undefined && (gate.wicketSide === 'right') === (dir > 0);
+  if (gate.wicket && !wicketAfter) wants.push({ type: 'wicket', width: WICKET_WIDTH, color: gate.color, roofed: false, ...pat });
   wants.push({ type: gate.type, width: GATE_WIDTH[gate.type] ?? 3, color: gate.color, roofed: gate.roofed, ...pat });
+  if (gate.wicket && wicketAfter) wants.push({ type: 'wicket', width: WICKET_WIDTH, color: gate.color, roofed: false, ...pat });
   let t = run.gateStart ?? .35;
   for (const g of wants) {
     if (t + g.width + .2 > L) { g.width = Math.max(0, L - t - .25); if (g.width < .9) break; }

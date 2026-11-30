@@ -412,14 +412,14 @@
      "shape": "gable",
      "ridge": "parallel",
      "pitchDeg": 28,
-     "material": "corrugated",
-     "color": "#cecbc4",
+     "material": "slate",
+     "color": "#b3ada2",
      "overhangM": 0.4,
      "gableFinish": "planks",
      "gableColor": "#38271b"
     },
     "windows": {
-     "street": 3,
+     "street": 2,
      "side": 2,
      "frameColor": "#bebaac",
      "nalichnik": {
@@ -439,17 +439,57 @@
     "porch": null,
     "veranda": false,
     "basementM": 0.3,
-    "notes": ""
+    "notes": "",
+    "annex": {
+     "side": "right",
+     "widthM": 4.5,
+     "depthM": 5,
+     "color": "#3a2a1e",
+     "glazed": false
+    }
    },
    "fence": {
-    "type": "picket",
-    "color": "#487570",
-    "heightM": 1.2,
-    "lengthM": 3.6,
-    "gate": null
+    "type": "plank",
+    "color": "#86c2c0",
+    "heightM": 1.8,
+    "lengthM": 30,
+    "gardenM": 3.5,
+    "gateSide": "right",
+    "gateOffsetM": 7.55,
+    "gate": {
+     "type": "double",
+     "color": "#4b2b22",
+     "roofed": false,
+     "wicket": true,
+     "wicketSide": "left",
+     "material": "metal"
+    },
+    "extra": [
+     {
+      "type": "picket",
+      "color": "#4fa29e",
+      "side": "left",
+      "lengthM": 16.5,
+      "heightM": 1.2,
+      "offsetM": 1.5,
+      "picketTop": "flat"
+     },
+     {
+      "type": "plank",
+      "color": "#8b5e3c",
+      "side": "right",
+      "lengthM": 9.7,
+      "heightM": 1.8,
+      "offsetM": 0.8
+     }
+    ],
+    "hidesFacade": true
    },
    "outbuildings": [],
-   "notes": "two windows with blue shutters and carved crowns, third smaller window"
+   "notes": "east/003 N: dark log house ~16 m out, two big windows with blue carved crowns and shutters, a lower log annex on its east end (small blue-framed window, porch) under the same pale grey wavy slate; teal picket garden ~11 m out in front of the house, a pale teal plank fence ~12.5 m out from the house corner, then a brown ornamental metal double gate with an arched wicket on its west side and a weathered brown plank fence leaning on east to past the frame edge (also the dark plank run behind the black rail at the left of east/001); the two-storey timber house n-2506 behind",
+   "plotExtentM": {
+    "right": 22
+   }
   },
   {
    "id": "tolstikhina-s-2501",
@@ -830,15 +870,15 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7540905,
-   "lon": 107.1202806,
+   "lat": 51.7540945,
+   "lon": 107.1202676,
    "side": "N",
    "setbackM": 14.7,
    "facadeYawDeg": -26.7,
    "footprintIndex": 274,
    "mergedFootprint": false,
    "house": {
-    "widthM": 9.9,
+    "widthM": 9.6,
     "depthM": 7.4,
     "floors": 1,
     "wall": {
@@ -851,8 +891,8 @@
      "shape": "gable",
      "ridge": "parallel",
      "pitchDeg": 27,
-     "material": "corrugated",
-     "color": "#b9bbb7",
+     "material": "slate",
+     "color": "#b9b5ab",
      "overhangM": 0.4,
      "gableFinish": "planks",
      "gableColor": "#814733"
@@ -870,7 +910,7 @@
       "color": "#84a093"
      }
     },
-    "chimney": true,
+    "chimney": false,
     "porch": null,
     "veranda": false,
     "basementM": 0.3,
@@ -953,8 +993,8 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7541517,
-   "lon": 107.1201146,
+   "lat": 51.7541606,
+   "lon": 107.1200861,
    "side": "N",
    "setbackM": 16,
    "facadeYawDeg": -26.7,
@@ -974,14 +1014,14 @@
      "shape": "gable",
      "ridge": "parallel",
      "pitchDeg": 27,
-     "material": "corrugated",
-     "color": "#cac7c1",
+     "material": "slate",
+     "color": "#bdb6a8",
      "overhangM": 0.4,
      "gableFinish": "planks",
      "gableColor": "#2a1d15"
     },
     "windows": {
-     "street": 5,
+     "street": 6,
      "side": 2,
      "frameColor": "#b9bab4",
      "nalichnik": {
@@ -1000,22 +1040,41 @@
     "porch": null,
     "veranda": false,
     "basementM": 0.3,
-    "notes": ""
+    "notes": "",
+    "chimneyType": "metal-pipe"
    },
    "fence": {
     "type": "plank",
-    "color": "#38694f",
-    "heightM": 1.8,
-    "lengthM": 3,
+    "color": "#3e8a68",
+    "heightM": 1.9,
+    "lengthM": 20,
+    "gardenM": 3.4,
+    "hidesFacade": true,
+    "gateSide": "right",
+    "gateOffsetM": 1.5,
     "gate": {
      "type": "double",
-     "color": "#23432e",
+     "color": "#1f5a37",
      "roofed": false,
-     "wicket": false
-    }
+     "wicket": true,
+     "wicketSide": "right",
+     "material": "metal"
+    },
+    "extra": [
+     {
+      "type": "lattice",
+      "color": "#3f9070",
+      "side": "left",
+      "lengthM": 14.4,
+      "heightM": 1
+     }
+    ]
    },
    "outbuildings": [],
-   "notes": "long house, two window groups"
+   "notes": "east/007 N: long dark log house, 3 + 3 street windows with light blue carved наличники and shutters; low green lattice garden fence in front of its west half, a tall green fence of diagonal boards in frames ~3.4 m in front of its east half (hides the sills), then a dark green profiled double gate with the wicket on its east side between the two houses, a plank board drive to the gate",
+   "plotExtentM": {
+    "right": 6.2
+   }
   },
   {
    "id": "tolstikhina-s-2423",
