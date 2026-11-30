@@ -154,7 +154,7 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
       const solid = SOLID_TYPES.has(fence.type);
       const yardType = fence.yardType ?? (solid ? fence.type : 'plank');
       const yardColor = fence.yardType ? (fence.yardColor ?? fence.gate?.color ?? fence.color) : solid ? fence.color : (fence.gate?.color && fence.gate.color !== fence.color ? fence.gate.color : '#6d6255');
-      const yardHeight = solid ? fence.heightM : Math.max(1.6, fence.heightM);
+      const yardHeight = fence.yardHeightM ?? (solid ? fence.heightM : Math.max(1.6, fence.heightM));
       const yardEdge = h ? yardSide * (w / 2) : 0;
       const yardEnd = yardSide > 0 ? s1 : s0;
       if (!h) {
@@ -425,8 +425,8 @@ export function applyExtraRuns(runs, extras, { s0, s1, zLine }) {
     }
     if (b - a < .5) continue;
     const host = street.find(r => Math.min(r.x0, r.x1) <= (right ? b - .1 : a + .1) && Math.max(r.x0, r.x1) >= (right ? b - .1 : a + .1));
-    const z = (host ? host.z0 : zLine) + (x.offsetM ?? 0);
-    for (const r of street) {
+    const zHost = host ? host.z0 : zLine, z = zHost + (x.offsetM ?? 0);
+    for (const r of x.keepLine ? [] : street) {
       const lo = Math.min(r.x0, r.x1), hi = Math.max(r.x0, r.x1);
       if (hi <= a || lo >= b) continue;
       const forward = r.x1 >= r.x0;
@@ -446,6 +446,10 @@ export function applyExtraRuns(runs, extras, { s0, s1, zLine }) {
       x0, z0: z, x1, z1: z, type: x.type, color: x.color, color2: x.color2 ?? null, height: x.heightM ?? 1.5, role: 'extra', gates: [],
       picketTop: x.picketTop, diamonds: x.diamonds, braces: x.braces, postColor: x.postColor, capColor: x.capColor, extraGate: x.gate,
     });
+    if (x.returnEnd) {
+      const xi = right ? a : b;
+      runs.push({ x0: xi, z0: z, x1: xi, z1: zHost, type: x.type, color: x.color, color2: x.color2 ?? null, height: x.heightM ?? 1.5, role: 'return', gates: [], picketTop: x.picketTop, capColor: x.capColor });
+    }
   }
   return runs;
 }

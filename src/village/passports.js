@@ -195,6 +195,8 @@ export function validatePassport(p) {
     num(f.lengthM, 'fence.lengthM', 0, 80);
     opt(f.yardType, v => oneOf(v, ENUMS.fence, 'fence.yardType'));
     opt(f.yardColor, v => hex(v, 'fence.yardColor'));
+    // The yard line behind a low garden fence is this tall in the ref (west/016 S 2.2 m green planks).
+    opt(f.yardHeightM, v => num(v, 'fence.yardHeightM', .5, 3.5));
     opt(f.pattern, v => oneOf(v, ENUMS.fencePattern, 'fence.pattern'));
     opt(f.gateSide, v => oneOf(v, ENUMS.gateSide, 'fence.gateSide'));
     opt(f.gardenM, v => num(v, 'fence.gardenM', 0, 12));
@@ -247,6 +249,12 @@ export function validatePassport(p) {
         opt(x.offsetM, v => num(v, 'fence.extra.offsetM', -10, 10));
         opt(x.picketTop, v => oneOf(v, ENUMS.picketTop, 'fence.extra.picketTop'));
         opt(x.capColor, v => hex(v, 'fence.extra.capColor'));
+        // keepLine: the ref shows this run standing in front of (offsetM) the street line, which
+        // carries on behind it (west/015 N lattice garden before the teal boards); returnEnd: it
+        // turns back to the line at its inner end.
+        opt(x.keepLine, v => { if (typeof v !== 'boolean') err('fence.extra.keepLine must be boolean'); });
+        opt(x.returnEnd, v => { if (typeof v !== 'boolean') err('fence.extra.returnEnd must be boolean'); });
+        if (x.returnEnd && !x.offsetM) err('fence.extra.returnEnd needs offsetM');
         // A second gate seen in the ref on this run (from its end nearer the house).
         opt(x.gate, gateCheck);
       }

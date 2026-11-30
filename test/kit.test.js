@@ -890,3 +890,33 @@ test('west/013-014: tall dark plank fence of n-1258 with a teal wicket and doubl
   assert.ok(s78.outbuildings.some(o => o.local.kind === 'garage' && Math.abs(o.local.z + o.local.d / 2 - s78.zFront) < .3), 'garage door on the fence line');
   assert.ok(s64.zFront - s64.zFacade >= 8 && s64.fences.some(f => f.role === 'extra' && f.type === 'plank'), 'house far behind the plank fence with the red-brown section');
 });
+
+test('west/015-016: n-1227 lattice garden stands out in front of its teal boards and turns back at the wicket (keepLine, returnEnd), brown wood wicket and gate; s-1237 tall green yard line (yardHeightM) with gate and wicket, s-1220 behind it with a diamond picket garden', () => {
+  const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
+  const n27 = plot('n-1227'), s37 = plot('s-1237'), s20 = plot('s-1220');
+  const lat = n27.fences.find(f => f.role === 'extra' && f.type === 'lattice');
+  const back = n27.fences.find(f => f.role === 'return' && f.type === 'lattice');
+  const boards = n27.fences.find(f => f.role === 'extra' && f.type === 'picket');
+  assert.ok(lat && back && boards, 'lattice run, its return and the boards behind it');
+  const len = f => Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]);
+  assert.ok(Math.abs(len(back) - n27.passport.fence.extra[1].offsetM) < .05, 'return runs back to the street line');
+  const yard = n27.fences.find(f => f.role === 'yard' && f.type === 'stripe');
+  assert.deepEqual(yard.gates.map(g => [g.type, g.material]), [['wicket', 'wood'], ['double', 'wood']]);
+  assert.ok(yard.height >= 1.8, 'tall faded teal boards');
+  const green = s37.fences.find(f => f.role === 'yard' && f.type === 'plank');
+  assert.ok(green && Math.abs(green.height - 2.2) < .01, 'tall green plank yard line');
+  assert.deepEqual(green.gates.map(g => g.type), ['double', 'wicket']);
+  assert.ok(s37.fences.some(f => f.role === 'front' && f.type === 'picket' && f.height <= 1.1), 'low white picket garden');
+  assert.equal(s20.passport.house.wall.material, 'log');
+  assert.ok(s20.fences.some(f => f.type === 'picket' && f.diamonds), 'diamond picket garden');
+  assert.ok(s20.yard.some(t => t.local.kind === 'spruce'), 'spruce in the garden');
+});
+
+test('fence.extra.returnEnd needs offsetM; fence.yardHeightM is range checked', () => {
+  const base = JSON.parse(JSON.stringify(doc.houses.find(h => h.id === 'tolstikhina-n-1227')));
+  base.fence.extra[1].offsetM = 0;
+  assert.ok(validatePassport(base).some(e => /returnEnd/.test(e)));
+  const s = JSON.parse(JSON.stringify(doc.houses.find(h => h.id === 'tolstikhina-s-1237')));
+  s.fence.yardHeightM = 9;
+  assert.ok(validatePassport(s).some(e => /yardHeightM/.test(e)));
+});
