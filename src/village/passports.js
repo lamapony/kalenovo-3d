@@ -189,6 +189,8 @@ export function validatePassport(p) {
     opt(f.gateSide, v => oneOf(v, ENUMS.gateSide, 'fence.gateSide'));
     opt(f.gardenM, v => num(v, 'fence.gardenM', 0, 12));
     opt(f.yardLengthM, v => num(v, 'fence.yardLengthM', 1, 30));
+    // Front garden turns back this far from the house centre on the yard side (default: past the corner).
+    opt(f.returnAtM, v => num(v, 'fence.returnAtM', 0, 12));
     // Gap (m) along the yard line from the house corner to the first gate, as seen in the ref.
     opt(f.gateOffsetM, v => num(v, 'fence.gateOffsetM', -6, 20));
     opt(f.drive, v => oneOf(v, ['gravel', 'paving'], 'fence.drive'));

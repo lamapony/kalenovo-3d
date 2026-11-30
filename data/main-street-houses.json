@@ -1355,12 +1355,12 @@
    },
    "fence": {
     "type": "plank",
-    "color": "#104f1f",
+    "color": "#1c7430",
     "heightM": 1.8,
     "lengthM": 14,
     "gate": {
      "type": "double",
-     "color": "#0f4f1f",
+     "color": "#1a6e2e",
      "roofed": false,
      "wicket": true
     },
@@ -1538,7 +1538,8 @@
     "gate": null,
     "gateSide": "right",
     "gardenM": 9.4,
-    "capColor": "#1d4a2e"
+    "capColor": "#1d4a2e",
+    "returnAtM": 0.9
    },
    "plotExtentM": {
     "left": 4.3
@@ -1546,14 +1547,13 @@
    "trees": [
     {
      "kind": "spruce",
-     "offsetM": [-6.3, 1.4],
+     "offsetM": [-6.3, 3.2],
      "scale": 0.78
     },
-    {
-     "kind": "leafy",
-     "offsetM": [8.4, 12],
-     "scale": 3
-    }
+    { "kind": "apple", "offsetM": [-1.8, 7], "scale": 2 },
+    { "kind": "apple", "offsetM": [4, 7], "scale": 2.8 },
+    { "kind": "leafy", "offsetM": [4.5, 6], "scale": 2.4 },
+    { "kind": "leafy", "offsetM": [0.3, 2.5], "scale": 1.2 }
    ],
    "outbuildings": [
     {
@@ -1561,12 +1561,14 @@
      "roof": "shed",
      "color": "#8a9c86",
      "approxOffsetM": [
-      7.5,
-      -6.5
-     ]
+      2.1,
+      -12.9
+     ],
+     "sizeM": [2.2, 2.6],
+     "heightM": 2
     }
    ],
-   "notes": "east/010 S centre: olive-brown gable-front house about 20 m back, a blue spruce in the green-framed mesh front garden (a rowan in front of the facade is left out: as a low mound it hid the windows), a big leafy tree right, pale mint shed right of the house"
+   "notes": "east/010 S centre: olive-brown gable-front house about 20 m back, mostly hidden by trees: a blue spruce behind the green-capped mesh (the mesh crosses its foot), a rowan on a clear trunk in front of the windows, a big dense leafy tree over the right half with a low bush; the mesh turns back at a small pale mint shed (screen ~0.88) that stands just behind the mesh line"
   },
   {
    "id": "tolstikhina-n-2382",

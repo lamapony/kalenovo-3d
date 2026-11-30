@@ -169,7 +169,10 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
         // observed fence is longer than the house front plus its returns.
         const longer = fence.lengthM > w + 2 * garden + 1;
         const far = longer ? (yardSide > 0 ? s0 : s1) : -yardSide * (w / 2 + .4);
-        const lo = yardSide > 0 ? far : yardEdge - .4, hi = yardSide > 0 ? yardEdge + .4 : far;
+        // fence.returnAtM: the ref shows the garden turning back this far from the house centre
+        // on the yard side (east/010 S: at a shed in front of the house corner), not past the corner.
+        const turn = typeof fence.returnAtM === 'number' ? yardSide * fence.returnAtM : yardEdge + yardSide * .4;
+        const lo = yardSide > 0 ? far : turn, hi = yardSide > 0 ? turn : far;
         run(lo, zFront, hi, zFront, fence.type, fence.color, fence.color2, fence.heightM, 'front');
         const returnX = yardSide > 0 ? hi : lo;
         run(returnX, zFront, returnX, zFacade + .05, fence.type, fence.color, fence.color2, fence.heightM, 'return');

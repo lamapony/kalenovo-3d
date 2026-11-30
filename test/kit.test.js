@@ -810,6 +810,25 @@ test('east/013 N: the pale blue plank house n-2336 stands ~27 m out behind the l
   assert.ok(birch && sx([birch.x, birch.z]) > .9 && D([birch.x, birch.z]) < D(front[0]) - 5, 'birch in front of the east part of n-2336');
 });
 
+test('east/010 S: the blue spruce stands behind the green-capped mesh of s-2388, which turns back at a pale shed (screen ~0.88); a rowan and a big leafy tree stand in front of the facade', async () => {
+  const { toLocal } = await import('../src/geo.js');
+  const h = main.plots.find(p => p.id === 'tolstikhina-s-2388');
+  const [cx, cz] = toLocal(107.119565, 51.7541544, meta), y = 153.3 * Math.PI / 180;
+  const D = ([x, z]) => -(x - cx) * Math.sin(y) - (z - cz) * Math.cos(y);
+  const L = ([x, z]) => (x - cx) * Math.cos(y) - (z - cz) * Math.sin(y);
+  const sx = p => .5 + .5 * L(p) / D(p);
+  const mesh = h.fences.find(f => f.type === 'mesh' && f.role === 'front');
+  const right = sx(mesh.a) > sx(mesh.b) ? mesh.a : mesh.b;
+  assert.ok(sx(right) > .84 && sx(right) < .92, `mesh ends at screen ${sx(right).toFixed(2)}`);
+  const spruce = h.yard.find(r => r.kind === 'spruce');
+  assert.ok(D([spruce.x, spruce.z]) > D(mesh.a) + 2, 'spruce behind the mesh');
+  const shed = h.outbuildings.find(o => o.kind === 'shed'), sp = [shed.x, shed.z];
+  assert.ok(sx(sp) > .86 && sx(sp) < .96 && D(sp) - D(mesh.a) > .5 && D(sp) - D(mesh.a) < 3.5, `shed at screen ${sx(sp).toFixed(2)}, ${(D(sp) - D(mesh.a)).toFixed(1)} m behind the mesh`);
+  const facade = D(h.frame.world(0, h.zFacade));
+  const crowns = h.yard.filter(r => r.kind === 'appleTree' && D([r.x, r.z]) < facade - 1);
+  assert.ok(crowns.some(r => sx([r.x, r.z]) < .66) && crowns.some(r => sx([r.x, r.z]) > .74), 'rowan in front of the windows and the big tree right of it');
+});
+
 test('east/021 N: n-2151 is one long red-brown house behind the mesh and the blue fence (screen ~0.09-0.42), big tree with a raised crown in front of its west half; n-2162 barn is long and low, eaves to the street', async () => {
   const { toLocal } = await import('../src/geo.js');
   const plot = id => main.plots.find(p => p.id === id);
