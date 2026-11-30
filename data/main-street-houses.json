@@ -7292,20 +7292,45 @@
    },
    "fence": {
     "type": "plank",
-    "color": "#6a5e4c",
+    "color": "#5f6b35",
     "heightM": 1.8,
     "lengthM": 5.7,
     "gate": {
      "type": "double",
-     "color": "#7a8c68",
+     "color": "#5f6b35",
      "roofed": false,
      "wicket": true,
      "pattern": "diamond",
-     "patternColor": "#e6e5e0"
-    }
+     "patternColor": "#e6e5e0",
+     "wicketSide": "right"
+    },
+    "gateSide": "right",
+    "gateOffsetM": 0,
+    "extra": [
+     {
+      "type": "plank",
+      "color": "#6a5e4c",
+      "side": "left",
+      "lengthM": 12,
+      "heightM": 1.7
+     }
+    ]
    },
    "outbuildings": [],
-   "notes": "white plinth"
+   "notes": "white plinth",
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      -4.8,
+      -1
+     ],
+     "scale": 1.6
+    }
+   ],
+   "plotExtentM": {
+    "right": 6.5
+   }
   },
   {
    "id": "tolstikhina-n-1407",
@@ -7366,10 +7391,32 @@
     "color": "#7d6042",
     "heightM": 1.1,
     "lengthM": 4.5,
-    "gate": null
+    "gate": null,
+    "gardenM": 3
    },
    "outbuildings": [],
-   "notes": "herringbone planked gable; lower wall partly painted teal; behind a tree"
+   "notes": "herringbone planked gable; lower wall partly painted teal; behind a tree",
+   "plotExtentM": {
+    "left": 0.5
+   },
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      1,
+      0.2
+     ],
+     "scale": 1.5
+    },
+    {
+     "kind": "apple",
+     "offsetM": [
+      6.5,
+      4
+     ],
+     "scale": 3
+    }
+   ]
   },
   {
    "id": "tolstikhina-s-1396",
@@ -7400,7 +7447,7 @@
      "ridge": "perpendicular",
      "pitchDeg": 35,
      "material": "metal-tile",
-     "color": "#869592",
+     "color": "#6a9ea8",
      "overhangM": 0.4,
      "gableFinish": "planks",
      "gableColor": "#40352e"
@@ -7422,18 +7469,46 @@
     "porch": null,
     "veranda": false,
     "basementM": 0.3,
-    "notes": ""
+    "notes": "",
+    "annex": {
+     "side": "left",
+     "widthM": 2,
+     "depthM": 4,
+     "color": "#5d8fa8",
+     "glazed": true
+    }
    },
    "fence": {
     "type": "picket",
-    "color": "#c8c4b8",
-    "heightM": 1.2,
+    "color": "#3d7a78",
+    "heightM": 1.3,
     "lengthM": 4.9,
     "gate": null,
-    "picketTop": "rounded"
+    "picketTop": "rounded",
+    "picketGapM": 0.04,
+    "postColor": "#c8c6c0",
+    "capColor": "#c8c6c0"
    },
    "outbuildings": [],
-   "notes": "white and teal carved picket"
+   "notes": "white and teal carved picket",
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      0,
+      4
+     ],
+     "scale": 1.5
+    },
+    {
+     "kind": "spruce",
+     "offsetM": [
+      5.5,
+      3
+     ],
+     "scale": 1.4
+    }
+   ]
   },
   {
    "id": "tolstikhina-n-1391",
@@ -7499,8 +7574,24 @@
      "type": "double",
      "color": "#214131",
      "roofed": false,
-     "wicket": false
-    }
+     "wicket": true,
+     "wicketSide": "left",
+     "widthM": 3.4
+    },
+    "gardenM": 2,
+    "hidesFacade": true,
+    "gateSide": "right",
+    "gateOffsetM": -2.2,
+    "pillarColor": "#e0ddd5",
+    "extra": [
+     {
+      "type": "plank",
+      "color": "#6e4424",
+      "side": "right",
+      "lengthM": 7,
+      "heightM": 1.9
+     }
+    ]
    },
    "outbuildings": [
     {
