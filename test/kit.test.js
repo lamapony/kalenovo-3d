@@ -1014,3 +1014,21 @@ test('fence.extra.returnEnd needs offsetM; fence.yardHeightM is range checked', 
   s.fence.yardHeightM = 9;
   assert.ok(validatePassport(s).some(e => /yardHeightM/.test(e)));
 });
+
+test('west/028-029: n-0867 gable to the street with a plank annex west, picket and pale blue boards on one street line; s-0868 gable house behind a tall blue fence with gate and wicket, s-0856 lattice garden in a white frame', () => {
+  const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
+  const n = plot('n-0867');
+  assert.equal(n.passport.house.roof.ridge, 'perpendicular');
+  assert.equal(n.passport.house.annex.side, 'left', 'annex on the west side');
+  const front = n.fences.find(f => f.role === 'front' && f.type === 'picket'), blue = n.fences.find(f => f.role === 'extra');
+  assert.ok(front && blue && blue.type === 'stripe', 'brown picket and pale blue boards');
+  const [tall, lat] = ['s-0868', 's-0856'].map(plot);
+  assert.ok(tall.passport.lon > lat.passport.lon, 's-0868 east of s-0856 (view left)');
+  assert.equal(tall.passport.house.roof.ridge, 'perpendicular');
+  assert.ok(tall.passport.fence.hidesFacade && tall.passport.fence.heightM >= 2);
+  const ty = tall.fences.find(f => f.role === 'yard');
+  assert.deepEqual(ty.gates.map(g => [g.type, g.material]), [['double', 'metal'], ['wicket', 'metal']], 'blue double gate, wicket west of it');
+  const lf = lat.fences.find(f => f.type === 'lattice' && f.role === 'front');
+  assert.ok(lf && lf.capColor && lf.postColor, 'lattice in a painted frame');
+  assert.ok(lat.fences.some(f => f.role === 'extra' && f.type === 'profiled'), 'blue profiled fence set back west of the lattice');
+});

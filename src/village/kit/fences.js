@@ -218,9 +218,12 @@ function fenceSpan(B, ground, f, o) {
   } else if (f.type === 'lattice') {
     const key = 'painted', step = .2, y0 = .1, y1 = h - .06;
     // Light garden lattice: posts only every ~6 m, a flat cap board, thin slats.
-    count += posts(B, f, { s0, s1, P, M, key, tint: color, h, size: .07, step: 6 });
-    rails(B, f, { s0, s1, P, M, plotSide, key, tint: color.map(v => v * 1.08), heights: [y1 + .02], size: [.03, .11] });
-    rails(B, f, { s0, s1, P, M, plotSide, key, tint: color, heights: [y0], size: [.05, .03] });
+    // postColor / capColor: the ref shows the lattice in a painted frame (west/029 S: white posts,
+    // a broad white cap board and a white bottom board round the teal slats).
+    const capTint = f.capColor ? woodTint(f.capColor) : null;
+    count += posts(B, f, { s0, s1, P, M, key, tint: f.postColor ? woodTint(f.postColor) : color, h, size: f.postColor ? .1 : .07, step: f.postColor ? 4 : 6 });
+    rails(B, f, { s0, s1, P, M, plotSide, key, tint: capTint ?? color.map(v => v * 1.08), heights: [y1 + .02], size: capTint ? [.12, .17] : [.03, .11] });
+    rails(B, f, { s0, s1, P, M, plotSide, key, tint: capTint ?? color, heights: [y0], size: capTint ? [.16, .05] : [.05, .03] });
     const n = Math.max(1, Math.ceil(L / 2.4));
     for (let i = 0; i < n; i++) {
       const a = s0 + L * i / n, c = s0 + L * (i + 1) / n, base = M(a);
