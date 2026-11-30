@@ -22,7 +22,8 @@ function segDist(x, z, a, b) {
 // rects: houses, outbuildings, yard items; houses: [{ x, z, w, d, angle }] passport houses.
 // Returns poles [{ x, z, yaw, side: 1 north | -1 south, run }] and drops [{ pole, to: [x, z] }].
 // gates: [{ x, z, w }] gate centres; no pole on the drive between a gate and the road.
-export function powerLineLayout(lines, { fences = [], rects = [], houses = [], gates = [], roadHalf = 4.75, spacing = 32, maxDrop = 34 } = {}) {
+// pins: [[x, z]] pole positions measured in the street imagery (passport doc poleRefs).
+export function powerLineLayout(lines, { fences = [], rects = [], houses = [], gates = [], pins = [], roadHalf = 4.75, spacing = 32, maxDrop = 34 } = {}) {
   const near = (x, z, r) => fences.filter(f => x > Math.min(f.a[0], f.b[0]) - r && x < Math.max(f.a[0], f.b[0]) + r && z > Math.min(f.a[1], f.b[1]) - r && z < Math.max(f.a[1], f.b[1]) + r);
   // Facades and front gardens: a pole may not stand between a house front (plus 3 m each side)
   // and the street centre, so it never covers a facade or a палисадник in a street view.
@@ -89,6 +90,28 @@ export function powerLineLayout(lines, { fences = [], rects = [], houses = [], g
       }
       run++;
     }
+  }
+  // Poles seen in the street imagery (pins, local [x, z]): the nearest pole on the same side of
+  // the street, within 25 m, moves onto the pin. Only that pole moves, so the rest of the chain
+  // (and every other frame) keeps its poles.
+  for (const [px, pz] of pins) {
+    let near = null;
+    for (const line of lines) for (let i = 1; i < line.length; i++) {
+      const d = segDist(px, pz, line[i - 1], line[i]);
+      if (!near || d < near.d) near = { d, a: line[i - 1], b: line[i] };
+    }
+    if (!near) continue;
+    // North normal of the nearest segment (nz < 0, as in the chain above): side 1 is north.
+    let nx = -(near.b[1] - near.a[1]), nz = near.b[0] - near.a[0];
+    if (nz > 0) { nx = -nx; nz = -nz; }
+    const side = Math.sign((px - near.a[0]) * nx + (pz - near.a[1]) * nz) || 1;
+    let best = null;
+    for (const p of poles) {
+      if (p.side !== side || p.pinned) continue;
+      const d = Math.hypot(p.x - px, p.z - pz);
+      if (d < 25 && (!best || d < best.d)) best = { d, p };
+    }
+    if (best) Object.assign(best.p, { x: px, z: pz, pinned: true });
   }
   // Service drops: each house from the nearest pole, to the street-side corner of its facade.
   const drops = [];

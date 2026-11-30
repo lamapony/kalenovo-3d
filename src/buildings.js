@@ -125,6 +125,7 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
     const layout = powerLineLayout(mainLines, {
       fences: main.colliders, rects: [...main.rects, ...plan.rects, ...mainRects], roadHalf: MAIN_STREET_WIDTH / 2,
       houses: main.plots.filter(p => p.house).map(p => p.house), gates,
+      pins: (passportDoc.poleRefs || []).map(p => toLocal(p.lon, p.lat, meta)),
     });
     const street = buildStreetPoles(B, layout, ground);
     // East part: curb and railing sections on the south side (observed east002-east042).

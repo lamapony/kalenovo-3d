@@ -58,6 +58,14 @@ export function validatePassports(doc) {
   if (doc.version !== PASSPORT_VERSION) errors.push(`version must be ${PASSPORT_VERSION}`);
   if (typeof doc.street !== 'string' || !doc.street) errors.push('street missing');
   if (typeof doc.source !== 'string' || !doc.source) errors.push('source missing');
+  // Power poles measured in the street imagery: { lat, lon, ref } (powerLines.js pins).
+  if (doc.poleRefs !== undefined) {
+    if (!Array.isArray(doc.poleRefs)) errors.push('poleRefs must be an array');
+    else for (const p of doc.poleRefs) {
+      if (!Number.isFinite(p?.lat) || !Number.isFinite(p?.lon)) errors.push('poleRefs entry needs lat and lon');
+      if (typeof p?.ref !== 'string' || !p.ref) errors.push('poleRefs entry needs the ref it was measured in');
+    }
+  }
   if (!Array.isArray(doc.houses) || !doc.houses.length) return [...errors, 'houses must be a non-empty array'];
   const ids = new Set();
   for (const p of doc.houses) {

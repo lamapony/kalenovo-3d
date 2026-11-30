@@ -121,6 +121,14 @@ test('power line: poles in the verge on both sides, outside plots and fences, a 
     const a = L.poles[i - 1], b = L.poles[i], span = b.s - a.s;
     if (a.run === b.run && span < 58) assert.ok(span >= 24 - 1e-9 && span <= 44 + 1e-9, `span ${span}`);
   }
+  // Pins (poles measured in the street imagery) move only the nearest same-side pole.
+  const pins = doc.poleRefs.map(p => toLocal(p.lon, p.lat, meta));
+  assert.ok(pins.length >= 1);
+  const P = powerLineLayout(lines, { fences: main.colliders, rects: main.rects, houses, roadHalf: MAIN_STREET_WIDTH / 2, pins });
+  assert.equal(P.poles.length, L.poles.length);
+  for (const [x, z] of pins) assert.ok(P.poles.some(p => p.pinned && Math.hypot(p.x - x, p.z - z) < 1e-6), 'pin not taken');
+  const moved = P.poles.filter((p, i) => p.x !== L.poles[i].x || p.z !== L.poles[i].z);
+  assert.equal(moved.length, pins.length);
   const w = catenary([0, 8, 0], [30, 8, 0], 1, 10);
   assert.equal(w.length, 60);
   assert.ok(Math.abs(w[5 * 6 - 2] - 7) < 1e-9, 'mid-span sag');
