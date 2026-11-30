@@ -990,6 +990,22 @@ test('west/024-025: red gate set back in a bay between the n-0969 two-colour pic
   assert.ok(s.passport.fence.lengthM >= 20 && s.passport.fence.type === 'profiled', 'long blue profiled fence');
 });
 
+test('west/026-027: both north houses gable to the street with a wooden gate between them; south yard line with a slab gate east of s-0894', () => {
+  const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
+  const [log, white] = ['n-0893', 'n-0907'].map(plot);
+  assert.ok(white.passport.lon > log.passport.lon, 'white siding house east of the log house');
+  for (const p of [log, white]) assert.equal(p.passport.house.roof.ridge, 'perpendicular', `${p.id} gable to the street`);
+  assert.equal(log.passport.house.roof.gableFinish, 'log');
+  const yard = log.fences.find(f => f.role === 'yard');
+  assert.deepEqual(yard.gates.map(g => [g.type, g.material]), [['double', 'wood'], ['wicket', 'wood']], 'plank double gate, wicket east of it');
+  assert.ok(log.fences.some(f => f.role === 'return') && white.fences.some(f => f.role === 'return'), 'both gardens turn back');
+  assert.equal(white.passport.house.wall.material, 'siding');
+  const s = plot('s-0894');
+  const sy = s.fences.find(f => f.role === 'yard');
+  assert.deepEqual(sy.gates.map(g => g.type), ['wicket', 'double'], 'pale planks, wicket, then the slab gate');
+  assert.ok(s.fences.filter(f => f.role === 'extra').length === 2, 'dark plank fences on both ends');
+});
+
 test('fence.extra.returnEnd needs offsetM; fence.yardHeightM is range checked', () => {
   const base = JSON.parse(JSON.stringify(doc.houses.find(h => h.id === 'tolstikhina-n-1227')));
   base.fence.extra[1].offsetM = 0;
