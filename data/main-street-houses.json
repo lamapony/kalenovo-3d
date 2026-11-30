@@ -1575,8 +1575,8 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7545431,
-   "lon": 107.11899,
+   "lat": 51.754531,
+   "lon": 107.1190289,
    "side": "N",
    "setbackM": 18,
    "facadeYawDeg": -26.7,
@@ -1634,15 +1634,53 @@
      "wicket": false
     },
     "yardType": "plank",
-    "yardColor": "#c3c0b6"
+    "yardColor": "#b3b2aa"
    },
-   "outbuildings": [],
-   "notes": "blue-painted log walls; roof colour differs between the two shots (pale grey vs orange-brown)",
+   "outbuildings": [
+    {
+     "kind": "barn",
+     "roof": "gable",
+     "color": "#9aa8ba",
+     "roofColor": "#b0a48c",
+     "approxOffsetM": [
+      13.1,
+      2.2
+     ],
+     "sizeM": [
+      6,
+      9
+     ],
+     "heightM": 2.4,
+     "blankFront": true
+    }
+   ],
+   "notes": "blue-painted log walls; roof colour differs between the two shots (pale grey vs orange-brown); east/011 N: grey plank yard fence runs east to the green profiled fence of n-2382 (~8.7 m right of the camera), leafy trees and a spruce behind it, no open field; behind that fence a low blue-grey plank house with its gable to the street and a pale corrugated roof (GBA footprint), a rowan in front of it",
    "cars": [
     {
      "kind": "car",
      "color": "#b4b7b9",
      "yawDeg": 18
+    }
+   ],
+   "plotExtentM": {
+    "right": 18
+   },
+   "trees": [
+    {
+     "kind": "spruce",
+     "offsetM": [
+      20.5,
+      13
+     ],
+     "scale": 1
+    },
+    {
+     "kind": "leafy",
+     "offsetM": [
+      12,
+      9.5
+     ],
+     "scale": 2
     }
    ]
   },
@@ -1773,47 +1811,110 @@
   },
   {
    "id": "tolstikhina-n-2314",
-   "trees": [{"kind": "leafy", "offsetM": [2.5, 3], "scale": 2.2}],
    "refs": [
     "east/013"
    ],
    "source": "street",
    "confidence": "low",
-   "lat": 51.7545491,
-   "lon": 107.118602,
+   "lat": 51.7546261,
+   "lon": 107.1186646,
    "side": "N",
-   "setbackM": 11.9,
+   "setbackM": 18.5,
    "facadeYawDeg": -26.7,
    "footprintIndex": 263,
    "mergedFootprint": true,
-   "house": null,
+   "house": {
+    "widthM": 6,
+    "depthM": 6,
+    "floors": 1,
+    "wall": {
+     "material": "log",
+     "color": "#3b3222",
+     "logDiameterCm": 24,
+     "cornerJoint": "saddle"
+    },
+    "roof": {
+     "shape": "gable",
+     "ridge": "parallel",
+     "pitchDeg": 30,
+     "material": "corrugated",
+     "color": "#9a958a",
+     "overhangM": 0.4,
+     "gableFinish": "planks",
+     "gableColor": "#3b3222"
+    },
+    "windows": {
+     "street": 2,
+     "side": 1,
+     "frameColor": "#78b0a0",
+     "nalichnik": {
+      "style": "plain",
+      "color": "#78b0a0"
+     },
+     "shutters": {
+      "type": "none",
+      "color": "#78b0a0"
+     }
+    },
+    "chimney": false,
+    "porch": null,
+    "veranda": false,
+    "basementM": 0.3,
+    "notes": "east/013: only a dark log wall with a teal frame shows through the leaves, on the yard line; roof hidden by the tree (colour not seen)"
+   },
    "fence": {
     "type": "picket",
     "color": "#78b0a0",
-    "heightM": 1.2,
-    "lengthM": 4.1,
+    "heightM": 1,
+    "lengthM": 6.5,
+    "gardenM": 4.5,
+    "yardType": "plank",
+    "yardColor": "#75a99c",
+    "gateSide": "left",
+    "gateOffsetM": 1.3,
     "gate": {
      "type": "double",
-     "color": "#71a99e",
+     "color": "#75a99c",
      "roofed": false,
      "wicket": true,
      "pattern": "diamond"
-    }
+    },
+    "yardLengthM": 6.25
    },
    "outbuildings": [
     {
      "kind": "garage",
      "roof": "shed",
-     "color": "#d6ccb2",
+     "color": "#d3c6a6",
      "approxOffsetM": [
-      -6,
-      2
+      -11.5,
+      -0.75
      ],
+     "sizeM": [
+      4.5,
+      4.5
+     ],
+     "heightM": 1.9,
+     "blankFront": true,
      "material": "metal",
-     "doorColor": "#b9ab8e"
+     "doorColor": "#b9ab8e",
+     "roofFlip": true
     }
    ],
-   "notes": "house hidden by a large tree; teal gates with a diamond pattern; beige garage at the left (east) end"
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      -0.5,
+      1.5
+     ],
+     "scale": 2.6
+    }
+   ],
+   "notes": "east/013 N: beige garage with a plain street wall on the yard line (doors into the yard), teal plank double gate with diamonds + wicket, low teal picket front garden ~4.5 m deep under a big leafy tree, dark log house behind it on the yard line, teal plank fence on to the white picket of n-2343; yard line ~15.6 m from the camera (gate foot vs horizon), front picket ~11 m",
+   "plotExtentM": {
+    "right": 6.3
+   }
   },
   {
    "id": "tolstikhina-45",

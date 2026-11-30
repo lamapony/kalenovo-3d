@@ -616,3 +616,16 @@ test('east/044-046 S: s-1723 long log house with open grass east, grey plank + g
   const dmin = list => Math.min(...list.flatMap(q => q.pts.map(p => Math.hypot(p[0] - gx, p[1] - gz))));
   assert.ok(dmin(railings) - dmin(curbs) < .6, `railing in front of the green gate (${dmin(railings)} vs curb ${dmin(curbs)})`);
 });
+
+test('east/011-013 N: n-2314 garage and teal diamond gate on the yard line, teal picket garden in front of the log house; n-2343 grey plank runs on to the green fence, low blue house behind instead of a footprint barn', () => {
+  const plot = id => main.plots.find(p => p.id === id);
+  const a = plot('tolstikhina-n-2314'), b = plot('tolstikhina-n-2343'), c = plot('tolstikhina-n-2382');
+  assert.ok(a.house && a.plan.kind === 'palisade' && Math.abs(a.garden - 4.5) < 1e-9, 'house behind a 4.5 m picket garden');
+  const yard = a.fences.find(f => f.role === 'yard');
+  assert.ok(yard.type === 'plank' && yard.gates.some(g => g.type === 'double') && yard.gates.some(g => g.type === 'wicket'), 'teal plank yard line with double gate + wicket');
+  const g = a.outbuildings.find(o => o.kind === 'garage');
+  assert.ok(g && g.blankFront && Math.abs(g.local.z + g.local.d / 2 - a.zFacade) < .8, 'garage front on the yard line');
+  assert.ok(b.s1 > 20 && b.outbuildings.some(o => o.kind === 'barn' && o.local.w < o.local.d), 'plot runs east; gable-to-street building behind');
+  assert.ok(!b.yard.some(y => y.kind === 'barn'), 'no footprint barn on top of it');
+  assert.ok(c.fences.some(f => f.type === 'profiled'), 'green profiled fence of n-2382 follows');
+});
