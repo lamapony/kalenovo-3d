@@ -2410,34 +2410,34 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7548735,
-   "lon": 107.1177309,
+   "lat": 51.7549243,
+   "lon": 107.1178745,
    "side": "N",
-   "setbackM": 14.4,
+   "setbackM": 23.9,
    "facadeYawDeg": -26.7,
    "footprintIndex": 261,
    "mergedFootprint": true,
    "house": {
-    "widthM": 6.5,
-    "depthM": 5.5,
+    "widthM": 9.5,
+    "depthM": 6,
     "floors": 1,
     "wall": {
      "material": "planks",
-     "color": "#7b4e2f",
+     "color": "#5a3a24",
      "cornerJoint": "boxed"
     },
     "roof": {
      "shape": "gable",
      "ridge": "parallel",
      "pitchDeg": 27,
-     "material": "profiled",
-     "color": "#b7b8b6",
+     "material": "corrugated",
+     "color": "#dad6cc",
      "overhangM": 0.4,
      "gableFinish": "planks",
      "gableColor": "#2f5148"
     },
     "windows": {
-     "street": 3,
+     "street": 2,
      "side": 1,
      "frameColor": "#c2b8a8",
      "nalichnik": {
@@ -2459,13 +2459,15 @@
    },
    "fence": {
     "type": "plank",
-    "color": "#2f5148",
+    "color": "#2d5a50",
     "heightM": 1.8,
-    "lengthM": 3.3,
+    "lengthM": 9.5,
+    "gardenM": 3,
+    "hidesFacade": true,
     "gate": null
    },
    "outbuildings": [],
-   "notes": "long building, brown plank wall over dark log, two chimneys"
+   "notes": "east/017 N: long building ~21 m back, brown plank wall over a dark log west end, long pale grey corrugated roof with a pale chimney and a pipe, behind a tall teal plank fence ~18.5 m out (east of the n-2234 gate) that hides its lower wall"
   },
   {
    "id": "tolstikhina-s-2242",
@@ -2512,15 +2514,15 @@
    ],
    "source": "street",
    "confidence": "low",
-   "lat": 51.7549306,
-   "lon": 107.1176123,
+   "lat": 51.7549714,
+   "lon": 107.1176267,
    "side": "N",
-   "setbackM": 16.4,
+   "setbackM": 20.9,
    "facadeYawDeg": -26.7,
    "footprintIndex": 261,
    "mergedFootprint": true,
    "house": {
-    "widthM": 6.5,
+    "widthM": 6,
     "depthM": 5.5,
     "floors": 1,
     "wall": {
@@ -2531,10 +2533,10 @@
     },
     "roof": {
      "shape": "gable",
-     "ridge": "parallel",
-     "pitchDeg": 30,
+     "ridge": "perpendicular",
+     "pitchDeg": 36,
      "material": "corrugated",
-     "color": "#342a19",
+     "color": "#3d3a35",
      "overhangM": 0.4,
      "gableFinish": "planks",
      "gableColor": "#352b1a"
@@ -2545,12 +2547,12 @@
      "frameColor": "#bebdbb",
      "nalichnik": {
       "style": "carved",
-      "color": "#286466",
+      "color": "#3f8a86",
       "type": "east-016"
      },
      "shutters": {
       "type": "wooden",
-      "color": "#286466"
+      "color": "#3f8a86"
      }
     },
     "chimney": false,
@@ -2561,19 +2563,35 @@
    },
    "fence": {
     "type": "picket",
-    "color": "#356631",
-    "heightM": 1,
+    "color": "#39682c",
+    "heightM": 1.1,
     "lengthM": 4.4,
+    "gardenM": 6,
+    "gateSide": "right",
+    "gateOffsetM": 2.2,
+    "yardType": "plank",
+    "yardColor": "#1d5a58",
     "gate": {
      "type": "double",
-     "color": "#748070",
+     "color": "#6c7564",
      "roofed": false,
      "wicket": false,
+     "material": "wood",
      "pattern": "chevron"
     }
    },
    "outbuildings": [],
-   "notes": "small log house mostly behind a tree; roof shape not clearly visible"
+   "notes": "east/017 N: small dark log house, gable to the street, two windows with teal carved platbands, mostly hidden behind a big leafy tree; low green picket garden ~6 m in front; teal plank fence on the facade line west to the teal house and east to a pale grey-green board double gate",
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      3.2,
+      2.5
+     ],
+     "scale": 2.6
+    }
+   ]
   },
   {
    "id": "tolstikhina-s-2230",
@@ -2678,6 +2696,87 @@
      "scale": 2.6
     }
    ]
+  },
+  {
+   "id": "tolstikhina-n-2219",
+   "refs": [
+    "east/017"
+   ],
+   "source": "street",
+   "confidence": "medium",
+   "lat": 51.7550796,
+   "lon": 107.1174408,
+   "side": "N",
+   "setbackM": 25.9,
+   "facadeYawDeg": -26.7,
+   "footprintIndex": null,
+   "mergedFootprint": false,
+   "house": {
+    "widthM": 6.8,
+    "depthM": 6.5,
+    "floors": 1,
+    "wall": {
+     "material": "planks",
+     "color": "#1f6b64",
+     "cornerJoint": "boxed"
+    },
+    "roof": {
+     "shape": "hip",
+     "ridge": "parallel",
+     "pitchDeg": 28,
+     "material": "metal-tile",
+     "color": "#4fa0aa",
+     "overhangM": 0.4,
+     "gableFinish": "planks",
+     "gableColor": "#1f6b64"
+    },
+    "windows": {
+     "street": 3,
+     "side": 1,
+     "frameColor": "#e4e6e2",
+     "nalichnik": {
+      "style": "plain",
+      "color": "#e4e6e2"
+     },
+     "shutters": {
+      "type": "none",
+      "color": "#e4e6e2"
+     }
+    },
+    "chimney": false,
+    "porch": null,
+    "veranda": false,
+    "basementM": 0.3,
+    "notes": "",
+    "annex": {
+     "side": "right",
+     "widthM": 3.6,
+     "depthM": 3.2,
+     "color": "#1f6b64",
+     "glazed": true
+    }
+   },
+   "fence": {
+    "type": "plank",
+    "color": "#195b59",
+    "heightM": 1.8,
+    "lengthM": 12,
+    "gardenM": 4,
+    "gateSide": "right",
+    "gateOffsetM": -2,
+    "pillarColor": "#1b6260",
+    "gate": {
+     "type": "double",
+     "color": "#1b5b5a",
+     "roofed": false,
+     "wicket": false,
+     "material": "metal",
+     "pattern": "diamond",
+     "patternColor": "#e6ece8"
+    }
+   },
+   "outbuildings": [],
+   "notes": "east/017 N left: teal painted house with a turquoise metal-tile roof and a lower glazed veranda on its east end (white muntins), behind a teal plank fence ~19 m out with teal pillars and a teal double gate with white diamonds; east of n-2227 (the dark log and teal gable house of east/019), possibly the same long building"
   },
   {
    "id": "tolstikhina-n-2227",

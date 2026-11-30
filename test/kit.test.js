@@ -5,7 +5,7 @@ import {
   resolveHouse, roofGeometry, windowSlots, wallHeight, ridgeToHouse, clipPolygon, polygonArea, boardPolygons, MANSARD_UPPER_PITCH, PLATE_LIFT,
 } from '../src/village/kit/spec.js';
 import { layoutMainStreet, fencePlan, chainage, frameOf, GATE_WIDTH, pillarStations, carPlacements, vergePlacements } from '../src/village/kit/layout.js';
-import { loadPassports, streetLines, passportLocal, validatePassports, validatePassport, nearestOnLines } from '../src/village/passports.js';
+import { loadPassports, streetLines, passportLocal, validatePassports, validatePassport, nearestOnLines, overlappingHouses } from '../src/village/passports.js';
 import { collectFootprints, wayLines, planVillage, rectsOverlap, inRect, fitRectangle } from '../src/village/plan.js';
 
 const readPublic = f => JSON.parse(fs.readFileSync(new URL(`../public/data/${f}`, import.meta.url)));
@@ -714,4 +714,21 @@ test('east/004-006 S: s-2520 behind a pale plank fence with a teal picket east, 
   assert.deepEqual(ext.slice(1).map(key), old.slice(1).map(key), 'same sections past the first');
   const cam = toLocal(107.1210745, 51.7536541, meta);
   assert.ok(Math.hypot(ext[0].pts[0][0] - cam[0], ext[0].pts[0][1] - cam[1]) > 15, 'railing runs on east of the east/004 camera');
+});
+
+test('east/017 N: teal house n-2219 with a diamond gate, small log house n-2234 gable to the street behind a picket garden and a big tree, n-2244 far back behind the teal plank fence', () => {
+  const plot = id => main.plots.find(p => p.id === id);
+  const t = plot('tolstikhina-n-2219'), a = plot('tolstikhina-n-2234'), b = plot('tolstikhina-n-2244');
+  const yt = t.fences.find(f => f.role === 'yard');
+  assert.ok(t.plan.kind === 'front' && yt.type === 'plank' && yt.gates.some(g => g.pattern === 'diamond'), 'teal plank fence with the diamond gate in front of the teal house');
+  assert.ok(t.passport.house.annex.glazed && t.passport.house.annex.side === 'right', 'glazed veranda on the east end');
+  assert.equal(a.passport.house.roof.ridge, 'perpendicular');
+  assert.ok(a.plan.kind === 'palisade' && a.garden >= 5, 'picket garden well in front of the log house');
+  const ya = a.fences.find(f => f.role === 'yard');
+  assert.ok(ya.type === 'plank' && ya.color === '#1d5a58' && ya.gates.length === 1 && ya.gates[0].lx > 0, 'teal plank yard line, board gate east of the house');
+  assert.ok(a.fences.some(f => f.role === 'front' && f.type === 'plank' && f.color === '#1d5a58'), 'teal plank west of the house on the facade line');
+  assert.ok(a.passport.trees.some(tr => tr.kind === 'leafy' && tr.scale >= 2.4 && tr.offsetM[0] > 0), 'big leafy tree over the east half of the house');
+  const back = id => { const [x, z] = passportLocal(passports.find(q => q.id === id), meta); const { point } = nearestOnLines(x, z, lines); return Math.hypot(point[0] - x, point[1] - z); };
+  assert.ok(b.plan.kind === 'front' && b.passport.fence.hidesFacade && back('tolstikhina-n-2244') > back('tolstikhina-n-2234') + 2, 'long building behind its fence, further back than the log house');
+  assert.equal(overlappingHouses(passports, meta).filter(pair => pair.some(id => /n-22(19|27|34|44)$/.test(id))).length, 0);
 });
