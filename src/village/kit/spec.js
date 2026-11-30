@@ -95,6 +95,7 @@ export function resolveHouse(p) {
     chimneyType: h.chimneyType ?? 'brick',
     chimneyCount: h.chimneyCount ?? 1,
     chimneyColor: h.chimneyColor ?? null,
+    chimneyAt: h.chimneyAt ?? null,
     porch: h.porch ?? null,
     canopies: h.canopies ?? [],
     veranda: h.veranda ?? false,
@@ -353,7 +354,9 @@ export function chimneyPositions(spec, L, random = () => .5) {
   const n = Math.max(1, spec.chimneyCount ?? 1), pipe = spec.chimneyType === 'metal-pipe';
   const out = [];
   for (let i = 0; i < n; i++) {
-    const along = n === 1 ? -L * .18 + (random() - .5) * L * .1 : -L * .32 + L * .64 * i / (n - 1) + (random() - .5) * L * .06;
+    const along = n === 1 && spec.chimneyAt != null ? (spec.chimneyAt - .5) * L
+      : n === 1 ? -L * .18 + (random() - .5) * L * .1
+      : -L * .32 + L * .64 * i / (n - 1) + (random() - .5) * L * .06;
     const across = pipe ? .55 + random() * .5 : .45;
     const [x, , z] = ridgeToHouse(spec.roof.ridge, [along, 0, across]);
     out.push({ x, z });

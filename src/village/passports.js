@@ -196,6 +196,7 @@ export function validatePassport(p) {
       opt(h.chimneyType, v => oneOf(v, ENUMS.chimneyType, 'house.chimneyType'));
       opt(h.chimneyCount, v => { if (!(Number.isInteger(v) && v >= 1 && v <= 3)) err('house.chimneyCount must be 1..3'); });
       opt(h.chimneyColor, v => hex(v, 'house.chimneyColor'));
+      opt(h.chimneyAt, v => num(v, 'house.chimneyAt', .05, .95));
       opt(h.verandaSide, v => oneOf(v, ENUMS.verandaSide, 'house.verandaSide'));
       opt(h.porch, v => { oneOf(v.side, ENUMS.porchSide, 'porch.side'); if (typeof v.roofed !== 'boolean') err('porch.roofed must be boolean'); });
       if (!(sat && h.basementM === null)) num(h.basementM, 'house.basementM', 0, 2);
@@ -342,10 +343,10 @@ export function validatePassport(p) {
   opt(p.trees, trees => {
     if (!Array.isArray(trees)) return err('trees must be an array');
     for (const t of trees) {
-      oneOf(t.kind, ['leafy', 'birch', 'spruce', 'apple'], 'tree.kind');
+      oneOf(t.kind, ['leafy', 'birch', 'spruce', 'apple', 'shrub'], 'tree.kind');
       if (!Array.isArray(t.offsetM) || t.offsetM.length !== 2 || !t.offsetM.every(Number.isFinite)) err('tree.offsetM must be [along, back]');
-      // Young spruces (east/038 S, ~5 m) go down to .35 of the ~12 m east/033 spruce.
-      num(t.scale, 'tree.scale', t.kind === 'spruce' ? .35 : .5, 3.5);
+      // Young spruces (east/038 S, ~5 m) and garden shrubs (east/015 N house 45) go down to .35.
+      num(t.scale, 'tree.scale', t.kind === 'spruce' || t.kind === 'shrub' ? .35 : .5, 3.5);
       // liftM (spruce): the ref shows the lower branches gone up to this height above the ground.
       opt(t.liftM, v => { if (t.kind !== 'spruce') err('tree.liftM is for spruces'); num(v, 'tree.liftM', 0, 4); });
       // crownWidth (spruce): the ref shows a narrower (or wider) crown than the default cone (east/033 N).

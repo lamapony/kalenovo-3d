@@ -28,7 +28,7 @@ test('family house 45 is present as an owner passport', () => {
   assert.equal(p.source, 'owner');
   assert.equal(p.house.roof.shape, 'mansard');
   assert.equal(p.house.widthM, 8.6);
-  assert.equal(p.house.depthM, 11.6);
+  assert.ok(p.house.depthM >= 20, `expected long mansard depth matching east/013, got ${p.house.depthM}`);
 });
 
 test('data holds derived parameters only: no URLs, no image data', () => {

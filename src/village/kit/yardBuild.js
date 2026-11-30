@@ -111,24 +111,24 @@ function woodpile(B, ground, r, random) {
 }
 
 function tree(B, ground, r, random, shrub, crowns = null) {
-  const s = r.local.scale ?? 1, y0 = ground(r.x, r.z) - .05, rot = random() * Math.PI * 2;
+  const s = r.local.scale ?? 1, bush = !!r.local.bush, y0 = ground(r.x, r.z) - .05, rot = random() * Math.PI * 2;
   const M = new THREE.Matrix4().makeRotationY(rot).setPosition(r.x, y0, r.z);
   const bark = B.get('logs', r.x, r.z);
   bark.setMatrix(M); bark.setColor(lin(shrub ? '#4e4036' : '#5a4a3e'));
-  const trunkH = shrub ? .3 : 1.1 * s, lean = (random() - .5) * .3;
+  const trunkH = shrub ? (bush ? .18 : .3) : 1.1 * s, lean = bush ? 0 : (random() - .5) * .3;
   if (!shrub) bark.cylinder(.09 * s, .06 * s, 0, trunkH, 0, 0, 6, { cap: false });
   // Main limbs (visible in winter, hidden in the crown in summer).
-  const limbs = shrub ? 5 : 4;
+  const limbs = shrub ? 5 : 4, limbScale = bush ? .6 : 1;
   for (let i = 0; i < limbs; i++) {
-    const a = i / limbs * Math.PI * 2 + random(), len = (shrub ? 1.1 : 1.5) * s, up = shrub ? 1.2 : .9;
+    const a = i / limbs * Math.PI * 2 + random(), len = (shrub ? 1.1 : 1.5) * s * limbScale, up = shrub ? 1.2 : .9;
     const dir = new THREE.Vector3(Math.cos(a) * .7 + lean, up, Math.sin(a) * .7).normalize();
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
     bark.setMatrix(new THREE.Matrix4().multiplyMatrices(M, new THREE.Matrix4().compose(new THREE.Vector3(0, trunkH * .9, 0), q, new THREE.Vector3(1, 1, 1))));
-    bark.cylinder(.045 * s, .015 * s, 0, len, 0, 0, 4, { cap: false });
+    bark.cylinder(.045 * s * limbScale, .015 * s * limbScale, 0, len, 0, 0, 4, { cap: false });
   }
   if (!season.summer) return;
   // Summer crown: leaf cards in forest.js (its leaf material), placed over these limbs.
-  if (crowns) { crowns.push({ x: r.x + lean * Math.cos(rot), y: y0, z: r.z - lean * Math.sin(rot), scale: s, angle: random() * Math.PI * 2, garden: true, shrub }); return; }
+  if (crowns) { crowns.push({ x: r.x + lean * Math.cos(rot), y: y0, z: r.z - lean * Math.sin(rot), scale: s, angle: random() * Math.PI * 2, garden: true, shrub, bush }); return; }
   const f = B.get('concrete', r.x, r.z, 'near');
   const green = shrub ? lin('#3d5a2a') : lin(random() < .5 ? '#4a6a2c' : '#3f6230');
   const n = shrub ? 4 : 6, B0 = crownBlobs();

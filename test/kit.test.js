@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
-  resolveHouse, roofGeometry, windowSlots, wallHeight, ridgeToHouse, clipPolygon, polygonArea, boardPolygons, MANSARD_UPPER_PITCH, PLATE_LIFT,
+  resolveHouse, roofGeometry, windowSlots, wallHeight, ridgeToHouse, clipPolygon, polygonArea, boardPolygons, chimneyPositions, MANSARD_UPPER_PITCH, PLATE_LIFT,
 } from '../src/village/kit/spec.js';
 import { layoutMainStreet, fencePlan, chainage, frameOf, GATE_WIDTH, pillarStations, carPlacements, vergePlacements, sideLaneRect } from '../src/village/kit/layout.js';
 import { loadPassports, streetLines, passportLocal, validatePassports, validatePassport, nearestOnLines, overlappingHouses } from '../src/village/passports.js';
@@ -205,6 +205,7 @@ test('passport trees: observed large garden trees become dense crown clusters in
     const parts = p.yard.filter(y => y.id.includes('-tree'));
     if (p.passport.trees.every(t => t.kind === 'spruce')) { assert.ok(parts.length >= 1 && parts.every(y => y.kind === 'spruce'), p.id); continue; }
     if (p.passport.trees.every(t => t.kind === 'apple')) { assert.ok(parts.length === p.passport.trees.length && parts.every(y => y.kind === 'appleTree'), p.id); continue; }
+    if (p.passport.trees.every(t => t.kind === 'shrub')) { assert.ok(parts.length === p.passport.trees.length && parts.every(y => y.kind === 'shrub'), p.id); continue; }
     assert.ok(parts.length >= 5 && parts.some(y => y.kind === 'shrub') && parts.some(y => y.kind === 'appleTree'), p.id);
     // Small rowans (east/010 s-2388, scale 1.4) are allowed; spruces keep their own scale.
     for (const y of parts.filter(y => y.kind !== 'spruce')) assert.ok(y.local.scale > .6, `${p.id} part too small`);
@@ -1169,6 +1170,37 @@ test('east/015-013 house 45 & neighbours: lace наличники, wide 3-bay up
   bad.house.windows.upper.panes = 9;
   bad.house.chimneyColor = 'red';
   bad.fence.pillarStyle = 'ionic';
+  bad.house.chimneyAt = 1.5;
   const e = validatePassport(bad).join('\n');
-  for (const k of ['upperPitchDeg', 'dormer.kind', 'upper.panes', 'chimneyColor', 'pillarStyle']) assert.match(e, new RegExp(k.replace('.', '\\.')));
+  for (const k of ['upperPitchDeg', 'dormer.kind', 'upper.panes', 'chimneyColor', 'pillarStyle', 'chimneyAt']) assert.match(e, new RegExp(k.replace('.', '\\.')));
+});
+
+test('east/013-015 house 45 pass 2: east roof and both inset dormers reach across the garage in east/013, two shrubs by the right street window, continuous east fence to n-2314 garage', async () => {
+  const { toLocal } = await import('../src/geo.js');
+  const h45 = main.plots.find(p => p.id === 'tolstikhina-45');
+  const n14 = main.plots.find(p => p.id === 'tolstikhina-n-2314');
+  const s45 = resolveHouse(h45.passport);
+  const [cx, cz] = toLocal(107.1185433, 51.7544769, meta), y = -26.7 * Math.PI / 180;
+  const D = ([x, z]) => -(x - cx) * Math.sin(y) - (z - cz) * Math.cos(y);
+  const L = ([x, z]) => (x - cx) * Math.cos(y) - (z - cz) * Math.sin(y);
+  const sx = p => .5 + .5 * L(p) / D(p);
+  const br = h45.frame.world(s45.w / 2, -s45.d / 2);
+  assert.ok(sx(br) > .16 && sx(br) < .23, `house 45 back-east roof corner in east/013 at screen ${sx(br).toFixed(3)}`);
+  const insets = s45.roof.dormers.filter(d => d.kind === 'inset' && d.side === 'right');
+  const dXs = insets.map(dm => sx(h45.frame.world(s45.w / 2 - .5, (dm.at - .5) * s45.d))).sort((a, b) => a - b);
+  assert.ok(dXs[0] > .04 && dXs[0] < .1 && dXs[1] > .13 && dXs[1] < .19, `inset dormers at ${dXs.map(v => v.toFixed(3)).join(', ')}`);
+  // Two shrubs by the right street window only.
+  assert.equal(h45.passport.trees.length, 2);
+  assert.ok(h45.passport.trees.every(t => t.kind === 'shrub'));
+  const shrubs = h45.yard.filter(it => it.kind === 'shrub' && it.local.bush);
+  assert.equal(shrubs.length, 2, 'two compact front-garden shrubs');
+  // Red profiled fence closes right up to n-2314's beige garage (no gap).
+  const redEast = h45.fences.find(f => f.role === 'extra' && f.type === 'profiled');
+  const garage = n14.outbuildings.find(o => o.kind === 'garage');
+  const garageLeft = L(n14.frame.world(garage.local.x - garage.local.w / 2, garage.local.z + garage.local.d / 2));
+  const redRight = Math.max(L(redEast.a), L(redEast.b));
+  assert.ok(Math.abs(redRight - garageLeft) < .25, `red fence ends at ${redRight.toFixed(2)} vs garage at ${garageLeft.toFixed(2)}`);
+  // chimneyAt places a single chimney at the specified fraction along the ridge.
+  const [ch] = chimneyPositions(s45, s45.d, () => .5);
+  assert.ok(Math.abs(ch.z - (s45.chimneyAt - .5) * s45.d) < 1e-6);
 });

@@ -2218,29 +2218,29 @@
       4.5,
       4.5
      ],
-     "heightM": 2.05,
+     "heightM": 1.7,
      "blankFront": true,
      "material": "metal",
      "doorColor": "#b9ab8e",
-     "roofFlip": true
+     "roofFlip": false
     }
    ],
    "trees": [
     {
      "kind": "leafy",
      "offsetM": [
-      0,
-      1.8
+      0.4,
+      1.6
      ],
-     "scale": 2.5
+     "scale": 2.55
     },
     {
-     "kind": "apple",
+     "kind": "leafy",
      "offsetM": [
-      -5.8,
-      5.6
+      -6.7,
+      6.8
      ],
-     "scale": 2.5
+     "scale": 2.2
     }
    ],
    "verge": [
@@ -2581,8 +2581,8 @@
    ],
    "source": "owner",
    "confidence": "high",
-   "lat": 51.7547868,
-   "lon": 107.1183007,
+   "lat": 51.7548386,
+   "lon": 107.1183428,
    "side": "N",
    "setbackM": 17.6,
    "facadeYawDeg": -26.7,
@@ -2590,7 +2590,7 @@
    "mergedFootprint": true,
    "house": {
     "widthM": 8.6,
-    "depthM": 11.6,
+    "depthM": 24.5,
     "floors": 1.5,
     "wallHeightM": 2.55,
     "wall": {
@@ -2611,24 +2611,24 @@
      "dormers": [
       {
        "side": "left",
-       "at": 0.72,
+       "at": 0.58,
        "kind": "skylight",
-       "widthM": 0.7,
+       "widthM": 0.95,
+       "heightM": 1.05
+      },
+      {
+       "side": "right",
+       "at": 0.43,
+       "kind": "inset",
+       "widthM": 1.8,
        "heightM": 1.15
       },
       {
        "side": "right",
-       "at": 0.68,
+       "at": 0.12,
        "kind": "inset",
-       "widthM": 1,
-       "heightM": 1.1
-      },
-      {
-       "side": "right",
-       "at": 0.32,
-       "kind": "inset",
-       "widthM": 0.95,
-       "heightM": 1.05
+       "widthM": 1.7,
+       "heightM": 1.08
       }
      ],
      "hipUpper": true,
@@ -2637,8 +2637,8 @@
     "windows": {
      "street": 4,
      "side": 1,
-     "widthM": 0.96,
-     "heightM": 1.32,
+     "widthM": 0.88,
+     "heightM": 1.28,
      "streetSpanM": [
       -2.75,
       3.05
@@ -2647,27 +2647,28 @@
       "widthM": 2.45,
       "heightM": 1.12,
       "xM": 0.12,
-      "topGapM": 0.16,
+      "topGapM": 0.12,
       "panes": 3
      },
      "frameColor": "#e2dfd6",
      "nalichnik": {
       "style": "lace",
       "color": "#eeece4",
-      "insertColor": "#6e5c45"
+      "insertColor": "#827057"
      },
      "shutters": {
       "type": "roller",
-      "color": "#b5ac9c",
+      "color": "#c8c2b6",
       "closed": true
      }
     },
     "chimney": true,
     "chimneyColor": "#5e2226",
+    "chimneyAt": 0.52,
     "porch": null,
     "veranda": false,
     "basementM": 0.3,
-    "notes": "owner passport: position and size from the owner model (satellite fit, about 5 m uncertainty); appearance from the street photo; living floor inside the mansard; distinctive white lacy наличники around all four street windows, wide 3-bay upper window, west skylight and two east inset dormers",
+    "notes": "owner passport: front facade position and width from the owner model, depth and east roof/dormers fitted to east/015 and east/013; living floor inside the mansard; distinctive white lacy наличники around all four street windows, wide 3-bay upper window, west skylight and two east inset dormers",
     "plinthColor": "#8d8b84"
    },
    "fence": {
@@ -2677,7 +2678,7 @@
     "heightM": 1.2,
     "picketTop": "rounded",
     "picketGapM": 0.045,
-    "lengthM": 22,
+    "lengthM": 26,
     "returnAtM": 4.25,
     "gateOffsetM": 0.08,
     "gate": {
@@ -2699,19 +2700,47 @@
       "type": "picket",
       "color": "#dcd9ce",
       "side": "right",
-      "lengthM": 4.5,
+      "lengthM": 6.5,
+      "insetM": 0.4,
       "heightM": 1.15,
-      "offsetM": 1.6,
+      "offsetM": -5.95,
       "picketTop": "rounded",
       "picketGapM": 0.045,
+      "returnEnd": true
+     },
+     {
+      "type": "profiled",
+      "color": "#5c1f24",
+      "side": "right",
+      "lengthM": 12.4,
+      "heightM": 1.95,
       "keepLine": true
      }
     ]
    },
+   "trees": [
+    {
+     "kind": "shrub",
+     "offsetM": [
+      0.35,
+      6.2
+     ],
+     "scale": 1.18
+    },
+    {
+     "kind": "shrub",
+     "offsetM": [
+      2.65,
+      6.1
+     ],
+     "scale": 1.52
+    }
+   ],
    "outbuildings": [],
-   "notes": "Толстихина, 45. Red-brown profiled gate with a wicket on the west side of the house; red profiled fence to the east behind the picket.",
+   "notes": "Толстихина, 45. Red-brown profiled gate with a wicket on the west side of the house; red profiled fence to the east behind the white picket right up to the n-2314 garage; two shrubs by the right street window.",
    "plotExtentM": {
-    "left": 4.75
+    "left": 4.75,
+    "right": 12.4
    }
   },
   {
@@ -2847,7 +2876,7 @@
     {
      "kind": "heap",
      "offsetM": [
-      17.25,
+      16.2,
       1.9
      ],
      "lengthM": 4.2,
@@ -2957,10 +2986,11 @@
      "wicketSide": "left",
      "pattern": "frame",
      "patternColor": "#e4e4dc",
-     "widthM": 4.4
+     "widthM": 4.1
     },
     "gateSide": "right",
-    "gateOffsetM": 4.1,
+    "gateOffsetM": 3.5,
+    "overrunM": 0.45,
     "pillarColor": "#167a3f",
     "pillarStyle": "round-gate",
     "gardenM": 3.1,
@@ -2971,7 +3001,7 @@
       "color": "#5f7f70",
       "capColor": "#197e48",
       "side": "left",
-      "lengthM": 11.75,
+      "lengthM": 11.2,
       "heightM": 1
      }
     ]
@@ -3194,7 +3224,7 @@
    },
    "fence": {
     "type": "picket",
-    "color": "#39682c",
+    "color": "#328232",
     "heightM": 1.1,
     "lengthM": 4.4,
     "gardenM": 6,
@@ -3204,7 +3234,7 @@
     "yardColor": "#1d5a58",
     "gate": {
      "type": "double",
-     "color": "#6c7564",
+     "color": "#829686",
      "roofed": false,
      "wicket": false,
      "material": "wood",

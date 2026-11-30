@@ -924,7 +924,8 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     if (t.garden) {
       const key = `${Math.floor(t.x / CHUNK)},${Math.floor(t.z / CHUNK)}`;
       let list = gardenChunks.get(key); if (!list) gardenChunks.set(key, list = []);
-      if (t.shrub) { t.sy = .55; t.dy = -.3; t.scale *= .72; }
+      if (t.bush) { t.sy = 1.15; t.dy = -.18; t.scale *= .36; }
+      else if (t.shrub) { t.sy = .55; t.dy = -.3; t.scale *= .72; }
       list.push(t); return;
     }
     if (t.grove) {

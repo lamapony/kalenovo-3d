@@ -294,13 +294,14 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
       const tz = Math.max(zFront, zFacade) - t.offsetM[1], R = t.scale * .75;
       const tr = randomGenerator(it.seed + 101 * (k + 1));
       // An apple is one spreading crown on a clear trunk (east/023 verge trees), no shrub mass.
-      const parts = t.kind === 'birch' ? [['birch', 0, 0, t.scale]] : t.kind === 'spruce' ? [['spruce', 0, 0, t.scale]] : t.kind === 'apple' ? [['appleTree', 0, 0, t.scale]]
+      // A standalone shrub is a compact front-garden bush (east/015 N house 45).
+      const parts = t.kind === 'birch' ? [['birch', 0, 0, t.scale]] : t.kind === 'spruce' ? [['spruce', 0, 0, t.scale]] : t.kind === 'apple' ? [['appleTree', 0, 0, t.scale]] : t.kind === 'shrub' ? [['shrub', 0, 0, t.scale, true]]
         : [['appleTree', 0, 0, t.scale * .72],
           ...[0, 1, 2].map(i => { const a = i * 2.1 + tr() * .8; return ['appleTree', Math.cos(a) * R * .8, Math.sin(a) * R * .5, t.scale * (.5 + tr() * .12)]; }),
           ...[0, 1, 2, 3].map(i => { const a = i * 1.57 + tr() * .9; return ['shrub', Math.cos(a) * R, Math.sin(a) * R * .55, t.scale * (.75 + tr() * .2)]; })];
-      for (const [kind, dx, dz, s] of parts) {
-        const x = t.offsetM[0] + dx, z = tz + dz, w = 1.2 * s;
-        const item = { kind, x, z, w, d: w, scale: s, seed: Math.floor(tr() * 1e6), ...(t.liftM ? { lift: t.liftM } : {}), ...(t.crownWidth ? { crownWidth: t.crownWidth } : {}) };
+      for (const [kind, dx, dz, s, bush] of parts) {
+        const x = t.offsetM[0] + dx, z = tz + dz, w = (bush ? .8 : 1.2) * s;
+        const item = { kind, x, z, w, d: w, scale: s, seed: Math.floor(tr() * 1e6), ...(bush ? { bush: true } : {}), ...(t.liftM ? { lift: t.liftM } : {}), ...(t.crownWidth ? { crownWidth: t.crownWidth } : {}) };
         plot.yard.push(localRect(frame, x - w / 2, x + w / 2, z - w / 2, z + w / 2, { kind, id: `${p.id}-tree${k}-${plot.yard.length}`, local: item }));
       }
     }
