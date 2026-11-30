@@ -279,9 +279,16 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
       const board = () => ({ color: BOARD_PALETTE[Math.floor(fr() * BOARD_PALETTE.length)], height: 1.5 + fr() * .5, pattern: fr() < .2 ? 'horizontal' : 'vertical' });
       const zStart = h ? zFacade - .3 : 0;
       const prevOnNeg = it.sign > 0 ? it.prev : it.next;
-      const sideRun = (x, b) => { run(x, zStart, x, zBack, 'plank', b.color, null, b.height, 'side'); const r2 = runs[runs.length - 1]; if (r2) r2.pattern = b.pattern; };
-      sideRun(s1, board());
-      if (!prevOnNeg) sideRun(s0, board());
+      // fence.sideFence: the ref shows that side fence from the street fence line back, in its own
+      // colour (west/023 S: pale planks along a sand gate bay set back between two houses).
+      const sf = fence?.sideFence;
+      const sideRun = (x, b, own) => {
+        const o = own ? { color: sf.color, height: sf.heightM, pattern: 'vertical' } : b;
+        run(x, own ? Math.max(zFront, zFacade) : zStart, x, zBack, 'plank', o.color, null, o.height, 'side');
+        const r2 = runs[runs.length - 1]; if (r2) r2.pattern = o.pattern;
+      };
+      sideRun(s1, board(), sf?.side === 'right');
+      if (!prevOnNeg || sf?.side === 'left') sideRun(s0, board(), sf?.side === 'left');
       if (h) { const b = board(); run(s0, zBack, s1, zBack, 'plank', b.color, null, Math.min(1.6, b.height), 'back'); const r2 = runs[runs.length - 1]; if (r2) r2.pattern = fr() < .5 ? 'horizontal' : 'vertical'; }
     }
     // World segments.

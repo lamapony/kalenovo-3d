@@ -951,6 +951,28 @@ test('west/020-021: n-1100 long plank fence with an apple behind, n-1121 east of
   assert.ok(f61 && f61.gates.length === 1, 'long teal fence with its gate');
 });
 
+test('west/022-023: n-0995 gable to the street close behind a tall slab fence with the gate east; south: gable-ended s-1001 and s-0985 either side of a set-back brown gate bay', () => {
+  const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
+  const n = plot('n-0995');
+  assert.equal(n.passport.house.roof.ridge, 'perpendicular');
+  assert.ok(n.passport.fence.hidesFacade && n.garden >= 1.5, 'slab fence in front of the house');
+  const yard = n.fences.find(f => f.role === 'yard');
+  assert.deepEqual(yard.gates.map(g => g.type), ['wicket', 'double'], 'wicket then double gate east of the house');
+  const [e, g, w] = ['s-1001', 's-0993', 's-0985'].map(plot);
+  assert.ok(e.passport.lon > g.passport.lon && g.passport.lon > w.passport.lon, 'east to west as in the ref');
+  for (const p of [e, w]) assert.equal(p.passport.house.roof.ridge, 'perpendicular');
+  assert.deepEqual(g.fences.find(f => f.role === 'yard').gates.map(x => x.type), ['double', 'wicket']);
+  const bay = e.fences.find(f => f.role === 'side' && f.color === e.passport.fence.sideFence.color);
+  assert.ok(bay && bay.height === 2, 'pale side fence along the bay');
+  // The bay side fence starts at the street fence line (not behind the facade).
+  const front = e.fences.find(f => f.role === 'yard');
+  const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  assert.ok(Math.min(dist(bay.a, front.a), dist(bay.a, front.b)) < .3, 'bay fence meets the street fence');
+  const s = JSON.parse(JSON.stringify(doc.houses.find(h => h.id === 'tolstikhina-s-1001')));
+  s.fence.sideFence.side = 'back';
+  assert.ok(validatePassport(s).some(m => /sideFence/.test(m)));
+});
+
 test('fence.extra.returnEnd needs offsetM; fence.yardHeightM is range checked', () => {
   const base = JSON.parse(JSON.stringify(doc.houses.find(h => h.id === 'tolstikhina-n-1227')));
   base.fence.extra[1].offsetM = 0;

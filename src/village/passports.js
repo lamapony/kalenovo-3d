@@ -208,6 +208,13 @@ export function validatePassport(p) {
     opt(f.overrunM, v => num(v, 'fence.overrunM', 0, 3));
     opt(f.drive, v => oneOf(v, ['gravel', 'paving'], 'fence.drive'));
     opt(f.apronM, v => num(v, 'fence.apronM', 0, 20));
+    // Plot side fence seen in the ref (west/023 S gate bay): starts at the street fence line.
+    opt(f.sideFence, v => {
+      if (!v || typeof v !== 'object') return err('fence.sideFence must be an object');
+      oneOf(v.side, ['left', 'right'], 'fence.sideFence.side');
+      hex(v.color, 'fence.sideFence.color');
+      num(v.heightM, 'fence.sideFence.heightM', .8, 3);
+    });
     opt(f.pillarColor, v => hex(v, 'fence.pillarColor'));
     const gateCheck = g => {
       oneOf(g.type, ENUMS.gate, 'gate.type');
