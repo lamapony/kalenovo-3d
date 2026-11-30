@@ -55,7 +55,7 @@ function roofMaterial(kind) {
     ao = sin(ph).mul(.5).add(.5).mul(.18).add(.82);
     const rust = smoothstep(.45, .8, mx_noise_float(vec2(u.mul(.6), v.mul(.25)).add(3.3)));
     albedo = mix(tint.mul(weather(u, v, .9)), vec3(.32, .2, .12), rust.mul(.45));
-    rough = mix(float(season.summer ? .32 : .42), float(.85), rust); metal = mix(float(season.summer ? .75 : .55), float(.1), rust); // summer: bright galvanised sheet that mirrors the sky
+    rough = mix(float(season.summer ? .55 : .42), float(.85), rust); metal = mix(float(season.summer ? .25 : .55), float(.1), rust); // summer: weathered matte galvanised sheet, reads pale warm grey in overcast light (refs east/015, 017, 021, 023)
   } else if (kind === 'profiled') {
     // Trapezoid profiled sheet (профнастил С20): narrow raised ribs every 0.275 m.
     const P = .275, f = fract(u.div(P));
