@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {
   resolveHouse, roofGeometry, windowSlots, wallHeight, ridgeToHouse, clipPolygon, polygonArea, boardPolygons, MANSARD_UPPER_PITCH, PLATE_LIFT,
 } from '../src/village/kit/spec.js';
-import { layoutMainStreet, fencePlan, chainage, frameOf, GATE_WIDTH, pillarStations, carPlacements, vergePlacements } from '../src/village/kit/layout.js';
+import { layoutMainStreet, fencePlan, chainage, frameOf, GATE_WIDTH, pillarStations, carPlacements, vergePlacements, sideLaneRect } from '../src/village/kit/layout.js';
 import { loadPassports, streetLines, passportLocal, validatePassports, validatePassport, nearestOnLines, overlappingHouses } from '../src/village/passports.js';
 import { collectFootprints, wayLines, planVillage, rectsOverlap, inRect, fitRectangle } from '../src/village/plan.js';
 
@@ -1117,4 +1117,16 @@ test('east/042 S: s-1757 derelict hut with bare openings and a bare log gable be
   assert.ok(doc.poleRefs.some(p => /^east\/042 S/.test(p.ref)), 'pole pinned at east/042');
   assert.ok(validatePassport({ ...hut.passport, house: { ...hut.passport.house, windows: { ...hut.passport.house.windows, empty: 'yes' } } }).some(e => /windows.empty/.test(e)), 'empty is boolean');
   assert.ok(validatePassport({ ...hut.passport, house: { ...hut.passport.house, roof: { ...hut.passport.house.roof, bareGable: 1 } } }).some(e => /bareGable/.test(e)), 'bareGable is boolean');
+});
+
+test('east/022 S: open side street between the blue house s-2163 and the shop s-2144 (no filler fence across it, packed earth); s-2144 front where east/024 S shows it', () => {
+  const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
+  const blue = plot('s-2163'), shop = plot('s-2144');
+  assert.ok(blue.passport.sideLane?.side === 'right' && blue.passport.sideLane.widthM >= 12, 'lane west of the blue house');
+  assert.ok(blue.s1 - resolveHouse(blue.passport).w / 2 <= 2, 'blue plot stops just past its west wall');
+  assert.ok(!main.plots.some(p => p.filler && p.id === `${blue.id}-gap`) && !main.plots.some(p => p.filler && p.id === `${shop.id}-gap`), 'no filler fence across the side street');
+  const lane = sideLaneRect(blue);
+  assert.ok(lane && lane.x1 - lane.x0 === blue.passport.sideLane.widthM && lane.zLine - lane.zBack === blue.passport.sideLane.depthM);
+  assert.ok(validatePassport({ ...blue.passport, plotExtentM: undefined }).some(e => /sideLane needs plotExtentM/.test(e)), 'lane needs the plot extent on its side');
+  assert.ok(validatePassport({ ...blue.passport, sideLane: { side: 'west', widthM: 10, depthM: 20 } }).some(e => /sideLane.side/.test(e)));
 });

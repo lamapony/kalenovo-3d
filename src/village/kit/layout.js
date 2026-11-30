@@ -20,6 +20,18 @@ export const FACADE_FENCE_MAX = 1.35, FACADE_FENCE_LOW = 1.2;
 // Weathered board colours for fences between and behind plots (grey timber, a few faded paints).
 export const BOARD_PALETTE = ['#6c6153', '#5f574d', '#776a5a', '#655c50', '#585f63', '#5f6b58', '#6e6658', '#4f6670'];
 
+// Passport sideLane on the plot side facing increasing (towardHigher) or decreasing chainage.
+const laneToward = (i, towardHigher) => !!i.p.sideLane && i.p.sideLane.side === ((i.sign > 0) === towardHigher ? 'right' : 'left');
+
+// Open side lane beside a plot (passport sideLane { side, widthM, depthM }): local rect from the
+// plot edge outward, from the street fence line back depthM. Packed earth, no generic content.
+export function sideLaneRect(plot) {
+  const l = plot.passport?.sideLane;
+  if (!l || plot.filler) return null;
+  const edge = l.side === 'right' ? plot.s1 : plot.s0, dir = l.side === 'right' ? 1 : -1, zLine = Math.max(plot.zFront, plot.zFacade);
+  return { x0: Math.min(edge, edge + dir * l.widthM), x1: Math.max(edge, edge + dir * l.widthM), zLine, zBack: zLine - l.depthM };
+}
+
 // Chainage (distance along the polyline) of the nearest point on a set of polylines.
 export function chainage(x, z, lines) {
   let best = { distance: Infinity };
@@ -102,6 +114,14 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
       // garage or gate run on past the midpoint); the neighbour gets the rest of the gap.
       const own = (i, towardHigher) => i.p.plotExtentM?.[(i.sign > 0) === towardHigher ? 'right' : 'left'];
       const eb = own(b, false), ea = own(a, true);
+      if (laneToward(a, true) || laneToward(b, false)) {
+        // An open side lane between the two plots (east/022 S: the side street between the blue
+        // house s-2163 and the shop s-2144): each plot stops at its own extent, no neighbour link.
+        const la = laneToward(a, true) ? a.p.sideLane.widthM : 0, lb = laneToward(b, false) ? b.p.sideLane.widthM : 0;
+        a.hi = ea ?? Math.max(.3, Math.min(MAX_YARD, gap - la - lb - (eb ?? 0)));
+        b.lo = eb ?? Math.max(.3, Math.min(MAX_YARD, gap - la - lb - a.hi));
+        continue;
+      }
       if (gap > 2 * MAX_YARD) {
         // Far apart: default yards with open ground between, unless the ref shows a plot's
         // own fence running further (east/036 S teal fence); never into the neighbour's yard.
@@ -316,6 +336,8 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
     // Generic content also keeps out of the strip between the plot and the road.
     reserved.push(localRect(frame, s0, s1, Math.max(zFront, zFacade), Math.max(zFront, zFacade) + 5));
     reserved.push(plot.rect);
+    const lane = sideLaneRect(plot);
+    if (lane) reserved.push(localRect(frame, lane.x0, lane.x1, lane.zBack, lane.zLine + 5));
     plots.push(plot);
     const zLine = Math.max(zFront, zFacade) + .05;
     it.plot = plot;
@@ -329,7 +351,7 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
     const row = items.filter(i => i.p.side === side && i.plot).sort((a, b) => a.c.line - b.c.line || a.c.s - b.c.s);
     for (let k = 1; k < row.length; k++) {
       const a = row[k - 1], b = row[k];
-      if (a.c.line !== b.c.line) continue;
+      if (a.c.line !== b.c.line || laneToward(a, true) || laneToward(b, false)) continue;
       const p0 = a.endPos, p1 = b.endNeg, len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
       // Along-street gap only: plots that meet but whose street lines differ in depth get no
       // diagonal filler (their side fences already close the gap).

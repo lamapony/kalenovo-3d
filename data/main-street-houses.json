@@ -3590,7 +3590,24 @@
    },
    "outbuildings": [],
    "notes": "blue painted plank walls with a blue eave (index said blue roof: the roof itself is pale grey); large garage door",
-   "trees": [{"kind": "leafy", "offsetM": [-8.5, 4], "scale": 3.5}]
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      -8.5,
+      4
+     ],
+     "scale": 3.5
+    }
+   ],
+   "plotExtentM": {
+    "right": 1.2
+   },
+   "sideLane": {
+    "side": "right",
+    "widthM": 18,
+    "depthM": 45
+   }
   },
   {
    "id": "tolstikhina-n-2162",
@@ -3751,8 +3768,8 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7549958,
-   "lon": 107.1159207,
+   "lat": 51.7550035,
+   "lon": 107.1158945,
    "side": "S",
    "setbackM": 18.8,
    "facadeYawDeg": 153.3,

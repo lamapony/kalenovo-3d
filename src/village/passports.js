@@ -279,6 +279,14 @@ export function validatePassport(p) {
 
   // Plot extent beyond the house half (m) on the house-local left (-x) / right (+x), from the ref.
   opt(p.plotExtentM, e => { for (const k of Object.keys(e)) { oneOf(k, ['left', 'right'], 'plotExtentM key'); num(e[k], `plotExtentM.${k}`, .3, 30); } });
+  // Open side lane the ref shows on one side of the plot (a side street or a lane to the fields):
+  // the plot stops at its plotExtentM on that side, no filler fence crosses to the neighbour, and
+  // the lane is packed earth widthM wide from the street fence line back depthM.
+  opt(p.sideLane, l => {
+    oneOf(l.side, ['left', 'right'], 'sideLane.side');
+    num(l.widthM, 'sideLane.widthM', 2, 30); num(l.depthM, 'sideLane.depthM', 2, 80);
+    if (p.plotExtentM?.[l.side] === undefined) err('sideLane needs plotExtentM on the same side');
+  });
   opt(p.cars, cars => {
     if (!Array.isArray(cars)) return err('cars must be an array');
     for (const c of cars) { oneOf(c.kind, ['car', 'truck'], 'car.kind'); hex(c.color, 'car.color'); opt(c.yawDeg, v => num(v, 'car.yawDeg', -60, 60)); }

@@ -6,6 +6,7 @@
 import { nearestOnLines } from '../passports.js';
 import { MAIN_STREET_WIDTH } from '../plan.js';
 import { randomGenerator } from '../../geo.js';
+import { sideLaneRect } from './layout.js';
 
 export const MASK_RES = .7; // metres per texel (coarser if the street would not fit maxSize)
 const CH = { dirt: 0, gravel: 1, soil: 2, paving: 3 };
@@ -57,6 +58,15 @@ export function groundShapes(plots, lines, { roadHalf = MAIN_STREET_WIDTH / 2, p
   for (const plot of plots) {
     if (plot.filler || !plot.frame) continue;
     const F = plot.frame, h = plot.passport?.house;
+    // Open side lane (passport sideLane): packed earth from the road edge back along the lane
+    // (east/022 S: the side street beside the shop is bare wet earth with puddles).
+    const lane = sideLaneRect(plot);
+    if (lane) {
+      const [mx, mz] = F.world((lane.x0 + lane.x1) / 2, lane.zLine);
+      const near = nearestOnLines(mx, mz, lines);
+      const reach = near.point ? Math.max(0, near.distance - roadHalf + 1) : 3;
+      out.push(shape(worldRect(F, lane.x0, lane.x1, lane.zBack, lane.zLine + reach), 'dirt', .95, 2));
+    }
     if (h) {
       const w = h.widthM, d = h.depthM, ys = plot.yardSide ?? 1;
       const edge = ys > 0 ? plot.s1 : plot.s0;
