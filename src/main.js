@@ -17,6 +17,7 @@ import { loadTerrainTextures } from './terrainMaterial.js';
 import { keyLightDirection, prepareEnvironment } from './atmosphere.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { setSeason } from './season.js';
+import { setupSeasonButton } from './seasonButton.js';
 import { alignStreet } from './village/street.js';
 import { toLocal } from './geo.js';
 import passportDoc from '../data/main-street-houses.json';
@@ -27,6 +28,7 @@ const enter = document.querySelector('#enter');
 const lightsButton = document.querySelector('#lights');
 const params = parseParams(window.location.search);
 const season = setSeason(params.season);
+setupSeasonButton(document.querySelector('#season'), season.name, window.location);
 let renderer;
 if (params.nohud) document.body.classList.add('nohud');
 
