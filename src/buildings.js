@@ -8,7 +8,7 @@ import { createFences } from './fences.js';
 import { buildPoles, buildStreetPoles, buildSidewalks } from './village/poles.js';
 import { sidewalkRuns, railGapBreaks } from './village/street.js';
 import { toLocal } from './geo.js';
-import { powerLineLayout } from './village/powerLines.js';
+import { powerLineLayout, polePins } from './village/powerLines.js';
 import { MAIN_STREET_WIDTH } from './village/plan.js';
 import { LineSegments2 } from 'three/addons/lines/webgpu/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
@@ -125,7 +125,7 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
     const layout = powerLineLayout(mainLines, {
       fences: main.colliders, rects: [...main.rects, ...plan.rects, ...mainRects], roadHalf: MAIN_STREET_WIDTH / 2,
       houses: main.plots.filter(p => p.house).map(p => p.house), gates,
-      pins: (passportDoc.poleRefs || []).map(p => toLocal(p.lon, p.lat, meta)),
+      pins: polePins(passportDoc.poleRefs, meta),
     });
     const street = buildStreetPoles(B, layout, ground);
     // East part: curb and railing sections on the south side (observed east002-east042).
@@ -133,7 +133,9 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
     const breaks = [...gates.filter(g => !g.noRailBreak), ...railGapBreaks(passportDoc.railGaps, meta)];
     const anchor = passportDoc.railPatternAnchor && toLocal(passportDoc.railPatternAnchor[1], passportDoc.railPatternAnchor[0], meta);
     const north = passportDoc.northRail && [passportDoc.northRail.from, passportDoc.northRail.to].map(([lat, lon]) => toLocal(lon, lat, meta));
-    sidewalkPieces = buildSidewalks(B, sidewalkRuns(mainLines, ends, { roadHalf: MAIN_STREET_WIDTH / 2, gates: breaks, anchor, north }), ground);
+    // Rounded south-west corner of the junction (east/002 S): curb and railing round it.
+    const corner = passportDoc.junctionMouth?.corner?.map(([lat, lon]) => toLocal(lon, lat, meta));
+    sidewalkPieces = buildSidewalks(B, sidewalkRuns(mainLines, ends, { roadHalf: MAIN_STREET_WIDTH / 2, gates: breaks, anchor, north, corner }), ground);
     poleBuild.count += street.count; poleBuild.wires = poleBuild.wires.concat(street.wires);
   }
 

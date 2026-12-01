@@ -6,7 +6,7 @@ import {
 import { wayLines, MAIN_STREET_WIDTH } from './village/plan.js';
 import { textureSet } from './textures.js';
 import { season } from './season.js';
-import { chainageRange, polylineTail } from './village/street.js';
+import { chainageRange, polylineTail, cornerFill } from './village/street.js';
 import { sampleMask } from './village/kit/groundMask.js';
 import { hexTiling } from './hexTile.js';
 
@@ -100,11 +100,13 @@ function ribbonGeometry(points, width, bank, ground, { water = false, lift = .1,
 // Two layers per road: 'bank' (snow shoulder, whole ribbon) and 'surface' (packed
 // track, alpha = onRoad). Every bank draws before every surface (renderOrder), so
 // where ways meet, one road's snow shoulder never paints over another's track.
-function roadMaterial(layer, textures = null, { asphalt = false } = {}) {
+// oneSided: only the right edge (o > 0) is a road edge; the left side is all lane and fades out
+// over its last 1.5 m (the asphalt filling a rounded corner up to its curb, laid over the lanes).
+function roadMaterial(layer, textures = null, { asphalt = false, oneSided = false } = {}) {
   const road = textureSet('road'), ruts = textureSet('ruts'), snow = textureSet('snow');
   const m = new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const fade = attribute('fade', 'float');
-  const d = uv().x, o = uv().y, hw = uv(1).x, bank = uv(1).y, a = abs(o);
+  const d = uv().x, o = uv().y, hw = uv(1).x, bank = uv(1).y, a = oneSided ? max(o, 0) : abs(o);
   const n1 = mx_noise_float(vec2(d.mul(.21), o.mul(.6))), n2 = mx_noise_float(vec2(d.mul(1.3), o.mul(2.1)));
   const edge = hw.sub(.35).add(n1.mul(.45));
   const onRoad = float(1).sub(smoothstep(edge.sub(.45), edge.add(.35), a));
@@ -255,8 +257,8 @@ function roadMaterial(layer, textures = null, { asphalt = false } = {}) {
       m.opacityNode = float(1).sub(smoothstep(hw.add(bank.mul(.75)), hw.add(bank), a.add(n1.mul(.3)))).mul(fade);
       m.name = 'road verge (summer)';
     } else {
-      m.opacityNode = onRoad.mul(fade);
-      m.name = asphalt ? 'worn asphalt street' : 'dry dirt road';
+      m.opacityNode = oneSided ? onRoad.mul(fade).mul(smoothstep(hw.add(bank).negate(), hw.add(bank).negate().add(1.5), o)) : onRoad.mul(fade);
+      m.name = oneSided ? 'worn asphalt corner' : asphalt ? 'worn asphalt street' : 'dry dirt road';
     }
     return m;
   }
@@ -304,6 +306,7 @@ export function createPaths(features, meta, ground, { textures = null, walkway =
   // Summer main street: worn asphalt lane (its verge layer is the shared one).
   const mainBankMat = bankMat;
   const mainSurfaceMat = season.summer ? roadMaterial('surface', textures, { asphalt: true }) : surfaceMat;
+  let cornerMat = null;
   // An end shared with another way of the same kind continues the road; any other
   // end is free (dead end or T junction) and fades out.
   const ends = lines.flatMap(l => [l.points[0], l.points[l.points.length - 1]].map(p => ({ p, kind: l.kind })));
@@ -347,6 +350,19 @@ export function createPaths(features, meta, ground, { textures = null, walkway =
         mesh.renderOrder = -1.4;
         mesh.name = `${name} asphalt mouth`;
         group.add(mesh);
+      }
+      // Rounded corner beside the mouth (junctionMouth.corner): asphalt right up to its curb.
+      if (line.asphaltCorner) {
+        const fill = cornerFill(line.asphaltCorner);
+        const geo2 = ribbonGeometry(fill.pts, fill.width, .6, ground, { columns: 16, lift: .1, fadeStart: 2, fadeEnd: 2 });
+        if (geo2) {
+          cornerMat ??= roadMaterial('surface', textures, { asphalt: true, oneSided: true });
+          const mesh = new THREE.Mesh(geo2, cornerMat);
+          mesh.receiveShadow = true;
+          mesh.renderOrder = -1.35;
+          mesh.name = `${name} asphalt corner`;
+          group.add(mesh);
+        }
       }
     }
   }

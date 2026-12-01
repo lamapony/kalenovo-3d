@@ -3,14 +3,14 @@
  "street": "улица Толстихина",
  "source": "own observation of public street imagery, Aug 2021; satellite where no street imagery",
  "centrelineSource": "capture positions of the public street imagery (metadata only): lateral offset from the OSM way, smoothed, shifted 0.5 m south because the capture car drove on the north half",
- "sidewalkSource": "street imagery east002-east042 (south-facing frames; east/004 S: railing runs on past the east edge of the frame; east/002 S: curb, walkway and railing reach the south-west corner of the junction): concrete curb, a 1.5 m walkway and black metal railing sections on the south side only; east/046 S: curb, walkway and railing run on past the west edge of the frame",
- "sidewalkEnds": [[51.7535426, 107.1214381], [51.7570499, 107.1100713]],
- "junctionMouth": {"source": "street imagery east/001 N and east/002 S: the capture point stands on worn asphalt in the mouth of the road from the south (east/001 N: asphalt from the camera to the north verge; east/002 S: the curb of the south-west corner curves 3-4 m left of the camera into the south curb of the main street, asphalt all round), ~9 m south of the OSM junction; the OSM end vertex of that road gives way to the capture point and the point where its axis meets the main street", "replaces": [51.7534833, 107.1216347], "points": [[51.7534285, 107.121499], [51.7535135, 107.1215349]], "asphaltM": 28, "widthM": 13},
+ "sidewalkSource": "street imagery east002-east042 (south-facing frames; east/004 S: railing runs on past the east edge of the frame; east/002 S: curb, walkway and railing reach the south-west corner of the junction and go round it (junctionMouth.corner); the straight run ends where that arc meets the main street): concrete curb, a 1.5 m walkway and black metal railing sections on the south side only; east/046 S: curb, walkway and railing run on past the west edge of the frame",
+ "sidewalkEnds": [[51.7535433, 107.1212623], [51.7570499, 107.1100713]],
+ "junctionMouth": {"source": "street imagery east/001 N and east/002 S: the capture point stands on worn asphalt in the mouth of the road from the south (east/001 N: asphalt from the camera to the north verge; east/002 S: the curb of the south-west corner curves 3-4 m left of the camera into the south curb of the main street, asphalt all round), ~9 m south of the OSM junction; the OSM end vertex of that road gives way to the capture point and the point where its axis meets the main street; corner: the curb of the south-west corner is one wide arc (east/002 S: read off the frame it runs from beside the camera, ~5-6 m west of it, round to the south curb of the main street ~15 m west of the mouth axis, fitted as an 18 m radius tangent to both), asphalt up to it, the dusty walkway behind it and the railing on the walkway's back edge, leaving the curb where the arc meets the main street; the curb runs on past the bottom-left of the frame, kept to ~4 m south of the camera", "replaces": [51.7534833, 107.1216347], "points": [[51.7534285, 107.121499], [51.7535135, 107.1215349]], "asphaltM": 28, "widthM": 13, "corner": [[51.7535433, 107.1212623], [51.7535323, 107.1212932], [51.7535187, 107.1213214], [51.7535028, 107.1213464], [51.753485, 107.1213676], [51.7534655, 107.1213847], [51.7534448, 107.1213974], [51.7534232, 107.1214053], [51.7534012, 107.1214084], [51.7533938, 107.1214084]]},
  "northRail": {"source": "street imagery east/001 N: a black railing section on the north verge just behind the kerb pieces, in front of the dark brown plank fence west of the pale fence of n-2545, its east end at the joint of the dark brown and pale fences, running on past the left edge of the frame; east/002 S: the same railing on the right of the street ahead; east/003 N: none in front of n-2505", "from": [51.7535408, 107.1214453], "to": [51.7536021, 107.1212435]},
  "railPatternAnchor": [51.7536535, 107.121074],
  "railGapsSource": "street imagery east/022 S and east/024 S: no railing in front of the shop s-2144, the side street and the pedestrian crossing; railing seen again in east/020 S and east/026 S; east/040 S: railing only at the left (east) edge, none in front of s-1795 and the open field west of it; east/042 S: one railing section in front of the hut s-1757 only; east/044 S: railing again from the green gate westward",
  "railGaps": [{"from": [51.7550149, 107.1165085], "to": [51.7552021, 107.1158654]}, {"from": [51.7565169, 107.1117374], "to": [51.7566537, 107.1112995]}, {"from": [51.7566814, 107.1112099], "to": [51.7568152, 107.1107711]}],
- "poleRefs": [{"lat": 51.7577959, "lon": 107.1077678, "ref": "west/003 N: pole at 0.92 of the frame, ~5.8 m out, in front of the orange porch of n-1488"}, {"lat": 51.7586331, "lon": 107.1049496, "ref": "west/013 N: pole at 0.78 of the frame, ~5 m from the camera on the N verge, in front of the dark plank fence east of the teal gate of n-1258"}, {"lat": 51.7588064, "lon": 107.1044233, "ref": "west/015 N: pole with a strut leaning to its right at 0.61 of the frame, on the grass ~1.5 m in front of the faded teal board fence of n-1227, right of its brown gate"}, {"lat": 51.7587803, "lon": 107.1037215, "ref": "west/018 S: pole at 0.43 of the frame, ~9 m out on the S verge, in front of the east end of the green plank fence of s-1192 by the whitewashed garage"}, {"lat": 51.7591546, "lon": 107.0988659, "ref": "west/030 N: pole at 0.95 of the frame, on the line of the green profiled fence east of n-0824"}, {"lat": 51.7589866, "lon": 107.0985457, "ref": "west/031 S: pole at 0.79 of the frame, in front of the plank fence by the east end of the long low shed of s-0817"}, {"lat": 51.756584, "lon": 107.1112614, "ref": "east/042 S: leaning pole at 0.30 of the frame, ~11 m out, in front of the broken grey plank fence east of the s-1757 hut"}],
+ "poleRefs": [{"lat": 51.7577959, "lon": 107.1077678, "ref": "west/003 N: pole at 0.92 of the frame, ~5.8 m out, in front of the orange porch of n-1488"}, {"lat": 51.7586331, "lon": 107.1049496, "ref": "west/013 N: pole at 0.78 of the frame, ~5 m from the camera on the N verge, in front of the dark plank fence east of the teal gate of n-1258"}, {"lat": 51.7588064, "lon": 107.1044233, "ref": "west/015 N: pole with a strut leaning to its right at 0.61 of the frame, on the grass ~1.5 m in front of the faded teal board fence of n-1227, right of its brown gate"}, {"lat": 51.7587803, "lon": 107.1037215, "ref": "west/018 S: pole at 0.43 of the frame, ~9 m out on the S verge, in front of the east end of the green plank fence of s-1192 by the whitewashed garage"}, {"lat": 51.7591546, "lon": 107.0988659, "ref": "west/030 N: pole at 0.95 of the frame, on the line of the green profiled fence east of n-0824"}, {"lat": 51.7589866, "lon": 107.0985457, "ref": "west/031 S: pole at 0.79 of the frame, in front of the plank fence by the east end of the long low shed of s-0817"}, {"lat": 51.756584, "lon": 107.1112614, "ref": "east/042 S: leaning pole at 0.30 of the frame, ~11 m out, in front of the broken grey plank fence east of the s-1757 hut"}, {"lat": 51.7539001, "lon": 107.1201, "add": true, "sign": "crossing", "ref": "east/008 S: pole with a pedestrian crossing sign (blue plate, yellow-green border) on its street side at 0.13 of the frame, on the verge about half way from the railing to the grey board fence of s-2443; no pole of the line stood there (the line had a 76 m span)"}, {"lat": 51.7543047, "lon": 107.1194513, "from": [51.754281, 107.1195297], "radiusM": 6, "ref": "east/009 N: no pole in the frame (wires only); the pole the line put at 0.13 of the frame moves 6 m west, out of this frame and out of east/011 N"}, {"lat": 51.7536908, "lon": 107.1213122, "from": [51.7537205, 107.1212146], "radiusM": 6, "ref": "east/003 N: no pole in the frame (only wires and the drop to n-2505 from the right); the pole the line put at 0.73 of the frame moves 7.5 m east, between this frame and the left edge of east/001 N"}],
  "centreline": [[51.7536535, 107.121074], [51.7538217, 107.120571], [51.753988, 107.1200698], [51.7541502, 107.1195616], [51.7543101, 107.1190538], [51.754472, 107.1185393], [51.7546317, 107.118025], [51.7547868, 107.117518], [51.7549403, 107.1170104], [51.7550909, 107.1165019], [51.7552419, 107.1159917], [51.7554358, 107.1153571], [51.755592, 107.1148504], [51.7557482, 107.1143453], [51.7559063, 107.1138359], [51.756063, 107.1133276], [51.7562181, 107.1128201], [51.7563708, 107.1123228], [51.7565553, 107.111718], [51.7566873, 107.1112755], [51.7568445, 107.1107536], [51.7570027, 107.1102278], [51.7575769, 107.1083011], [51.7577642, 107.1076642], [51.7579117, 107.1071597], [51.7580629, 107.1066473], [51.7582524, 107.1060162], [51.7584068, 107.105509], [51.7585961, 107.1048741], [51.7587366, 107.1043608], [51.7588518, 107.1037355], [51.7589314, 107.1031574], [51.7588303, 107.1026035], [51.7587364, 107.1011017], [51.7588015, 107.1006841], [51.7589182, 107.0997807], [51.7589895, 107.0992234], [51.7590606, 107.0986713], [51.7591287, 107.0981186], [51.7591948, 107.0975655]],
  "houses": [
   {
@@ -948,20 +948,20 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7537139,
-   "lon": 107.1200129,
+   "lat": 51.7536771,
+   "lon": 107.1201341,
    "side": "S",
    "setbackM": 11.6,
    "facadeYawDeg": 153.3,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": {
-    "widthM": 7.6,
+    "widthM": 10.4,
     "depthM": 5.7,
     "floors": 1,
     "wall": {
      "material": "log",
-     "color": "#42392a",
+     "color": "#3f3122",
      "logDiameterCm": 24,
      "cornerJoint": "saddle"
     },
@@ -969,8 +969,8 @@
      "shape": "gable",
      "ridge": "parallel",
      "pitchDeg": 28,
-     "material": "corrugated",
-     "color": "#8c6e52",
+     "material": "rusty-corrugated",
+     "color": "#9a7b5e",
      "overhangM": 0.4,
      "gableFinish": "planks",
      "gableColor": "#352b23"
@@ -978,10 +978,10 @@
     "windows": {
      "street": 2,
      "side": 2,
-     "frameColor": "#bcb6aa",
+     "frameColor": "#d6d3c8",
      "nalichnik": {
       "style": "plain",
-      "color": "#bcb7aa"
+      "color": "#8aa6b4"
      },
      "shutters": {
       "type": "none",
@@ -992,7 +992,14 @@
     "porch": null,
     "veranda": false,
     "basementM": 0.3,
-    "notes": ""
+    "notes": "",
+    "annex": {
+     "side": "right",
+     "widthM": 1.9,
+     "depthM": 4.4,
+     "color": "#463424",
+     "glazed": false
+    }
    },
    "fence": {
     "type": "plank",
@@ -1003,24 +1010,70 @@
      "type": "double",
      "color": "#554838",
      "roofed": false,
-     "wicket": false
+     "wicket": true,
+     "wicketSide": "right",
+     "material": "wood",
+     "widthM": 2.4
     },
     "gateSide": "right",
     "gardenM": 12,
-    "hidesFacade": true
+    "hidesFacade": true,
+    "gateOffsetM": 10
    },
    "outbuildings": [
     {
      "kind": "shed",
      "roof": "gable",
-     "color": "#524737",
+     "material": "log",
+     "color": "#3a2e22",
+     "roofColor": "#4d453c",
+     "sizeM": [
+      3.2,
+      4.2
+     ],
+     "heightM": 2.3,
      "approxOffsetM": [
-      7,
+      17.4,
+      -7.7
+     ]
+    },
+    {
+     "kind": "shed",
+     "roof": "gable",
+     "color": "#4a3c2c",
+     "rustyRoof": true,
+     "roofColor": "#89785f",
+     "sizeM": [
+      3.6,
+      3.2
+     ],
+     "heightM": 2.6,
+     "approxOffsetM": [
+      13.7,
+      -6
+     ]
+    },
+    {
+     "kind": "shed",
+     "roof": "shed",
+     "color": "#4a3c2c",
+     "rustyRoof": true,
+     "roofColor": "#7f694e",
+     "sizeM": [
+      2.8,
       3
+     ],
+     "heightM": 2,
+     "approxOffsetM": [
+      10.3,
+      -4
      ]
     }
    ],
-   "notes": ""
+   "notes": "east/008 S left (second pass): long dark log house far back behind the tall grey board fence, rusty corrugated roof along the street running on past the left edge of the frame, a pale blue boarded panel round a white window, a lower log annex with its own rusty roof at the west end; west of it, behind the fence, a lean-to and a gable shed with rusty roofs and a dark log shed with its gable to the street; a grey board double gate and wicket in the fence ~2.5 m east of the hut s-2430 (no house in the middle of the frontage)",
+   "plotExtentM": {
+    "right": 15.7
+   }
   },
   {
    "id": "tolstikhina-n-2441",

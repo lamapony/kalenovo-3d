@@ -6,7 +6,7 @@ import { randomGenerator } from './geo.js';
 import { inRect, fencePoint } from './village/plan.js';
 import { season } from './season.js';
 import { sampleMask } from './village/kit/groundMask.js';
-import { polylineTail } from './village/street.js';
+import { polylineTail, cornerFill } from './village/street.js';
 
 const segDist = (x, z, a, b) => {
   const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
@@ -325,6 +325,8 @@ export function createGrass({ plots, buildings, ground, lines = [], nearPath, me
   // Nothing grows on the flared asphalt mouth of a joining road (paths.js); dropped after all the
   // random draws so the rest of the layout stays where it was.
   const mouths = lines.filter(l => l.asphaltEndM > 0).map(l => ({ pts: polylineTail(l.points, l.asphaltEndM), r: Math.max(l.width, l.asphaltWidthM) / 2 + .3 }));
+  // ... nor on the asphalt of the rounded corner beside it (up to the curb).
+  for (const l of lines) if (l.asphaltEndM > 0 && l.asphaltCorner) { const fill = cornerFill(l.asphaltCorner); mouths.push({ pts: fill.pts, r: fill.width / 2 + .1 }); }
   const onMouth = it => mouths.some(({ pts, r }) => pts.some((p, i) => i > 0 && segDist(it.x, it.z, pts[i - 1], p) < r));
   const chunks = new Map();
   for (const it of weeds) it.weed = true;

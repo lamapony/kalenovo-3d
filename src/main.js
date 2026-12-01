@@ -3,7 +3,7 @@ import './style.css';
 import { createTerrain } from './terrain.js';
 import { createPaths } from './paths.js';
 import { createBuildings, mainStreetLayout, villagePlan } from './buildings.js';
-import { groundShapes, maskBounds, rasterizeMask } from './village/kit/groundMask.js';
+import { groundShapes, maskBounds, rasterizeMask, walkwayStrips } from './village/kit/groundMask.js';
 import { landCover, LAND_RES } from './village/kit/landCover.js';
 import { createForest } from './forest.js';
 import { createCanopyGrid } from './canopy.js';
@@ -73,6 +73,9 @@ async function start() {
   const camera = new THREE.PerspectiveCamera(params.fov ?? 64, 1, .2, 16000);
   const street = mainStreetLayout(osm.features, meta, gba.features);
   const shapes = groundShapes(street.main.plots, street.lines, { pavingMesh: season.summer, vergePatches: season.summer });
+  // Walkway behind the curb of the rounded corner at the junction (east/002 S).
+  const corner = passportDoc.junctionMouth?.corner?.map(([lat, lon]) => toLocal(lon, lat, meta));
+  if (season.summer && corner?.length > 1) shapes.push(...walkwayStrips(corner));
   const groundMask = rasterizeMask(shapes, maskBounds(shapes));
   // Fields, hay strips and tracks around the street (second mask, coarser).
   const plan = villagePlan(osm.features, gba.features, meta, street);

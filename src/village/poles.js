@@ -92,6 +92,22 @@ export function buildStreetPoles(B, layout, ground, { spacing = 32 } = {}) {
     const ins = B.get('painted', p.x, p.z, 'detail');
     ins.setColor(white).setMatrix(arm);
     for (const k of arms) ins.cylinder(.04, .03, .05, .22, 0, k, 6);
+    // Road sign on the pole (passport poleRefs sign): the pedestrian crossing sign of east/008 S,
+    // a blue square plate with a fluorescent yellow-green border and a white triangle, facing the
+    // street, a little to the side of the pole at about 3 m.
+    if (p.sign === 'crossing') {
+      let nx = -Math.sin(p.yaw), nz = -Math.cos(p.yaw); // local +z of the pole frame (across the street)
+      if ((nz < 0) !== (p.side < 0)) { nx = -nx; nz = -nz; } // face the street
+      const sm = new THREE.Matrix4().makeTranslation(p.x, y + 3, p.z).multiply(new THREE.Matrix4().makeRotationY(Math.atan2(nx, nz)));
+      const sg = B.get('painted', p.x, p.z);
+      sg.setMatrix(sm);
+      sg.setColor(lin('#5a5852')); for (const yy of [-.25, .25]) sg.box(.34, .04, .04, -.17, yy, .12);
+      sg.setColor(lin('#d4e23c')); sg.box(.76, .76, .03, -.62, 0, .2);
+      sg.setColor(lin('#2b58a8')); sg.box(.6, .6, .03, -.62, 0, .215);
+      const tri = B.get('painted', p.x, p.z, 'detail');
+      tri.setMatrix(sm); tri.setColor(lin('#f2f2ee'));
+      tri.triangle([[-.86, -.2, .235], [-.38, -.2, .235], [-.62, .22, .235]], [[0, 0], [1, 0], [.5, 1]]);
+    }
     // Lower wire on a hook, a metre and a half under the crossarm (street lighting / neutral).
     const low = new THREE.Vector3(0, H - 1.9, north ? .2 : -.2).applyMatrix4(m);
     const pts = arms.map(k => new THREE.Vector3(0, H - .45 + .24, k).applyMatrix4(m));

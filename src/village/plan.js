@@ -39,7 +39,7 @@ export function wayLines(features, meta) {
         const [a, b] = clipped;
         const last = current && current.points[current.points.length - 1];
         if (!last || Math.hypot(last[0] - a[0], last[1] - a[1]) > .01) {
-          current = { points: [a], width, kind, highway: props.highway, waterway: props.waterway, name: props.name, foot: FOOT_HIGHWAYS.has(props.highway), asphaltEndM: props.asphaltEndM || 0, asphaltWidthM: props.asphaltWidthM || 0 };
+          current = { points: [a], width, kind, highway: props.highway, waterway: props.waterway, name: props.name, foot: FOOT_HIGHWAYS.has(props.highway), asphaltEndM: props.asphaltEndM || 0, asphaltWidthM: props.asphaltWidthM || 0, asphaltCorner: Array.isArray(props.asphaltCorner) ? props.asphaltCorner.map(c => toLocal(c[0], c[1], meta)) : null };
           lines.push(current);
         }
         current.points.push(b);

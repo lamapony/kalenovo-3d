@@ -143,6 +143,19 @@ export function groundShapes(plots, lines, { roadHalf = MAIN_STREET_WIDTH / 2, p
   return out;
 }
 
+// Walkway behind a curb line (local points, plot on the right of the direction of travel): trodden
+// dirt from `from` to `to` metres behind it (junctionMouth.corner, Street View east/002 S: a dusty
+// walkway between the curb and the railing round the corner).
+export function walkwayStrips(curb, { from = .15, to = 1.75 } = {}) {
+  const out = [], o = (from + to) / 2;
+  for (let i = 1; i < curb.length; i++) {
+    const a = curb[i - 1], b = curb[i], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const nx = -(b[1] - a[1]) / len, nz = (b[0] - a[0]) / len, ux = (b[0] - a[0]) / len * .3, uz = (b[1] - a[1]) / len * .3;
+    out.push(shape(strip([a[0] - ux + nx * o, a[1] - uz + nz * o], [b[0] + ux + nx * o, b[1] + uz + nz * o], to - from), 'dirt', .95, .35));
+  }
+  return out;
+}
+
 export function maskBounds(shapes, pad = 6) {
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   for (const s of shapes) {

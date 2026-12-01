@@ -119,10 +119,10 @@ test('power line: poles in the verge on both sides, outside plots and fences, a 
   // Spans along each run stay 24-44 m where the line is continuous.
   for (let i = 1; i < L.poles.length; i++) {
     const a = L.poles[i - 1], b = L.poles[i], span = b.s - a.s;
-    if (a.run === b.run && span < 58) assert.ok(span >= 24 - 1e-9 && span <= 44 + 1e-9, `span ${span}`);
+    if (a.run === b.run && span < 58 && !b.restart) assert.ok(span >= 24 - 1e-9 && span <= 44 + 1e-9, `span ${span}`);
   }
   // Pins (poles measured in the street imagery) move only the nearest same-side pole.
-  const pins = doc.poleRefs.map(p => toLocal(p.lon, p.lat, meta));
+  const pins = doc.poleRefs.filter(p => !p.add && !p.from).map(p => toLocal(p.lon, p.lat, meta));
   assert.ok(pins.length >= 1);
   const P = powerLineLayout(lines, { fences: main.colliders, rects: main.rects, houses, roadHalf: MAIN_STREET_WIDTH / 2, pins });
   assert.equal(P.poles.length, L.poles.length);

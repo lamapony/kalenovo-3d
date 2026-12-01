@@ -64,6 +64,9 @@ export function validatePassports(doc) {
     else for (const p of doc.poleRefs) {
       if (!Number.isFinite(p?.lat) || !Number.isFinite(p?.lon)) errors.push('poleRefs entry needs lat and lon');
       if (typeof p?.ref !== 'string' || !p.ref) errors.push('poleRefs entry needs the ref it was measured in');
+      if (p?.from !== undefined && !(Array.isArray(p.from) && p.from.length === 2 && p.from.every(Number.isFinite))) errors.push('poleRefs from must be [lat, lon]');
+      if (p?.radiusM !== undefined && !(p.radiusM > 0 && p.radiusM <= 25)) errors.push('poleRefs radiusM must be 0..25 m');
+      if (p?.sign !== undefined && p.sign !== 'crossing') errors.push('poleRefs sign must be crossing');
     }
   }
   const isLL = v => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite);
@@ -74,6 +77,7 @@ export function validatePassports(doc) {
     if (!(m?.asphaltM >= 0 && m.asphaltM <= 60)) errors.push('junctionMouth asphaltM must be 0..60 m');
     if (m?.widthM !== undefined && !(m.widthM >= 3 && m.widthM <= 20)) errors.push('junctionMouth widthM must be 3..20 m');
     if (typeof m?.source !== 'string' || !m.source) errors.push('junctionMouth needs the refs it was read from');
+    if (m?.corner !== undefined && (!Array.isArray(m.corner) || m.corner.length < 2 || !m.corner.every(isLL))) errors.push('junctionMouth corner must be [[lat, lon], ...] (two or more points)');
   }
   // Railing on the north verge: { from, to, source } (street.js sidewalkRuns north).
   if (doc.northRail !== undefined) {

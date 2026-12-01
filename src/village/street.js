@@ -45,7 +45,9 @@ export function alignStreet(features, meta, centreline, { name = 'улица Т�
 // Observed mouth of a road that ends on улица Толстихина (doc.junctionMouth: { replaces: [lat, lon],
 // points: [[lat, lon], ...], asphaltM, widthM }). The OSM end vertex `replaces` of the joining way (any road
 // way but the main street) gives way to `points`, in order towards the junction; the way is tagged
-// with `asphaltEndM` (and `asphaltWidthM`, the flared mouth) so the paths draw its last metres as asphalt. Pure; other features untouched.
+// with `asphaltEndM` (and `asphaltWidthM`, the flared mouth) so the paths draw its last metres as asphalt.
+// mouth.corner ([lat, lon] curb line of the rounded corner beside the mouth, from the main street curb
+// outwards, plot on its right) is passed on as `asphaltCorner` ([lon, lat]). Pure; other features untouched.
 export function alignWayEnd(features, meta, mouth, { name = 'улица Толстихина', tolerance = 1 } = {}) {
   if (!mouth?.replaces || !Array.isArray(mouth.points) || !mouth.points.length) return features;
   const target = toLocal(mouth.replaces[1], mouth.replaces[0], meta);
@@ -59,7 +61,8 @@ export function alignWayEnd(features, meta, mouth, { name = 'улица Толс
     const coords = near(c[c.length - 1]) ? [...c.slice(0, -1), ...observed]
       : near(c[0]) ? [...c.slice(1).reverse(), ...observed] : null;
     if (!coords) return f;
-    return { ...f, properties: { ...f.properties, asphaltEndM: mouth.asphaltM ?? 0, asphaltWidthM: mouth.widthM ?? 0 }, geometry: { ...f.geometry, coordinates: coords } };
+    const corner = Array.isArray(mouth.corner) && mouth.corner.length > 1 ? { asphaltCorner: mouth.corner.map(([lat, lon]) => [lon, lat]) } : {};
+    return { ...f, properties: { ...f.properties, asphaltEndM: mouth.asphaltM ?? 0, asphaltWidthM: mouth.widthM ?? 0, ...corner }, geometry: { ...f.geometry, coordinates: coords } };
   });
 }
 
@@ -73,6 +76,33 @@ export function polylineTail(points, len) {
     else { out.push(a); left -= d; }
   }
   return out.reverse();
+}
+
+// Points every `step` metres along a local polyline (both ends kept).
+export function resample(points, step = 1) {
+  const out = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(len / step));
+    for (let k = 1; k <= n; k++) out.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]);
+  }
+  return out;
+}
+
+// Each point of a polyline moved sideways by off(i, n) metres (positive: to the right of the
+// direction of travel, seen from above with x east and z south).
+export function offsetPolyline(points, off) {
+  const n = points.length;
+  return points.map((p, i) => {
+    const a = points[Math.max(0, i - 1)], b = points[Math.min(n - 1, i + 1)], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const o = typeof off === 'function' ? off(i, n) : off;
+    return [p[0] - (b[1] - a[1]) / len * o, p[1] + (b[0] - a[0]) / len * o];
+  });
+}
+
+// Asphalt that fills a rounded corner up to its curb (junctionMouth.corner, plot on the right): a
+// ribbon centreline `inset` metres from the curb towards the road and its width.
+export function cornerFill(curb, { inset = 2.9, width = 6.4 } = {}) {
+  return { pts: offsetPolyline(resample(curb, 1), -inset), width };
 }
 
 // Chainage range [s0, s1] of the two ends on a polyline, or null if either is off it.
@@ -97,8 +127,11 @@ export function railGapBreaks(gaps, meta) {
 // gates: [{ x, z, w }] gate centres (world). anchor: [x, z] where the random section pattern
 // starts; the run before it (an end extended later from a ref, east/004 S) has no random breaks,
 // so the sections further along stay where they were. north: two [x, z] points of the one north
-// verge run. Returns { curbs, railings }: [{ side, pts }], north last.
-export function sidewalkRuns(lines, ends, { roadHalf = 5, gates = [], seed = 5, step = 1, anchor = null, north = null } = {}) {
+// verge run. corner: local curb line of the rounded corner at the east end (junctionMouth.corner,
+// from the main street curb outwards, plot on the right): its curb, and a railing that leaves the
+// curb where the corner starts and stands railBackM behind it at the far end, with the walkway
+// between (Street View east/002 S). Returns { curbs, railings }: [{ side, pts }], north last.
+export function sidewalkRuns(lines, ends, { roadHalf = 5, gates = [], seed = 5, step = 1, anchor = null, north = null, corner = null, railBackM = 1.4 } = {}) {
   const curbs = [], railings = [];
   if (!ends || ends.length < 2) return { curbs, railings };
   let state = seed >>> 0 || 1;
@@ -141,6 +174,11 @@ export function sidewalkRuns(lines, ends, { roadHalf = 5, gates = [], seed = 5, 
       }
       if (run.length > 2) railings.push({ side, pts: run });
     }
+  }
+  if (corner?.length > 1) {
+    const pts = resample(corner, step);
+    curbs.push({ side: -1, pts, corner: true });
+    railings.push({ side: -1, pts: offsetPolyline(pts, (i, n) => railBackM * i / Math.max(1, n - 1)), corner: true });
   }
   // One observed railing run on the north verge (doc.northRail, east/001 N), just behind the
   // kerb pieces, no curb; broken only at gates on that side.
