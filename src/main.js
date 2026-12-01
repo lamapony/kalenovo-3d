@@ -17,7 +17,7 @@ import { loadTerrainTextures } from './terrainMaterial.js';
 import { keyLightDirection, prepareEnvironment } from './atmosphere.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { setSeason } from './season.js';
-import { alignStreet } from './village/street.js';
+import { alignStreet, alignWayEnd } from './village/street.js';
 import { toLocal } from './geo.js';
 import passportDoc from '../data/main-street-houses.json';
 
@@ -67,6 +67,8 @@ async function start() {
   ]);
   // улица Толстихина follows the road the street imagery was captured on (src/village/street.js).
   osm.features = alignStreet(osm.features, meta, passportDoc.centreline);
+  // The road from the south meets it where the east/001 capture stood (asphalt mouth).
+  osm.features = alignWayEnd(osm.features, meta, passportDoc.junctionMouth);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(params.fov ?? 64, 1, .2, 16000);
   const street = mainStreetLayout(osm.features, meta, gba.features);

@@ -6,6 +6,13 @@ import { randomGenerator } from './geo.js';
 import { inRect, fencePoint } from './village/plan.js';
 import { season } from './season.js';
 import { sampleMask } from './village/kit/groundMask.js';
+import { polylineTail } from './village/street.js';
+
+const segDist = (x, z, a, b) => {
+  const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
+  const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2));
+  return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
+};
 
 const CHUNK = 120, VISIBLE = 175;
 
@@ -315,9 +322,14 @@ export function createGrass({ plots, buildings, ground, lines = [], nearPath, me
     else if (m.kind === 'flower') { it.weed = it.flower = true; weeds.push(it); }
     else { it.thistle = true; weeds.push(it); }
   }
+  // Nothing grows on the flared asphalt mouth of a joining road (paths.js); dropped after all the
+  // random draws so the rest of the layout stays where it was.
+  const mouths = lines.filter(l => l.asphaltEndM > 0).map(l => ({ pts: polylineTail(l.points, l.asphaltEndM), r: Math.max(l.width, l.asphaltWidthM) / 2 + .3 }));
+  const onMouth = it => mouths.some(({ pts, r }) => pts.some((p, i) => i > 0 && segDist(it.x, it.z, pts[i - 1], p) < r));
   const chunks = new Map();
   for (const it of weeds) it.weed = true;
   for (const it of [...items, ...weeds]) {
+    if (mouths.length && onMouth(it)) continue;
     const key = `${Math.floor(it.x / CHUNK)},${Math.floor(it.z / CHUNK)}`;
     let l = chunks.get(key); if (!l) chunks.set(key, l = []); l.push(it);
   }

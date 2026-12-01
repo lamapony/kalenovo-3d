@@ -132,7 +132,8 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
     const ends = passportDoc.sidewalkEnds?.map(([lat, lon]) => toLocal(lon, lat, meta));
     const breaks = [...gates.filter(g => !g.noRailBreak), ...railGapBreaks(passportDoc.railGaps, meta)];
     const anchor = passportDoc.railPatternAnchor && toLocal(passportDoc.railPatternAnchor[1], passportDoc.railPatternAnchor[0], meta);
-    sidewalkPieces = buildSidewalks(B, sidewalkRuns(mainLines, ends, { roadHalf: MAIN_STREET_WIDTH / 2, gates: breaks, anchor }), ground);
+    const north = passportDoc.northRail && [passportDoc.northRail.from, passportDoc.northRail.to].map(([lat, lon]) => toLocal(lon, lat, meta));
+    sidewalkPieces = buildSidewalks(B, sidewalkRuns(mainLines, ends, { roadHalf: MAIN_STREET_WIDTH / 2, gates: breaks, anchor, north }), ground);
     poleBuild.count += street.count; poleBuild.wires = poleBuild.wires.concat(street.wires);
   }
 

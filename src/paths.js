@@ -6,7 +6,7 @@ import {
 import { wayLines, MAIN_STREET_WIDTH } from './village/plan.js';
 import { textureSet } from './textures.js';
 import { season } from './season.js';
-import { chainageRange } from './village/street.js';
+import { chainageRange, polylineTail } from './village/street.js';
 import { sampleMask } from './village/kit/groundMask.js';
 import { hexTiling } from './hexTile.js';
 
@@ -333,6 +333,21 @@ export function createPaths(features, meta, ground, { textures = null, walkway =
       mesh.renderOrder = order;
       mesh.name = `${name} (${material.name})`;
       group.add(mesh);
+    }
+    // Observed asphalt mouth of a joining road (alignWayEnd): its last metres up to the main
+    // street lane are the same worn asphalt, fading into the track further out.
+    if (season.summer && !water && line.asphaltEndM > 0) {
+      const tail = polylineTail(line.points, line.asphaltEndM);
+      // Drawn after the main lane, so its brown curb fringe does not cross the mouth; it fades out
+      // over the last metres inside the main lane.
+      const mouth = ribbonGeometry(tail, Math.max(line.width, line.asphaltWidthM), bank, ground, { columns: 20, lift: .1, fadeStart: Math.min(10, line.asphaltEndM / 2), fadeEnd: 4 });
+      if (mouth) {
+        const mesh = new THREE.Mesh(mouth, mainSurfaceMat);
+        mesh.receiveShadow = true;
+        mesh.renderOrder = -1.4;
+        mesh.name = `${name} asphalt mouth`;
+        group.add(mesh);
+      }
     }
   }
   group.name = 'OSM winter roads and Ivolga waterways';

@@ -42,6 +42,39 @@ export function alignStreet(features, meta, centreline, { name = 'улица Т�
   });
 }
 
+// Observed mouth of a road that ends on улица Толстихина (doc.junctionMouth: { replaces: [lat, lon],
+// points: [[lat, lon], ...], asphaltM, widthM }). The OSM end vertex `replaces` of the joining way (any road
+// way but the main street) gives way to `points`, in order towards the junction; the way is tagged
+// with `asphaltEndM` (and `asphaltWidthM`, the flared mouth) so the paths draw its last metres as asphalt. Pure; other features untouched.
+export function alignWayEnd(features, meta, mouth, { name = 'улица Толстихина', tolerance = 1 } = {}) {
+  if (!mouth?.replaces || !Array.isArray(mouth.points) || !mouth.points.length) return features;
+  const target = toLocal(mouth.replaces[1], mouth.replaces[0], meta);
+  const near = c => { const p = toLocal(c[0], c[1], meta); return Math.hypot(p[0] - target[0], p[1] - target[1]) < tolerance; };
+  const observed = mouth.points.map(([lat, lon]) => [lon, lat]);
+  return features.map(f => {
+    if (f.properties?.name === name || f.properties?.layer !== 'road' || f.geometry?.type !== 'LineString') return f;
+    const c = f.geometry.coordinates;
+    if (c.length < 2) return f;
+    // The mouth always ends the coordinate list, so `asphaltEndM` counts from the last vertex.
+    const coords = near(c[c.length - 1]) ? [...c.slice(0, -1), ...observed]
+      : near(c[0]) ? [...c.slice(1).reverse(), ...observed] : null;
+    if (!coords) return f;
+    return { ...f, properties: { ...f.properties, asphaltEndM: mouth.asphaltM ?? 0, asphaltWidthM: mouth.widthM ?? 0 }, geometry: { ...f.geometry, coordinates: coords } };
+  });
+}
+
+// Last `len` metres of a local polyline (from the end), in the original order.
+export function polylineTail(points, len) {
+  const out = [points[points.length - 1]];
+  let left = len;
+  for (let i = points.length - 1; i > 0 && left > 0; i--) {
+    const a = points[i - 1], b = points[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (d >= left) { const t = left / d; out.push([b[0] + (a[0] - b[0]) * t, b[1] + (a[1] - b[1]) * t]); left = 0; }
+    else { out.push(a); left -= d; }
+  }
+  return out.reverse();
+}
+
 // Chainage range [s0, s1] of the two ends on a polyline, or null if either is off it.
 export function chainageRange(points, ends, maxOffset = 10) {
   if (!ends || ends.length < 2) return null;
@@ -63,8 +96,9 @@ export function railGapBreaks(gaps, meta) {
 // every gate and drive and now and then). lines: local polylines; ends: two [x, z] points;
 // gates: [{ x, z, w }] gate centres (world). anchor: [x, z] where the random section pattern
 // starts; the run before it (an end extended later from a ref, east/004 S) has no random breaks,
-// so the sections further along stay where they were. Returns { curbs, railings }: [{ side, pts }].
-export function sidewalkRuns(lines, ends, { roadHalf = 5, gates = [], seed = 5, step = 1, anchor = null } = {}) {
+// so the sections further along stay where they were. north: two [x, z] points of the one north
+// verge run. Returns { curbs, railings }: [{ side, pts }], north last.
+export function sidewalkRuns(lines, ends, { roadHalf = 5, gates = [], seed = 5, step = 1, anchor = null, north = null } = {}) {
   const curbs = [], railings = [];
   if (!ends || ends.length < 2) return { curbs, railings };
   let state = seed >>> 0 || 1;
@@ -88,7 +122,7 @@ export function sidewalkRuns(lines, ends, { roadHalf = 5, gates = [], seed = 5, 
       acc += len;
     }
     // South side only: the south-facing frames show the curb, walkway and railing in front of
-    // the south houses; the north edge has none.
+    // the south houses; the north edge has only the one observed run below.
     for (const side of [-1]) {
       const off = side * (roadHalf + .3);
       const gateAt = gates.map(g => ({ ...project([g.x, g.z], line), g }))
@@ -107,6 +141,27 @@ export function sidewalkRuns(lines, ends, { roadHalf = 5, gates = [], seed = 5, 
       }
       if (run.length > 2) railings.push({ side, pts: run });
     }
+  }
+  // One observed railing run on the north verge (doc.northRail, east/001 N), just behind the
+  // kerb pieces, no curb; broken only at gates on that side.
+  if (north?.length === 2) for (const line of lines) {
+    const a = project(north[0], line), b = project(north[1], line);
+    if (a.d > 10 || b.d > 10) continue;
+    const s0 = Math.min(a.s, b.s), s1 = Math.max(a.s, b.s), off = roadHalf + 1;
+    const gateAt = gates.map(g => ({ ...project([g.x, g.z], line), g })).filter(o => o.d < roadHalf + 25 && sideOf(o.g, line, o.s) === 1);
+    let run = [], acc = 0;
+    for (let i = 1; i < line.length; i++) {
+      const p = line[i - 1], q = line[i], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (!len) continue;
+      const tx = (q[0] - p[0]) / len, tz = (q[1] - p[1]) / len;
+      let nx = -tz, nz = tx; if (nz > 0) { nx = -nx; nz = -nz; }
+      for (let s = Math.ceil(Math.max(acc, s0) / step) * step; s <= Math.min(acc + len, s1); s += step) {
+        if (gateAt.some(o => Math.abs(o.s - s) < o.g.w / 2 + 1.2)) { if (run.length > 2) railings.push({ side: 1, pts: run }); run = []; continue; }
+        run.push([p[0] + tx * (s - acc) + nx * off, p[1] + tz * (s - acc) + nz * off]);
+      }
+      acc += len;
+    }
+    if (run.length > 2) railings.push({ side: 1, pts: run });
   }
   return { curbs, railings };
 }

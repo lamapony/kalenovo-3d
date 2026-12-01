@@ -3,8 +3,10 @@
  "street": "улица Толстихина",
  "source": "own observation of public street imagery, Aug 2021; satellite where no street imagery",
  "centrelineSource": "capture positions of the public street imagery (metadata only): lateral offset from the OSM way, smoothed, shifted 0.5 m south because the capture car drove on the north half",
- "sidewalkSource": "street imagery east002-east042 (south-facing frames; east/004 S: railing runs on past the east edge of the frame): concrete curb, a 1.5 m walkway and black metal railing sections on the south side only; east/046 S: curb, walkway and railing run on past the west edge of the frame",
- "sidewalkEnds": [[51.7535435, 107.121391], [51.7570499, 107.1100713]],
+ "sidewalkSource": "street imagery east002-east042 (south-facing frames; east/004 S: railing runs on past the east edge of the frame; east/002 S: curb, walkway and railing reach the south-west corner of the junction): concrete curb, a 1.5 m walkway and black metal railing sections on the south side only; east/046 S: curb, walkway and railing run on past the west edge of the frame",
+ "sidewalkEnds": [[51.7535426, 107.1214381], [51.7570499, 107.1100713]],
+ "junctionMouth": {"source": "street imagery east/001 N and east/002 S: the capture point stands on worn asphalt in the mouth of the road from the south (east/001 N: asphalt from the camera to the north verge; east/002 S: the curb of the south-west corner curves 3-4 m left of the camera into the south curb of the main street, asphalt all round), ~9 m south of the OSM junction; the OSM end vertex of that road gives way to the capture point and the point where its axis meets the main street", "replaces": [51.7534833, 107.1216347], "points": [[51.7534285, 107.121499], [51.7535135, 107.1215349]], "asphaltM": 28, "widthM": 13},
+ "northRail": {"source": "street imagery east/001 N: a black railing section on the north verge just behind the kerb pieces, in front of the dark brown plank fence west of the pale fence of n-2545, its east end at the joint of the dark brown and pale fences, running on past the left edge of the frame; east/002 S: the same railing on the right of the street ahead; east/003 N: none in front of n-2505", "from": [51.7535408, 107.1214453], "to": [51.7536021, 107.1212435]},
  "railPatternAnchor": [51.7536535, 107.121074],
  "railGapsSource": "street imagery east/022 S and east/024 S: no railing in front of the shop s-2144, the side street and the pedestrian crossing; railing seen again in east/020 S and east/026 S; east/040 S: railing only at the left (east) edge, none in front of s-1795 and the open field west of it; east/042 S: one railing section in front of the hut s-1757 only; east/044 S: railing again from the green gate westward",
  "railGaps": [{"from": [51.7550149, 107.1165085], "to": [51.7552021, 107.1158654]}, {"from": [51.7565169, 107.1117374], "to": [51.7566537, 107.1112995]}, {"from": [51.7566814, 107.1112099], "to": [51.7568152, 107.1107711]}],
@@ -444,10 +446,15 @@
       "heightM": 1.2,
       "picketTop": "flat"
      }
-    ]
+    ],
+    "sideFence": {
+     "side": "left",
+     "color": "#8a6a48",
+     "heightM": 2.1
+    }
    },
    "outbuildings": [],
-   "notes": "east/004 S: dark log house ~16 m out, ridge along the street, rusty grey corrugated roof, brick chimney; 3 windows in its east part with blue round-arch crowns and closed blue shutters; pale weathered plank fence ~13 m out from its middle west to the teal fence of s-2501, a low teal picket in front of its east end",
+   "notes": "east/004 S: dark log house ~16 m out, ridge along the street, rusty grey corrugated roof, brick chimney; 3 windows in its east part with blue round-arch crowns and closed blue shutters; pale weathered plank fence ~13 m out from its middle west to the teal fence of s-2501, a low teal picket in front of its east end; east/002 S (looking along the street from the junction): the fence that closes the plot towards the junction is a tall weathered pale slab fence like the one across the street (n-2545), not grey boards",
    "plotExtentM": {
     "left": 8.4,
     "right": 7.65
@@ -671,7 +678,7 @@
    },
    "fence": {
     "type": "profiled",
-    "color": "#134d4f",
+    "color": "#156460",
     "heightM": 1.9,
     "lengthM": 16,
     "gardenM": 2.5,
@@ -680,7 +687,7 @@
     "hidesFacade": true,
     "gate": {
      "type": "double",
-     "color": "#14595a",
+     "color": "#166b69",
      "roofed": false,
      "wicket": true,
      "wicketSide": "left",
@@ -814,7 +821,7 @@
     "floors": 1,
     "wall": {
      "material": "planks",
-     "color": "#547a70",
+     "color": "#5a7e6a",
      "cornerJoint": "boxed"
     },
     "roof": {
@@ -851,12 +858,12 @@
    },
    "fence": {
     "type": "plank",
-    "color": "#3b6156",
+    "color": "#557a5c",
     "heightM": 1.8,
     "lengthM": 3,
     "gate": {
      "type": "double",
-     "color": "#4d7369",
+     "color": "#63876a",
      "roofed": false,
      "wicket": false
     }
@@ -903,7 +910,7 @@
      "ridge": "parallel",
      "pitchDeg": 28,
      "material": "corrugated",
-     "color": "#94836a",
+     "color": "#b0a691",
      "overhangM": 0.4,
      "gableFinish": "planks",
      "gableColor": "#413527"
@@ -1209,7 +1216,7 @@
     "gateOffsetM": 1.5,
     "gate": {
      "type": "double",
-     "color": "#1f5a37",
+     "color": "#1a4a2c",
      "roofed": false,
      "wicket": true,
      "wicketSide": "right",
@@ -1220,13 +1227,31 @@
       "type": "lattice",
       "color": "#3f9070",
       "side": "left",
-      "lengthM": 14.4,
+      "lengthM": 12.5,
       "heightM": 1
+     },
+     {
+      "type": "plank",
+      "color": "#2f6650",
+      "side": "left",
+      "insetM": 12.5,
+      "lengthM": 4.75,
+      "heightM": 1.9,
+      "gate": {
+       "type": "double",
+       "color": "#2f6650",
+       "roofed": false,
+       "wicket": true,
+       "wicketSide": "left",
+       "widthM": 2.8,
+       "material": "wood",
+       "pattern": "chevron"
+      }
      }
     ]
    },
    "outbuildings": [],
-   "notes": "east/007 N: long dark log house, 3 + 3 street windows with light blue carved наличники and shutters; low green lattice garden fence in front of its west half, a tall green fence of diagonal boards in frames ~3.4 m in front of its east half (hides the sills), then a dark green profiled double gate with the wicket on its east side between the two houses, a plank board drive to the gate",
+   "notes": "east/007 N: long dark log house, 3 + 3 street windows with light blue carved наличники and shutters; low green lattice garden fence in front of its west half, then (in front of its east half, hiding the sills) a teal-green wooden double gate and a wicket west of it, all of diagonal (chevron) boards in dark frames, then a dark green profiled double gate with the wicket on its east side between the two houses, a plank board drive to the gate",
    "plotExtentM": {
     "right": 6.2
    }
@@ -1321,7 +1346,7 @@
      "shape": "gable",
      "ridge": "parallel",
      "pitchDeg": 33,
-     "material": "corrugated",
+     "material": "rusty-corrugated",
      "color": "#957a62",
      "overhangM": 0.4,
      "gableFinish": "planks",

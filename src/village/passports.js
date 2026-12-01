@@ -66,6 +66,21 @@ export function validatePassports(doc) {
       if (typeof p?.ref !== 'string' || !p.ref) errors.push('poleRefs entry needs the ref it was measured in');
     }
   }
+  const isLL = v => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite);
+  // Observed mouth of the road from the south (street.js alignWayEnd).
+  if (doc.junctionMouth !== undefined) {
+    const m = doc.junctionMouth;
+    if (!isLL(m?.replaces) || !Array.isArray(m?.points) || !m.points.length || !m.points.every(isLL)) errors.push('junctionMouth needs replaces [lat, lon] and points [[lat, lon], ...]');
+    if (!(m?.asphaltM >= 0 && m.asphaltM <= 60)) errors.push('junctionMouth asphaltM must be 0..60 m');
+    if (m?.widthM !== undefined && !(m.widthM >= 3 && m.widthM <= 20)) errors.push('junctionMouth widthM must be 3..20 m');
+    if (typeof m?.source !== 'string' || !m.source) errors.push('junctionMouth needs the refs it was read from');
+  }
+  // Railing on the north verge: { from, to, source } (street.js sidewalkRuns north).
+  if (doc.northRail !== undefined) {
+    const r = doc.northRail;
+    if (!isLL(r?.from) || !isLL(r?.to)) errors.push('northRail needs from and to [lat, lon]');
+    if (typeof r?.source !== 'string' || !r.source) errors.push('northRail needs the refs it was read from');
+  }
   if (!Array.isArray(doc.houses) || !doc.houses.length) return [...errors, 'houses must be a non-empty array'];
   const ids = new Set();
   for (const p of doc.houses) {

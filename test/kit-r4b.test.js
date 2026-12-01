@@ -56,11 +56,12 @@ test('metal gates by default with welded frames; the board patterns only where s
   // wicket of s-1173; west/021 S teal chevron board double gate of s-1077 and teal plank gate of s-1061;
   // west/026 N tall weathered plank double gate and wicket of n-0893; west/027 S slab double gate and
   // plank wicket of s-0894; west/033 N faded green plank double gate and brown plank door of n-0743;
-  // east/033 N pale blue chevron board double gate and wicket of n-1904). Still mostly metal (.726 after west/026-027, .697 after east/033 N, where the refs show wooden gates); the refWood
+  // east/033 N pale blue chevron board double gate and wicket of n-1904; east/007 N teal-green chevron
+  // board double gate and wicket of n-2427 next to its metal gate). Still mostly metal (.726 after west/026-027, .697 after east/033 N, where the refs show wooden gates); the refWood
   // allowlist below is the real guard: wood only on passports whose ref shows it.
   assert.ok(gates.filter(g => g.material === 'metal').length / gates.length > .68);
   const woodOwners = new Set(main.plots.flatMap(p => p.fences.filter(f => f.gates.some(g => g.material === 'wood')).map(f => f.owner)));
-  const refWood = ['s-2266', 's-1954', 'n-1944', 's-1913', 'n-1870', 'n-1789', 'n-1754', 'n-2234', 's-1363', 'n-1227', 's-1237', 's-1173', 's-1077', 's-1061', 'n-0893', 's-0894', 'n-0743', 'n-1904'].map(s => `tolstikhina-${s}`);
+  const refWood = ['s-2266', 's-1954', 'n-1944', 's-1913', 'n-1870', 'n-1789', 'n-1754', 'n-2234', 's-1363', 'n-1227', 's-1237', 's-1173', 's-1077', 's-1061', 'n-0893', 's-0894', 'n-0743', 'n-1904', 'n-2427'].map(s => `tolstikhina-${s}`);
   assert.deepEqual([...woodOwners].filter(id => !refWood.includes(id)), []);
   for (const pat of ['frame', 'rails']) {
     const o = gateOverlay(pat, 1.5, 1.9);
