@@ -10,7 +10,7 @@
  "railPatternAnchor": [51.7536535, 107.121074],
  "railGapsSource": "street imagery east/022 S and east/024 S: no railing in front of the shop s-2144, the side street and the pedestrian crossing; railing seen again in east/020 S and east/026 S; east/040 S: railing only at the left (east) edge, none in front of s-1795 and the open field west of it; east/042 S: one railing section in front of the hut s-1757 only; east/044 S: railing again from the green gate westward",
  "railGaps": [{"from": [51.7550149, 107.1165085], "to": [51.7552021, 107.1158654]}, {"from": [51.7565169, 107.1117374], "to": [51.7566537, 107.1112995]}, {"from": [51.7566814, 107.1112099], "to": [51.7568152, 107.1107711]}],
- "poleRefs": [{"lat": 51.7577959, "lon": 107.1077678, "ref": "west/003 N: pole at 0.92 of the frame, ~5.8 m out, in front of the orange porch of n-1488"}, {"lat": 51.7586331, "lon": 107.1049496, "ref": "west/013 N: pole at 0.78 of the frame, ~5 m from the camera on the N verge, in front of the dark plank fence east of the teal gate of n-1258"}, {"lat": 51.7588064, "lon": 107.1044233, "ref": "west/015 N: pole with a strut leaning to its right at 0.61 of the frame, on the grass ~1.5 m in front of the faded teal board fence of n-1227, right of its brown gate"}, {"lat": 51.7587803, "lon": 107.1037215, "ref": "west/018 S: pole at 0.43 of the frame, ~9 m out on the S verge, in front of the east end of the green plank fence of s-1192 by the whitewashed garage"}, {"lat": 51.7591546, "lon": 107.0988659, "ref": "west/030 N: pole at 0.95 of the frame, on the line of the green profiled fence east of n-0824"}, {"lat": 51.7589866, "lon": 107.0985457, "ref": "west/031 S: pole at 0.79 of the frame, in front of the plank fence by the east end of the long low shed of s-0817"}, {"lat": 51.756584, "lon": 107.1112614, "ref": "east/042 S: leaning pole at 0.30 of the frame, ~11 m out, in front of the broken grey plank fence east of the s-1757 hut"}, {"lat": 51.7539001, "lon": 107.1201, "add": true, "sign": "crossing", "ref": "east/008 S: pole with a pedestrian crossing sign (blue plate, yellow-green border) on its street side at 0.13 of the frame, on the verge about half way from the railing to the grey board fence of s-2443; no pole of the line stood there (the line had a 76 m span)"}, {"lat": 51.7543047, "lon": 107.1194513, "from": [51.754281, 107.1195297], "radiusM": 6, "ref": "east/009 N: no pole in the frame (wires only); the pole the line put at 0.13 of the frame moves 6 m west, out of this frame and out of east/011 N"}, {"lat": 51.7536908, "lon": 107.1213122, "from": [51.7537205, 107.1212146], "radiusM": 6, "ref": "east/003 N: no pole in the frame (only wires and the drop to n-2505 from the right); the pole the line put at 0.73 of the frame moves 7.5 m east, between this frame and the left edge of east/001 N"}],
+ "poleRefs": [{"lat": 51.7577959, "lon": 107.1077678, "ref": "west/003 N: pole at 0.92 of the frame, ~5.8 m out, in front of the orange porch of n-1488"}, {"lat": 51.7586331, "lon": 107.1049496, "ref": "west/013 N: pole at 0.78 of the frame, ~5 m from the camera on the N verge, in front of the dark plank fence east of the teal gate of n-1258"}, {"lat": 51.7588064, "lon": 107.1044233, "ref": "west/015 N: pole with a strut leaning to its right at 0.61 of the frame, on the grass ~1.5 m in front of the faded teal board fence of n-1227, right of its brown gate"}, {"lat": 51.7587803, "lon": 107.1037215, "ref": "west/018 S: pole at 0.43 of the frame, ~9 m out on the S verge, in front of the east end of the green plank fence of s-1192 by the whitewashed garage"}, {"lat": 51.7591546, "lon": 107.0988659, "ref": "west/030 N: pole at 0.95 of the frame, on the line of the green profiled fence east of n-0824"}, {"lat": 51.7589866, "lon": 107.0985457, "ref": "west/031 S: pole at 0.79 of the frame, in front of the plank fence by the east end of the long low shed of s-0817"}, {"lat": 51.756584, "lon": 107.1112614, "ref": "east/042 S: leaning pole at 0.30 of the frame, ~11 m out, in front of the broken grey plank fence east of the s-1757 hut"}, {"lat": 51.7539001, "lon": 107.1201, "add": true, "sign": "crossing", "ref": "east/008 S: pole with a pedestrian crossing sign (blue plate, yellow-green border) on its street side at 0.13 of the frame, on the verge about half way from the railing to the grey board fence of s-2443; no pole of the line stood there (the line had a 76 m span)"}, {"lat": 51.7543047, "lon": 107.1194513, "from": [51.754281, 107.1195297], "radiusM": 6, "ref": "east/009 N: no pole in the frame (wires only); the pole the line put at 0.13 of the frame moves 6 m west, out of this frame and out of east/011 N"}, {"lat": 51.7536908, "lon": 107.1213122, "from": [51.7537205, 107.1212146], "radiusM": 6, "ref": "east/003 N: no pole in the frame (only wires and the drop to n-2505 from the right); the pole the line put at 0.73 of the frame moves 7.5 m east, between this frame and the left edge of east/001 N"}, {"lat": 51.7588083, "lon": 107.0999148, "from": [51.7588119, 107.0998864], "radiusM": 4, "ref": "west/027 S: pole at the very left edge of the frame, on the verge in front of the grey plank fence east of the slab gate of s-0894 (kept there when the s-0949 house moved 4.5 m west)"}],
  "centreline": [[51.7536535, 107.121074], [51.7538217, 107.120571], [51.753988, 107.1200698], [51.7541502, 107.1195616], [51.7543101, 107.1190538], [51.754472, 107.1185393], [51.7546317, 107.118025], [51.7547868, 107.117518], [51.7549403, 107.1170104], [51.7550909, 107.1165019], [51.7552419, 107.1159917], [51.7554358, 107.1153571], [51.755592, 107.1148504], [51.7557482, 107.1143453], [51.7559063, 107.1138359], [51.756063, 107.1133276], [51.7562181, 107.1128201], [51.7563708, 107.1123228], [51.7565553, 107.111718], [51.7566873, 107.1112755], [51.7568445, 107.1107536], [51.7570027, 107.1102278], [51.7575769, 107.1083011], [51.7577642, 107.1076642], [51.7579117, 107.1071597], [51.7580629, 107.1066473], [51.7582524, 107.1060162], [51.7584068, 107.105509], [51.7585961, 107.1048741], [51.7587366, 107.1043608], [51.7588518, 107.1037355], [51.7589314, 107.1031574], [51.7588303, 107.1026035], [51.7587364, 107.1011017], [51.7588015, 107.1006841], [51.7589182, 107.0997807], [51.7589895, 107.0992234], [51.7590606, 107.0986713], [51.7591287, 107.0981186], [51.7591948, 107.0975655]],
  "houses": [
   {
@@ -10158,19 +10158,22 @@
     {
      "kind": "barn",
      "roof": "shed",
-     "color": "#736249",
-     "approxOffsetM": [
-      -8,
-      14
-     ],
-     "heightM": 2.2,
+     "color": "#5e4331",
+     "rustyRoof": true,
+     "roofColor": "#7d5e45",
      "sizeM": [
-      5,
-      4
+      9,
+      4.5
+     ],
+     "heightM": 2.4,
+     "blankFront": true,
+     "approxOffsetM": [
+      -14.8,
+      13.5
      ]
     }
    ],
-   "notes": "west/025 S: one long bright blue profiled fence across the whole view; low sheds with rusty roofs and a small log barn behind it"
+   "notes": "west/025 S: one long bright blue profiled fence across the whole view; low sheds with rusty roofs and a small log barn behind it; second pass: the long low plank shed with a flat rusty brown roof and stove pipes behind the left half of the fence (east of the camera), the field open behind the middle"
   },
   {
    "id": "tolstikhina-n-0956",
@@ -10271,8 +10274,8 @@
    ],
    "source": "street",
    "confidence": "low",
-   "lat": 51.7586663,
-   "lon": 107.1004442,
+   "lat": 51.7586745,
+   "lon": 107.1003803,
    "side": "S",
    "setbackM": 12.7,
    "facadeYawDeg": 168.3,
@@ -10284,7 +10287,7 @@
     "floors": 1,
     "wall": {
      "material": "planks",
-     "color": "#3f6584",
+     "color": "#86a8b2",
      "cornerJoint": "boxed"
     },
     "roof": {
@@ -10292,7 +10295,7 @@
      "ridge": "parallel",
      "pitchDeg": 27,
      "material": "corrugated",
-     "color": "#b4afa2",
+     "color": "#a9a79e",
      "overhangM": 0.4,
      "gableFinish": null,
      "gableColor": null
@@ -10300,10 +10303,10 @@
     "windows": {
      "street": 2,
      "side": 2,
-     "frameColor": "#bcb4a6",
+     "frameColor": "#e4e4de",
      "nalichnik": {
       "style": "plain",
-      "color": "#bbb4a4"
+      "color": "#e4e4de"
      },
      "shutters": {
       "type": "none",
@@ -10312,13 +10315,54 @@
     },
     "chimney": false,
     "porch": null,
-    "veranda": true,
+    "veranda": false,
     "basementM": 0.3,
-    "notes": ""
+    "notes": "",
+    "annex": {
+     "side": "left",
+     "widthM": 2.4,
+     "depthM": 4,
+     "color": "#86a8b2",
+     "glazed": true
+    }
    },
    "fence": null,
-   "outbuildings": [],
-   "notes": "glazed veranda with white lattice frames"
+   "outbuildings": [
+    {
+     "kind": "shed",
+     "roof": "shed",
+     "material": "log",
+     "color": "#4a3826",
+     "rustyRoof": true,
+     "roofColor": "#8a6a4c",
+     "sizeM": [
+      6,
+      3
+     ],
+     "heightM": 2.2,
+     "approxOffsetM": [
+      -9.4,
+      -1.3
+     ]
+    },
+    {
+     "kind": "shed",
+     "roof": "gable",
+     "material": "log",
+     "color": "#4d3b28",
+     "roofColor": "#8d8a80",
+     "sizeM": [
+      3.6,
+      5
+     ],
+     "heightM": 3.2,
+     "approxOffsetM": [
+      -11.3,
+      4.2
+     ]
+    }
+   ],
+   "notes": "west/025 S right (second pass): behind the blue fence, the east end of the house is a glazed veranda in pale blue-grey frames with a white fan lattice under a low grey corrugated roof, the main grey roof running on past the right edge; east of it a log shed with a rusty lean-to roof just behind the fence and a log barn with its plank gable to the street behind that (was: a dark blue plank house with three windows across the right third)"
   },
   {
    "id": "tolstikhina-n-0907",
