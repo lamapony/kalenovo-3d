@@ -696,7 +696,9 @@ test('east/003-007 N: n-2505 teal picket, teal plank, brown double gate with the
   assert.ok(a.plan.kind === 'front' && ya.type === 'plank' && ya.color === '#86c2c0', 'pale teal plank yard line in front of the house');
   assert.deepEqual(order(ya), ['wicket', 'double'], 'wicket west of the brown gate');
   assert.ok(a.fences.some(f => f.role === 'extra' && f.type === 'picket') && a.fences.some(f => f.role === 'extra' && f.color === '#8b5e3c'), 'teal picket west, brown plank east');
-  assert.equal(a.passport.house.annex.side, 'right');
+  // One ~10 m log house under one long roof (east/003 N): the lower east part is not a separate annex box.
+  const ha = resolveHouse(a.passport);
+  assert.ok(!a.passport.house.annex && ha.w >= 10 && a.passport.house.windows.streetSpanM[1] <= .5, 'one long house, windows in its west part');
   const yb = b.fences.find(f => f.role === 'yard');
   assert.ok(b.plan.kind === 'front' && yb.height >= 1.8 && b.fences.some(f => f.role === 'extra' && f.type === 'lattice'), 'lattice garden then a tall green fence');
   assert.deepEqual(order(yb), ['double', 'wicket'], 'wicket east of the green gate');
