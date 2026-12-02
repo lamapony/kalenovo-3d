@@ -41,8 +41,8 @@ export function createPartBuilder() {
     // Lofted tube through sections { c, hw, hh, hhUp?, hhDown?, pear?, right?, up? };
     // color(t, up, side) per vertex, t along the tube 0..1, up/side in (-1..1).
     // capTip: optional [startApex, endApex] points for rounded 3D dome caps.
-    loft(sections, { sides = 8, color, caps = [true, true], capColor = [null, null], capTip = [null, null], flatTop = false }) {
-      const n = sections.length, k = flatTop ? 1 / Math.cos(Math.PI / sides) : 1, phase = flatTop ? Math.PI / sides : 0;
+    loft(sections, { sides = 8, color, caps = [true, true], capColor = [null, null], capTip = [null, null], halfPhase = false }) {
+      const n = sections.length, phase = halfPhase ? Math.PI / sides : 0;
       const rings = [];
       for (let i = 0; i < n; i++) {
         const s = sections[i], prev = sections[Math.max(0, i - 1)].c, next = sections[Math.min(n - 1, i + 1)].c;
@@ -54,7 +54,7 @@ export function createPartBuilder() {
         for (let j = 0; j < sides; j++) {
           const a = Math.PI / 2 + phase + j * 2 * Math.PI / sides, cx = Math.cos(a), sy = Math.sin(a);
           const hw = s.hw * (1 - pear * sy), hh = sy >= 0 ? hhUp : hhDown;
-          const p = s.c.map((v, q) => v + right[q] * hw * cx * k + up[q] * hh * sy * k);
+          const p = s.c.map((v, q) => v + right[q] * hw * cx + up[q] * hh * sy);
           ring.push({ p, c: color(i / (n - 1), sy, cx) });
         }
         rings.push(ring);
@@ -117,10 +117,11 @@ export function buildDogGeometry(dog, rig) {
   const mixc = (a, b, t) => a.map((v, i) => v + (b[i] - v) * Math.max(0, Math.min(1, t)));
   const b = createPartBuilder();
 
-  // Coat by height in the section: soft dark-grey saddle on top, grey-sand flanks, cream belly.
-  const coat = up => up > .32 ? mixc(C.back, C.saddle, (up - .32) / .52)
-    : up > -.28 ? mixc(C.flanks, C.back, (up + .28) / .6)
-      : mixc(C.chest, C.flanks, (up + .88) / .6);
+  // Coat by height in the section: generous mid-dark grey saddle over upper back & flanks,
+  // grey-sand mid flanks, pale cream belly.
+  const coat = up => up > .18 ? mixc(C.back, C.saddle, (up - .18) / .58)
+    : up > -.32 ? mixc(C.flanks, C.back, (up + .32) / .5)
+      : mixc(C.chest, C.flanks, (up + .88) / .56);
   const X = [1, 0, 0];
   const sec = (x, y, z, hw, hh, opts = {}) => ({
     c: P(x, y, z), hw: hw * kx, hh: hh * ky,
@@ -131,7 +132,8 @@ export function buildDogGeometry(dog, rig) {
 
   b.setPart(PART.body, P(0, .42, 0));
   // Trunk (10-sided): softly rounded rump, tucked loin/waist, deep ribcage keel, proud forechest.
-  // Light cream-grey shoulder ruff wraps into the forechest ahead of the darker saddle.
+  // Light cream-grey shoulder ruff wraps into the forechest ahead of the darker saddle; pale
+  // britches lighten the lower rear rump.
   b.loft([
     sec(0, .448, .312, .08, .06, { hhUp: .058, hhDown: .062, pear: -.06 }),
     sec(0, .456, .2, .11, .08, { hhUp: .076, hhDown: .084, pear: -.1 }),
@@ -143,62 +145,67 @@ export function buildDogGeometry(dog, rig) {
     capColor: [null, C.chest],
     color: (t, up) => {
       const base = coat(up);
-      // Light ruff/chest cape over the forechest and shoulders (t > 0.6).
-      const front = Math.max(0, (t - .6) / .4);
+      // Pale cream-grey britches on the lower rear rump.
+      if (t < .25 && up < -.15) return mixc(base, C.legs, (1 - t / .25) * Math.min(1, (-up - .15) / .55) * .75);
+      // Light ruff/chest cape over the forechest and shoulders (t > 0.62).
+      const front = Math.max(0, (t - .62) / .38);
       if (front > 0) {
-        const chestW = up < .2 ? front * .92 : front * .5 * (1 - up * .5);
+        const chestW = up < .2 ? front * .9 : front * .46 * (1 - up * .55);
         return mixc(base, C.chest, chestW);
       }
       return base;
     },
   });
 
-  // Sturdy, plush winter neck & laika ruff rising seamlessly from withers/forechest into skull.
+  // Sturdy, plush winter neck & laika ruff rising smoothly into the occiput (no collar step
+  // even at full downward sniff pitch).
   b.loft([
-    sec(0, .458, -.195, .116, .112, { hhUp: .098, hhDown: .12, pear: .1 }),
-    sec(0, .512, -.265, .108, .102, { hhUp: .086, hhDown: .115, pear: .18 }),
-    sec(0, .568, -.305, .084, .078, { hhUp: .068, hhDown: .086, pear: .12 }),
-    sec(0, .612, -.335, .054, .052),
+    sec(0, .458, -.195, .116, .112, { hhUp: .096, hhDown: .12, pear: .1 }),
+    sec(0, .512, -.26, .105, .098, { hhUp: .076, hhDown: .112, pear: .16 }),
+    sec(0, .562, -.302, .074, .064, { hhUp: .044, hhDown: .082, pear: .1 }),
+    sec(0, .602, -.332, .048, .044),
   ], {
     sides: 8, caps: [false, false],
     color: (t, up) => {
       if (up < -.08) return C.chest;
-      const ruff = mixc(C.chest, C.flanks, (up + .08) / .75);
-      return up > .55 ? mixc(ruff, C.back, (up - .55) / .45 * (1 - t * .35)) : ruff;
+      const ruff = mixc(C.chest, C.flanks, (up + .08) / .72);
+      return up > .5 ? mixc(ruff, C.back, (up - .5) / .5 * (1 - t * .3)) : ruff;
     },
   });
 
-  const neck = P(0, .585, -.315);
+  const neck = P(0, .592, -.318);
   b.setPart(PART.head, neck);
-  // Wedge head (10-sided): domed skull with integrated plush cheeks overlapping the neck pivot
-  // cleanly (no gap when sniffing or barking), crisp stop, tapered muzzle, 3D dark nose button.
+  // Wedge head (10-sided, half-phase for a clean flat-ish canine forehead & nasal bridge
+  // without a sharp vertical knife crease), integrated plush cheeks, crisp stop, 3D dark nose.
   const headColor = (t, up, side) => {
     if (t < .5) {
-      if (up > .42) return mixc(C.forehead, C.back, (up - .42) / .58 * .32);
-      if (up > -.05) return mixc(C.chest, C.forehead, (up + .05) / .47 * (1 - Math.abs(side) * .28));
+      // Classic laika mask: grey-sand forehead cap over bright pale cream cheeks.
+      if (up > .24) return mixc(C.forehead, C.back, (up - .24) / .76 * .38);
+      if (up > -.12) return mixc(C.chest, C.forehead, (up + .12) / .36 * (1 - Math.abs(side) * .35));
       return C.chest;
     }
-    if (up > .42) return mixc(C.muzzle, C.forehead, (up - .42) / .58 * .72);
-    return mixc(C.chest, C.muzzle, .4);
+    // Muzzle: grey-sand bridge on top, pale cream sides/whisker pads.
+    if (up > .32) return mixc(C.muzzle, C.forehead, (up - .32) / .68 * .85);
+    return mixc(C.chest, C.muzzle, .35);
   };
   b.loft([
-    sec(0, .628, -.332, .074, .064, { hhUp: .064, hhDown: .062, pear: .14 }),
-    sec(0, .635, -.39, .09, .068, { hhUp: .068, hhDown: .068, pear: .24 }),
+    sec(0, .622, -.322, .076, .064, { hhUp: .064, hhDown: .062, pear: .14 }),
+    sec(0, .635, -.388, .092, .068, { hhUp: .068, hhDown: .068, pear: .24 }),
     sec(0, .632, -.436, .068, .056, { hhUp: .06, hhDown: .052, pear: .16 }),
-    sec(0, .622, -.466, .047, .036, { hhUp: .037, hhDown: .035, pear: .12 }),
-    sec(0, .615, -.546, .025, .023, { hhUp: .024, hhDown: .022, pear: .08 }),
+    sec(0, .622, -.466, .048, .036, { hhUp: .037, hhDown: .035, pear: .12 }),
+    sec(0, .615, -.546, .026, .023, { hhUp: .024, hhDown: .022, pear: .08 }),
   ], {
-    sides: 10, caps: [true, true],
-    capTip: [P(0, .618, -.29), P(0, .619, -.564)],
+    sides: 10, halfPhase: true, caps: [true, true],
+    capTip: [P(0, .61, -.275), P(0, .619, -.564)],
     capColor: [null, C.nose],
     color: headColor,
   });
 
-  // Expressive dark almond eyes seated flush at the brow/stop transition.
+  // Warm alert dark almond eyes seated flush at the brow/stop transition.
   for (const s of [-1, 1]) {
     const inside = P(0, .638, -.432);
-    const eTop = P(s * .047, .672, -.442), eBot = P(s * .049, .65, -.444);
-    const eIn = P(s * .035, .66, -.459), eOut = P(s * .062, .663, -.432);
+    const eTop = P(s * .048, .675, -.441), eBot = P(s * .049, .654, -.444);
+    const eIn = P(s * .036, .664, -.458), eOut = P(s * .062, .665, -.432);
     b.tri(eIn, eTop, eOut, C.eyes, C.eyes, C.eyes, inside);
     b.tri(eIn, eOut, eBot, C.eyes, C.eyes, C.eyes, inside);
   }
@@ -214,16 +221,16 @@ export function buildDogGeometry(dog, rig) {
     color: () => C.chest,
   });
 
-  // Broad-based erect cupped triangular laika ears rooted deep into the skull dome.
-  const earRim = mixc(C.earOutside, C.saddle, .45);
+  // Broad-based erect cupped triangular laika ears planted firmly on the wide skull dome.
+  const earRim = mixc(C.earOutside, C.saddle, .58);
   for (const s of [-1, 1]) {
-    const base = P(s * .052, .672, -.376);
+    const base = P(s * .048, .666, -.386);
     b.setPart(s < 0 ? PART.earL : PART.earR, base, neck);
-    const inF = P(s * .022, .684, -.4), outF = P(s * .08, .665, -.39);
-    const outB = P(s * .076, .668, -.358), inB = P(s * .024, .682, -.362);
-    const mIn = P(s * .044, .742, -.394), mOut = P(s * .092, .728, -.382), mBack = P(s * .068, .735, -.362);
-    const tip = P(s * .086, .79, -.385);
-    const inside = P(s * .056, .712, -.378);
+    const inF = P(s * .02, .678, -.41), outF = P(s * .066, .652, -.402);
+    const outB = P(s * .064, .654, -.368), inB = P(s * .022, .676, -.372);
+    const mIn = P(s * .042, .736, -.402), mOut = P(s * .088, .722, -.39), mBack = P(s * .066, .73, -.37);
+    const tip = P(s * .082, .778, -.394);
+    const inside = P(s * .054, .708, -.388);
     // Cupped pale inner front face.
     b.quad(inF, outF, mOut, mIn, C.earInside, C.earInside, C.earInside, C.earInside, inside);
     b.tri(mIn, mOut, tip, C.earInside, C.earInside, earRim, inside);
@@ -234,8 +241,8 @@ export function buildDogGeometry(dog, rig) {
     b.tri(mBack, mIn, tip, C.earOutside, C.earOutside, earRim, inside);
   }
 
-  // Legs (6-sided rounded): tucked smoothly into shoulder/rump, nested joint overlap cuffs at
-  // elbow/knee/hock so walk/trot/gallop never tear, and integrated compact forward paws on y = 0.
+  // Legs: rounded upper arms/thighs tucked smoothly into shoulder/rump, nested joint overlap
+  // cuffs at elbow/knee/hock so gaits never tear, and sculpted 2-step forward paws on y = 0.
   const legs = [
     [PART.legFLu, -1, rig.shoulder, rig.frontUpper, rig.frontLower, true], [PART.legFRu, 1, rig.shoulder, rig.frontUpper, rig.frontLower, true],
     [PART.legHLu, -1, rig.hip, rig.hindUpper, rig.hindLower, false], [PART.legHRu, 1, rig.hip, rig.hindUpper, rig.hindLower, false],
@@ -252,18 +259,17 @@ export function buildDogGeometry(dog, rig) {
     b.setPart(id, top);
     if (front) {
       b.loft([
-        at(-s * .016, top[1] + .055 * ky, .004, .045, .062),
-        at(-s * .004, top[1] - upper * .42, .002, .036, .044),
-        at(0, knee[1] - .015 * ky, 0, .025, .029),
+        at(-s * .018, top[1] + .052 * ky, .004, .042, .056),
+        at(0, knee[1] - .015 * ky, 0, .027, .03),
       ], {
         sides: 6, caps: [false, false],
-        color: (t, up, side) => t < .4 && side * s > -.2 ? mixc(C.legs, C.flanks, .5 * (1 - t / .4)) : C.legs,
+        color: (t, up, side) => t < .4 && side * s > -.2 ? mixc(C.legs, C.flanks, .45 * (1 - t / .4)) : C.legs,
       });
     } else {
       b.loft([
-        at(-s * .016, top[1] + .052 * ky, .01, .046, .08),
-        at(-s * .004, top[1] - upper * .46, .016, .038, .056),
-        at(0, knee[1] - .015 * ky, 0, .024, .029),
+        at(-s * .018, top[1] + .048 * ky, .01, .043, .076),
+        at(-s * .004, top[1] - upper * .46, .015, .037, .055),
+        at(0, knee[1] - .015 * ky, 0, .026, .03),
       ], {
         sides: 6, caps: [false, false],
         color: (t, up, side) => t < .55 && side * s > -.35 ? mixc(C.legs, C.flanks, .75 * (1 - t / .55)) : C.legs,
@@ -271,37 +277,38 @@ export function buildDogGeometry(dog, rig) {
     }
     b.setPart(id + 1, knee, top);
     b.loft([
-      at(0, knee[1] + .016 * ky, 0, .024, .028),
-      at(0, .036 * ky, -.002, .02, .022),
-      at(0, 0, -.02, .027, .032, { hhUp: .042, hhDown: .022 }),
+      at(0, knee[1] + .016 * ky, 0, .026, .029),
+      at(0, .048 * ky, -.002, .023, .024),
+      at(0, .022 * ky, -.016, .029, .032, { hhUp: .04, hhDown: .023 }),
+      at(0, 0, -.022, .031, .034, { hhUp: .044, hhDown: .023 }),
     ], {
-      sides: 6, caps: [false, true],
+      sides: 5, caps: [false, true],
       color: () => C.legs,
     });
   }
 
-  // Fluffy laika ring tail (8-sided) curled tightly over the croup and softly to +X:
-  // dark grey root & narrow outer underside accent, dense creamy-white bushy plume and tip.
-  const root = P(0, .478, .305);
+  // Fluffy laika ring tail (8-sided) curled densely over the croup and softly to +X:
+  // crisp dark-grey root & outer underside edge, lush wide creamy-white plume and tip.
+  const root = P(0, .476, .298);
   b.setPart(PART.tail, root);
   b.loft([
-    sec(0, .478, .305, .038, .04),
-    sec(.008, .55, .348, .054, .06),
-    sec(.02, .635, .315, .065, .074),
-    sec(.036, .662, .238, .066, .076),
-    sec(.052, .608, .182, .054, .058),
-    sec(.058, .555, .195, .034, .036),
+    sec(0, .476, .298, .042, .044),
+    sec(.008, .542, .334, .06, .066),
+    sec(.02, .616, .302, .072, .08),
+    sec(.036, .64, .234, .074, .08),
+    sec(.048, .588, .195, .058, .062),
+    sec(.052, .548, .215, .036, .038),
   ], {
-    sides: 8, caps: [false, true], capTip: [null, P(.054, .538, .228)], capColor: [null, C.tailTip],
+    sides: 8, caps: [false, true], capTip: [null, P(.045, .534, .248)], capColor: [null, C.tailTip],
     color: (t, up) => {
-      if (t > .72) return C.tailTip;
-      // Dark grey guard hairs at root and narrow outer/underside ridge (up > 0.52).
-      if (t < .2) return mixc(C.tailTop, C.tail, t / .2 * (up > .25 ? .2 : .7));
-      if (up > .5 && t < .58) {
-        const edge = Math.min(1, (up - .5) / .42) * (1 - Math.max(0, (t - .26) / .32));
-        return mixc(C.tail, C.tailTop, edge * .8);
+      if (t > .78) return C.tailTip;
+      // Distinct dark-grey guard hairs at root and outer/underside curve edge (matches photo).
+      if (t < .26) return mixc(C.tailTop, C.tail, t / .26 * (up > .1 ? .15 : .55));
+      if (up > .2 && t < .74) {
+        const edge = Math.min(1, (up - .2) / .52) * (1 - Math.max(0, (t - .34) / .4));
+        return mixc(C.tail, C.tailTop, edge * .95);
       }
-      return mixc(C.tail, C.tailTip, Math.max(0, (t - .28) / .5) * .68);
+      return mixc(C.tail, C.tailTip, Math.max(0, (t - .28) / .52) * .72);
     },
   });
   return b.build();
