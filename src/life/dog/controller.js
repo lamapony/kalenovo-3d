@@ -1,0 +1,131 @@
+// Third-person controls for the player dog: same interface as createWalkControls
+// (reset, lock, update(dt)). Mouse look by pointer lock or drag orbits the camera, WASD moves
+// relative to the camera yaw, Shift gallops, C toggles a calm walk, B barks, R resets, the
+// wheel zooms. The camera keeps clear of fences and houses and drops to the dog's eyes when
+// there is no room behind it.
+import { ORBIT, targetAboveBack, orbitOffset, createRayIndex, castCameraRay, resolveDistance } from './camera.js';
+import { smoothDamp, damp, inputDirection } from './motion.js';
+
+const LOOK = .0022, START_YAW = 1.75, HINT_LOCKED = 'Esc освобождает курсор · B лай · C шаг',
+  HINT_FREE = 'Можно зажать и тянуть мышью · B лай · C шаг · колесо приближает', HINT_DRAG = 'Удерживайте мышь и тяните, чтобы осмотреться';
+
+export function createDogControls(camera, canvas, { player, meta, ground, rects = [], fences = [], inspect, onReset, dog, doc = globalThis.document, win = globalThis.window } = {}) {
+  const keys = new Set(), rayIndex = createRayIndex(rects, fences);
+  const backHeight = (dog?.heightM ?? .55), eyeHeight = backHeight * 1.24, headReach = (dog?.lengthM ?? .65) * .62;
+  const cam = { yaw: START_YAW, pitch: ORBIT.pitch, wanted: ORBIT.distance, distance: ORBIT.distance, eye: false };
+  const target = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
+  let dragging = false, pointerId = null, walk = false, barkQueued = false;
+  const hint = text => { const el = doc?.querySelector?.('#look-hint'); if (el) el.textContent = text; };
+
+  function snapTarget() {
+    const s = player.state;
+    Object.assign(target, { x: s.x, y: s.y + backHeight + targetAboveBack(cam.distance), z: s.z, vx: 0, vy: 0, vz: 0 });
+  }
+  function reset() {
+    keys.clear(); walk = false;
+    const spawn = meta.defaultSpawn;
+    if (inspect) {
+      // ?cam= with the dog: the dog stands at the inspection point facing its yaw, camera behind.
+      const yaw = inspect.yaw * Math.PI / 180;
+      player.place(inspect.x, inspect.z, yaw);
+      cam.yaw = yaw; cam.pitch = ORBIT.pitch + inspect.pitch * Math.PI / 180;
+    } else {
+      // The camera starts near today's walker start, the dog a few steps ahead of it.
+      const ahead = player.probe(spawn.x, spawn.z, START_YAW, ORBIT.distance * Math.cos(ORBIT.pitch));
+      player.place(ahead.x, ahead.z, START_YAW);
+      cam.yaw = START_YAW; cam.pitch = ORBIT.pitch;
+    }
+    cam.wanted = cam.distance = ORBIT.distance;
+    snapTarget(); placeCamera(0); onReset?.();
+  }
+  function look(dx, dy) {
+    cam.yaw -= dx * LOOK;
+    cam.pitch = Math.max(ORBIT.minPitch, Math.min(ORBIT.maxPitch, cam.pitch - dy * LOOK));
+  }
+  function placeCamera(dt) {
+    const s = player.state;
+    const goal = [s.x, s.y + backHeight + targetAboveBack(cam.distance), s.z];
+    if (dt > 0) {
+      [target.x, target.vx] = smoothDamp(target.x, goal[0], target.vx, ORBIT.follow, dt);
+      [target.y, target.vy] = smoothDamp(target.y, goal[1], target.vy, ORBIT.follow, dt);
+      [target.z, target.vz] = smoothDamp(target.z, goal[2], target.vz, ORBIT.follow, dt);
+    }
+    const off = orbitOffset(cam.yaw, cam.pitch, 1), flat = Math.hypot(off[0], off[2]) || 1e-6;
+    const hx = s.x - Math.sin(s.heading) * headReach, hz = s.z - Math.cos(s.heading) * headReach;
+    // 2D ray from the dog's head to the wanted camera spot (plus the near-plane margin).
+    const ux = off[0] / flat, uz = off[2] / flat, reach = cam.wanted * flat + .2;
+    const ex = target.x + ux * reach, ez = target.z + uz * reach, span = Math.hypot(ex - hx, ez - hz) || 1e-6;
+    const free = castCameraRay(rayIndex, hx, hz, ex, ez);
+    // Free length measured back along the camera direction from the orbit target.
+    const along = (hx + (ex - hx) * free / span - target.x) * ux + (hz + (ez - hz) * free / span - target.z) * uz;
+    const { distance, eye } = resolveDistance(cam.wanted, Math.max(0, (along - .2) / flat));
+    // Pull in at once, ease back out.
+    cam.distance = distance < cam.distance || dt === 0 ? distance : damp(cam.distance, distance, .35, dt);
+    cam.eye = eye;
+    if (eye) {
+      camera.position.set(s.x - Math.sin(s.heading) * headReach * .8, s.y + eyeHeight, s.z - Math.cos(s.heading) * headReach * .8);
+    } else {
+      const o = orbitOffset(cam.yaw, cam.pitch, cam.distance);
+      camera.position.set(target.x + o[0], target.y + o[1], target.z + o[2]);
+      camera.position.y = Math.max(camera.position.y, ground(camera.position.x, camera.position.z) + ORBIT.groundClearance);
+    }
+    camera.rotation.order = 'YXZ';
+    camera.rotation.set(cam.pitch, cam.yaw, 0);
+    camera.quaternion.setFromEuler(camera.rotation);
+  }
+
+  if (canvas && doc && win) {
+    canvas.addEventListener('pointerdown', event => {
+      if (event.button !== 0) return;
+      canvas.focus();
+      if (doc.pointerLockElement === canvas) return;
+      dragging = true; pointerId = event.pointerId; canvas.setPointerCapture(event.pointerId);
+    });
+    const release = () => { dragging = false; pointerId = null; };
+    canvas.addEventListener('pointerup', release);
+    canvas.addEventListener('pointercancel', release);
+    canvas.addEventListener('lostpointercapture', release);
+    canvas.addEventListener('wheel', event => {
+      event.preventDefault();
+      cam.wanted = Math.max(ORBIT.minDistance, Math.min(ORBIT.maxDistance, cam.wanted * Math.exp(event.deltaY * .0012)));
+    }, { passive: false });
+    doc.addEventListener('pointermove', event => {
+      if (doc.pointerLockElement === canvas || (dragging && event.pointerId === pointerId)) look(event.movementX, event.movementY);
+    });
+    doc.addEventListener('pointerlockerror', () => hint(HINT_DRAG));
+    doc.addEventListener('pointerlockchange', () => {
+      dragging = false; keys.clear(); doc.body.classList.toggle('locked', doc.pointerLockElement === canvas);
+      hint(doc.pointerLockElement === canvas ? HINT_LOCKED : HINT_FREE);
+    });
+    doc.addEventListener('keydown', event => {
+      if (event.target instanceof win.HTMLButtonElement && ['Enter', 'Space'].includes(event.code)) return;
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(event.code)) event.preventDefault();
+      keys.add(event.code);
+      if (event.repeat) return;
+      if (event.code === 'KeyR') reset();
+      if (event.code === 'KeyB') barkQueued = true;
+      if (event.code === 'KeyC') walk = !walk;
+    });
+    doc.addEventListener('keyup', event => keys.delete(event.code));
+    win.addEventListener('blur', () => { keys.clear(); release(); });
+    doc.addEventListener('visibilitychange', () => keys.clear());
+  }
+  reset();
+  return {
+    reset, player, camera: cam,
+    async lock() {
+      canvas.focus();
+      try {
+        if (!canvas.requestPointerLock) throw new Error('Pointer lock unavailable');
+        await canvas.requestPointerLock();
+      } catch { hint(HINT_DRAG); }
+    },
+    update(dt) {
+      const forward = Number(keys.has('KeyW') || keys.has('ArrowUp')) - Number(keys.has('KeyS') || keys.has('ArrowDown'));
+      const side = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));
+      player.step(dt, { dir: inputDirection(forward, side, cam.yaw), run: keys.has('ShiftLeft') || keys.has('ShiftRight'), walk, bark: barkQueued });
+      barkQueued = false;
+      placeCamera(dt);
+    },
+  };
+}
