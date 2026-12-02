@@ -42,12 +42,13 @@ export function createFenceIndex(fences,cell=6){
   };
 }
 
-export function stepMovement(pos,dx,dz,{limit,radius=.35,houseMargin=.45,blockedPoint,fenceIndex,maxStep=Math.min(.4,radius)}){
+export function stepMovement(pos,dx,dz,{limit,radius=.35,houseMargin=.45,blockedPoint,fenceIndex,dynamicBlocked,maxStep=Math.min(.4,radius)}){
   let {x,z}=pos;
   const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/maxStep));
   const clamp=value=>Math.max(-limit,Math.min(limit,value));
   function allowed(nx,nz){
-    return !blockedPoint?.(nx,nz,houseMargin) && !fenceIndex?.blockedMove(x,z,nx,nz,radius);
+    return !blockedPoint?.(nx,nz,houseMargin) && !fenceIndex?.blockedMove(x,z,nx,nz,radius) &&
+      !(dynamicBlocked?.(nx,nz) && !dynamicBlocked(x,z));
   }
   for(let i=0;i<steps;i++){
     const nx=clamp(x+dx/steps);
