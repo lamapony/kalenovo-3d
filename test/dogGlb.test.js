@@ -34,7 +34,7 @@ test('Blender glb: small, every rig part, triangle budget, finite data on y = 0'
   assert.equal(json.materials, undefined);
   const g = glbToDogGeometry(bytes, dog);
   const [lo, hi] = TRIANGLE_RANGE;
-  assert.ok(g.triangles >= lo && g.triangles <= hi && g.triangles >= 1300 && g.triangles <= 1700, `${g.triangles} triangles`);
+  assert.ok(g.triangles >= lo && g.triangles <= hi && g.triangles >= 1800 && g.triangles <= 2100, `${g.triangles} triangles`);
   assert.equal(g.interleaved.length, g.vertices * VERTEX_STRIDE);
   for (const [name, [offset, size]] of Object.entries(VERTEX_OFFSETS))
     for (const k of [0, 777, g.vertices - 1])

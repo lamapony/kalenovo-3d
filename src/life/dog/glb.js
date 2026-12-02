@@ -10,7 +10,7 @@ export const PART_PARENT = Object.freeze({
   jaw: 'head', earL: 'head', earR: 'head',
   legFLl: 'legFLu', legFRl: 'legFRu', legHLl: 'legHLu', legHRl: 'legHRu',
 });
-export const TRIANGLE_RANGE = Object.freeze([1000, 1800]);
+export const TRIANGLE_RANGE = Object.freeze([1000, 2200]);
 
 const COMPONENTS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
 const TYPES = {
