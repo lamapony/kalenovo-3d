@@ -1,5 +1,5 @@
 {
-  "note": "Derived parameters only: colours sampled from two owner photos (02.12.2026), white-balanced against the snow, scaled so the photo snow matches the scene's snow albedo and slightly desaturated for the warm scene light; proportions estimated. The photos are not in the repo.",
+  "note": "Derived parameters only: colours re-derived from two owner photos (02.12.2026) white-balanced against snow for both winter sun/shade and summer overcast; proportions estimated. The photos are not in the repo.",
   "breed": "laika-type village dog",
   "heightM": 0.55,
   "lengthM": 0.65,
@@ -7,19 +7,19 @@
   "earType": "erect",
   "tailType": "ring",
   "colors": {
-    "saddle": "#45413f",
-    "back": "#5c5753",
-    "flanks": "#77706a",
-    "chest": "#a29b91",
-    "legs": "#a39c92",
-    "muzzle": "#a0968c",
-    "forehead": "#857c75",
-    "earOutside": "#736b65",
-    "earInside": "#a59d94",
-    "nose": "#1e1c20",
-    "eyes": "#2c2423",
-    "tail": "#aaa49b",
-    "tailTop": "#45413f",
-    "tailTip": "#cdc9c3"
+    "saddle": "#4b4d4f",
+    "back": "#666663",
+    "flanks": "#868277",
+    "chest": "#b3afa4",
+    "legs": "#b1ada2",
+    "muzzle": "#aca79c",
+    "forehead": "#8a8579",
+    "earOutside": "#6c6c69",
+    "earInside": "#a9a59b",
+    "nose": "#222126",
+    "eyes": "#201c1c",
+    "tail": "#bcb8ae",
+    "tailTop": "#444649",
+    "tailTip": "#d0cdc5"
   }
 }

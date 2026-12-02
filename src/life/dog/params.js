@@ -10,9 +10,9 @@ export const BUILDS = ['lean', 'medium', 'stocky'];
 export const DEFAULT_DOG = Object.freeze({
   heightM: .55, lengthM: .65, build: 'medium', earType: 'erect', tailType: 'ring',
   colors: Object.freeze({
-    saddle: '#5e5650', back: '#76695f', flanks: '#8f7f70', chest: '#c4b8a8', legs: '#bdb09e', muzzle: '#b5a594',
-    forehead: '#9c8b7d', earOutside: '#857769', earInside: '#bfb1a0', nose: '#252326', eyes: '#352b29',
-    tail: '#b9ab98', tailTop: '#5e5650', tailTip: '#e8e0d4',
+    saddle: '#505253', back: '#6c6c68', flanks: '#8c877c', chest: '#b9b4a8', legs: '#b6b1a5', muzzle: '#b1aca0',
+    forehead: '#918b7e', earOutside: '#73726e', earInside: '#b0aba0', nose: '#242327', eyes: '#241f1f',
+    tail: '#c0bbb1', tailTop: '#4a4b4d', tailTip: '#d6d2c9',
   }),
 });
 

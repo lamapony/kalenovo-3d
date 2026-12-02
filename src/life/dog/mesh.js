@@ -3,7 +3,8 @@
 // the instance matrices stay identity and the bounding sphere is kept around the active
 // instances by hand (shadow cascades and the view frustum cull it like any mesh).
 import * as THREE from 'three/webgpu';
-import { attribute } from 'three/tsl';
+import { attribute, float, max, normalWorld, vec3 } from 'three/tsl';
+import { season } from '../../season.js';
 import { buildDogGeometry, VERTEX_STRIDE, VERTEX_OFFSETS } from './model.js';
 import { quadrupedPositionNode } from './rigNode.js';
 import { createInstanceArray, writeInstance, INSTANCE_OFFSETS, INSTANCE_STRIDE } from './instances.js';
@@ -19,8 +20,18 @@ export function createDogMesh(dog, rig, { capacity = 8 } = {}) {
   const instanceBuffer = new THREE.InstancedInterleavedBuffer(array, INSTANCE_STRIDE).setUsage(THREE.DynamicDrawUsage);
   for (const [name, offset] of Object.entries(INSTANCE_OFFSETS))
     geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(instanceBuffer, 4, offset));
-  const material = new THREE.MeshStandardNodeMaterial({ roughness: .95, metalness: 0 });
-  material.colorNode = attribute('color', 'vec3');
+  const material = new THREE.MeshStandardNodeMaterial({
+    roughness: .96, metalness: 0, envMapIntensity: season.summer ? .9 : 1.35,
+  });
+  const baseColor = attribute('color', 'vec3');
+  material.colorNode = baseColor;
+  if (!season.summer) {
+    // Soft cool snow-bounce fill for winter fur: compressed curve lifts mid-dark saddle out of
+    // black in shade while keeping bright cream fur from clipping or triggering bloom in sun.
+    const snowBounce = float(1).sub(max(normalWorld.y, 0).mul(.24));
+    const fill = baseColor.div(baseColor.add(.3));
+    material.emissiveNode = fill.mul(vec3(.19, .22, .28)).mul(snowBounce);
+  }
   material.positionNode = quadrupedPositionNode(rig);
   material.name = 'life dog (rig)';
   const mesh = new THREE.InstancedMesh(geometry, material, capacity);
