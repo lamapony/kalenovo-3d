@@ -80,6 +80,58 @@ test('Blender glb: coat zones keep the laika contrast (dark saddle on top, cream
   assert.ok(tailTop > top * 2, `tail plume ${tailTop}`);
 });
 
+test('Blender glb: the saddle is a crisp marking, its edge one narrow band on the flank', () => {
+  const g = glbToDogGeometry(bytes, dog);
+  const lin = hex => [1, 3, 5].map(i => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; });
+  const lumaOf = ([r, gg, b]) => .2126 * r + .7152 * gg + .0722 * b;
+  const luma = i => lumaOf(vec(g.color, i));
+  const dark = lumaOf(lin(dog.colors.saddle)), light = lumaOf(lin(dog.colors.flanks));
+  // Right flank of the mid trunk: no corner in the middle of the saddle-to-flank range.
+  const side = i => g.part[i] === PART.body && Math.abs(g.position[i * 3 + 2]) < .15 && g.position[i * 3] > .05 && Math.abs(g.normal[i * 3 + 1]) < .6;
+  let n = 0, mid = 0;
+  for (let i = 0; i < g.vertices; i++) if (side(i)) { n++; const t = (luma(i) - dark) / (light - dark); if (t > .3 && t < .7) mid++; }
+  assert.ok(n > 30 && mid === 0, `${mid} of ${n} flank corners are half-tone`);
+  // Two-tone triangles (the edge band) are thin and sit about the middle of the flank.
+  let band = 0, maxSpan = 0, sumY = 0;
+  for (let t = 0; t < g.vertices; t += 3) {
+    if (![t, t + 1, t + 2].every(side)) continue;
+    const ls = [t, t + 1, t + 2].map(luma), ys = [t, t + 1, t + 2].map(i => g.position[i * 3 + 1]);
+    if (Math.min(...ls) > (dark + light) / 2 || Math.max(...ls) < (dark + light) / 2) continue;
+    band++; maxSpan = Math.max(maxSpan, Math.max(...ys) - Math.min(...ys)); sumY += ys.reduce((a, b) => a + b) / 3;
+  }
+  assert.ok(band >= 4, `${band} edge triangles`);
+  assert.ok(maxSpan < .045, `edge band ${maxSpan.toFixed(3)} m tall`);
+  const edgeY = sumY / band / dog.heightM;
+  assert.ok(edgeY > .72 && edgeY < .9, `edge at ${edgeY.toFixed(2)} of the height`);
+});
+
+test('Blender glb: leg hinges have no seam (shared outline and normals at knee and hock)', () => {
+  const g = glbToDogGeometry(bytes, dog);
+  for (const leg of ['FL', 'FR', 'HL', 'HR']) {
+    const up = PART[`leg${leg}u`], lo = PART[`leg${leg}l`];
+    const pivotY = g.pivot[g.part.indexOf(lo) * 3 + 1];
+    const ring = (part, y) => {
+      const out = [];
+      for (let i = 0; i < g.vertices; i++) if (g.part[i] === part && Math.abs(g.position[i * 3 + 1] - y) < .0015) out.push(i);
+      return out;
+    };
+    const upper = ring(up, pivotY), lower = ring(lo, pivotY - .002);
+    assert.ok(upper.length >= 8 && lower.length >= 8, `${leg}: rings ${upper.length}/${lower.length}`);
+    for (const i of lower) {
+      let best = Infinity, dot = 0;
+      for (const j of upper) {
+        const d = Math.hypot(g.position[i * 3] - g.position[j * 3], g.position[i * 3 + 2] - g.position[j * 3 + 2]);
+        if (d < best) { best = d; dot = vec(g.normal, i).reduce((s, v, k) => s + v * g.normal[j * 3 + k], 0); }
+      }
+      // The hock point stands out behind the hind hinge on purpose.
+      const behind = leg[0] === 'H' && g.position[i * 3 + 2] > g.pivot[g.part.indexOf(lo) * 3 + 2] + .005;
+      if (!behind) assert.ok(best < .004, `${leg}: outline step ${best.toFixed(4)} m`);
+      assert.ok(dot > .98, `${leg}: normal mismatch ${dot.toFixed(3)}`);
+      assert.ok(Math.abs(g.normal[i * 3 + 1]) < .05, `${leg}: hinge normal not horizontal`);
+    }
+  }
+});
+
 test('Blender glb scales with the dog size like the procedural model', () => {
   const small = { ...DEFAULT_DOG, heightM: .45, lengthM: .5, build: 'stocky' };
   const g = glbToDogGeometry(bytes, small), r = quadrupedRig({ height: .45, length: .5 });
