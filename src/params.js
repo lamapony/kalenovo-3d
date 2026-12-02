@@ -49,5 +49,17 @@ export function parseParams(search = '') {
   const season = SEASONS.includes(query.get('season')) ? query.get('season') : 'winter';
   const fovRaw = Number(query.get('fov'));
   const fov = query.has('fov') && Number.isFinite(fovRaw) && fovRaw >= 10 && fovRaw <= 120 ? fovRaw : null;
-  return { forceWebGL: flag('webgl'), quality, debug: flag('debug'), camera, tod, view, nohud: flag('nohud'), toneMapping, season, fov };
+  const binary = (name, fallback) => ['0', '1'].includes(query.get(name)) ? Number(query.get(name)) : fallback;
+  const number = name => {
+    const raw = query.get(name);
+    return raw !== null && raw.trim() !== '' && Number.isFinite(Number(raw)) ? Number(raw) : null;
+  };
+  const life = binary('life', 0);
+  const player = ['walker', 'dog'].includes(query.get('player')) ? query.get('player') : 'walker';
+  const density = number('lifeDensity'), seed = number('lifeSeed'), freeze = number('lifeFreeze');
+  const lifeDensity = density === null ? 1 : Math.max(0, Math.min(2, density));
+  const lifeSeed = Number.isInteger(seed) ? seed : 1;
+  const lifeFreeze = freeze !== null && freeze >= 0 ? freeze : null;
+  const sound = binary('sound', 1);
+  return { forceWebGL: flag('webgl'), quality, debug: flag('debug'), camera, tod, view, nohud: flag('nohud'), toneMapping, season, fov, life, player, lifeDensity, lifeSeed, lifeFreeze, sound };
 }

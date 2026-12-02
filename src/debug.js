@@ -1,7 +1,7 @@
 // Frame-time meter (always on, cheap) plus an optional ?debug=1 overlay with
 // FPS, draw calls, triangles and the active backend. window.__kalenovo is a
 // frozen, read-only handle for automated measurement.
-export function createStats(renderer, { backend, quality, effects, debug, tod = 'afternoon', scene = null }) {
+export function createStats(renderer, { backend, quality, effects, debug, tod = 'afternoon', scene = null, life = null }) {
   const times = [];
   let overlay = null, lastText = 0, drawCalls = 0, triangles = 0;
   if (debug) {
@@ -23,6 +23,7 @@ export function createStats(renderer, { backend, quality, effects, debug, tod = 
     effects: Object.freeze([...effects]),
     fps,
     stats: () => Object.freeze({ fps: fps(), drawCalls, triangles }),
+    life: () => life?.stats() ?? { enabled: false, meshes: 0, actors: 0 },
     // GPU resources the renderer holds, and unique scene objects (walks the scene, call rarely).
     memory: () => Object.freeze({ ...renderer.info.memory }),
     sceneCounts: () => {
@@ -47,6 +48,8 @@ export function createStats(renderer, { backend, quality, effects, debug, tod = 
       if (overlay && now - lastText > 250) {
         lastText = now;
         overlay.textContent = `${fps().toFixed(0)} fps · ${backend}\n${drawCalls} draws · ${(triangles / 1e6).toFixed(2)} M tris\n${quality} · ${tod}: ${effects.join(', ')}`;
+        const lifeStats = api.life();
+        if (lifeStats.enabled) overlay.textContent += `\nLife: ${lifeStats.actors} actors · ${lifeStats.meshes} meshes`;
       }
     },
   };

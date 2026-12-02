@@ -11,6 +11,7 @@ import { createAtmosphere } from './atmosphere.js';
 import { createWalkControls } from './controls.js';
 import { createPost } from './post.js';
 import { createStats } from './debug.js';
+import { createLife } from './life/index.js';
 import { parseParams } from './params.js';
 import { birdView, refCamera, streetView } from './views.js';
 import { loadTerrainTextures } from './terrainMaterial.js';
@@ -94,14 +95,16 @@ async function start() {
   scene.add(forest);
   const family = createFamilyMarker(houses.family);
   const atmosphere = createAtmosphere(scene, camera, { quality: params.quality, tod: params.tod, environment, ground });
+  const life = createLife({ scene, camera, meta, ground, osm, houses, street, params, atmosphere, renderer });
+  scene.add(life.group);
   renderer.toneMappingExposure = atmosphere.exposure;
   // ?cam= wins over ?view=; both are inspection cameras for screenshots.
   const preset = params.view === 'street' ? streetView(osm.features, meta)
     : params.view === 'bird' && terrain.farElevations ? birdView(terrain.farElevations, dem.far) : null;
   const inspect = params.camera?.lat !== undefined ? refCamera(osm.features, meta, params.camera) : params.camera;
-  const controls = createWalkControls(camera, canvas, meta, ground, houses.rects, { inspect: inspect ?? preset, fences: houses.fenceColliders });
+  const controls = createWalkControls(camera, canvas, meta, ground, houses.rects, { inspect: inspect ?? preset, fences: houses.fenceColliders, dynamicBlockers: (x, z) => life.blockers(x, z) });
   const post = createPost(renderer, scene, camera, { quality: params.quality, tod: params.tod });
-  const stats = createStats(renderer, { backend, quality: params.quality, effects: post.enabled, debug: params.debug && !params.nohud, tod: params.tod, scene });
+  const stats = createStats(renderer, { backend, quality: params.quality, effects: post.enabled, debug: params.debug && !params.nohud, tod: params.tod, scene, life });
 
   // three's renderer also updates LODs from each shadow camera, so cascades would
   // pick levels by their own distance (missing or extra shadow casters). Update
@@ -152,6 +155,7 @@ async function start() {
     camera.updateMatrixWorld();
     for (const lod of lods) lod.update(camera);
     houses.update();
+    life.update(dt, camera);
     post.render();
     stats.frame(now);
     const distance = family.anchor ? camera.position.distanceTo(family.anchor) : Infinity;
