@@ -113,3 +113,48 @@ test('movement is deterministic', ()=>{
   const input={x:1,z:2}, options={limit:10,fenceIndex:index};
   assert.deepEqual(stepMovement(input,-2,3,options),stepMovement(input,-2,3,options));
 });
+
+const circle=(x,z)=>x*x+z*z<1;
+
+test('dynamic circle blocks entry', ()=>{
+  const result=stepMovement({x:-2,z:0},2,0,{limit:10,dynamicBlocked:circle});
+  assert.ok(result.x<=-1);
+  assert.equal(result.z,0);
+});
+
+test('dynamic circle permits movement outside it', ()=>{
+  const result=stepMovement({x:-2,z:2},4,0,{limit:10,dynamicBlocked:circle});
+  assert.ok(Math.abs(result.x-2)<1e-12);
+  assert.equal(result.z,2);
+});
+
+test('player can leave a dynamic blocker and cannot reenter', ()=>{
+  const options={limit:10,dynamicBlocked:circle};
+  const out=stepMovement({x:0,z:0},2,0,options);
+  assert.ok(Math.abs(out.x-2)<1e-12);
+  const back=stepMovement(out,-2,0,options);
+  assert.ok(back.x>=1);
+});
+
+test('dynamic blockers work with fences and buildings', ()=>{
+  const fenceIndex=createFenceIndex([{a:[-3,-2],b:[-3,2]}]);
+  const blockedPoint=(x,z)=>x>=2 && Math.abs(z)<1;
+  const options={limit:10,fenceIndex,blockedPoint,dynamicBlocked:circle};
+  assert.ok(stepMovement({x:-2,z:0},2,0,options).x<=-1);
+  assert.ok(stepMovement({x:-2,z:0},-2,0,options).x>-3);
+  assert.ok(stepMovement({x:1.5,z:0},2,0,options).x<2);
+});
+
+test('slides along a dynamic blocker', ()=>{
+  const result=stepMovement({x:-1.1,z:0},1,2,{limit:10,dynamicBlocked:circle});
+  assert.ok(result.z>1.9);
+  assert.ok(result.x<-.1);
+  assert.equal(circle(result.x,result.z),false);
+});
+
+test('omitting dynamic blocker preserves movement', ()=>{
+  const options={limit:10,fenceIndex:index,blockedPoint:(x,z)=>x>5 && z>5};
+  const pos={x:2,z:1};
+  assert.deepEqual(stepMovement(pos,-1,2,options),
+    stepMovement(pos,-1,2,{...options,dynamicBlocked:()=>false}));
+});

@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { inBuilding } from './buildings.js';
 import { createFenceIndex, stepMovement } from './playerMove.js';
 
-export function createWalkControls(camera, canvas, meta, ground, buildings, { onReset, inspect, fences = [], radius = .35, houseMargin = .45 } = {}) {
+export function createWalkControls(camera, canvas, meta, ground, buildings, { onReset, inspect, fences = [], radius = .35, houseMargin = .45, dynamicBlockers } = {}) {
   const keys=new Set(), euler=new THREE.Euler(0,0,0,'YXZ');
   const spawn=meta.defaultSpawn, limit=meta.halfSizeM-12;
   let dragging=false, pointerId=null, yaw=0, pitch=0, eye=1.6; // walker eye height (m)
@@ -72,7 +72,7 @@ export function createWalkControls(camera, canvas, meta, ground, buildings, { on
         const speed=(keys.has('ShiftLeft')||keys.has('ShiftRight'))?8:3.4;
         const dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*side)*speed*dt;
         const dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*side)*speed*dt;
-        const next=stepMovement(camera.position,dx,dz,{limit,radius,houseMargin,blockedPoint,fenceIndex});
+        const next=stepMovement(camera.position,dx,dz,{limit,radius,houseMargin,blockedPoint,fenceIndex,dynamicBlocked:dynamicBlockers});
         camera.position.x=next.x; camera.position.z=next.z;
       }
       camera.position.y=ground(camera.position.x,camera.position.z)+eye;
