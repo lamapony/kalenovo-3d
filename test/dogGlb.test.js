@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { parseGlb, glbToDogGeometry, fetchDogModel, PART_PARENT, TRIANGLE_RANGE } from '../src/life/dog/glb.js';
 import { validateDog, DEFAULT_DOG } from '../src/life/dog/params.js';
-import { PART, VERTEX_STRIDE, VERTEX_OFFSETS } from '../src/life/dog/model.js';
+import { PART, VERTEX_STRIDE, VERTEX_OFFSETS, buildDogGeometry } from '../src/life/dog/model.js';
 import { quadrupedRig } from '../src/life/rig.js';
+import { createLife } from '../src/life/index.js';
+import { INSTANCE_OFFSETS } from '../src/life/dog/instances.js';
 
 const file = new URL('../public/models/player-dog.glb', import.meta.url);
 const bytes = fs.readFileSync(file);
@@ -109,4 +111,45 @@ test('fetchDogModel: HTTP errors throw, a good response converts', async () => {
   await assert.rejects(fetchDogModel('/x.glb', dog, async () => ({ ok: false, status: 404 })), /HTTP 404/);
   const g = await fetchDogModel('/x.glb', dog, async () => ({ ok: true, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length) }));
   assert.ok(g.triangles > 1000);
+});
+
+const meta = { halfSizeM: 1000, defaultSpawn: { x: 3, z: 4 } };
+const scaleOf = mesh => mesh.geometry.getAttribute('lifeTilt').data.array[INSTANCE_OFFSETS.lifeTilt + 2];
+const procedural = buildDogGeometry(dog, rig);
+const vertexCount = mesh => mesh.geometry.getAttribute('position').count;
+
+test('createLife swaps in the glb dog: hidden (scale 0) while loading, same mesh and material', async () => {
+  const life = createLife({ params: { life: 1, player: 'dog' }, meta, loadDogModel: d => fetchDogModel('/m.glb', d, async () => ({ ok: true, arrayBuffer: async () => bytes })) });
+  const mesh = life.group.children[0], material = mesh.material;
+  assert.ok(mesh.visible && mesh.count === 1);
+  assert.equal(scaleOf(mesh), 0, 'pending dog drawn at scale 0');
+  assert.equal(vertexCount(mesh), procedural.vertices);
+  await life.ready;
+  life.update(1 / 60);
+  assert.equal(life.group.children.length, 1);
+  assert.equal(mesh.material, material);
+  assert.equal(vertexCount(mesh), glbToDogGeometry(bytes, dog).vertices);
+  assert.equal(scaleOf(mesh), 1);
+});
+
+test('createLife falls back to the procedural dog with one warning', async () => {
+  const warn = console.warn, messages = [];
+  console.warn = (...a) => messages.push(a.join(' '));
+  try {
+    for (const loadDogModel of [async () => { throw new Error('HTTP 404'); }, async d => { const m = fresh(); m.json.nodes.find(n => n.name === 'jaw').name = 'mouth'; return glbToDogGeometry(packGlb(m.json, m.bin), d); }]) {
+      messages.length = 0;
+      const life = createLife({ params: { life: 1, player: 'dog' }, meta, loadDogModel });
+      await life.ready;
+      life.update(1 / 60);
+      const mesh = life.group.children[0];
+      assert.equal(messages.length, 1, messages.join('\n'));
+      assert.match(messages[0], /procedural/);
+      assert.equal(vertexCount(mesh), procedural.vertices);
+      assert.equal(scaleOf(mesh), 1);
+      assert.ok(mesh.visible);
+    }
+  } finally { console.warn = warn; }
+  // No loader (node, ?dogModel=procedural): procedural at once, nothing pending.
+  const life = createLife({ params: { life: 1, player: 'dog' }, meta, loadDogModel: () => null });
+  assert.equal(scaleOf(life.group.children[0]), 1);
 });

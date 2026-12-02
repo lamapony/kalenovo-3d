@@ -9,18 +9,31 @@ import { createDogControls } from './dog/controller.js';
 // The live layer is a separate sibling, never frozen by freezeMatrices or merged into TiledBuilders.
 // ?life=1&player=dog: the player is a dog seen from behind (instance 0 of the dog mesh);
 // createControls binds the DOM controller only when called, so createLife stays node-safe.
-export function createLife({ params = {}, meta, ground = () => 0, houses } = {}) {
+// The player dog is the Blender model (public/models/player-dog.glb) once it has loaded and
+// validated; until then it draws at scale 0, and on any failure it is the procedural model.
+// loadDogModel(dog) -> Promise<geometry> | null (null: procedural) is injectable for tests.
+export function createLife({ params = {}, meta, ground = () => 0, houses, loadDogModel = defaultDogModel } = {}) {
   const enabled = params.life === 1;
   const group = new THREE.Group();
   group.name = 'life';
   group.matrixAutoUpdate = false;
-  let player = null, dogs = null, controls = null;
+  let player = null, dogs = null, controls = null, ready = Promise.resolve();
   const states = [{}];
   if (enabled && params.player === 'dog') {
     const { dog } = validateDog(dogDoc);
     const rig = quadrupedRig({ height: dog.heightM, length: dog.lengthM });
     dogs = createDogMesh(dog, rig);
     group.add(dogs.mesh);
+    const loading = loadDogModel(dog);
+    if (loading) {
+      dogs.setPending(true);
+      let timer;
+      const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), MODEL_TIMEOUT_MS); });
+      ready = Promise.race([loading, timeout])
+        .then(data => dogs.setModel(data))
+        .catch(error => console.warn(`life: player dog model unusable (${error?.message ?? error}), using the procedural dog`))
+        .finally(() => { dogs.setPending(false); clearTimeout(timer); });
+    }
     player = createDogPlayer({ meta, ground, rects: houses?.rects ?? [], fences: houses?.fenceColliders ?? [], dynamicBlockers: blockers, dog });
     player.dog = dog;
     const spawn = meta?.defaultSpawn;
@@ -42,6 +55,17 @@ export function createLife({ params = {}, meta, ground = () => 0, houses } = {})
       dogs.update([player.instance(states[0], !controls?.camera.eye)]);
     },
     blockers,
+    // Settles once the player dog model is final (glb or procedural fallback).
+    get ready() { return ready; },
     stats() { return { enabled, meshes: dogs ? 1 : 0, actors: player ? 1 : 0 }; },
   };
+}
+
+const MODEL_TIMEOUT_MS = 10000;
+
+// Browser only; ?dogModel=procedural keeps the procedural dog.
+function defaultDogModel(dog) {
+  if (typeof document === 'undefined' || typeof location === 'undefined') return null;
+  if (new URLSearchParams(location.search).get('dogModel') === 'procedural') return null;
+  return import('./dog/glb.js').then(m => m.fetchDogModel(`${import.meta.env.BASE_URL}models/player-dog.glb`, dog));
 }
