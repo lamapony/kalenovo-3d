@@ -5063,9 +5063,35 @@
     "basementM": 0.3,
     "notes": ""
    },
-   "fence": null,
+   "fence": {
+    "type": "plank",
+    "color": "#4a3b2d",
+    "heightM": 1.35,
+    "lengthM": 16,
+    "pattern": "horizontal",
+    "gardenM": 5.2,
+    "gateSide": "left",
+    "gateOffsetM": -2.1,
+    "gate": {
+     "type": "double",
+     "color": "#5e4c3a",
+     "roofed": false,
+     "wicket": true,
+     "wicketSide": "left",
+     "material": "wood",
+     "widthM": 2.6
+    },
+    "extra": [
+     {
+      "type": "none",
+      "color": "#4a3b2d",
+      "side": "right",
+      "lengthM": 8
+     }
+    ]
+   },
    "outbuildings": [],
-   "notes": "seen at the frame edge: east/029 N left (teal carved crowns behind the grey garage of n-1990) and east/031 N right (weathered corrugated roof, teal window frames); both views put the facade ~22 m off the camera"
+   "notes": "seen at the frame edge: east/029 N left (teal carved crowns behind the grey garage of n-1990) and east/031 N right (weathered corrugated roof, teal window frames); both views put the facade ~22 m off the camera; east/031 N right: on the fence line in front of it a narrow plank wicket and a weathered vertical-plank double gate between tall posts at its west end, then horizontal planks on low stones past the right edge"
   },
   {
    "id": "tolstikhina-s-1979",
@@ -5176,30 +5202,47 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7559659,
-   "lon": 107.1139532,
+   "lat": 51.7560345,
+   "lon": 107.1140041,
    "side": "N",
-   "setbackM": 8.6,
+   "setbackM": 17,
    "facadeYawDeg": -26.7,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": null,
    "fence": {
     "type": "plank",
-    "color": "#59432a",
-    "heightM": 1.6,
-    "lengthM": 7.3,
-    "gateSide": "right",
-    "gate": {
-     "type": "swing",
-     "color": "#59432a",
-     "roofed": false,
-     "wicket": false
-    },
-    "pattern": "horizontal"
+    "color": "#4f3d2c",
+    "heightM": 1.45,
+    "lengthM": 12.8,
+    "pattern": "horizontal",
+    "spanPlot": true,
+    "extra": [
+     {
+      "type": "plank",
+      "color": "#6b5a47",
+      "side": "left",
+      "lengthM": 2.75,
+      "heightM": 1.6
+     },
+     {
+      "type": "plank",
+      "color": "#857360",
+      "side": "left",
+      "insetM": 2.75,
+      "lengthM": 4.95,
+      "heightM": 1.4,
+      "pattern": "horizontal"
+     }
+    ],
+    "gate": null
    },
    "outbuildings": [],
-   "notes": "horizontal log-slab and plank fence, field behind"
+   "notes": "east/031 N centre, on the yard line of n-1944 (not in front of it): from the n-1944 light blue chevron gate a weathered vertical plank section, a pale horizontal log-slab fence with a garden behind, then dark horizontal boards up to the n-1981 wicket",
+   "plotExtentM": {
+    "left": 0.3,
+    "right": 0.3
+   }
   },
   {
    "id": "tolstikhina-s-1954",

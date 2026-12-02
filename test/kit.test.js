@@ -393,16 +393,23 @@ test('east/021: gate kept after a left extra run; spanPlot fence covers the whol
   assert.ok(Math.abs(line(yard) - line(run)) < .5);
 });
 
-test('east/029-033 N: blue house n-1944 west of the slab fence, house-less gateSide right puts the gate at the east end', () => {
+test('east/029-033 N: blue house n-1944 west of the slab fence; the slab fence stands on the n-1944 yard line and runs on to the n-1981 fence, whose wicket and gate stand at its west end (east of the slab fence)', () => {
   const slab = main.plots.find(p => p.id === 'tolstikhina-n-1957');
-  const run = slab.fences.find(f => f.role === 'yard');
-  const len = Math.hypot(run.b[0] - run.a[0], run.b[1] - run.a[1]);
-  const gx = run.a[0] + (run.b[0] - run.a[0]) * run.gates[0].t / len;
-  assert.ok(gx > slab.frame.x + 1, 'gate east of the plot centre (east/031 N: wicket at the east end of the log-slab fence)');
   const blue = main.plots.find(p => p.id === 'tolstikhina-n-1944');
-  assert.ok(blue.house && blue.frame.x < slab.frame.x - 10, 'blue house stands west of the slab fence');
   const grey = main.plots.find(p => p.id === 'tolstikhina-n-1981');
+  assert.ok(blue.house && blue.frame.x < slab.frame.x - 10, 'blue house stands west of the slab fence');
   assert.ok(grey.frame.x > slab.frame.x + 8, 'n-1981 east of the slab fence (east/031 N right edge)');
+  // One continuous fence line in east/031 N: no open gap between the blue gate run, the slab fence and n-1981.
+  const ends = id => main.plots.find(p => p.id === id).fences.filter(f => f.role === 'yard' || f.role === 'extra').flatMap(f => [f.a, f.b]);
+  const gap = (A, B) => Math.min(...ends(A).flatMap(a => ends(B).map(b => Math.hypot(a[0] - b[0], a[1] - b[1]))));
+  assert.ok(gap('tolstikhina-n-1944', 'tolstikhina-n-1957') < 1, 'slab fence starts at the blue yard fence');
+  assert.ok(gap('tolstikhina-n-1957', 'tolstikhina-n-1981') < 1, 'n-1981 fence starts at the slab fence');
+  const run = grey.fences.find(f => f.role === 'yard');
+  assert.deepEqual(run.gates.map(g => [g.type, g.material]), [['double', 'wood'], ['wicket', 'wood']]);
+  const len = Math.hypot(run.b[0] - run.a[0], run.b[1] - run.a[1]);
+  const w = run.gates[1], wx = run.a[0] + (run.b[0] - run.a[0]) * w.t / len, wz = run.a[1] + (run.b[1] - run.a[1]) * w.t / len;
+  const slabEnd = slab.fences.find(f => f.role === 'yard').b;
+  assert.ok(Math.hypot(wx - slabEnd[0], wz - slabEnd[1]) < 2.5, 'wicket right after the slab fence');
 });
 
 test('east/029 N: garage west of n-1990, white picket in front, wicket + double gate east of the house', () => {
