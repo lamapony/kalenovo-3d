@@ -36,6 +36,15 @@ async function fetchData(file, type = 'json') {
   return type === 'binary' ? response.arrayBuffer() : response.json();
 }
 
+// Static subtree: world matrices are computed once, then the per-render scene update skips it
+// (an explicit forced update still reaches it).
+function freezeMatrices(root) {
+  root.updateMatrixWorld(true);
+  root.traverse(o => { o.matrixAutoUpdate = false; });
+  const update = root.updateMatrixWorld;
+  root.updateMatrixWorld = function updateFrozen(force) { if (force || this.matrixWorldNeedsUpdate) update.call(this, force); };
+}
+
 // Label over the family house (passport tolstikhina-45, "Толстихина, 45"), built by the kit.
 function createFamilyMarker(family) {
   const anchor = family ? new THREE.Vector3(...family.top) : null;
@@ -87,7 +96,8 @@ async function start() {
   const walkway = passportDoc.sidewalkEnds?.map(([lat, lon]) => toLocal(lon, lat, meta));
   const paths = createPaths(osm.features, meta, ground, { textures, walkway, groundMask }); scene.add(paths.group);
   const houses = createBuildings(osm.features, gba.features, meta, ground, { street, plan, land }); scene.add(houses.group);
-  scene.add(createForest(osm.features, meta, ground, paths.exclusions, houses.rects, { plots: houses.plots, trees: houses.gardenBirches, fieldTrees: houses.fieldTrees, groundMask, canopy }));
+  const forest = createForest(osm.features, meta, ground, paths.exclusions, houses.rects, { plots: houses.plots, trees: houses.gardenBirches, fieldTrees: houses.fieldTrees, groundMask, canopy });
+  scene.add(forest);
   const family = createFamilyMarker(houses.family);
   const atmosphere = createAtmosphere(scene, camera, { quality: params.quality, tod: params.tod, environment, ground });
   renderer.toneMappingExposure = atmosphere.exposure;
@@ -104,7 +114,14 @@ async function start() {
   // every LOD once per frame from the view camera instead.
   const lods = [];
   scene.traverse(o => { if (o.isLOD) { o.autoUpdate = false; lods.push(o); } });
-  scene.updateMatrixWorld();  houses.smoke.tint.value.setRGB(...atmosphere.look.smoke);
+  scene.updateMatrixWorld();
+  // Terrain, roads, village and forest never move after the build (only LOD levels switch),
+  // and three runs scene.updateMatrixWorld() on every render of the frame (beauty, AO
+  // pre-pass, each shadow cascade): freeze their ~9000 matrices and skip those subtrees.
+  // The scene root never moves either; with it auto-updating it would force every child.
+  scene.matrixAutoUpdate = false;
+  for (const root of [terrain.mesh, paths.group, houses.group, forest]) freezeMatrices(root);
+  houses.smoke.tint.value.setRGB(...atmosphere.look.smoke);
 
   // Summer daylight: windows dark, no chimney smoke.
   let lightsOn = !season.summer;
