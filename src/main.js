@@ -107,7 +107,10 @@ async function start() {
   const preset = params.view === 'street' ? streetView(osm.features, meta)
     : params.view === 'bird' && terrain.farElevations ? birdView(terrain.farElevations, dem.far) : null;
   const inspect = params.camera?.lat !== undefined ? refCamera(osm.features, meta, params.camera) : params.camera;
-  const controls = createWalkControls(camera, canvas, meta, ground, houses.rects, { inspect: inspect ?? preset, fences: houses.fenceColliders, dynamicBlockers: (x, z) => life.blockers(x, z) });
+  // ?life=1&player=dog: third-person dog, also at a ?cam= point; named ?view= presets keep the walker.
+  const controls = life.createControls && (inspect || !preset)
+    ? life.createControls(camera, canvas, { inspect, rects: houses.rects, fences: houses.fenceColliders })
+    : createWalkControls(camera, canvas, meta, ground, houses.rects, { inspect: inspect ?? preset, fences: houses.fenceColliders, dynamicBlockers: (x, z) => life.blockers(x, z) });
   const post = createPost(renderer, scene, camera, { quality: params.quality, tod: params.tod });
   const stats = createStats(renderer, { backend, quality: params.quality, effects: post.enabled, debug: params.debug && !params.nohud, tod: params.tod, scene, life });
 
