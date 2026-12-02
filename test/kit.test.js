@@ -1168,3 +1168,18 @@ test('west/017 N: n-1182 old leafy trees in the teal picket garden hang over the
   assert.ok(pic, 'teal picket garden in front');
   assert.ok(validatePassport({ ...p.passport, trees: [{ kind: 'leafy', offsetM: [0, 0], scale: 3, skirtM: 1 }] }).some(e => /skirtM/.test(e)), 'skirtM only for old leafy trees');
 });
+
+test('east/012-014: n-2314 two old leafy crowns over the teal picket garden, a low wide beige garage, a row of concrete curb slabs on the verge; s-2317 and s-2361 rusty corrugated roofs, the railing runs on in front of the s-2317 diamond gate', () => {
+  const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
+  const n14 = plot('n-2314'), s17 = plot('s-2317'), s61 = plot('s-2361');
+  assert.equal(n14.passport.trees.filter(t => t.kind === 'leafy' && t.scale > 3.5).length, 2, 'two old leafy domes');
+  const slabs = n14.verge.filter(v => v.kind === 'slab');
+  assert.ok(slabs.length >= 5, 'slab row on the verge');
+  assert.ok(slabs.every(v => v.lz > n14.zFront + 1), 'slabs stand in front of the picket');
+  const garage = n14.outbuildings.find(o => o.local.kind === 'garage');
+  assert.ok(garage && garage.local.w >= 4.9 && n14.passport.outbuildings[0].heightM <= 1.8, 'low wide garage');
+  assert.equal(s17.passport.house.roof.material, 'rusty-corrugated');
+  assert.equal(s61.passport.house.roof.material, 'rusty-corrugated');
+  const yard = s17.fences.find(f => f.gates.some(g => g.pattern === 'diamond'));
+  assert.ok(yard.gates.find(g => g.pattern === 'diamond').railBreak === false, 'railing runs on in front of the diamond gate');
+});

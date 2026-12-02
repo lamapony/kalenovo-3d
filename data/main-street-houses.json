@@ -1759,8 +1759,8 @@
      "shape": "gable",
      "ridge": "parallel",
      "pitchDeg": 33,
-     "material": "corrugated",
-     "color": "#896748",
+     "material": "rusty-corrugated",
+     "color": "#8a6448",
      "overhangM": 0.4,
      "gableFinish": "planks",
      "gableColor": "#2a2216"
@@ -2109,8 +2109,8 @@
      "shape": "hip",
      "ridge": "parallel",
      "pitchDeg": 25,
-     "material": "corrugated",
-     "color": "#9c7556",
+     "material": "rusty-corrugated",
+     "color": "#8c6c54",
      "overhangM": 0.4,
      "gableFinish": null,
      "gableColor": null
@@ -2146,7 +2146,8 @@
      "roofed": false,
      "wicket": false,
      "pattern": "diamond",
-     "patternColor": "#c8ab78"
+     "patternColor": "#c8ab78",
+     "railBreak": false
     },
     "gardenM": 3,
     "gateSide": "left",
@@ -2284,34 +2285,97 @@
      "roof": "shed",
      "color": "#d3c6a6",
      "approxOffsetM": [
-      -11.5,
-      -0.75
+      -11.8,
+      -0.85
      ],
      "sizeM": [
-      4.5,
-      4.5
+      5,
+      5.2
      ],
-     "heightM": 1.9,
+     "heightM": 1.6,
      "blankFront": true,
      "material": "metal",
      "doorColor": "#b9ab8e",
-     "roofFlip": true
+     "roofFlip": true,
+     "pitchDeg": 8
     }
    ],
    "trees": [
     {
      "kind": "leafy",
      "offsetM": [
-      -0.5,
+      -4.6,
       1.5
      ],
-     "scale": 2.6
+     "scale": 3.6,
+     "skirtM": 1.4
+    },
+    {
+     "kind": "leafy",
+     "offsetM": [
+      1.6,
+      1.5
+     ],
+     "scale": 3.6,
+     "skirtM": 1
     }
    ],
    "notes": "east/013 N: beige garage with a plain street wall on the yard line (doors into the yard), teal plank double gate with diamonds + wicket, low teal picket front garden ~4.5 m deep under a big leafy tree, dark log house behind it on the yard line, teal plank fence on to the white picket of n-2343; yard line ~15.6 m from the camera (gate foot vs horizon), front picket ~11 m",
    "plotExtentM": {
     "right": 6.3
-   }
+   },
+   "verge": [
+    {
+     "kind": "slab",
+     "offsetM": [
+      -5.7,
+      3.4
+     ],
+     "lengthM": 3,
+     "widthM": 0.3,
+     "heightM": 0.25
+    },
+    {
+     "kind": "slab",
+     "offsetM": [
+      -2.6,
+      2.9
+     ],
+     "lengthM": 3,
+     "widthM": 0.3,
+     "heightM": 0.25
+    },
+    {
+     "kind": "slab",
+     "offsetM": [
+      0.5,
+      2.4
+     ],
+     "lengthM": 3,
+     "widthM": 0.3,
+     "heightM": 0.25
+    },
+    {
+     "kind": "slab",
+     "offsetM": [
+      3.6,
+      1.9
+     ],
+     "lengthM": 3,
+     "widthM": 0.3,
+     "heightM": 0.25
+    },
+    {
+     "kind": "slab",
+     "offsetM": [
+      6.7,
+      1.4
+     ],
+     "lengthM": 3,
+     "widthM": 0.3,
+     "heightM": 0.25
+    }
+   ]
   },
   {
    "id": "tolstikhina-s-1111",
