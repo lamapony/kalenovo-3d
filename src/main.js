@@ -97,6 +97,11 @@ async function start() {
   const atmosphere = createAtmosphere(scene, camera, { quality: params.quality, tod: params.tod, environment, ground });
   const life = createLife({ scene, camera, meta, ground, osm, houses, street, params, atmosphere, renderer });
   scene.add(life.group);
+  // ?lifeDebug=lanes: lane graph debug view, its own chunk loaded only with the switch.
+  if (params.lifeDebug === 'lanes') {
+    const [{ buildLaneGraph, roadWays }, { createLaneDebug }] = await Promise.all([import('./life/graph/laneGraph.js'), import('./life/graph/debug.js')]);
+    scene.add(createLaneDebug({ graph: buildLaneGraph(roadWays(osm.features, meta), { halfSize: meta.halfSizeM }), ground }));
+  }
   renderer.toneMappingExposure = atmosphere.exposure;
   // ?cam= wins over ?view=; both are inspection cameras for screenshots.
   const preset = params.view === 'street' ? streetView(osm.features, meta)
