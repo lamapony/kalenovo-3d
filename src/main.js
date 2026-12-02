@@ -97,7 +97,7 @@ async function start() {
   const inspect = params.camera?.lat !== undefined ? refCamera(osm.features, meta, params.camera) : params.camera;
   const controls = createWalkControls(camera, canvas, meta, ground, houses.rects, { inspect: inspect ?? preset, fences: houses.fenceColliders });
   const post = createPost(renderer, scene, camera, { quality: params.quality, tod: params.tod });
-  const stats = createStats(renderer, { backend, quality: params.quality, effects: post.enabled, debug: params.debug && !params.nohud, tod: params.tod });
+  const stats = createStats(renderer, { backend, quality: params.quality, effects: post.enabled, debug: params.debug && !params.nohud, tod: params.tod, scene });
 
   // three's renderer also updates LODs from each shadow camera, so cascades would
   // pick levels by their own distance (missing or extra shadow casters). Update

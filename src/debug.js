@@ -1,7 +1,7 @@
 // Frame-time meter (always on, cheap) plus an optional ?debug=1 overlay with
 // FPS, draw calls, triangles and the active backend. window.__kalenovo is a
 // frozen, read-only handle for automated measurement.
-export function createStats(renderer, { backend, quality, effects, debug, tod = 'afternoon' }) {
+export function createStats(renderer, { backend, quality, effects, debug, tod = 'afternoon', scene = null }) {
   const times = [];
   let overlay = null, lastText = 0, drawCalls = 0, triangles = 0;
   if (debug) {
@@ -23,6 +23,18 @@ export function createStats(renderer, { backend, quality, effects, debug, tod = 
     effects: Object.freeze([...effects]),
     fps,
     stats: () => Object.freeze({ fps: fps(), drawCalls, triangles }),
+    // GPU resources the renderer holds, and unique scene objects (walks the scene, call rarely).
+    memory: () => Object.freeze({ ...renderer.info.memory }),
+    sceneCounts: () => {
+      const geometries = new Set(), materials = new Set();
+      let meshes = 0, instances = 0;
+      scene?.traverse(o => {
+        if (!o.isMesh && !o.isPoints && !o.isLine) return;
+        meshes++; instances += o.count ?? 1; geometries.add(o.geometry);
+        for (const m of [].concat(o.material)) materials.add(m);
+      });
+      return Object.freeze({ meshes, instances, geometries: geometries.size, materials: materials.size });
+    },
   });
   Object.defineProperty(window, '__kalenovo', { value: api, writable: false, configurable: false, enumerable: false });
   return {
