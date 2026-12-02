@@ -383,7 +383,8 @@ def evaluated(bm, levels, target):
         d.decimate_type = 'COLLAPSE'
         d.ratio = min(1.0, target / tris)
         d.use_collapse_triangulate = True
-    obj.modifiers.new('tri', 'TRIANGULATE')
+    tri = obj.modifiers.new('tri', 'TRIANGULATE')
+    tri.quad_method, tri.ngon_method = 'FIXED', 'CLIP'  # deterministic diagonals
     dg = bpy.context.evaluated_depsgraph_get()
     out = bpy.data.meshes.new_from_object(obj.evaluated_get(dg))
     bpy.data.objects.remove(obj)
@@ -402,6 +403,12 @@ def build_part(name, pivot, pieces):
         for v in bm.verts[before:]:
             v[zl] = ZONE[zone]
         bpy.data.meshes.remove(me)
+    # Stable face order (triangulation order of small pieces varies between runs).
+    def face_key(f):
+        c = f.calc_center_median()
+        return round(c.z * 1e4) * 1e10 + round(c.y * 1e4) * 1e5 + round(c.x * 1e4)
+    bm.faces.sort(key=face_key)
+    bm.faces.index_update()
     zones = [v[zl] for v in bm.verts]
     origin = B(pivot)
     for v in bm.verts:
