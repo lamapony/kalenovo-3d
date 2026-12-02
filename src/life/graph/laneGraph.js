@@ -303,9 +303,11 @@ export function nextEdges(graph, edgeId, dir) {
 // Smooth turn through a node: leaves the incoming lane `trim` metres before its end, joins the outgoing
 // lane `trim` metres after its start (trim up to 5 m, at most 0.45 of either edge), cubic Bezier with
 // end tangents along both lanes. -> {pts, length, fromS, toS}
+export const connectorTrim = (edge, trim = 5) => Math.min(trim, .45 * edge.length);
+
 export function connector(graph, fromEdge, fromDir, toEdge, toDir, { trim = 5, samples = 12 } = {}) {
   const e0 = graph.edges[fromEdge], e1 = graph.edges[toEdge];
-  const t0 = Math.min(trim, .45 * e0.length), t1 = Math.min(trim, .45 * e1.length);
+  const t0 = connectorTrim(e0, trim), t1 = connectorTrim(e1, trim);
   const fromS = e0.length - t0, toS = t1;
   const p0 = sampleLane(e0, fromDir, fromS), p3 = sampleLane(e1, toDir, toS);
   const k = Math.max(Math.hypot(p3.x - p0.x, p3.z - p0.z) / 3, .6 * Math.min(t0, t1));
