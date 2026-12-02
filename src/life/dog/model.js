@@ -21,6 +21,20 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const norm = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const lerp3 = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
+// Flat per-vertex arrays -> typed arrays plus the interleaved buffer (VERTEX_OFFSETS layout).
+export function packGeometry({ position, normal, color, part, pivot, pivot2 }) {
+  const vertices = position.length / 3, interleaved = new Float32Array(vertices * VERTEX_STRIDE);
+  const src = { position, normal, color, part, pivot, pivot2 };
+  for (const [name, [offset, size]] of Object.entries(VERTEX_OFFSETS))
+    for (let i = 0; i < vertices; i++)
+      for (let c = 0; c < size; c++) interleaved[i * VERTEX_STRIDE + offset + c] = src[name][i * size + c];
+  return {
+    position: new Float32Array(position), normal: new Float32Array(normal), color: new Float32Array(color),
+    part: new Float32Array(part), pivot: new Float32Array(pivot), pivot2: new Float32Array(pivot2),
+    interleaved, vertices, triangles: vertices / 3,
+  };
+}
+
 export function createPartBuilder() {
   const pos = [], nor = [], col = [], part = [], pivot = [], pivot2 = [];
   let current = { part: 0, pivot: [0, 0, 0], pivot2: [0, 0, 0] };
@@ -91,20 +105,7 @@ export function createPartBuilder() {
       }
       return api;
     },
-    build() {
-      const vertices = pos.length / 3, interleaved = new Float32Array(vertices * VERTEX_STRIDE);
-      for (let i = 0; i < vertices; i++) {
-        const o = i * VERTEX_STRIDE, t3 = i * 3;
-        interleaved.set(pos.slice(t3, t3 + 3), o); interleaved.set(nor.slice(t3, t3 + 3), o + 3);
-        interleaved.set(col.slice(t3, t3 + 3), o + 6); interleaved[o + 9] = part[i];
-        interleaved.set(pivot.slice(t3, t3 + 3), o + 10); interleaved.set(pivot2.slice(t3, t3 + 3), o + 13);
-      }
-      return {
-        position: new Float32Array(pos), normal: new Float32Array(nor), color: new Float32Array(col),
-        part: new Float32Array(part), pivot: new Float32Array(pivot), pivot2: new Float32Array(pivot2),
-        interleaved, vertices, triangles: vertices / 3,
-      };
-    },
+    build() { return packGeometry({ position: pos, normal: nor, color: col, part, pivot, pivot2 }); },
   };
   return api;
 }
