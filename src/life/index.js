@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import dogDoc from '../../data/player-dog.json' with { type: 'json' };
 import { quadrupedRig } from './rig.js';
-import { validateDog } from './dog/params.js';
+import { validateDog, snowFillFactor, coatAlbedoScale } from './dog/params.js';
 import { createDogPlayer } from './dog/player.js';
 import { createDogMesh } from './dog/mesh.js';
 import { createDogControls } from './dog/controller.js';
@@ -12,7 +12,7 @@ import { createDogControls } from './dog/controller.js';
 // The player dog is the Blender model (public/models/player-dog.glb) once it has loaded and
 // validated; until then it draws at scale 0, and on any failure it is the procedural model.
 // loadDogModel(dog) -> Promise<geometry> | null (null: procedural) is injectable for tests.
-export function createLife({ params = {}, meta, ground = () => 0, houses, loadDogModel = defaultDogModel } = {}) {
+export function createLife({ params = {}, meta, ground = () => 0, houses, atmosphere, loadDogModel = defaultDogModel } = {}) {
   const enabled = params.life === 1;
   const group = new THREE.Group();
   group.name = 'life';
@@ -22,7 +22,7 @@ export function createLife({ params = {}, meta, ground = () => 0, houses, loadDo
   if (enabled && params.player === 'dog') {
     const { dog } = validateDog(dogDoc);
     const rig = quadrupedRig({ height: dog.heightM, length: dog.lengthM });
-    dogs = createDogMesh(dog, rig);
+    dogs = createDogMesh(dog, rig, { snowFill: snowFillFactor(atmosphere?.sun?.elevation), albedo: coatAlbedoScale(atmosphere?.look) });
     group.add(dogs.mesh);
     const loading = loadDogModel(dog);
     if (loading) {

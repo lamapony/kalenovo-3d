@@ -50,3 +50,21 @@ export function hexToLinear(hex) {
     return s <= .04045 ? s / 12.92 : ((s + .055) / 1.055) ** 2.4;
   });
 }
+
+// Strength 0..1 of the winter snow-bounce fill on the coat from the sun height (degrees):
+// full by day, fading through dusk, none at night (the moonlit snow adds no glow).
+export function snowFillFactor(sunElevationDeg) {
+  if (!Number.isFinite(sunElevationDeg)) return 1;
+  const t = Math.max(0, Math.min(1, (sunElevationDeg + 6) / 18));
+  return t * t * (3 - 2 * t);
+}
+
+// Direct-light albedo scale for the coat: fur facing the low sun gets several times the
+// light of the flat snow and would sit in the tone-map shoulder (pale, no saddle). Scales the
+// coat by the scene key light (intensity x exposure; three's ACES divides exposure by 0.6) so
+// a sun-facing flank lands mid-tone: ~0.2 in the winter sun, ~0.75 in the soft summer light,
+// 1 in moonlight. Pure; 1 when unknown.
+export function coatAlbedoScale(look) {
+  const sun = look && Number.isFinite(look.intensity) && Number.isFinite(look.exposure) ? look.intensity * look.exposure / .6 : 0;
+  return sun > 0 ? Math.max(.15, Math.min(1, (2.96 / sun) ** 1.4)) : 1;
+}

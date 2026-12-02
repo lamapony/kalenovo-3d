@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { parseGlb, glbToDogGeometry, fetchDogModel, PART_PARENT, TRIANGLE_RANGE } from '../src/life/dog/glb.js';
-import { validateDog, DEFAULT_DOG } from '../src/life/dog/params.js';
+import { validateDog, DEFAULT_DOG, snowFillFactor, coatAlbedoScale } from '../src/life/dog/params.js';
 import { PART, VERTEX_STRIDE, VERTEX_OFFSETS, buildDogGeometry } from '../src/life/dog/model.js';
 import { quadrupedRig } from '../src/life/rig.js';
 import { createLife } from '../src/life/index.js';
@@ -152,4 +152,22 @@ test('createLife falls back to the procedural dog with one warning', async () =>
   // No loader (node, ?dogModel=procedural): procedural at once, nothing pending.
   const life = createLife({ params: { life: 1, player: 'dog' }, meta, loadDogModel: () => null });
   assert.equal(scaleOf(life.group.children[0]), 1);
+});
+
+test('snow fill fades with the sun: full by day, half at sunset, none at night', () => {
+  assert.equal(snowFillFactor(15.3), 1);
+  assert.equal(snowFillFactor(51.6), 1);
+  assert.ok(snowFillFactor(2.85) > .35 && snowFillFactor(2.85) < .6);
+  assert.equal(snowFillFactor(-37.9), 0);
+  assert.equal(snowFillFactor(undefined), 1);
+  for (let e = -10; e < 20; e++) assert.ok(snowFillFactor(e + 1) >= snowFillFactor(e));
+});
+
+test('coat albedo scale follows the scene key light', () => {
+  const winter = coatAlbedoScale({ intensity: 8, exposure: .7 }), summer = coatAlbedoScale({ intensity: 3.3, exposure: .66 });
+  assert.ok(winter > .17 && winter < .23, `winter ${winter}`);
+  assert.ok(summer > .7 && summer < .8, `summer ${summer}`);
+  assert.equal(coatAlbedoScale({ intensity: .7, exposure: 1.9 }), 1);
+  assert.equal(coatAlbedoScale(undefined), 1);
+  assert.ok(coatAlbedoScale({ intensity: 100, exposure: 1 }) >= .15);
 });

@@ -11,7 +11,11 @@ import { buildDogGeometry, VERTEX_STRIDE, VERTEX_OFFSETS } from './model.js';
 import { quadrupedPositionNode } from './rigNode.js';
 import { createInstanceArray, writeInstance, INSTANCE_OFFSETS, INSTANCE_STRIDE } from './instances.js';
 
-export function createDogMesh(dog, rig, { capacity = 8 } = {}) {
+const SNOW_FILL = [.62, .66, .74];
+
+// snowFill: 0..1 strength of the winter snow-bounce fill (snowFillFactor of the sun height);
+// albedo: direct-light scale of the coat (coatAlbedoScale of the scene look).
+export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1 } = {}) {
   let data = buildDogGeometry(dog, rig);
   const array = createInstanceArray(capacity);
   const instanceBuffer = new THREE.InstancedInterleavedBuffer(array, INSTANCE_STRIDE).setUsage(THREE.DynamicDrawUsage);
@@ -31,13 +35,14 @@ export function createDogMesh(dog, rig, { capacity = 8 } = {}) {
     roughness: .96, metalness: 0, envMapIntensity: season.summer ? .9 : 1.35,
   });
   const baseColor = attribute('color', 'vec3');
-  material.colorNode = baseColor;
-  if (!season.summer) {
-    // Soft cool snow-bounce fill for winter fur: compressed curve lifts mid-dark saddle out of
-    // black in shade while keeping bright cream fur from clipping or triggering bloom in sun.
-    const snowBounce = float(1).sub(max(normalWorld.y, 0).mul(.24));
-    const fill = baseColor.div(baseColor.add(.3));
-    material.emissiveNode = fill.mul(vec3(.19, .22, .28)).mul(snowBounce);
+  // Lower direct albedo in strong sun keeps the saddle mid-dark and the cream off white.
+  material.colorNode = albedo === 1 ? baseColor : baseColor.mul(albedo);
+  if (!season.summer && snowFill > 0) {
+    // Soft cool snow-bounce fill for winter fur, mostly from below (fades with the daylight):
+    // proportional to the coat so the zones keep their contrast and the saddle stays mid grey
+    // in shade, never black.
+    const snowBounce = float(1).sub(max(normalWorld.y, 0).mul(.35));
+    material.emissiveNode = baseColor.mul(vec3(...SNOW_FILL.map(v => v * snowFill))).mul(snowBounce);
   }
   material.positionNode = quadrupedPositionNode(rig);
   material.name = 'life dog (rig)';
