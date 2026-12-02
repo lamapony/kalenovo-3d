@@ -159,13 +159,16 @@ export class MeshBuilder {
 }
 
 // Builders bucketed by material key and spatial tile, so merged meshes still frustum-cull.
+// 'near' content (shown at every distance) may use a coarser grid (nearTileSize): fewer,
+// larger meshes, so fewer draw calls per render pass; 'detail' and 'far' keep the LOD tile.
 export class TiledBuilders {
-  constructor(tileSize = 220) { this.tileSize = tileSize; this.map = new Map(); }
-  tileOf(x, z) { return `${Math.floor(x / this.tileSize)},${Math.floor(z / this.tileSize)}`; }
+  constructor(tileSize = 220, nearTileSize = tileSize) { this.tileSize = tileSize; this.nearTileSize = nearTileSize; this.map = new Map(); }
+  tileOf(x, z, size = this.tileSize) { return `${Math.floor(x / size)},${Math.floor(z / size)}`; }
   get(material, x, z, lod = 'near') {
-    const key = `${material}|${this.tileOf(x, z)}|${lod}`;
+    const tile = this.tileOf(x, z, lod === 'near' ? this.nearTileSize : this.tileSize);
+    const key = `${material}|${tile}|${lod}`;
     let b = this.map.get(key);
-    if (!b) { b = new MeshBuilder(); b.materialKey = material; b.tile = this.tileOf(x, z); b.lod = lod; this.map.set(key, b); }
+    if (!b) { b = new MeshBuilder(); b.materialKey = material; b.tile = tile; b.lod = lod; this.map.set(key, b); }
     return b;
   }
   *entries() { yield* this.map.values(); }

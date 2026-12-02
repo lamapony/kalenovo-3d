@@ -32,7 +32,10 @@ export { fitRectangle };
 // Kept for controls.js / forest.js: point-in-rotated-rectangle test with margin.
 export function inBuilding(x, z, rect, margin = 0) { return inRect(x, z, rect, margin); }
 
-const TILE = 220, DETAIL_DISTANCE = 220;
+// LOD tiles for 'detail'/'far' meshes. 'near' meshes (shown at every distance) merge over 2x2
+// of them: about a third fewer draw calls per frame (the renderer is CPU bound on draws); 3x3
+// and larger tiles lose more to the extra off-screen triangles than they save.
+const TILE = 220, DETAIL_DISTANCE = 220, NEAR_TILE = 440;
 
 // Point-blocked test against many rotated rects through a 24 m grid (fields reach far).
 function rectIndex(rects, margin) {
@@ -83,7 +86,7 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
   const { mats, lights } = createVillageMaterials();
   const kit = createKitMaterials();
   Object.assign(mats, kit.mats);
-  const B = new TiledBuilders(TILE);
+  const B = new TiledBuilders(TILE, NEAR_TILE);
 
   const chimneys = [];
   const place = (target, r) => { target.base = r.base; target.height = r.height; if (r.smoke && r.chimneyTop) chimneys.push(r.chimneyTop); };
@@ -155,7 +158,7 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
   }
 
   const group = new THREE.Group();
-  const tiles = new Map();
+  const tiles = new Map(), nearTiles = new Map();
   let triangles = 0, drawCalls = 0;
   for (const builder of B.entries()) {
     if (builder.empty) continue;
@@ -166,6 +169,11 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
     mesh.receiveShadow = true;
     mesh.name = `${builder.materialKey} ${builder.tile} ${builder.lod}`;
     triangles += mesh.geometry.index.count / 3; drawCalls++;
+    if (builder.lod === 'near') {
+      let near = nearTiles.get(builder.tile);
+      if (!near) { near = new THREE.Group(); near.name = `village near ${builder.tile}`; group.add(near); nearTiles.set(builder.tile, near); }
+      near.add(mesh); continue;
+    }
     let tile = tiles.get(builder.tile);
     if (!tile) {
       const [tx, tz] = builder.tile.split(',').map(Number);
@@ -177,7 +185,7 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
       root.add(lod); root.name = `village tile ${builder.tile}`; group.add(root);
       tiles.set(builder.tile, tile = { root, detail, far });
     }
-    (builder.lod === 'detail' ? tile.detail : builder.lod === 'far' ? tile.far : tile.root).add(mesh);
+    (builder.lod === 'detail' ? tile.detail : tile.far).add(mesh);
   }
   group.add(fences.group);
   if (poleBuild.wires.length) {
