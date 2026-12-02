@@ -11,7 +11,7 @@ Browser walk through the real village of Kalenovo (Калёново), Ivolginsky
 
 ## Layout
 - `src/main.js` bootstraps renderer, data, scene, loop. `src/params.js` URL switches.
-- `src/life/` future live layer skeleton (inert today).
+- `src/life/` live layer (`index.js` `createLife`). `rig.js` pure quadruped gait (thresholds, footfall offsets, leg angles; cow/horse reuse it). `src/life/dog/`: player dog with `?life=1&player=dog` (`params.js` validates `data/player-dog.json`, derived colours only, never the owner photos; `model.js` pure ~430-tri model with part/pivot attributes; `rigNode.js` TSL positionNode; `mesh.js` one InstancedMesh, instance 0 = player, two interleaved vertex buffers (WebGPU allows 8); `player.js` pure movement with stepMovement r 0.28 m, gait, bark event `player.on('bark')`; `seal.js` invisible dog-only seals for gaps the walker cannot pass; `camera.js` pure orbit + 2D camera collision; `controller.js` DOM controls, same interface as the walker). Keys: WASD, Shift gallop, C walk, B bark, wheel zoom. `node tools/dogReach.mjs` lists dog-only pockets before/after seals.
 - `src/heightfield.js` pure heightmap parsing + bilinear ground sampler (tested). `src/terrain.js` near tile + far ring meshes, `src/terrainMaterial.js` procedural TSL ground.
 - `src/sun.js` pure solar position (tested). `src/atmosphere.js` SkyMesh sky + haze, fog, sun with CSM shadows, GPU snow.
 - `src/post.js` GTAO, bloom, vignette, ACES. `src/debug.js` `?debug=1` overlay and read-only `window.__kalenovo`.
@@ -26,7 +26,7 @@ Browser walk through the real village of Kalenovo (Калёново), Ivolginsky
 ## Commands
 - `npm run dev`, `npm run build`, `npm test`, `npm run lint`.
 - URL switches: `?webgl=1`, `?quality=low|high`, `?debug=1`, `?cam=x,z,yawDeg,pitchDeg,height` (inspection view), `?cam=ll:lat,lon,N|S,pitch,height` (street imagery framing: looks perpendicular to улица Толстихина), `?fov=deg` (vertical FOV), `?season=summer` (August, no snow; default first snow), `?tod=`, `?view=street|bird`, `?nohud=1`, `?tm=agx`.
-- Life switches: `?life=1`, `?player=dog|walker`, `?lifeDensity=`, `?lifeSeed=`, `?lifeFreeze=`, `?sound=0|1` (skeleton only).
+- Life switches: `?life=1`, `?player=dog|walker`, `?lifeDensity=`, `?lifeSeed=`, `?lifeFreeze=`, `?sound=0|1` (density/seed/freeze/sound: skeleton only).
 
 ## Rules
 - Never invent facts about the village: no made-up names, landmarks, history. The only address shown is the owner's family house «Толстихина, 45» (owner passport).
