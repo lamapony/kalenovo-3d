@@ -1196,3 +1196,16 @@ test('west/010 S: s-1363 is a weathered log house under rusty corrugated iron (n
   assert.equal(p.passport.house.wall.material, 'log');
   assert.equal(p.passport.house.roof.material, 'rusty-corrugated');
 });
+
+test('east/030 S: s-1979 tall blue profiled fence across the plot hides the house walls, the white fan picket garden with blue posts stands in front of it with both returns', () => {
+  const p = main.plots.find(q => q.id === 'tolstikhina-s-1979');
+  assert.equal(p.plan.kind, 'front');
+  const blue = p.fences.find(f => f.role === 'yard' && f.type === 'profiled');
+  assert.ok(blue && blue.height >= 2 && p.passport.fence.hidesFacade, 'tall blue fence in front of the house');
+  const loc = q => { const dx = q[0] - p.frame.x, dz = q[1] - p.frame.z, a = p.frame.yaw * Math.PI / 180; return [dx * Math.cos(a) - dz * Math.sin(a), dx * Math.sin(a) + dz * Math.cos(a)]; };
+  const xs = [loc(blue.a)[0], loc(blue.b)[0]];
+  assert.ok(Math.min(...xs) <= -p.passport.house.widthM / 2 && Math.max(...xs) >= p.passport.house.widthM / 2, 'runs across the whole house front');
+  const fan = p.fences.filter(f => f.type === 'picket' && f.role === 'extra' && loc(f.a)[1] > loc(blue.a)[1] + 4);
+  assert.equal(fan.length, 2, 'fan picket garden across the front');
+  assert.equal(p.fences.filter(f => f.role === 'return' && f.type === 'picket').length, 2, 'both picket returns');
+});
