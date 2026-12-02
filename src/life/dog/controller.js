@@ -4,7 +4,7 @@
 // wheel zooms. The camera keeps clear of fences and houses and drops to the dog's eyes when
 // there is no room behind it.
 import { ORBIT, targetAboveBack, orbitOffset, createRayIndex, castCameraRay, resolveDistance } from './camera.js';
-import { smoothDamp, damp, inputDirection } from './motion.js';
+import { smoothDamp, damp, inputDirection, followHeight } from './motion.js';
 
 const LOOK = .0022, START_YAW = 1.75, HINT_LOCKED = 'Esc освобождает курсор · B лай · C шаг',
   HINT_FREE = 'Можно зажать и тянуть мышью · B лай · C шаг · колесо приближает', HINT_DRAG = 'Удерживайте мышь и тяните, чтобы осмотреться';
@@ -14,6 +14,8 @@ export function createDogControls(camera, canvas, { player, meta, ground, rects 
   const backHeight = (dog?.heightM ?? .55), eyeHeight = backHeight * 1.24, headReach = (dog?.lengthM ?? .65) * .62;
   const cam = { yaw: START_YAW, pitch: ORBIT.pitch, wanted: ORBIT.distance, distance: ORBIT.distance, eye: false };
   const target = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
+  // Camera floor over the walk surface, eased over its steps like the dog's body.
+  const floor = { y: NaN, v: 0 };
   let dragging = false, pointerId = null, walk = false, barkQueued = false;
   const hint = text => { const el = doc?.querySelector?.('#look-hint'); if (el) el.textContent = text; };
 
@@ -67,7 +69,9 @@ export function createDogControls(camera, canvas, { player, meta, ground, rects 
     } else {
       const o = orbitOffset(cam.yaw, cam.pitch, cam.distance);
       camera.position.set(target.x + o[0], target.y + o[1], target.z + o[2]);
-      camera.position.y = Math.max(camera.position.y, ground(camera.position.x, camera.position.z) + ORBIT.groundClearance);
+      const wanted = ground(camera.position.x, camera.position.z) + ORBIT.groundClearance;
+      [floor.y, floor.v] = dt > 0 ? followHeight(floor.y, floor.v, wanted, dt) : [wanted, 0];
+      camera.position.y = Math.max(camera.position.y, floor.y);
     }
     camera.rotation.order = 'YXZ';
     camera.rotation.set(cam.pitch, cam.yaw, 0);

@@ -12,7 +12,9 @@ import { createDogControls } from './dog/controller.js';
 // The player dog is the Blender model (public/models/player-dog.glb) once it has loaded and
 // validated; until then it draws at scale 0, and on any failure it is the procedural model.
 // loadDogModel(dog) -> Promise<geometry> | null (null: procedural) is injectable for tests.
-export function createLife({ params = {}, meta, ground = () => 0, houses, atmosphere, loadDogModel = defaultDogModel } = {}) {
+// surface(x, z): the drawn walk surface (roads, verge lips, curbs; paths.walkSurface) the dog
+// stands on and its camera keeps clear of; the terrain ground without it.
+export function createLife({ params = {}, meta, ground = () => 0, surface = null, houses, atmosphere, loadDogModel = defaultDogModel } = {}) {
   const enabled = params.life === 1;
   const group = new THREE.Group();
   group.name = 'life';
@@ -34,7 +36,7 @@ export function createLife({ params = {}, meta, ground = () => 0, houses, atmosp
         .catch(error => console.warn(`life: player dog model unusable (${error?.message ?? error}), using the procedural dog`))
         .finally(() => { dogs.setPending(false); clearTimeout(timer); });
     }
-    player = createDogPlayer({ meta, ground, rects: houses?.rects ?? [], fences: houses?.fenceColliders ?? [], dynamicBlockers: blockers, dog });
+    player = createDogPlayer({ meta, ground: surface ?? ground, rects: houses?.rects ?? [], fences: houses?.fenceColliders ?? [], dynamicBlockers: blockers, dog });
     player.dog = dog;
     const spawn = meta?.defaultSpawn;
     if (spawn) player.place(spawn.x, spawn.z, 1.75);
@@ -47,7 +49,7 @@ export function createLife({ params = {}, meta, ground = () => 0, houses, atmosp
     player,
     // Third-person dog controls (same interface as createWalkControls) or null for the walker.
     createControls: player ? (camera, canvas, options = {}) => {
-      controls = createDogControls(camera, canvas, { ...options, player, meta, ground, dog: player.dog });
+      controls = createDogControls(camera, canvas, { ...options, player, meta, ground: surface ?? ground, dog: player.dog });
       return controls;
     } : null,
     update() {

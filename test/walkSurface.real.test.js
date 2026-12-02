@@ -10,6 +10,7 @@ import { createGroundSampler, parseHeightmap } from '../src/heightfield.js';
 import { createMounds } from '../src/mounds.js';
 import { createPaths } from '../src/paths.js';
 import { setSeason } from '../src/season.js';
+import { createDogPlayer } from '../src/life/dog/player.js';
 
 // Real roads, ground and curbs prepared as in main.js; the drawn ribbons are raycast in node.
 THREE.TextureLoader.prototype.load = () => new THREE.Texture();
@@ -74,3 +75,25 @@ test('real roads: a 2 cm grid across the main street changes smoothly except at 
   assert.ok(worst < .012, `largest 2 cm step ${worst}`);
   assert.ok(surface.stats().slabs > 1000 && surface.stats().pieces > 800);
 });
+
+for (const season of ['winter', 'summer']) {
+  test(`real roads (${season}): the dog stands on the drawn road and lip, not under them`, () => {
+    setSeason(season);
+    const paths = createPaths(features, meta, ground, { walkway });
+    const surface = paths.walkSurface({ curbs }).height;
+    const dog = createDogPlayer({ meta, ground: surface }), L = .65 * .32, W = .55 * .15;
+    const lip = 5 + (season === 'summer' ? 2 : 1.9) / 2;
+    // Facing west along the road: track centre, 2 m, and the lip top (1 cm, 2 cm).
+    for (const [o, eps] of [[0, .01], [2, .01], [-2.5, .01], [lip, .02], [-lip, .02]]) {
+      const [x, z] = at(o), h = 1.107; // yaw facing west (-sin h, -cos h) = road tangent
+      dog.place(x, z, h);
+      for (let i = 0; i < 30; i++) dog.step(1 / 60, {});
+      const fx = -Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = -Math.sin(h);
+      const paws = [[fx * L, fz * L], [-fx * L, -fz * L], [rx * W, rz * W], [-rx * W, -rz * W]].map(([dx, dz]) => drawn(paths, x + dx, z + dz));
+      const mean = paws.reduce((a, b) => a + b) / 4;
+      assert.ok(Math.abs(dog.state.y - mean) <= eps, `${season} offset ${o}: dog ${dog.state.y} vs drawn ${mean}`);
+      assert.ok(dog.state.y > ground(x, z) + .09, 'above the bare terrain');
+    }
+    setSeason('winter');
+  });
+}
