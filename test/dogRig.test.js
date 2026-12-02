@@ -58,4 +58,10 @@ test('rig stands on the ground and feet stay near or above it in every gait', ()
 test('rig scales with size', () => {
   const small = quadrupedRig({ height: .4, length: .5 }), big = quadrupedRig({ height: .8, length: 1 });
   assert.ok(big.shoulder.y > small.shoulder.y && big.hip.z > small.hip.z && big.frontUpper > small.frontUpper);
+  const player = quadrupedRig({ height: .6, length: .72 });
+  const stand = legAngles(player, { phase: 0, amount: 0, trot: 0, gallop: 0 });
+  stand.forEach((pose, leg) => assert.ok(Math.abs(footHeight(player, leg, pose)) < .02, `leg ${leg}`));
+  for (const blend of [{ trot: 0, gallop: 0 }, { trot: 1, gallop: 0 }, { trot: 1, gallop: 1 }])
+    for (let p = 0; p < 1; p += .1)
+      legAngles(player, { phase: p, amount: 1, ...blend }).forEach((pose, leg) => assert.ok(footHeight(player, leg, pose) > -.02));
 });

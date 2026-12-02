@@ -100,4 +100,11 @@ test('controller drops to the dog-eye view when a wall is right behind', () => {
   c.update(1 / 60);
   assert.equal(c.camera.eye, true);
   assert.ok(camera.position.z < 0 && Math.abs(camera.position.y - .55 * 1.24) < 1e-6);
+  // Resized player dog scales camera follow and eye height cleanly.
+  const scaledDog = { heightM: .6, lengthM: .72 };
+  const sp = createDogPlayer({ meta, ground: flat, rects: wall, dog: scaledDog });
+  const sc = createDogControls(camera, null, { player: sp, meta, ground: flat, rects: wall, dog: scaledDog, inspect: { x: 0, z: 0, yaw: 0, pitch: 0 }, doc: null, win: null });
+  sc.update(1 / 60);
+  assert.equal(sc.camera.eye, true);
+  assert.ok(Math.abs(camera.position.y - .6 * 1.24) < 1e-6);
 });

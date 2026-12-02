@@ -1,8 +1,8 @@
 {
-  "note": "Derived parameters only: colours re-derived from two owner photos (02.12.2026) white-balanced against snow for both winter sun/shade and summer overcast; proportions estimated. The photos are not in the repo.",
+  "note": "Derived parameters only: colours re-derived from two owner photos (02.12.2026) white-balanced against snow for both winter sun/shade and summer overcast; medium laika proportions scaled ~10% up for scene readability. The photos are not in the repo.",
   "breed": "laika-type village dog",
-  "heightM": 0.55,
-  "lengthM": 0.65,
+  "heightM": 0.6,
+  "lengthM": 0.72,
   "build": "medium",
   "earType": "erect",
   "tailType": "ring",

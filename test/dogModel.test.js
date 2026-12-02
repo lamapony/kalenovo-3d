@@ -58,6 +58,23 @@ test('geometry scales with the dog size', () => {
   assert.ok(top < .7 && top > .4);
 });
 
+test('player dog coat tones keep clear contrast and paws rest on y = 0', () => {
+  const { dog } = validateDog(doc), rig = quadrupedRig({ height: dog.heightM, length: dog.lengthM });
+  const luma = hex => { const [r, g, b] = hexToLinear(hex); return .2126 * r + .7152 * g + .0722 * b; };
+  assert.ok(luma(dog.colors.nose) < luma(dog.colors.saddle));
+  assert.ok(luma(dog.colors.saddle) < luma(dog.colors.flanks));
+  assert.ok(luma(dog.colors.flanks) < luma(dog.colors.chest));
+  assert.ok(luma(dog.colors.tailTop) < luma(dog.colors.tail) && luma(dog.colors.tail) < luma(dog.colors.tailTip));
+  const g = buildDogGeometry(dog, rig);
+  let minY = Infinity;
+  for (let i = 0; i < g.vertices; i++) {
+    const y = g.position[i * 3 + 1];
+    if (y < minY) minY = y;
+    for (let c = 0; c < 3; c++) assert.ok(g.color[i * 3 + c] >= 0 && g.color[i * 3 + c] <= 1);
+  }
+  assert.ok(Math.abs(minY) < 1e-6, `minY ${minY}`);
+});
+
 test('instance layout: four vec4 interleaved, defaults and capacity', () => {
   assert.equal(Object.keys(INSTANCE_LAYOUT).length * 4, INSTANCE_STRIDE);
   assert.deepEqual(INSTANCE_OFFSETS, { lifeXform: 0, lifeTilt: 4, lifeGait: 8, lifeAct: 12 });
