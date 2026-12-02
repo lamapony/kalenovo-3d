@@ -93,3 +93,60 @@ export function clipSegment(a, b, x0, x1, y0, y1) {
   }
   return [[a[0] + dx * t0, a[1] + dy * t0], [a[0] + dx * t1, a[1] + dy * t1]];
 }
+
+// Arched metal gate (gate.top 'arch', east/003 N n-2505): height above the leaf height at
+// gate-local x of a segmental arch over the whole gate (half-width `half`, `rise` at the centre).
+export function archRise(x, half, rise) {
+  const u = Math.min(1, Math.abs(x) / half);
+  return rise * (1 - u * u);
+}
+
+// Straight bar pieces { x, y, len, angle } along a polyline of [x, y] points.
+export function polyBars(pts) {
+  const out = [];
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, ay] = pts[i - 1], [bx, by] = pts[i], len = Math.hypot(bx - ax, by - ay);
+    if (len > 1e-4) out.push({ x: (ax + bx) / 2, y: (ay + by) / 2, len, angle: Math.atan2(by - ay, bx - ax) });
+  }
+  return out;
+}
+
+// Forged lyre scroll (gate.pattern 'scroll', east/003 N: one per leaf and one on the wicket, a
+// tall mirrored pair of S-scrolls round a central stem of curls) centred at (cx, cy), w x h,
+// as straight bar pieces.
+export function scrollMotif(cx, cy, w, h, n = 12) {
+  const out = [];
+  // Curl of radius r round (ox, oy) from angle a0 to a1, drawn for the right-hand side (s = 1)
+  // and mirrored about the centre line for the left (s = -1).
+  const curl = (s, ox, oy, r, a0, a1) => {
+    const pts = [];
+    for (let k = 0; k <= 8; k++) { const a = a0 + (a1 - a0) * k / 8; pts.push([cx + s * (ox + Math.cos(a) * r), oy + Math.sin(a) * r]); }
+    out.push(...polyBars(pts));
+  };
+  for (const s of [-1, 1]) {
+    // Outer S: from the top of the stem out to the side and back in at the foot.
+    const outer = [], inner = [];
+    for (let k = 0; k <= n; k++) {
+      const t = k / n, y = cy + h / 2 - h * t;
+      outer.push([cx + s * (w * .08 + w * .42 * Math.sin(Math.PI * Math.pow(t, .8))), y]);
+      if (t > .2 && t < .8) inner.push([cx + s * (w * .06 + w * .16 * Math.sin(Math.PI * (t - .2) / .6)), y]);
+    }
+    out.push(...polyBars(outer), ...polyBars(inner));
+    const r = w * .1;
+    curl(s, w * .08 + r, cy + h / 2 - r, r, Math.PI, -Math.PI * .6);
+    curl(s, w * .08 + r, cy - h / 2 + r, r, Math.PI, Math.PI * 2.6);
+    curl(s, w * .5, cy + h * .1, r * .8, Math.PI, Math.PI * 2.4);
+  }
+  out.push({ x: cx, y: cy, len: h * .8, angle: Math.PI / 2 });
+  return out;
+}
+
+// Diamond lattice of bars in the box [x0, x1] x [y0, y1] (the lower panel of the n-2505 wicket).
+export function latticeBars(x0, x1, y0, y1, step = .18) {
+  const out = [], H = y1 - y0;
+  for (const dir of [1, -1]) for (let c = -H; c < x1 - x0 + H; c += step) {
+    const clip = clipSegment([x0 + c, y0], [x0 + c + dir * H, y1], x0, x1, y0, y1);
+    if (clip) out.push(...polyBars(clip).filter(o => o.len > .05));
+  }
+  return out;
+}

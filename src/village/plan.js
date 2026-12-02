@@ -273,7 +273,7 @@ export function planVillage({ footprints, lines, halfSize, seed = 83, reserved =
   const addRect = (r, owner) => { r.owner = owner; grid.add(r); rects.push(r); return r; };
 
   // 2. Houses and in-footprint outbuildings.
-  fits.forEach(({ rect }, index) => {
+  fits.forEach(({ rect, fp }, index) => {
     const random = randomGenerator(hashSeed(seed, index, rect.x, rect.z));
     const area = rect.w * rect.d;
     if (area < 30 || (rect.d < 4 && rect.w < 9)) {
@@ -300,7 +300,7 @@ export function planVillage({ footprints, lines, halfSize, seed = 83, reserved =
       // Side with more room between house and slot edge becomes the yard (porch + gate side).
       const leftRoom = sc - w / 2 - slot.s0, rightRoom = slot.s1 - (sc + w / 2);
       const yardSide = Math.abs(leftRoom - rightRoom) < .3 ? (random() < .5 ? -1 : 1) : (rightRoom > leftRoom ? 1 : -1);
-      const house = frameRect(frame, sc, fc, w, d, { kind: 'house', ridge, yardSide, seed: hashSeed(seed, index, slot.index, 1) });
+      const house = frameRect(frame, sc, fc, w, d, { kind: 'house', ridge, yardSide, seed: hashSeed(seed, index, slot.index, 1), ...(fp.source === 'gba' ? { gba: fp.index } : {}) });
       if (grid.overlaps(house, .3)) {
         // Shrink to the footprint before giving up (min sizes can push into a neighbour).
         house.w = Math.max(4.5, Math.min(house.w, slot.ws - .4)); house.d = Math.max(4.5, Math.min(house.d, Lf));

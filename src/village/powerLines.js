@@ -28,7 +28,8 @@ function segDist(x, z, a, b) {
 // `from` moves to `at` (a pole the imagery shows is not there, moved out of the frame); without,
 // the nearest pole on the same side within `radius` (25 m) moves onto `at`; with `add`, a new
 // pole stands at `at` in its run (no pole is taken from a neighbouring frame). `sign` is passed on
-// to the pole (a road sign the imagery shows on it, e.g. 'crossing').
+// to the pole (a road sign the imagery shows beside it, e.g. 'crossing'), and so is `cage` (an open
+// metal frame bracket on the pole, east/008 S).
 export function powerLineLayout(lines, { fences = [], rects = [], houses = [], gates = [], pins = [], roadHalf = 4.75, spacing = 32, maxDrop = 34 } = {}) {
   const near = (x, z, r) => fences.filter(f => x > Math.min(f.a[0], f.b[0]) - r && x < Math.max(f.a[0], f.b[0]) + r && z > Math.min(f.a[1], f.b[1]) - r && z < Math.max(f.a[1], f.b[1]) + r);
   // Facades and front gardens: a pole may not stand between a house front (plus 3 m each side)
@@ -103,7 +104,7 @@ export function powerLineLayout(lines, { fences = [], rects = [], houses = [], g
   // (and every other frame) keeps its poles.
   for (const pin of pins) {
     const [px, pz] = Array.isArray(pin) ? pin : pin.at, from = Array.isArray(pin) ? null : pin.from;
-    const extra = !Array.isArray(pin) && pin.sign ? { sign: pin.sign } : {};
+    const extra = Array.isArray(pin) ? {} : { ...(pin.sign ? { sign: pin.sign } : {}), ...(pin.cage ? { cage: true } : {}) };
     const radius = Array.isArray(pin) || !(pin.radius > 0) ? (from ? 4 : 25) : pin.radius;
     if (from) {
       let best = null;
@@ -165,10 +166,10 @@ export function powerLineLayout(lines, { fences = [], rects = [], houses = [], g
 }
 
 // Passport poleRefs as powerLineLayout pins: a plain measured pole stays [x, z]; entries with
-// from / radiusM / add / sign become { at, from, radius, add, sign } (local metres).
+// from / radiusM / add / sign / cage become { at, from, radius, add, sign, cage } (local metres).
 export function polePins(refs, meta) {
-  return (refs || []).map(p => p.from || p.radiusM || p.add || p.sign
-    ? { at: toLocal(p.lon, p.lat, meta), from: p.from ? toLocal(p.from[1], p.from[0], meta) : null, radius: p.radiusM, add: !!p.add, sign: p.sign }
+  return (refs || []).map(p => p.from || p.radiusM || p.add || p.sign || p.cage
+    ? { at: toLocal(p.lon, p.lat, meta), from: p.from ? toLocal(p.from[1], p.from[0], meta) : null, radius: p.radiusM, add: !!p.add, sign: p.sign, cage: !!p.cage }
     : toLocal(p.lon, p.lat, meta));
 }
 

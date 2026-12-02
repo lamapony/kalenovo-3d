@@ -92,21 +92,51 @@ export function buildStreetPoles(B, layout, ground, { spacing = 32 } = {}) {
     const ins = B.get('painted', p.x, p.z, 'detail');
     ins.setColor(white).setMatrix(arm);
     for (const k of arms) ins.cylinder(.04, .03, .05, .22, 0, k, 6);
-    // Road sign on the pole (passport poleRefs sign): the pedestrian crossing sign of east/008 S,
-    // a blue square plate with a fluorescent yellow-green border and a white triangle, facing the
-    // street, a little to the side of the pole at about 3 m.
+    // Street-facing direction (nx, nz) of the pole and its local frame.
+    let nx = -Math.sin(p.yaw), nz = -Math.cos(p.yaw);
+    if ((nz < 0) !== (p.side < 0)) { nx = -nx; nz = -nz; } // face the street
+    // Pedestrian crossing sign (passport poleRefs sign, east/008 S): on its own rust-brown post
+    // about a metre nearer the street and 0.4 m east of the pole, a blue square plate with a
+    // fluorescent yellow-green border and a white triangle at about 2.9 m (its lower edge level with the fence tops behind), facing the street.
     if (p.sign === 'crossing') {
-      let nx = -Math.sin(p.yaw), nz = -Math.cos(p.yaw); // local +z of the pole frame (across the street)
-      if ((nz < 0) !== (p.side < 0)) { nx = -nx; nz = -nz; } // face the street
-      const sm = new THREE.Matrix4().makeTranslation(p.x, y + 3, p.z).multiply(new THREE.Matrix4().makeRotationY(Math.atan2(nx, nz)));
-      const sg = B.get('painted', p.x, p.z);
+      const sx = p.x + nx * 1 + .4, sz = p.z + nz * 1, sy = ground(sx, sz);
+      const sm = new THREE.Matrix4().makeTranslation(sx, sy, sz).multiply(new THREE.Matrix4().makeRotationY(Math.atan2(nx, nz)));
+      const sg = B.get('painted', sx, sz);
       sg.setMatrix(sm);
-      sg.setColor(lin('#5a5852')); for (const yy of [-.25, .25]) sg.box(.34, .04, .04, -.17, yy, .12);
-      sg.setColor(lin('#d4e23c')); sg.box(.76, .76, .03, -.62, 0, .2);
-      sg.setColor(lin('#2b58a8')); sg.box(.6, .6, .03, -.62, 0, .215);
-      const tri = B.get('painted', p.x, p.z, 'detail');
+      sg.setColor(lin('#6a3b2b')); sg.cylinder(.04, .04, -.3, 3.65, 0, 0, 6);
+      sg.setColor(lin('#d4e23c')); sg.box(.9, .9, .03, 0, 2.9, .06);
+      sg.setColor(lin('#2b58a8')); sg.box(.68, .68, .03, 0, 2.9, .075);
+      const tri = B.get('painted', sx, sz, 'detail');
       tri.setMatrix(sm); tri.setColor(lin('#f2f2ee'));
-      tri.triangle([[-.86, -.2, .235], [-.38, -.2, .235], [-.62, .22, .235]], [[0, 0], [1, 0], [.5, 1]]);
+      tri.triangle([[-.28, 2.66, .095], [.28, 2.66, .095], [0, 3.16, .095]], [[0, 0], [1, 0], [.5, 1]]);
+    }
+    // Open metal frame bracket on the pole (passport poleRefs cage, east/008 S): a box of thin bars
+    // about 1.1 m along the street (mostly to the west of the pole), 0.5 m across and 1 m tall at
+    // 0.68-0.82 of the pole height, with a middle ring, a strut from its outer bottom corner down to
+    // the pole and a small rust-brown box on the pole above it, as in the frame.
+    if (p.cage) {
+      const lx = Math.cos(p.yaw); // world x of the pole local +x
+      const west = lx < 0 ? 1 : -1, across = (Math.sin(p.yaw) * nx + Math.cos(p.yaw) * nz) > 0 ? 1 : -1;
+      const above = H - .7, y0 = .7 + above * .68, y1 = .7 + above * .82;
+      const xa = -.3 * west, xb = .8 * west, za = -.15 * across, zb = .35 * across;
+      const cg = B.get('darkMetal', p.x, p.z, 'detail');
+      cg.setColor(lin('#3b3c3a'));
+      const bar = (a, c) => {
+        const d = new THREE.Vector3(c[0] - a[0], c[1] - a[1], c[2] - a[2]), len = d.length();
+        const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+        cg.setMatrix(m.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2), q, new THREE.Vector3(1, 1, 1))));
+        cg.box(.025, len, .025);
+      };
+      const ym = (y0 + y1) / 2;
+      for (const y of [y0, ym, y1]) {
+        bar([xa, y, za], [xb, y, za]); bar([xa, y, zb], [xb, y, zb]);
+        bar([xa, y, za], [xa, y, zb]); bar([xb, y, za], [xb, y, zb]);
+      }
+      for (const [xx, zz] of [[xa, za], [xa, zb], [xb, za], [xb, zb]]) bar([xx, y0, zz], [xx, y1, zz]);
+      bar([xb, y0, (za + zb) / 2], [0, y0 - .8, 0]);
+      const bx = B.get('painted', p.x, p.z);
+      bx.setMatrix(m); bx.setColor(lin('#8a4b2c'));
+      bx.box(.28, .36, .2, -.08 * west, y1 + .22, .15 * across);
     }
     // Lower wire on a hook, a metre and a half under the crossarm (street lighting / neutral).
     const low = new THREE.Vector3(0, H - 1.9, north ? .2 : -.2).applyMatrix4(m);
