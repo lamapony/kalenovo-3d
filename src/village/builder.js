@@ -146,6 +146,13 @@ export class MeshBuilder {
   }
 
   get empty() { return this.count === 0; }
+  // The accumulated arrays without copying (valid until the builder grows again).
+  raw() {
+    return {
+      attributes: { position: this.pos.a.subarray(0, this.pos.n), normal: this.nor.a.subarray(0, this.nor.n), uv: this.uv.a.subarray(0, this.uv.n), color: this.col.a.subarray(0, this.col.n) },
+      index: this.idx.a.subarray(0, this.idx.n),
+    };
+  }
   build() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos.view(), 3));

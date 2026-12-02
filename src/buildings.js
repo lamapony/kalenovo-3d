@@ -26,6 +26,7 @@ import { buildCars } from './village/kit/cars.js';
 import { buildVerge } from './village/kit/verge.js';
 import { clearFences, FIELD_FENCE_COLOR } from './village/kit/landCover.js';
 import { buildStacks } from './village/kit/yardBuild.js';
+import { mergeParts, shadowMergeKey, SHADOW_LAYER } from './village/shadowMerge.js';
 import passportDoc from '../data/main-street-houses.json';
 
 export { fitRectangle };
@@ -36,6 +37,16 @@ export function inBuilding(x, z, rect, margin = 0) { return inRect(x, z, rect, m
 // of them: about a third fewer draw calls per frame (the renderer is CPU bound on draws); 3x3
 // and larger tiles lose more to the extra off-screen triangles than they save.
 const TILE = 220, DETAIL_DISTANCE = 220, NEAR_TILE = 440;
+
+// Sphere around spheres: centred in their common bounding box (cheaper than a pass over every
+// vertex, and nearly as tight for the members of one tile).
+function enclosingSphere(spheres) {
+  const box = new THREE.Box3(), v = new THREE.Vector3();
+  for (const s of spheres) { box.expandByPoint(v.copy(s.center).subScalar(s.radius)); box.expandByPoint(v.copy(s.center).addScalar(s.radius)); }
+  const sphere = new THREE.Sphere(box.getCenter(new THREE.Vector3()), 0);
+  for (const s of spheres) sphere.radius = Math.max(sphere.radius, sphere.center.distanceTo(s.center) + s.radius);
+  return sphere;
+}
 
 // Point-blocked test against many rotated rects through a 24 m grid (fields reach far).
 function rectIndex(rects, margin) {
@@ -159,20 +170,29 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
 
   const group = new THREE.Group();
   const tiles = new Map(), nearTiles = new Map();
+  // Shadow casters per parent group (near tile, or a tile's detail/far level) and shadow key.
+  const casters = new Map();
+  const addCaster = (parent, mesh, builder) => {
+    const key = mesh.castShadow && shadowMergeKey(mesh.material);
+    if (!key) { mesh.geometry = builder.build(); return; }
+    let byKey = casters.get(parent); if (!byKey) casters.set(parent, byKey = new Map());
+    let list = byKey.get(key); if (!list) byKey.set(key, list = []);
+    list.push({ mesh, builder });
+  };
   let triangles = 0, drawCalls = 0;
   for (const builder of B.entries()) {
     if (builder.empty) continue;
     const material = mats[builder.materialKey];
     if (!material) throw new Error(`Unknown village material ${builder.materialKey}`);
-    const mesh = new THREE.Mesh(builder.build(), material);
+    const mesh = new THREE.Mesh(undefined, material); // geometry set by addCaster or the merge below
     mesh.castShadow = !['glass', 'kitGlass', 'cover', 'foliage', 'woodpile', 'greenhouseCover'].includes(builder.materialKey);
     mesh.receiveShadow = true;
     mesh.name = `${builder.materialKey} ${builder.tile} ${builder.lod}`;
-    triangles += mesh.geometry.index.count / 3; drawCalls++;
+    triangles += builder.idx.n / 3; drawCalls++;
     if (builder.lod === 'near') {
       let near = nearTiles.get(builder.tile);
       if (!near) { near = new THREE.Group(); near.name = `village near ${builder.tile}`; group.add(near); nearTiles.set(builder.tile, near); }
-      near.add(mesh); continue;
+      near.add(mesh); addCaster(near, mesh, builder); continue;
     }
     let tile = tiles.get(builder.tile);
     if (!tile) {
@@ -185,7 +205,43 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
       root.add(lod); root.name = `village tile ${builder.tile}`; group.add(root);
       tiles.set(builder.tile, tile = { root, detail, far });
     }
-    (builder.lod === 'detail' ? tile.detail : tile.far).add(mesh);
+    const level = builder.lod === 'detail' ? tile.detail : tile.far;
+    level.add(mesh); addCaster(level, mesh, builder);
+  }
+  // Casters of one parent and shadow key share one set of vertex and index buffers: each mesh
+  // keeps its material and draws its own index range (same triangles, same bounding spheres),
+  // and one extra mesh over the whole range casts their shadows in a single draw (a shadow pass
+  // renders all of them with the same shadow material, so the depth is the same). That mesh is
+  // on SHADOW_LAYER, which only the shadow cameras see.
+  const sizes = { position: 3, normal: 3, uv: 2, color: 3 };
+  const proxyMats = new Map();
+  for (const [parent, byKey] of casters) {
+    for (const list of byKey.values()) {
+      if (list.length < 2) { list[0].mesh.geometry = list[0].builder.build(); continue; }
+      const merged = mergeParts(list.map(c => c.builder.raw()), sizes);
+      const attributes = Object.fromEntries(Object.entries(sizes).map(([n, k]) => [n, new THREE.BufferAttribute(merged.attributes[n], k)]));
+      const index = new THREE.BufferAttribute(merged.index, 1);
+      list.forEach(({ mesh, builder }, i) => {
+        // Bounding sphere of this mesh's own vertices, exactly as builder.build() computes it.
+        const own = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(builder.raw().attributes.position, 3));
+        own.computeBoundingSphere();
+        const g = new THREE.BufferGeometry();
+        for (const [n, a] of Object.entries(attributes)) g.setAttribute(n, a);
+        g.setIndex(index); g.setDrawRange(merged.ranges[i].start, merged.ranges[i].count);
+        g.boundingSphere = own.boundingSphere;
+        mesh.geometry = g; mesh.castShadow = false;
+      });
+      const shadowGeometry = new THREE.BufferGeometry();
+      shadowGeometry.setAttribute('position', attributes.position); shadowGeometry.setIndex(index);
+      shadowGeometry.boundingSphere = enclosingSphere(list.map(c => c.mesh.geometry.boundingSphere));
+      const side = list[0].mesh.material.side;
+      if (!proxyMats.has(side)) proxyMats.set(side, new THREE.MeshBasicNodeMaterial({ side }));
+      const caster = new THREE.Mesh(shadowGeometry, proxyMats.get(side));
+      caster.castShadow = true; caster.receiveShadow = false;
+      caster.layers.set(SHADOW_LAYER);
+      caster.name = `village shadow casters x${list.length}`;
+      parent.add(caster);
+    }
   }
   group.add(fences.group);
   if (poleBuild.wires.length) {

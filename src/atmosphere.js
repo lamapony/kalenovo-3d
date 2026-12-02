@@ -9,6 +9,7 @@ import { randomGenerator } from './geo.js';
 import { SUMMER_TIME, TIMES_OF_DAY, sceneSun, sunDirection } from './sun.js';
 import { season } from './season.js';
 import { hazeDensity } from './haze.js';
+import { SHADOW_LAYER } from './village/shadowMerge.js';
 
 // Look presets per time of day (?tod=). Colours are linear radiance before
 // exposure and tone mapping. The sun direction always comes from src/sun.js;
@@ -224,6 +225,8 @@ export function createAtmosphere(scene, camera, { quality = 'high', tod = 'after
   light.shadow.normalBias = .08;
   light.shadow.camera.near = 1;
   light.shadow.camera.far = 1200;
+  // Shadow cameras see layer 0 and the merged village casters (CSM cascades clone this camera).
+  light.shadow.camera.layers.enable(SHADOW_LAYER);
   light.shadow.filterNode = smoothPCF((summerDay ? 2.6 : 1.25) / light.shadow.mapSize.x);
   // CSM clones this shadow per cascade and LightShadow.copy drops filterNode.
   const cloneShadow = light.shadow.clone;
