@@ -2,7 +2,10 @@
 
 All textures are CC0 1.0 (public domain dedication). Downloaded as 1K JPG
 (colour, OpenGL normal, roughness), then re-encoded to JPEG quality 84 to keep
-the folder small (brick downscaled to 512 px). No other changes.
+the folder small (brick downscaled to 512 px). The roof-only sets `metal/` and
+`slate/` are downscaled to 512 px (2x2 box filter, linear light for colour, then
+JPEG quality 95): roofs are seen from 5 m and more, where the 1K level is not
+sampled. No other changes.
 
 | Folder | Source asset | URL | Licence |
 | --- | --- | --- | --- |
