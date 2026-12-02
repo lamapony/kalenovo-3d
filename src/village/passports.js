@@ -325,6 +325,9 @@ export function validatePassport(p) {
       opt(t.liftM, v => { if (t.kind !== 'spruce') err('tree.liftM is for spruces'); num(v, 'tree.liftM', 0, 4); });
       // crownWidth (spruce): the ref shows a narrower (or wider) crown than the default cone (east/033 N).
       opt(t.crownWidth, v => { if (t.kind !== 'spruce') err('tree.crownWidth is for spruces'); num(v, 'tree.crownWidth', .5, 1.3); });
+      // skirtM (old leafy street tree, scale > 3.5): the ref shows the lowest leaves of the crown
+      // edge this high above the ground (west/017 N: over the gate, not down to .6 m).
+      opt(t.skirtM, v => { if (!(t.kind === 'leafy' && t.scale > 3.5)) err('tree.skirtM is for old leafy trees (scale > 3.5)'); num(v, 'tree.skirtM', .3, 3); });
     }
   });
   // Things lying in the verge in front of the street fence, as seen in the ref: concrete

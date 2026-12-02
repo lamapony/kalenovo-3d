@@ -933,7 +933,7 @@ test('west/017-018: n-1182 teal picket garden in front of a tall teal profiled f
   const n82 = plot('n-1182'), s92 = plot('s-1192'), s73 = plot('s-1173');
   const prof = n82.fences.find(f => f.role === 'yard' && f.type === 'profiled');
   assert.ok(prof && prof.height >= 1.9, 'tall teal profiled fence');
-  assert.deepEqual(prof.gates.map(g => [g.type, g.material]), [['double', 'metal']]);
+  assert.deepEqual(prof.gates.map(g => [g.type, g.material]), [['double', 'metal'], ['wicket', 'metal']]);
   assert.ok(n82.fences.some(f => f.role === 'extra' && f.type === 'picket') && n82.fences.some(f => f.role === 'return' && f.type === 'picket'), 'picket garden standing out in front, turning back');
   assert.ok(n82.yard.filter(t => t.local.kind === 'appleTree').length >= 2, 'big leafy tree mass');
   assert.equal(s92.plan.kind, 'front');
@@ -1151,4 +1151,20 @@ test('east/020 S: s-2203 low post-and-rail front garden, plank lean-to on the li
   assert.ok(crowns.some(c => c.local.lift > 0) && crowns.some(c => c.local.lift < 0), 'lifted top crowns and sunk skirts');
   assert.ok(Math.max(...crowns.map(c => c.local.scale)) <= 3.5, 'no single crown blown up');
   assert.ok(validatePassport({ ...p.passport, trees: [{ kind: 'apple', offsetM: [0, 0], scale: 5 }] }).some(e => /tree.scale/.test(e)), 'only leafy goes past 3.5');
+});
+
+test('west/017 N: n-1182 old leafy trees in the teal picket garden hang over the picket but keep the gate in view; teal metal double gate with the wicket west of it', () => {
+  const p = main.plots.find(q => q.id === 'tolstikhina-n-1182');
+  const yard = p.fences.find(f => f.role === 'yard');
+  assert.deepEqual(yard.gates.map(g => g.type), ['double', 'wicket'], 'wicket west of the double gate');
+  const gate = yard.gates[0];
+  assert.ok(near(gate.width, 2.4, .01) && gate.material === 'metal');
+  const crowns = p.yard.filter(y => /-tree0-/.test(y.id));
+  const sunk = crowns.filter(c => c.local.lift < 0);
+  assert.ok(sunk.length > 0, 'skirts');
+  // Lowest leaves of the skirts over the gate at the passport skirtM (1.5 m), not the .6 m default.
+  for (const c of sunk) assert.ok(near(c.local.lift + 1.75 * c.local.scale, 1.5, 1e-9));
+  const pic = p.fences.find(f => f.role === 'extra' && f.type === 'picket');
+  assert.ok(pic, 'teal picket garden in front');
+  assert.ok(validatePassport({ ...p.passport, trees: [{ kind: 'leafy', offsetM: [0, 0], scale: 3, skirtM: 1 }] }).some(e => /skirtM/.test(e)), 'skirtM only for old leafy trees');
 });

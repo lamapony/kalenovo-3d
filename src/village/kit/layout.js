@@ -285,12 +285,12 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
       // An old leafy street tree (scale > 3.5, east/020 S): one dense dome ~2*scale m across down to
       // fence height, built from many normal-size crowns (a scaled-up garden crown is a few huge
       // see-through cards on a bare 5 m trunk): a central tree, a ring of mid crowns, crowns lifted
-      // (no trunk) to close the top, and crowns sunk (no trunk) to ~.6 m as skirts around the edge.
-      const S = t.scale, big = t.kind === 'leafy' && S > 3.5;
+      // (no trunk) to close the top, and crowns sunk (no trunk) to ~.6 m (t.skirtM) as skirts around the edge.
+      const S = t.scale, big = t.kind === 'leafy' && S > 3.5, skirt = t.skirtM ?? .6;
       const parts = big ? [['appleTree', 0, 0, S * .45],
           ...[0, 1, 2, 3, 4, 5].map(i => { const a = i * 1.047 + tr() * .5; return ['appleTree', Math.cos(a) * S * .55, Math.sin(a) * S * .42, S * (.33 + tr() * .06)]; }),
           ...[0, 1, 2].map(i => { const a = i * 2.094 + tr() * .7; return ['appleTree', Math.cos(a) * S * .25, Math.sin(a) * S * .2, S * .38, S * .55]; }),
-          ...[0, 1, 2, 3, 4, 5].map(i => { const a = i * 1.047 + .5 + tr() * .5, s = S * (.34 + tr() * .05); return ['appleTree', Math.cos(a) * S * .72, Math.sin(a) * S * .48, s, .6 - 1.75 * s]; })]
+          ...[0, 1, 2, 3, 4, 5].map(i => { const a = i * 1.047 + .5 + tr() * .5, s = S * (.34 + tr() * .05); return ['appleTree', Math.cos(a) * S * .72, Math.sin(a) * S * .48, s, skirt - 1.75 * s]; })]
         : t.kind === 'birch' ? [['birch', 0, 0, t.scale]] : t.kind === 'spruce' ? [['spruce', 0, 0, t.scale]] : t.kind === 'apple' ? [['appleTree', 0, 0, t.scale]]
         : [['appleTree', 0, 0, t.scale * .72],
           ...[0, 1, 2].map(i => { const a = i * 2.1 + tr() * .8; return ['appleTree', Math.cos(a) * R * .8, Math.sin(a) * R * .5, t.scale * (.5 + tr() * .12)]; }),
