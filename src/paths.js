@@ -10,6 +10,7 @@ import { chainageRange, polylineTail, cornerFill } from './village/street.js';
 import { sampleMask } from './village/kit/groundMask.js';
 import { hexTiling } from './hexTile.js';
 import { ribbonProfile, ribbonVertices, smooth01 } from './ribbon.js';
+import { createWalkSurface } from './life/surface.js';
 
 // Height of the main street ribbon above the sampled ground at distance a from its centreline
 // (0 outside it), for things that lie on the verge (verge.js): lift + cross-section profile.
@@ -267,6 +268,8 @@ export function createPaths(features, meta, ground, { textures = null, walkway =
   const mainBankMat = bankMat;
   const mainSurfaceMat = season.summer ? roadMaterial('surface', textures, { asphalt: true }) : surfaceMat;
   let cornerMat = null;
+  // Every drawn ribbon's shape and visible layer, for the dog's walk surface (walkSurface).
+  const ribbons = [];
   // An end shared with another way of the same kind continues the road; any other
   // end is free (dead end or T junction) and fades out.
   const ends = lines.flatMap(l => [l.points[0], l.points[l.points.length - 1]].map(p => ({ p, kind: l.kind })));
@@ -279,14 +282,18 @@ export function createPaths(features, meta, ground, { textures = null, walkway =
     const main = line.name === 'улица Толстихина';
     const bank = water ? (line.waterway === 'river' ? 4 : 1.6) : line.foot ? .6 : season.summer ? (main ? 2 : 1.5) : 1.9;
     const fadeLen = Math.max(3, line.width * .8);
-    const geo = ribbonGeometry(line.points, line.width, bank, ground, {
+    const shape = {
       water, columns: water ? 12 : line.foot ? 6 : 16, lift: water ? .14 : .1,
       fadeStart: continued(line, line.points[0]) ? 0 : fadeLen,
       fadeEnd: continued(line, line.points[line.points.length - 1]) ? 0 : fadeLen,
+    };
+    const geo = ribbonGeometry(line.points, line.width, bank, ground, {
+      ...shape,
       walk: main && season.summer ? chainageRange(line.points, walkway) : null,
       bare: main && season.summer && groundMask ? bareAt : null,
     });
     if (!geo) continue;
+    ribbons.push({ points: line.points, width: line.width, bank, options: shape, layer: water ? 'ice' : season.summer ? 'verge' : 'bank' });
     const name = `${water ? line.waterway : line.highway} ${line.name || ''}`.trim();
     // The main street lane draws after the other tracks, so a joining dirt road ends at its edge.
     const layers = water ? [[iceMat, -4]] : main ? [[mainBankMat, -3], [mainSurfaceMat, -1.5]] : [[bankMat, -3], [surfaceMat, -2]];
@@ -303,8 +310,10 @@ export function createPaths(features, meta, ground, { textures = null, walkway =
       const tail = polylineTail(line.points, line.asphaltEndM);
       // Drawn after the main lane, so its brown curb fringe does not cross the mouth; it fades out
       // over the last metres inside the main lane.
-      const mouth = ribbonGeometry(tail, Math.max(line.width, line.asphaltWidthM), bank, ground, { columns: 20, lift: .1, fadeStart: Math.min(10, line.asphaltEndM / 2), fadeEnd: 4 });
+      const mouthShape = { columns: 20, lift: .1, fadeStart: Math.min(10, line.asphaltEndM / 2), fadeEnd: 4 };
+      const mouth = ribbonGeometry(tail, Math.max(line.width, line.asphaltWidthM), bank, ground, mouthShape);
       if (mouth) {
+        ribbons.push({ points: tail, width: Math.max(line.width, line.asphaltWidthM), bank, options: mouthShape, layer: 'lane' });
         const mesh = new THREE.Mesh(mouth, mainSurfaceMat);
         mesh.receiveShadow = true;
         mesh.renderOrder = -1.4;
@@ -314,8 +323,10 @@ export function createPaths(features, meta, ground, { textures = null, walkway =
       // Rounded corner beside the mouth (junctionMouth.corner): asphalt right up to its curb.
       if (line.asphaltCorner) {
         const fill = cornerFill(line.asphaltCorner);
-        const geo2 = ribbonGeometry(fill.pts, fill.width, .6, ground, { columns: 16, lift: .1, fadeStart: 2, fadeEnd: 2 });
+        const cornerShape = { columns: 16, lift: .1, fadeStart: 2, fadeEnd: 2 };
+        const geo2 = ribbonGeometry(fill.pts, fill.width, .6, ground, cornerShape);
         if (geo2) {
+          ribbons.push({ points: fill.pts, width: fill.width, bank: .6, options: cornerShape, layer: 'corner' });
           cornerMat ??= roadMaterial('surface', textures, { asphalt: true, oneSided: true });
           const mesh = new THREE.Mesh(geo2, cornerMat);
           mesh.receiveShadow = true;
@@ -327,5 +338,6 @@ export function createPaths(features, meta, ground, { textures = null, walkway =
     }
   }
   group.name = 'OSM winter roads and Ivolga waterways';
-  return { group, exclusions, lines };
+  // walkSurface({ curbs }): the drawn surface for the player dog (life/surface.js), built on call.
+  return { group, exclusions, lines, walkSurface: (options = {}) => createWalkSurface(ribbons, ground, options) };
 }
