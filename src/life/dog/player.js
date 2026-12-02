@@ -4,6 +4,7 @@ import { createFenceIndex, stepMovement } from '../../playerMove.js';
 import { inRect } from '../../village/plan.js';
 import { gaitTarget, smoothGait, advancePhase, gaitName } from '../rig.js';
 import { wrapAngle, headingOf, turnToward, groundTilt, damp } from './motion.js';
+import { sealGaps } from './seal.js';
 
 export const DOG_MOVE = Object.freeze({
   radius: .28, houseMargin: .28, walk: 1.5, trot: 3.4, gallop: 8,
@@ -20,7 +21,8 @@ export function createEmitter() {
 
 export function createDogPlayer({ meta, ground, rects = [], fences = [], dynamicBlockers, dog, seed = .37 } = {}) {
   const limit = (meta?.halfSizeM ?? 1e4) - 12, events = createEmitter();
-  const fenceIndex = createFenceIndex(fences);
+  // Gaps the walker cannot pass stay closed for the smaller dog too (seal.js).
+  const seals = sealGaps(rects, fences), fenceIndex = createFenceIndex([...fences, ...seals]);
   const blockedPoint = (x, z, m) => rects.some(r => inRect(x, z, r, m));
   const moveOptions = { limit, radius: DOG_MOVE.radius, houseMargin: DOG_MOVE.houseMargin, blockedPoint, fenceIndex, dynamicBlocked: dynamicBlockers };
   const tiltOptions = { halfLength: (dog?.lengthM ?? .65) * .32, halfWidth: (dog?.heightM ?? .55) * .15 };
@@ -92,5 +94,5 @@ export function createDogPlayer({ meta, ground, rects = [], fences = [], dynamic
       bark: state.bark, jaw: state.jaw, sniff: state.sniff, wag: state.wag,
     });
   }
-  return { state, place, probe, step, bark, instance, on: events.on, gait: () => gaitName(state.gait) };
+  return { state, seals, place, probe, step, bark, instance, on: events.on, gait: () => gaitName(state.gait) };
 }
