@@ -29,7 +29,7 @@ test('invalid fields fall back to the neutral dog', () => {
 test('dog geometry: triangle budget, parts and pivots on every vertex', () => {
   const { dog } = validateDog(doc), rig = quadrupedRig({ height: dog.heightM, length: dog.lengthM });
   const g = buildDogGeometry(dog, rig);
-  assert.ok(g.triangles >= 250 && g.triangles <= 450, `${g.triangles} triangles`);
+  assert.ok(g.triangles >= 450 && g.triangles <= 600, `${g.triangles} triangles`);
   assert.equal(g.part.length, g.vertices); assert.equal(g.pivot.length, g.vertices * 3); assert.equal(g.pivot2.length, g.vertices * 3);
   const seen = new Set(g.part);
   for (let id = 0; id < PART_COUNT; id++) assert.ok(seen.has(id), `part ${id}`);
