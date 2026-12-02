@@ -1183,3 +1183,9 @@ test('east/012-014: n-2314 two old leafy crowns over the teal picket garden, a l
   const yard = s17.fences.find(f => f.gates.some(g => g.pattern === 'diamond'));
   assert.ok(yard.gates.find(g => g.pattern === 'diamond').railBreak === false, 'railing runs on in front of the diamond gate');
 });
+
+test('west/010 S: s-1363 is a weathered log house under rusty corrugated iron (notes and ref), not plank siding', () => {
+  const p = main.plots.find(q => q.id === 'tolstikhina-s-1363');
+  assert.equal(p.passport.house.wall.material, 'log');
+  assert.equal(p.passport.house.roof.material, 'rusty-corrugated');
+});

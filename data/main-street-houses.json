@@ -8200,8 +8200,8 @@
     "depthM": 5.5,
     "floors": 1,
     "wall": {
-     "material": "planks",
-     "color": "#6e5643",
+     "material": "log",
+     "color": "#6a4c3a",
      "logDiameterCm": 24,
      "cornerJoint": "saddle"
     },
@@ -8209,8 +8209,8 @@
      "shape": "gable",
      "ridge": "parallel",
      "pitchDeg": 28,
-     "material": "corrugated",
-     "color": "#8d725e",
+     "material": "rusty-corrugated",
+     "color": "#8a6a52",
      "overhangM": 0.4,
      "gableFinish": "planks",
      "gableColor": "#82684c"
