@@ -73,7 +73,8 @@ def norm(v):
 # Loft through sections: c, hw, up, dn (half sizes), pear, right, upv, jag (fur zigzag on
 # alternating ring vertices, weighted by jw(cos, sin) when given).
 def loft(bm, secs, sides, caps=(True, True), tips=(None, None), phase=0.0):
-    # Optional per section: marks (int per ring vertex, kept in the 'mark' vertex layer).
+    # Optional per section: angles (one per ring vertex, increasing over one turn) and marks
+    # (int per ring vertex, kept in the 'mark' vertex layer for painting).
     n, rings = len(secs), []
     mark = bm.verts.layers.int.get('mark') or bm.verts.layers.int.new('mark')
     for i, s in enumerate(secs):
@@ -83,7 +84,7 @@ def loft(bm, secs, sides, caps=(True, True), tips=(None, None), phase=0.0):
         up = norm(s['upv']) if 'upv' in s else norm(right.cross(t))
         ring = []
         for j in range(sides):
-            a = math.pi / 2 + phase + j * 2 * math.pi / sides
+            a = s['angles'][j] if 'angles' in s else math.pi / 2 + phase + j * 2 * math.pi / sides
             cx, sy = math.cos(a), math.sin(a)
             hw = s['hw'] * (1 - s.get('pear', 0) * sy)
             hh = s.get('up', s.get('hh')) if sy >= 0 else s.get('dn', s.get('hh'))
@@ -138,8 +139,21 @@ def catmull(points, steps):
     return out
 
 
-# Loft marks (vertex layer 'mark'): hinge rings of the legs.
-MARK_JOINT = 3
+def ramp(pts, v):
+    # Piecewise linear through (x, y) pairs sorted by x, clamped at the ends.
+    if v <= pts[0][0]:
+        return pts[0][1]
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        if v <= x1:
+            return y0 + (y1 - y0) * (v - x0) / (x1 - x0)
+    return pts[-1][1]
+
+
+# Saddle edge along the body (z back -> elevation in degrees on the torso section): down to
+# the widest line behind the shoulder, rising over the forechest and the croup.
+SADDLE_EDGE = [(-0.38, 58), (-0.3, 38), (-0.22, 10), (-0.12, -4), (0.12, -6), (0.26, 6), (0.39, 34)]
+# Loft marks (vertex layer 'mark'): saddle and flank side of the saddle edge, leg hinge rings.
+MARK_SADDLE, MARK_FLANK, MARK_JOINT = 1, 2, 3
 
 
 # ---------------------------------------------------------------- pieces
@@ -147,8 +161,28 @@ MARK_JOINT = 3
 X, FWD = (1, 0, 0), (0, 0, -1)
 
 
+def refine(keys, steps):
+    # Catmull-Rom through key sections (centre and sizes), steps new sections per key span.
+    num = ('hw', 'up', 'dn', 'pear')
+    vecs = [list(k['c']) + [k.get(f, 0.0) for f in num] for k in keys]
+    vecs = [[2 * a - b for a, b in zip(vecs[0], vecs[1])]] + vecs + [[2 * a - b for a, b in zip(vecs[-1], vecs[-2])]]
+    out = []
+    for i in range(1, len(vecs) - 2):
+        p0, p1, p2, p3 = vecs[i - 1:i + 3]
+        n = steps[i - 1] if isinstance(steps, (list, tuple)) else steps
+        for k in range(n):
+            t = k / n
+            v = [0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t ** 3)
+                 for a, b, c, d in zip(p0, p1, p2, p3)]
+            out.append(dict(c=tuple(v[:3]), **dict(zip(num, v[3:]))))
+    last = keys[-1]
+    out.append(dict(c=last['c'], **{f: last.get(f, 0.0) for f in num}))
+    return out
+
+
 def torso(bm):
-    return loft(bm, [
+    # Direct loft (no subdivision or decimation) so the saddle edge loops stay where placed.
+    keys = [
         sec((0, 0.505, 0.365), 0.078, 0.062, 0.068),
         sec((0, 0.506, 0.312), 0.11, 0.09, 0.1),
         sec((0, 0.508, 0.215), 0.13, 0.096, 0.106),
@@ -158,7 +192,18 @@ def torso(bm):
         sec((0, 0.474, -0.232), 0.146, 0.128, 0.182, pear=-0.12),
         sec((0, 0.462, -0.312), 0.12, 0.112, 0.138, pear=-0.08),
         sec((0, 0.45, -0.36), 0.072, 0.068, 0.084),
-    ], 12, tips=((0, 0.505, 0.392), (0, 0.446, -0.38)))
+    ]
+    secs = refine(keys, [1, 2, 2, 2, 2, 1, 1, 1])
+    for k, sc in enumerate(secs):
+        # Saddle edge as a narrow band of two edge loops, zigzagging section to section (tufts).
+        eb = math.radians(ramp(SADDLE_EDGE, sc['c'][2]) + (6 if k % 2 else -6))
+        d = math.radians(3)
+        top = [math.pi / 2, eb + (math.pi / 2 - eb) * 2 / 3, eb + (math.pi / 2 - eb) / 3, eb + d]
+        low = [eb - d, eb - (eb + math.pi / 2) / 3, eb - (eb + math.pi / 2) * 2 / 3]
+        left = top + low
+        sc['angles'] = [math.pi - e for e in left] + [1.5 * math.pi] + [2 * math.pi + e for e in reversed(left[1:])]
+        sc['marks'] = [MARK_SADDLE] * 4 + [MARK_FLANK] * 7 + [MARK_SADDLE] * 3
+    return loft(bm, secs, 14, tips=((0, 0.505, 0.392), (0, 0.446, -0.38)))
 
 
 def neck(bm):
@@ -320,7 +365,7 @@ def tail(bm):
 
 ZONE = dict(base=0, eye=1, nose=2, neck=3, ruff=4)
 PARTS = {
-    'body': ((0, 0.42, 0), None, [('base', torso, 1, 316), ('neck', neck, 1, 84), ('ruff', ruff, 1, 116)]),
+    'body': ((0, 0.42, 0), None, [('base', torso, 0, None), ('neck', neck, 1, 84), ('ruff', ruff, 1, 116)]),
     'head': (NECK, None, [('base', head, 1, 186), ('eye', eyes, 0, None), ('nose', nose, 0, None)]),
     'jaw': (JAW, 'head', [('base', jaw, 0, None)]),
     'earL': ((-EAR[0], EAR[1], EAR[2]), 'head', [('base', ear(-1), 0, None)]),
@@ -357,7 +402,8 @@ def socks():
 
 def paint(part, zone, mark, p, n, fc, fn):
     # p, n: corner position and normal; fc, fn: centre and normal of its triangle; mark: the
-    # loft mark of the vertex.
+    # loft mark of the vertex (the saddle edge is a pair of close edge loops, so the colour
+    # changes across one narrow band and stays crisp).
     x, y, z = p
     nx, ny, nz = n
     if zone == ZONE['eye']:
@@ -365,27 +411,21 @@ def paint(part, zone, mark, p, n, fc, fn):
     if zone == ZONE['nose']:
         return C['nose']
     if part == 'body' and zone == ZONE['base']:
-        # Height in the section blended with the facing: saddle over back and shoulders.
-        u = 0.55 * ny + 0.45 * (y - 0.47) / 0.12
-        if u > -0.05:
-            col = mix(C['back'], C['saddle'], smooth(-0.05, 0.45, u))
-        elif u > -0.45:
-            col = mix(C['flanks'], C['back'], smooth(-0.45, -0.05, u))
-        else:
-            col = mix(C['chest'], C['flanks'], smooth(-0.95, -0.45, u))
+        if mark == MARK_SADDLE or (mark == 0 and z > 0):  # unmarked: the rump and chest tips
+            col = mix(C['saddle'], C['back'], 0.22 * smooth(0.75, 0.2, ny))
+            # Darker patch toward the tail root.
+            return mix(col, C['tailTop'], smooth(0.24, 0.34, z) * 0.8)
+        belly = mix(C['chest'], C['legs'], 0.5)
+        col = mix(mix(C['flanks'], C['back'], 0.22), belly, smooth(-0.2, -0.62, ny))
         # Cream forechest and brisket, pale britches on the lower rump.
-        col = mix(col, C['chest'], smooth(-0.24, -0.34, z) * (1 - smooth(-0.1, 0.45, u)))
-        col = mix(col, C['legs'], smooth(0.26, 0.36, z) * smooth(0.0, -0.5, u) * 0.7)
-        # Darker patch toward the tail root.
-        col = mix(col, C['tailTop'], smooth(0.24, 0.36, z) * smooth(0.0, 0.5, u) * 0.85)
-        return col
+        col = mix(col, C['chest'], smooth(-0.24, -0.33, z))
+        return mix(col, belly, smooth(0.24, 0.34, z) * 0.8)
     if part == 'body':
-        # Neck and ruff: grey top, light grey-cream sides, cream throat.
-        top = ny * 0.6 + max(0, nz) * 0.4
-        side = mix(C['chest'], C['flanks'], 0.55 if zone == ZONE['ruff'] else 0.4)
-        col = mix(side, C['back'], smooth(0.25, 0.75, top))
-        col = mix(col, C['saddle'], smooth(0.45, 0.9, top) * smooth(-0.36, -0.24, z) * 0.85)
-        return mix(col, C['chest'], smooth(-0.1, -0.6, ny) + smooth(-0.3, -0.8, nz) * smooth(0.2, -0.3, ny))
+        # Neck and ruff: grey crest continuing the saddle, pale grey-cream sides, cream throat.
+        top = ny * 0.6 + max(0.0, nz) * 0.5
+        side = mix(C['chest'], C['flanks'], 0.6 if zone == ZONE['ruff'] else 0.45)
+        col = mix(side, mix(C['back'], C['saddle'], 0.35), smooth(0.32, 0.5, top))
+        return mix(col, C['chest'], max(smooth(-0.15, -0.45, ny), smooth(-0.45, -0.75, nz) * smooth(0.3, 0.0, ny)))
     if part == 'head':
         if z < -0.5:  # muzzle: sand bridge over pale cream sides
             return mix(mix(C['chest'], C['muzzle'], 0.4), mix(C['muzzle'], C['forehead'], 0.6), smooth(0.35, 0.8, ny))
