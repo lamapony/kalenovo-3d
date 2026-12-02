@@ -3,7 +3,21 @@ import assert from 'node:assert/strict';
 import { parseParams } from '../src/params.js';
 
 test('defaults: WebGPU preferred, high quality, no debug', () => {
-  assert.deepEqual(parseParams(''), { forceWebGL: false, quality: 'high', debug: false, camera: null, tod: 'afternoon', view: null, nohud: false, toneMapping: 'aces', season: 'winter', fov: null });
+  assert.deepEqual(parseParams(''), { forceWebGL: false, quality: 'high', debug: false, camera: null, tod: 'afternoon', view: null, nohud: false, toneMapping: 'aces', season: 'winter', fov: null, life: 0, player: 'walker', lifeDensity: 1, lifeSeed: 1, lifeFreeze: null, sound: 1 });
+});
+
+test('life switches validate values and clamp density', () => {
+  const p = parseParams('?life=1&player=dog&lifeDensity=1.5&lifeSeed=-12&lifeFreeze=0&sound=0');
+  assert.deepEqual([p.life, p.player, p.lifeDensity, p.lifeSeed, p.lifeFreeze, p.sound], [1, 'dog', 1.5, -12, 0, 0]);
+  assert.equal(parseParams('?player=walker').player, 'walker');
+  assert.equal(parseParams('?lifeDensity=-3').lifeDensity, 0);
+  assert.equal(parseParams('?lifeDensity=3').lifeDensity, 2);
+  assert.equal(parseParams('?lifeFreeze=2.5').lifeFreeze, 2.5);
+  const bad = parseParams('?life=true&player=cat&lifeDensity=&lifeSeed=1.5&lifeFreeze=-1&sound=yes');
+  assert.deepEqual([bad.life, bad.player, bad.lifeDensity, bad.lifeSeed, bad.lifeFreeze, bad.sound], [0, 'walker', 1, 1, null, 1]);
+  assert.equal(parseParams('?lifeDensity=Infinity&lifeSeed=abc&lifeFreeze=NaN').lifeDensity, 1);
+  assert.equal(parseParams('?lifeDensity=Infinity&lifeSeed=abc&lifeFreeze=NaN').lifeSeed, 1);
+  assert.equal(parseParams('?lifeDensity=Infinity&lifeSeed=abc&lifeFreeze=NaN').lifeFreeze, null);
 });
 
 test('switches', () => {
