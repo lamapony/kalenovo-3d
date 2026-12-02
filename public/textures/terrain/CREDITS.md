@@ -1,7 +1,8 @@
 # Terrain texture credits
 
 All maps are the 1K JPG downloads from Poly Haven (the two added for the main street and
-Muddy Tracks re-encoded to JPEG quality 84, otherwise unmodified). Licence:
+Muddy Tracks re-encoded to JPEG quality 84, otherwise unmodified; all Huffman tables
+then optimised losslessly with `jpegtran -optimize -copy none`, same decoded pixels). Licence:
 CC0 1.0 (public domain), https://polyhaven.com/license
 
 | Files | Asset | Author | Real tile size | Source |
