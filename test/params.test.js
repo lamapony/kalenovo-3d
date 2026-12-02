@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { parseParams } from '../src/params.js';
 
 test('defaults: WebGPU preferred, high quality, no debug', () => {
-  assert.deepEqual(parseParams(''), { forceWebGL: false, quality: 'high', debug: false, camera: null, tod: 'afternoon', view: null, nohud: false, toneMapping: 'aces', season: 'winter', fov: null, life: 0, player: 'walker', lifeDensity: 1, lifeSeed: 1, lifeFreeze: null, sound: 1 });
+  assert.deepEqual(parseParams(''), { forceWebGL: false, quality: 'high', debug: false, camera: null, tod: 'afternoon', view: null, nohud: false, toneMapping: 'aces', season: 'winter', fov: null, life: 0, player: 'walker', lifeDensity: 1, lifeSeed: 1, lifeFreeze: null, sound: 1, lifeDebug: null });
 });
 
 test('life switches validate values and clamp density', () => {
@@ -63,4 +63,14 @@ test('street imagery camera ?cam=ll:', () => {
   assert.deepEqual(parseParams('?cam=ll:51.75,107.11,45,-3,2').camera, { lat: 51.75, lon: 107.11, side: null, yaw: 45, pitch: -3, height: 2 });
   assert.equal(parseParams('?cam=ll:91,107,N').camera, null);
   assert.equal(parseParams('?cam=ll:51.7,x,N').camera, null);
+});
+
+test('lane graph debug view switch', () => {
+  assert.equal(parseParams('?lifeDebug=lanes').lifeDebug, 'lanes');
+  assert.equal(parseParams('?lifeDebug=lanes').life, 0);
+  assert.equal(parseParams('?life=1&lifeDebug=lanes').lifeDebug, 'lanes');
+  assert.equal(parseParams('?lifeDebug=cars').lifeDebug, null);
+  assert.equal(parseParams('?lifeDebug=').lifeDebug, null);
+  assert.equal(parseParams('?lifeDebug').lifeDebug, null);
+  assert.equal(parseParams('?lifeDebug=LANES').lifeDebug, null);
 });
