@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import './style.css';
+import { fetchData } from './prefetch.js';
 import { createTerrain } from './terrain.js';
 import { createPaths } from './paths.js';
 import { createBuildings, mainStreetLayout, villagePlan } from './buildings.js';
@@ -29,12 +29,6 @@ const params = parseParams(window.location.search);
 const season = setSeason(params.season);
 let renderer;
 if (params.nohud) document.body.classList.add('nohud');
-
-async function fetchData(file, type = 'json') {
-  const response = await fetch(`${import.meta.env.BASE_URL}data/${file}`);
-  if (!response.ok) throw new Error(`Could not load ${file} (${response.status}).`);
-  return type === 'binary' ? response.arrayBuffer() : response.json();
-}
 
 // Static subtree: world matrices are computed once, then the per-render scene update skips it
 // (an explicit forced update still reaches it).
