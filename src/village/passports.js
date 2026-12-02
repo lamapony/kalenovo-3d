@@ -37,7 +37,8 @@ export const ENUMS = {
   chimneyType: ['brick', 'metal-pipe'],
   verandaSide: ['left', 'right'],
   picketTop: ['pointed', 'flat', 'rounded', 'fan'],
-  gatePattern: ['vertical', 'chevron', 'x', 'diamond', 'frame', 'rails'],
+  gatePattern: ['vertical', 'chevron', 'x', 'diamond', 'frame', 'rails', 'scroll'],
+  gateTop: ['flat', 'arch'],
   outbuildingMaterial: ['boards', 'metal', 'siding', 'log'],
   vergeItem: ['slab', 'stone', 'board', 'heap'],
   // Round 4b: наличник library (src/village/kit/nalichniki.js) and shutter panels.
@@ -67,6 +68,21 @@ export function validatePassports(doc) {
       if (p?.from !== undefined && !(Array.isArray(p.from) && p.from.length === 2 && p.from.every(Number.isFinite))) errors.push('poleRefs from must be [lat, lon]');
       if (p?.radiusM !== undefined && !(p.radiusM > 0 && p.radiusM <= 25)) errors.push('poleRefs radiusM must be 0..25 m');
       if (p?.sign !== undefined && p.sign !== 'crossing') errors.push('poleRefs sign must be crossing');
+      if (p?.cage !== undefined && typeof p.cage !== 'boolean') errors.push('poleRefs cage must be boolean');
+    }
+  }
+  // Generic village houses seen in the background of a street view (west/027 S): the GBA
+  // footprint index of the generic house and only what the ref shows of it (wall material, roof,
+  // gable and trim colours); size, place and everything else stay those of the generic plan.
+  if (doc.genericLooks !== undefined) {
+    const HEX = /^#[0-9a-f]{6}$/i;
+    if (!Array.isArray(doc.genericLooks)) errors.push('genericLooks must be an array');
+    else for (const g of doc.genericLooks) {
+      if (!Number.isInteger(g?.gbaIndex) || g.gbaIndex < 0) errors.push('genericLooks entry needs gbaIndex');
+      if (typeof g?.ref !== 'string' || !g.ref) errors.push('genericLooks entry needs the ref it was read from');
+      if (g?.wall !== undefined && !['log', 'siding'].includes(g.wall)) errors.push('genericLooks wall must be log or siding');
+      if (g?.roofMaterial !== undefined && !['metal', 'slate'].includes(g.roofMaterial)) errors.push('genericLooks roofMaterial must be metal or slate');
+      for (const k of ['wallColor', 'roofColor', 'gableColor', 'trimColor']) if (g?.[k] !== undefined && !HEX.test(g[k])) errors.push(`genericLooks ${k} must be #rrggbb`);
     }
   }
   const isLL = v => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite);
@@ -253,6 +269,13 @@ export function validatePassport(p) {
       opt(g.widthM, v => num(v, 'gate.widthM', 1.5, 6));
       // Wicket in other boards than the gate (west/033 N: brown plank door beside a green gate).
       opt(g.wicketColor, v => { hex(v, 'gate.wicketColor'); if (!g.wicket) err('gate.wicketColor needs a wicket'); });
+      // Top edge of a metal gate (east/003 N n-2505: one segmental arch over the double gate, a
+      // lower one over the wicket). 'scroll' (forged lyre scrolls, arched and middle rails, lattice
+      // under the wicket rail) is drawn on arched metal gates only.
+      // Gate height seen in the ref when the gate stands well above its fence (east/003 N: ~2.3 m).
+      opt(g.heightM, v => num(v, 'gate.heightM', 1.2, 3));
+      opt(g.top, v => { oneOf(v, ENUMS.gateTop, 'gate.top'); if (v === 'arch' && (g.material ?? 'metal') !== 'metal') err('gate.top arch needs a metal gate'); });
+      if (g.pattern === 'scroll' && g.top !== 'arch') err('gate.pattern scroll needs gate.top arch');
     };
     opt(f.gate, gateCheck);
     opt(f.picketTop, v => oneOf(v, ENUMS.picketTop, 'fence.picketTop'));

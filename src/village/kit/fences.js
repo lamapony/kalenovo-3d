@@ -8,7 +8,7 @@ import { randomGenerator } from '../../geo.js';
 import { isRawWood, woodTint } from './house.js';
 import { season } from '../../season.js';
 import { pillarStations } from './layout.js';
-import { picketHeightFactor, picketLean, diamondStations, gateOverlay } from './fencePatterns.js';
+import { picketHeightFactor, picketLean, diamondStations, gateOverlay, archRise, polyBars, scrollMotif, latticeBars } from './fencePatterns.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const picketGeos = {};
@@ -337,13 +337,16 @@ function gate(B, ground, f, g, { P, M, plotSide, random }) {
   // profiled sheet in a profiled fence) in a tube frame, with welded rails / frames / motifs.
   const metal = (g.material ?? 'metal') === 'metal';
   const profiled = f.type === 'profiled';
-  const h = Math.max(f.height, g.type === 'wicket' ? f.height : Math.min(2.1, f.height + .1));
+  const h = g.heightM ?? Math.max(f.height, g.type === 'wicket' ? f.height : Math.min(2.1, f.height + .1));
   const leaves = g.type === 'wicket' ? [[0, g.width - .06]] : [[-g.width / 4, g.width / 2 - .05], [g.width / 4, g.width / 2 - .05]];
   const key = profiled || metal ? 'paintedMetal' : woodKey(g.color);
   const b = B.get(key, x, z);
   const base = M(g.t, .07);
+  // Arched metal gate (gate.top 'arch'): the wicket a little taller with a low arch of its own.
+  const arch = metal && g.top === 'arch' ? (g.type === 'wicket' ? { lift: .1, rise: .1 } : { lift: 0, rise: .3 }) : null;
   for (const [lx, lw] of leaves) {
     b.setMatrix(base); b.setColor(color);
+    if (arch) { archedLeaf(B, b, g, { x, z, base, lx, lw, hh: h - .1 + arch.lift, rise: arch.rise, plotSide }); continue; }
     if (metal) {
       const mc = lin(g.color), hh = h - .1;
       b.setColor(mc);
@@ -395,8 +398,10 @@ function gate(B, ground, f, g, { P, M, plotSide, random }) {
   const pk = steel ? 'paintedMetal' : woodKey(g.color);
   const pb = B.get(pk, x, z);
   pb.setMatrix(M(g.t)); pb.setColor(steel ? lin(g.color).map(v => v * .7) : color.map(v => v * .8));
-  const ps = steel ? .08 : .15, ph = h + (g.roofed ? .5 : .15);
+  const ps = steel ? .08 : .15, ph = h + (g.roofed ? .5 : arch ? arch.lift + .25 : .15);
   for (const s of [-1, 1]) pb.box(ps, ph + .35, ps, s * (g.width / 2 + ps / 2), (ph - .35) / 2, 0);
+  // Arched gate posts (east/003 N): square tubes with a flat cap a little wider than the post.
+  if (arch) for (const s of [-1, 1]) pb.box(ps + .05, .04, ps + .05, s * (g.width / 2 + ps / 2), ph + .02, 0);
   if (g.roofed) {
     pb.box(g.width + ps * 2 + .3, .16, .16, 0, ph, 0);
     const rw = g.width + ps * 2 + .6;
@@ -410,4 +415,40 @@ function gate(B, ground, f, g, { P, M, plotSide, random }) {
       }
     }
   }
+}
+
+// One leaf of an arched metal gate (gate.top 'arch', east/003 N n-2505): vertical ribbed sheet
+// strips whose tops follow one segmental arch over the gate, a tube frame along the arch, and
+// with pattern 'scroll' an arched rail under the top, a middle rail, a forged lyre scroll and
+// (wicket only) a diamond lattice under the rail. Leaf-local x is gate-local (lx is the leaf centre).
+function archedLeaf(B, b, g, { x, z, base, lx, lw, hh, rise, plotSide }) {
+  const mc = lin(g.color), half = g.width / 2, top = u => hh + archRise(u, half, rise);
+  const x0 = lx - lw / 2 + .01, x1 = lx + lw / 2 - .01, n = Math.max(3, Math.round((x1 - x0) / .115));
+  b.setColor(mc);
+  for (let k = 0; k < n; k++) {
+    const u = x0 + (k + .5) * (x1 - x0) / n, th = top(u) - .02;
+    b.box((x1 - x0) / n + .004, th, .012 + (k % 2) * .012, u, th / 2, 0);
+  }
+  const fr = B.get('paintedMetal', x, z), zf = -plotSide * .02;
+  const bars = (list, z0, thick, depth = .03) => {
+    for (const o of list) {
+      fr.setMatrix(base.clone().multiply(new THREE.Matrix4().makeTranslation(o.x, o.y, z0)).multiply(new THREE.Matrix4().makeRotationZ(o.angle)));
+      fr.box(o.len + thick * .5, thick, depth);
+    }
+  };
+  const arc = (dy, a = x0, c = x1) => { const pts = []; for (let k = 0; k <= 8; k++) { const u = a + (c - a) * k / 8; pts.push([u, top(u) - dy]); } return pts; };
+  fr.setColor(mc.map(v => v * .78));
+  bars(polyBars(arc(.025)), zf, .05, .04);
+  bars([{ x: (x0 + x1) / 2, y: .025, len: x1 - x0, angle: 0 }], zf, .05, .04);
+  for (const u of [x0 + .025, x1 - .025]) bars([{ x: u, y: top(u) / 2, len: top(u), angle: Math.PI / 2 }], zf, .05, .04);
+  if (g.pattern !== 'scroll') return;
+  const pc = g.patternColor ? lin(g.patternColor) : mc.map(v => v * 1.5);
+  const ix0 = x0 + .1, ix1 = x1 - .1, rail = Math.min(.68, hh * .33);
+  bars(polyBars(arc(.3, ix0, ix1)), zf * 1.4, .035);
+  bars([{ x: (ix0 + ix1) / 2, y: rail, len: ix1 - ix0, angle: 0 }], zf * 1.4, .035);
+  for (const u of [ix0, ix1]) bars([{ x: u, y: (rail + top(u) - .3) / 2, len: top(u) - .3 - rail, angle: Math.PI / 2 }], zf * 1.4, .03);
+  if (g.type === 'wicket') bars(latticeBars(ix0, ix1, .12, rail - .03), zf * 1.4, .022);
+  fr.setColor(pc);
+  const mw = Math.min(.5, (ix1 - ix0) * .7), my0 = rail + .08, my1 = top(lx) - .38;
+  bars(scrollMotif(lx, (my0 + my1) / 2, mw, my1 - my0), zf * 1.8, .028, .02);
 }

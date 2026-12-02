@@ -87,7 +87,10 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
 
   const chimneys = [];
   const place = (target, r) => { target.base = r.base; target.height = r.height; if (r.smoke && r.chimneyTop) chimneys.push(r.chimneyTop); };
+  // Generic houses whose look a street view shows (passport doc genericLooks, by GBA footprint).
+  const looks = new Map((passportDoc.genericLooks || []).map(g => [g.gbaIndex, g]));
   for (const plot of plan.plots) {
+    if (plot.house.gba !== undefined && looks.has(plot.house.gba)) plot.house.look = looks.get(plot.house.gba);
     place(plot.house, buildHouse(B, ground, plot.house));
     for (const ob of plot.outbuildings) place(ob, buildOutbuilding(B, ground, ob));
   }

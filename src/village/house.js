@@ -370,9 +370,25 @@ export function houseStyle(random) {
   };
 }
 
+// A generic house as a street view shows it (passport doc genericLooks): wall material and the
+// roof, gable and trim colours replace the random ones; no shutters (none legible that far).
+export function lookStyle(style, look) {
+  if (!look) return style;
+  const out = { ...style };
+  if (look.wall) out.log = look.wall === 'log';
+  if (look.wallColor) { if (out.log) out.logTint = lin(look.wallColor); else out.siding = lin(look.wallColor); }
+  if (look.roofMaterial) out.roofMat = look.roofMaterial;
+  if (look.roofColor) out.roofTint = lin(look.roofColor);
+  if (look.gableColor) { out.paintedGable = false; out.gableTint = lin(look.gableColor); }
+  if (look.trimColor) out.trim = lin(look.trimColor);
+  out.shutters = false;
+  out.snowCover = 1;
+  return out;
+}
+
 export function buildHouse(B, ground, h) {
   const random = randomGenerator(h.seed);
-  const style = houseStyle(random);
+  const style = lookStyle(houseStyle(random), h.look);
   const extra = h.annex ? [[h.annex.x - h.annex.w / 2, h.annex.z - h.annex.d / 2], [h.annex.x + h.annex.w / 2, h.annex.z - h.annex.d / 2]] : [];
   const pre = context(B, h.x, h.z, 0, h.angle);
   const gs = groundStats(pre, ground, h.w, h.d, extra);
@@ -431,7 +447,7 @@ export function buildHouse(B, ground, h) {
     const f = frames[name], half = f.L / 2 + wallOut;
     const apex = roof.ridgeY - .06, z = style.log ? .07 : .004;
     const g = ctx.b(style.paintedGable || !style.log ? 'siding' : 'planks', f.m);
-    g.setColor(style.paintedGable || !style.log ? style.siding : lin(pick(random, PALETTE.planks)));
+    g.setColor(style.paintedGable || !style.log ? style.siding : style.gableTint ?? lin(pick(random, PALETTE.planks)));
     g.triangle([[-half, H, z], [half, H, z], [0, apex, z]], [[-half, H], [half, H], [0, apex]]);
     const tb = ctx.b('painted', f.m);
     tb.setColor(style.trim);

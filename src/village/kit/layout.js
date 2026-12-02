@@ -430,7 +430,7 @@ export function vergePlacements(p, zLine) {
 // Gate (and wicket first) on a run, from its x0 end (or run.gateStart).
 function placeGates(run, gate) {
   const L = Math.hypot(run.x1 - run.x0, run.z1 - run.z0);
-  const pat = { pattern: gate.pattern, patternColor: gate.patternColor, material: gate.material ?? 'metal', ...(gate.railBreak === false ? { railBreak: false } : {}) };
+  const pat = { pattern: gate.pattern, patternColor: gate.patternColor, material: gate.material ?? 'metal', ...(gate.top ? { top: gate.top } : {}), ...(gate.heightM ? { heightM: gate.heightM } : {}), ...(gate.railBreak === false ? { railBreak: false } : {}) };
   const wants = [];
   // gate.wicketSide ('left' | 'right' in the street view = house-local -x / +x): the ref shows
   // the wicket on that side of the gate (east/007 N); default: wicket first from the run start.
