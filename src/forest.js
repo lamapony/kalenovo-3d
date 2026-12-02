@@ -713,7 +713,13 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     const gx = Math.min(nn - 1, Math.max(0, Math.floor((x + meta.halfSizeM) / ncell))), gz = Math.min(nn - 1, Math.max(0, Math.floor((z + meta.halfSizeM) / ncell)));
     return { d: nearGrid[(gz * nn + gx) * 2], z: nearGrid[(gz * nn + gx) * 2 + 1] };
   };
-  const keepNearStreet = (x, z) => { const d = streetDist(x, z); return d > 45 || random() < .35; };
+  // Same as streetDist(x, z) <= 45: a point that close lies in the 3x3 cells around (x, z).
+  const streetWithin45 = (x, z) => {
+    const gx = Math.floor(x / scell), gz = Math.floor(z / scell);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [px, pz] of streetPts.get(`${gx + i},${gz + j}`) || []) if (Math.hypot(px - x, pz - z) <= 45) return true;
+    return false;
+  };
+  const keepNearStreet = (x, z) => !streetWithin45(x, z) || random() < .35;
   const clearingAt = (x, z) => Math.sin(x * .011 + Math.sin(z * .007) * 2) + Math.cos(z * .013 - x * .004);
   const spacing = 10.5;
   for (let z = -half; z < half; z += spacing) for (let x = -half; x < half; x += spacing) {

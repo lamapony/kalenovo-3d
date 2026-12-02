@@ -197,7 +197,19 @@ export function createGrass({ plots, buildings, ground, lines = [], nearPath, me
   const random = randomGenerator(4401), items = [];
   // Trodden ground of the yard mask (dirt apron, drive, wicket path): no verge sward there.
   const trodden = (x, z) => { if (!groundMask) return false; const m = sampleMask(groundMask, x, z); return Math.max(m[0], m[1], m[3]) > .45; };
-  const blocked = (x, z) => buildings.some(r => Math.abs(r.x - x) < 14 && Math.abs(r.z - z) < 14 && inRect(x, z, r, .15));
+  // Buildings bucketed on a 14 m grid: a rect within 14 m on both axes sits in the 3x3 cells
+  // around the point, so this is the same test as scanning every building, without the scan.
+  const bgrid = new Map(), bkey = (i, j) => i * 65536 + j;
+  for (const r of buildings) {
+    const k = bkey(Math.floor(r.x / 14), Math.floor(r.z / 14));
+    if (!bgrid.has(k)) bgrid.set(k, []); bgrid.get(k).push(r);
+  }
+  const blocked = (x, z) => {
+    const i0 = Math.floor(x / 14), j0 = Math.floor(z / 14);
+    for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++)
+      for (const r of bgrid.get(bkey(i, j)) || []) if (Math.abs(r.x - x) < 14 && Math.abs(r.z - z) < 14 && inRect(x, z, r, .15)) return true;
+    return false;
+  };
   const push = (x, z, s = 1, sward = false) => { items.push({ x, z, y: ground(x, z), s: s * (.7 + random() * .6), a: random() * 6.28, sward }); };
   // Summer: tall steppe grass and мордовник along fences, verges and field edges.
   const weeds = [];
