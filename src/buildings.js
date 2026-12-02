@@ -38,6 +38,18 @@ export function inBuilding(x, z, rect, margin = 0) { return inRect(x, z, rect, m
 // and larger tiles lose more to the extra off-screen triangles than they save.
 const TILE = 220, DETAIL_DISTANCE = 220, NEAR_TILE = 440;
 
+// View of a builder's triangles inside shared buffers: its own index range, and the bounding
+// sphere of its own vertices exactly as builder.build() computes it.
+function rangeGeometry(attributes, index, range, builder) {
+  const own = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(builder.raw().attributes.position, 3));
+  own.computeBoundingSphere();
+  const g = new THREE.BufferGeometry();
+  for (const [n, a] of Object.entries(attributes)) g.setAttribute(n, a);
+  g.setIndex(index); g.setDrawRange(range.start, range.count);
+  g.boundingSphere = own.boundingSphere;
+  return g;
+}
+
 // Sphere around spheres: centred in their common bounding box (cheaper than a pass over every
 // vertex, and nearly as tight for the members of one tile).
 function enclosingSphere(spheres) {
@@ -171,7 +183,8 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
   const group = new THREE.Group();
   const tiles = new Map(), nearTiles = new Map();
   // Shadow casters per parent group (near tile, or a tile's detail/far level) and shadow key.
-  const casters = new Map();
+  const casters = new Map(), farGroups = new Map();
+  const sizes = { position: 3, normal: 3, uv: 2, color: 3 };
   const addCaster = (parent, mesh, builder) => {
     const key = mesh.castShadow && shadowMergeKey(mesh.material);
     if (!key) { mesh.geometry = builder.build(); return; }
@@ -203,17 +216,42 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
       lod.position.copy(centre); detail.position.copy(centre).negate(); far.position.copy(centre).negate();
       lod.addLevel(detail, 0); lod.addLevel(far, DETAIL_DISTANCE);
       root.add(lod); root.name = `village tile ${builder.tile}`; group.add(root);
-      tiles.set(builder.tile, tile = { root, detail, far });
+      tiles.set(builder.tile, tile = { root, lod, detail, far });
     }
     const level = builder.lod === 'detail' ? tile.detail : tile.far;
-    level.add(mesh); addCaster(level, mesh, builder);
+    level.add(mesh);
+    if (builder.lod === 'far') {
+      const [tx, tz] = builder.tile.split(',').map(Number), key = `${Math.floor(tx / 2)},${Math.floor(tz / 2)}|${builder.materialKey}`;
+      let list = farGroups.get(key); if (!list) farGroups.set(key, list = []);
+      list.push({ mesh, builder, lod: tile.lod, level });
+    } else addCaster(level, mesh, builder);
+  }
+  // Far stand-ins of one material over 2x2 LOD tiles share buffers: while all those tiles show
+  // their far level, one mesh over the whole range replaces the per-tile meshes (same
+  // triangles, one draw instead of up to four in every pass); otherwise the tiles draw their
+  // own ranges as before. Visibility is switched in update(), after the LODs.
+  const farSupers = [];
+  for (const list of farGroups.values()) {
+    if (list.length < 2) { for (const f of list) addCaster(f.level, f.mesh, f.builder); continue; }
+    const merged = mergeParts(list.map(f => f.builder.raw()), sizes);
+    const attributes = Object.fromEntries(Object.entries(sizes).map(([n, k]) => [n, new THREE.BufferAttribute(merged.attributes[n], k)]));
+    const index = new THREE.BufferAttribute(merged.index, 1);
+    list.forEach((f, i) => { f.mesh.geometry = rangeGeometry(attributes, index, merged.ranges[i], f.builder); });
+    const geometry = new THREE.BufferGeometry();
+    for (const [n, a] of Object.entries(attributes)) geometry.setAttribute(n, a);
+    geometry.setIndex(index);
+    geometry.boundingSphere = enclosingSphere(list.map(f => f.mesh.geometry.boundingSphere));
+    const whole = new THREE.Mesh(geometry, list[0].mesh.material);
+    whole.castShadow = list[0].mesh.castShadow; whole.receiveShadow = true; whole.visible = false;
+    whole.name = `${list[0].builder.materialKey} far x${list.length}`;
+    group.add(whole);
+    farSupers.push({ whole, parts: list });
   }
   // Casters of one parent and shadow key share one set of vertex and index buffers: each mesh
   // keeps its material and draws its own index range (same triangles, same bounding spheres),
   // and one extra mesh over the whole range casts their shadows in a single draw (a shadow pass
   // renders all of them with the same shadow material, so the depth is the same). That mesh is
   // on SHADOW_LAYER, which only the shadow cameras see.
-  const sizes = { position: 3, normal: 3, uv: 2, color: 3 };
   const proxyMats = new Map();
   for (const [parent, byKey] of casters) {
     for (const list of byKey.values()) {
@@ -221,16 +259,7 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
       const merged = mergeParts(list.map(c => c.builder.raw()), sizes);
       const attributes = Object.fromEntries(Object.entries(sizes).map(([n, k]) => [n, new THREE.BufferAttribute(merged.attributes[n], k)]));
       const index = new THREE.BufferAttribute(merged.index, 1);
-      list.forEach(({ mesh, builder }, i) => {
-        // Bounding sphere of this mesh's own vertices, exactly as builder.build() computes it.
-        const own = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(builder.raw().attributes.position, 3));
-        own.computeBoundingSphere();
-        const g = new THREE.BufferGeometry();
-        for (const [n, a] of Object.entries(attributes)) g.setAttribute(n, a);
-        g.setIndex(index); g.setDrawRange(merged.ranges[i].start, merged.ranges[i].count);
-        g.boundingSphere = own.boundingSphere;
-        mesh.geometry = g; mesh.castShadow = false;
-      });
+      list.forEach(({ mesh, builder }, i) => { mesh.geometry = rangeGeometry(attributes, index, merged.ranges[i], builder); mesh.castShadow = false; });
       const shadowGeometry = new THREE.BufferGeometry();
       shadowGeometry.setAttribute('position', attributes.position); shadowGeometry.setIndex(index);
       shadowGeometry.boundingSphere = enclosingSphere(list.map(c => c.mesh.geometry.boundingSphere));
@@ -278,5 +307,13 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
     stats,
     smoke,
     setLights(on) { lights.value = on ? 1 : 0; kit.lights.value = on ? 1 : 0; },
+    // Call after the tile LODs are updated for the frame.
+    update() {
+      for (const { whole, parts } of farSupers) {
+        const all = parts.every(f => f.lod.getCurrentLevel() === 1);
+        whole.visible = all;
+        for (const f of parts) f.mesh.visible = !all;
+      }
+    },
   };
 }
