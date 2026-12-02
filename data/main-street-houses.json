@@ -9376,18 +9376,19 @@
     {
      "kind": "leafy",
      "offsetM": [
-      0.5,
-      1.2
+      1,
+      1.3
      ],
-     "scale": 3
+     "scale": 4.6,
+     "skirtM": 1.5
     },
     {
      "kind": "leafy",
      "offsetM": [
-      -7,
-      2
+      -6.5,
+      -0.5
      ],
-     "scale": 3
+     "scale": 4
     }
    ],
    "refs": [
@@ -9412,12 +9413,13 @@
      "type": "double",
      "color": "#2f9f9c",
      "roofed": false,
-     "wicket": false,
+     "wicket": true,
+     "wicketSide": "left",
      "material": "metal",
-     "widthM": 2.7
+     "widthM": 2.4
     },
     "gateSide": "right",
-    "gateOffsetM": 3.4,
+    "gateOffsetM": 4.05,
     "extra": [
      {
       "type": "picket",
@@ -9452,7 +9454,7 @@
      "kind": "shed",
      "roof": "gable",
      "color": "#5aa874",
-     "roofColor": "#c8c6c0",
+     "roofColor": "#a38d7d",
      "sizeM": [
       4,
       5
