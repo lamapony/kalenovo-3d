@@ -5151,21 +5151,18 @@
     "chimneyType": "metal-pipe"
    },
    "fence": {
-    "type": "picket",
-    "color": "#dcd9d0",
-    "heightM": 1.2,
+    "type": "profiled",
+    "color": "#2d405a",
+    "heightM": 2.2,
     "lengthM": 4.9,
+    "gardenM": 2,
+    "hidesFacade": true,
     "gate": {
      "type": "double",
      "color": "#233657",
      "roofed": false,
      "wicket": false
     },
-    "yardType": "profiled",
-    "yardColor": "#2d405a",
-    "picketTop": "fan",
-    "postColor": "#3f6fa6",
-    "gardenM": 7,
     "extra": [
      {
       "type": "picket",
@@ -5176,6 +5173,32 @@
       "offsetM": 2.5,
       "picketTop": "fan",
       "postColor": "#3f6fa6"
+     },
+     {
+      "type": "picket",
+      "color": "#dcd9d0",
+      "heightM": 1.2,
+      "picketTop": "fan",
+      "postColor": "#3f6fa6",
+      "keepLine": true,
+      "offsetM": 5,
+      "side": "right",
+      "insetM": 15.8,
+      "lengthM": 4.6,
+      "returnEnd": true
+     },
+     {
+      "type": "picket",
+      "color": "#dcd9d0",
+      "heightM": 1.2,
+      "picketTop": "fan",
+      "postColor": "#3f6fa6",
+      "keepLine": true,
+      "offsetM": 5,
+      "side": "left",
+      "insetM": 8,
+      "lengthM": 4.6,
+      "returnEnd": true
      }
     ]
    },
