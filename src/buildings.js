@@ -1,112 +1,319 @@
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { polygons, toLocal, randomGenerator } from './geo.js';
+import * as THREE from 'three/webgpu';
+import { attribute, cameraPosition, smoothstep } from 'three/tsl';
+import { collectFootprints, wayLines, planVillage, fitRectangle, inRect, fenceColliders } from './village/plan.js';
+import { TiledBuilders } from './village/builder.js';
+import { createVillageMaterials } from './village/materials.js';
+import { buildHouse, buildOutbuilding } from './village/house.js';
+import { createFences } from './fences.js';
+import { buildPoles, buildStreetPoles, buildSidewalks } from './village/poles.js';
+import { sidewalkRuns, railGapBreaks } from './village/street.js';
+import { toLocal } from './geo.js';
+import { powerLineLayout, polePins } from './village/powerLines.js';
+import { MAIN_STREET_WIDTH } from './village/plan.js';
+import { LineSegments2 } from 'three/addons/lines/webgpu/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
+import { createSmoke } from './village/smoke.js';
+import { loadPassports, streetLines, nearestOnLines } from './village/passports.js';
+import { mainStreetLift } from './paths.js';
+import { layoutMainStreet } from './village/kit/layout.js';
+import { buildKitHouse, buildKitOutbuilding } from './village/kit/house.js';
+import { buildKitFences } from './village/kit/fences.js';
+import { createKitMaterials } from './village/kit/materials.js';
+import { buildYards, buildPavedDrives } from './village/kit/yardBuild.js';
+import { pavedDrives } from './village/kit/groundMask.js';
+import { season } from './season.js';
+import { buildCars } from './village/kit/cars.js';
+import { buildVerge } from './village/kit/verge.js';
+import { clearFences, FIELD_FENCE_COLOR } from './village/kit/landCover.js';
+import { buildStacks } from './village/kit/yardBuild.js';
+import { mergeParts, shadowMergeKey, SHADOW_LAYER } from './village/shadowMerge.js';
+import passportDoc from '../data/main-street-houses.json';
 
-// Minimum-area enclosing rectangle among all footprint edge orientations.
-export function fitRectangle(ring) {
-  let best;
-  for (let i = 1; i < ring.length; i++) {
-    const a = Math.atan2(ring[i][1] - ring[i - 1][1], ring[i][0] - ring[i - 1][0]);
-    const c = Math.cos(a), s = Math.sin(a);
-    let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
-    for (const [x, z] of ring) {
-      const u = x * c + z * s, v = -x * s + z * c;
-      minU = Math.min(minU, u); maxU = Math.max(maxU, u); minV = Math.min(minV, v); maxV = Math.max(maxV, v);
-    }
-    const w = maxU - minU, d = maxV - minV;
-    if (!best || w * d < best.area) {
-      const u = (maxU + minU) / 2, v = (maxV + minV) / 2;
-      best = { x: u * c - v * s, z: u * s + v * c, w, d, angle: a, area: w * d };
-    }
-  }
-  if (best && best.w < best.d) { [best.w, best.d] = [best.d, best.w]; best.angle += Math.PI / 2; }
-  return best;
+export { fitRectangle };
+// Kept for controls.js / forest.js: point-in-rotated-rectangle test with margin.
+export function inBuilding(x, z, rect, margin = 0) { return inRect(x, z, rect, margin); }
+
+// LOD tiles for 'detail'/'far' meshes. 'near' meshes (shown at every distance) merge over 2x2
+// of them: about a third fewer draw calls per frame (the renderer is CPU bound on draws); 3x3
+// and larger tiles lose more to the extra off-screen triangles than they save.
+const TILE = 220, DETAIL_DISTANCE = 220, NEAR_TILE = 440;
+
+// View of a builder's triangles inside shared buffers: its own index range, and the bounding
+// sphere of its own vertices exactly as builder.build() computes it.
+function rangeGeometry(attributes, index, range, builder) {
+  const own = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(builder.raw().attributes.position, 3));
+  own.computeBoundingSphere();
+  const g = new THREE.BufferGeometry();
+  for (const [n, a] of Object.entries(attributes)) g.setAttribute(n, a);
+  g.setIndex(index); g.setDrawRange(range.start, range.count);
+  g.boundingSphere = own.boundingSphere;
+  return g;
 }
 
-export function inBuilding(x, z, rect, margin = 0) {
-  const c = Math.cos(rect.angle), s = Math.sin(rect.angle), dx = x - rect.x, dz = z - rect.z;
-  return Math.abs(dx * c + dz * s) < rect.w / 2 + margin && Math.abs(-dx * s + dz * c) < rect.d / 2 + margin;
+// Sphere around spheres: centred in their common bounding box (cheaper than a pass over every
+// vertex, and nearly as tight for the members of one tile).
+function enclosingSphere(spheres) {
+  const box = new THREE.Box3(), v = new THREE.Vector3();
+  for (const s of spheres) { box.expandByPoint(v.copy(s.center).subScalar(s.radius)); box.expandByPoint(v.copy(s.center).addScalar(s.radius)); }
+  const sphere = new THREE.Sphere(box.getCenter(new THREE.Vector3()), 0);
+  for (const s of spheres) sphere.radius = Math.max(sphere.radius, sphere.center.distanceTo(s.center) + s.radius);
+  return sphere;
 }
 
-function overlaps(a, b) {
-  const corners = r => {
-    const c = Math.cos(r.angle), s = Math.sin(r.angle);
-    return [[-1,-1],[-1,1],[1,1],[1,-1]].map(([u,v]) => [r.x + u*r.w/2*c-v*r.d/2*s, r.z+u*r.w/2*s+v*r.d/2*c]);
-  };
-  const ac = corners(a), bc = corners(b);
-  for (const r of [a,b]) for (const angle of [r.angle, r.angle + Math.PI/2]) {
-    const project = p => p[0]*Math.cos(angle)+p[1]*Math.sin(angle);
-    const ap = ac.map(project), bp = bc.map(project);
-    if (Math.max(...ap) <= Math.min(...bp) || Math.max(...bp) <= Math.min(...ap)) return false;
-  }
-  return true;
-}
-
-export function createBuildings(osm, gba, meta, ground) {
-  const group = new THREE.Group(), rects = [], batches = new Map(), random = randomGenerator(83);
-  const walls = ['#877563', '#8c9992', '#a1aaa0', '#8c9ca3', '#a18a7f', '#747e70'].map(color => new THREE.MeshStandardMaterial({ color, roughness: .96 }));
-  const snow = new THREE.MeshStandardMaterial({ color: '#e5e9e2', roughness: .92 });
-  const timber = new THREE.MeshStandardMaterial({ color: '#5e6255', roughness: 1 });
-  const foundation = new THREE.MeshStandardMaterial({ color: '#858b83', roughness: 1 });
-  const windows = new THREE.MeshStandardMaterial({ color: '#dcb782', emissive: '#ffbf6c', emissiveIntensity: .85, roughness: .4 });
-  function add(geometry, material, matrix) {
-    geometry.applyMatrix4(matrix);
-    if (!batches.has(material)) batches.set(material, []);
-    batches.get(material).push(geometry);
-  }
-  const transform = new THREE.Object3D();
-  function box(w, h, d, x, y, z, material, matrix) {
-    const geometry = new THREE.BoxGeometry(w, h, d); geometry.translate(x, y, z); add(geometry, material, matrix);
-  }
-  const sources = [...osm.filter(f => f.properties.layer === 'building'), ...gba];
-  for (const feature of sources) for (const poly of polygons(feature.geometry)) {
-    const ring = poly[0].map(p => toLocal(...p, meta)), rect = fitRectangle(ring);
-    if (!rect || rect.w < 1.8 || rect.d < 1.8 || Math.abs(rect.x) + rect.w > meta.halfSizeM || Math.abs(rect.z) + rect.w > meta.halfSizeM) continue;
-    // OSM has precedence; overlapping GBA detections must not double up houses.
-    if (rects.some(r => overlaps(r, rect))) continue;
-    const samples = ring.map(([x,z]) => ground(x,z));
-    const base = Math.max(...samples) + .06;
-    const bottom = Math.min(...samples) - .25;
-    const height = THREE.MathUtils.clamp(Number(feature.properties.height_est) || 3.2, 2.8, 4);
-    rect.base = base; rect.height = height; rects.push(rect);
-    transform.position.set(rect.x, base, rect.z); transform.rotation.set(0, -rect.angle, 0); transform.updateMatrix();
-    const matrix = transform.matrix.clone(), wall = walls[Math.floor(random() * walls.length)];
-    box(rect.w, base-bottom+.12, rect.d, 0, (bottom-base)/2, 0, foundation, matrix);
-    box(rect.w, height, rect.d, 0, height/2, 0, wall, matrix);
-    const roofRise = Math.min(2.7, rect.d * .38), halfW = rect.w/2+.45, halfD = rect.d/2+.45;
-    // A closed triangular prism: ridge follows the longer footprint axis.
-    const vertices = [
-      -halfW,height,-halfD, halfW,height,-halfD, halfW,height+roofRise,0,
-      -halfW,height,-halfD, halfW,height+roofRise,0, -halfW,height+roofRise,0,
-      -halfW,height+roofRise,0, halfW,height+roofRise,0, halfW,height,halfD,
-      -halfW,height+roofRise,0, halfW,height,halfD, -halfW,height,halfD,
-      -halfW,height,-halfD, -halfW,height+roofRise,0, -halfW,height,halfD,
-      halfW,height,halfD, halfW,height+roofRise,0, halfW,height,-halfD,
-    ];
-    const roof = new THREE.BufferGeometry(); roof.setAttribute('position', new THREE.Float32BufferAttribute(vertices,3)); roof.computeVertexNormals();
-    // Double-sided material also makes all eaves visible at walking height.
-    add(roof, snow, matrix);
-    for (const side of [-1,1]) {
-      const count = Math.max(1, Math.floor(rect.w/3.5));
-      for (let j=0; j<count; j++) {
-        const x = (j-(count-1)/2)*Math.min(3.4, rect.w/(count+1));
-        box(1.14,1.28,.12,x,1.65,side*(rect.d/2+.045),timber,matrix);
-        box(.85,.96,.14,x,1.65,side*(rect.d/2+.065),windows,matrix);
-        box(.055,.98,.17,x,1.65,side*(rect.d/2+.075),timber,matrix);
-        box(.9,.055,.17,x,1.65,side*(rect.d/2+.075),timber,matrix);
+// Point-blocked test against many rotated rects through a 24 m grid (fields reach far).
+function rectIndex(rects, margin) {
+  const cell = 24, grid = new Map();
+  for (const r of rects) {
+    const rad = Math.hypot(r.w, r.d) / 2 + margin;
+    for (let i = Math.floor((r.x - rad) / cell); i <= Math.floor((r.x + rad) / cell); i++)
+      for (let j = Math.floor((r.z - rad) / cell); j <= Math.floor((r.z + rad) / cell); j++) {
+        const k = `${i},${j}`; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(r);
       }
-      box(rect.w+.15,.14,.14,0,.42,side*(rect.d/2+.035),timber,matrix);
+  }
+  return (x, z) => (grid.get(`${Math.floor(x / cell)},${Math.floor(z / cell)}`) || []).some(r => inRect(x, z, r, margin));
+}
+export const FAMILY_HOUSE_ID = 'tolstikhina-45';
+
+// Village: улица Толстихина from house passports (data/main-street-houses.json, built with the
+// kit in src/village/kit/), everything else procedural from OSM + GBA footprints, which are
+// split into plots along the street; each generic plot gets a log or plank house, outbuildings
+// and a fence with gates. Generic content never enters a passport plot.
+// Returns rects (houses, annexes, outbuildings) for collisions, plots for vegetation, fence
+// colliders, and the family house (label anchor).
+// Main-street layout from the passports (pure): computed before the terrain so the ground
+// mask (yards, drives, beds) can follow it.
+// gba: GlobalBuildingAtlas features; footprints inside a passport plot become its barns.
+export function mainStreetLayout(osm, meta, gba = []) {
+  const passports = loadPassports(passportDoc);
+  const lines = streetLines(osm, meta, passportDoc.street);
+  return { passports, lines, main: layoutMainStreet(passports, meta, lines, { footprints: collectFootprints(osm, gba, meta) }) };
+}
+
+// Generic village plan (pure), clear of the main-street passport plots; computed before the
+// terrain too, so the land-cover mask can lay garden strips behind its plots.
+export function villagePlan(osm, gba, meta, street, seed = 83) {
+  const { passports, main } = street;
+  const skipGba = new Set(passports.map(p => p.footprintIndex).filter(i => i !== null));
+  return planVillage({
+    footprints: collectFootprints(osm, gba, meta), lines: wayLines(osm, meta), halfSize: meta.halfSizeM, seed,
+    reserved: main.reserved, skipGba, reservedFences: main.colliders,
+  });
+}
+
+export function createBuildings(osm, gba, meta, ground, options = {}) {
+  const t0 = performance.now();
+  const lines = wayLines(osm, meta);
+  const street = options.street ?? mainStreetLayout(osm, meta);
+  const { main, lines: mainLines } = street;
+  const plan = options.plan ?? villagePlan(osm, gba, meta, street, options.seed ?? 83);
+  const { mats, lights } = createVillageMaterials();
+  const kit = createKitMaterials();
+  Object.assign(mats, kit.mats);
+  const B = new TiledBuilders(TILE, NEAR_TILE);
+
+  const chimneys = [];
+  const place = (target, r) => { target.base = r.base; target.height = r.height; if (r.smoke && r.chimneyTop) chimneys.push(r.chimneyTop); };
+  // Generic houses whose look a street view shows (passport doc genericLooks, by GBA footprint).
+  const looks = new Map((passportDoc.genericLooks || []).map(g => [g.gbaIndex, g]));
+  for (const plot of plan.plots) {
+    if (plot.house.gba !== undefined && looks.has(plot.house.gba)) plot.house.look = looks.get(plot.house.gba);
+    place(plot.house, buildHouse(B, ground, plot.house));
+    for (const ob of plot.outbuildings) place(ob, buildOutbuilding(B, ground, ob));
+  }
+  for (const ob of plan.standalone) place(ob, buildOutbuilding(B, ground, ob));
+  const fences = createFences(plan.plots, ground, B, { tileSize: TILE });
+  const poleBuild = options.poles === false ? { count: 0, wires: [] } : buildPoles(B, lines, plan, ground);
+
+  // Main street from passports.
+  const mainRects = [...main.rects];
+  let family = null;
+  for (const plot of main.plots) {
+    if (!plot.house) continue;
+    const r = buildKitHouse(B, ground, plot);
+    place(plot.house, r);
+    mainRects.push(...r.extraRects);
+    if (plot.id === FAMILY_HOUSE_ID) family = { rect: plot.house, top: r.top, label: 'Толстихина, 45' };
+  }
+  for (const ob of main.outbuildings) place(ob, buildKitOutbuilding(B, ground, ob));
+  const yards = buildYards(B, ground, main.plots);
+  // Paved drives as crisp slabs with kerbs (summer; in winter they lie under trodden snow).
+  if (season.summer) buildPavedDrives(B, ground, pavedDrives(main.plots, mainLines));
+  if (!options.noYardSmoke) chimneys.push(...yards.chimneys);
+  const kitFences = buildKitFences(B, ground, main.plots);
+  const cars = buildCars(B, ground, main.plots);
+  // Verge items lie on the main street ribbon where it overlaps the verge (it floats up to 18 cm).
+  const mainWays = lines.filter(l => l.name === 'улица Толстихина').map(l => l.points);
+  const vergeItems = buildVerge(B, (x, z) => ground(x, z) + mainStreetLift(nearestOnLines(x, z, mainWays).distance), main.plots);
+  // Power line of the main street: poles in the verge in front of the fences, both sides.
+  let sidewalkPieces = 0;
+  if (options.poles !== false) {
+    const gates = main.plots.flatMap(p => p.fences.flatMap(f => f.gates.map(g => {
+      const len = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]) || 1;
+      return { x: f.a[0] + (f.b[0] - f.a[0]) * g.t / len, z: f.a[1] + (f.b[1] - f.a[1]) * g.t / len, w: g.type === 'wicket' ? 1.2 : g.width + 1.5, noRailBreak: g.railBreak === false };
+    })));
+    const layout = powerLineLayout(mainLines, {
+      fences: main.colliders, rects: [...main.rects, ...plan.rects, ...mainRects], roadHalf: MAIN_STREET_WIDTH / 2,
+      houses: main.plots.filter(p => p.house).map(p => p.house), gates,
+      pins: polePins(passportDoc.poleRefs, meta),
+    });
+    const street = buildStreetPoles(B, layout, ground);
+    // East part: curb and railing sections on the south side (observed east002-east042).
+    const ends = passportDoc.sidewalkEnds?.map(([lat, lon]) => toLocal(lon, lat, meta));
+    const breaks = [...gates.filter(g => !g.noRailBreak), ...railGapBreaks(passportDoc.railGaps, meta)];
+    const anchor = passportDoc.railPatternAnchor && toLocal(passportDoc.railPatternAnchor[1], passportDoc.railPatternAnchor[0], meta);
+    const north = passportDoc.northRail && [passportDoc.northRail.from, passportDoc.northRail.to].map(([lat, lon]) => toLocal(lon, lat, meta));
+    // Rounded south-west corner of the junction (east/002 S): curb and railing round it.
+    const corner = passportDoc.junctionMouth?.corner?.map(([lat, lon]) => toLocal(lon, lat, meta));
+    sidewalkPieces = buildSidewalks(B, sidewalkRuns(mainLines, ends, { roadHalf: MAIN_STREET_WIDTH / 2, gates: breaks, anchor, north, corner }), ground);
+    poleBuild.count += street.count; poleBuild.wires = poleBuild.wires.concat(street.wires);
+  }
+
+  // Land cover around the street (landCover.js): pole fences on the strip boundaries, hay
+  // stacks, field trees; kept clear of every house, outbuilding and yard item.
+  let fieldTrees = [], fieldFences = 0, stacks = 0;
+  if (options.land) {
+    const blocked = rectIndex([...plan.rects, ...mainRects], 1.5);
+    const segs = clearFences(options.land.fences, blocked);
+    const fieldPlots = segs.map((s, i) => ({ seed: 0x7f4a7c15 ^ i, frame: { x: s.a[0], z: s.a[1] }, fences: [{ ...s, type: 'poles', color: FIELD_FENCE_COLOR, height: 1.25, role: 'field', gates: [] }] }));
+    fieldFences = buildKitFences(B, ground, fieldPlots).pieces;
+    stacks = buildStacks(B, ground, options.land.stacks.filter(t => !blocked(t.x, t.z)));
+    fieldTrees = options.land.trees.filter(t => !blocked(t.x, t.z));
+  }
+
+  const group = new THREE.Group();
+  const tiles = new Map(), nearTiles = new Map();
+  // Shadow casters per parent group (near tile, or a tile's detail/far level) and shadow key.
+  const casters = new Map(), farGroups = new Map();
+  const sizes = { position: 3, normal: 3, uv: 2, color: 3 };
+  const addCaster = (parent, mesh, builder) => {
+    const key = mesh.castShadow && shadowMergeKey(mesh.material);
+    if (!key) { mesh.geometry = builder.build(); return; }
+    let byKey = casters.get(parent); if (!byKey) casters.set(parent, byKey = new Map());
+    let list = byKey.get(key); if (!list) byKey.set(key, list = []);
+    list.push({ mesh, builder });
+  };
+  let triangles = 0, drawCalls = 0;
+  for (const builder of B.entries()) {
+    if (builder.empty) continue;
+    const material = mats[builder.materialKey];
+    if (!material) throw new Error(`Unknown village material ${builder.materialKey}`);
+    const mesh = new THREE.Mesh(undefined, material); // geometry set by addCaster or the merge below
+    mesh.castShadow = !['glass', 'kitGlass', 'cover', 'foliage', 'woodpile', 'greenhouseCover'].includes(builder.materialKey);
+    mesh.receiveShadow = true;
+    mesh.name = `${builder.materialKey} ${builder.tile} ${builder.lod}`;
+    triangles += builder.idx.n / 3; drawCalls++;
+    if (builder.lod === 'near') {
+      let near = nearTiles.get(builder.tile);
+      if (!near) { near = new THREE.Group(); near.name = `village near ${builder.tile}`; group.add(near); nearTiles.set(builder.tile, near); }
+      near.add(mesh); addCaster(near, mesh, builder); continue;
     }
-    box(.18,height+.15,.18,-rect.w/2+.08,height/2,rect.d/2+.03,timber,matrix);
-    box(.14,2.15,1.18,rect.w/2+.04,1.075,0,timber,matrix);
-    box(.17,1.92,.91,rect.w/2+.06,.96,0,wall,matrix);
-    if (random() > .35) box(.55,1.6,.55,rect.w*.27,height+roofRise*.65,0,timber,matrix);
+    let tile = tiles.get(builder.tile);
+    if (!tile) {
+      const [tx, tz] = builder.tile.split(',').map(Number);
+      const centre = new THREE.Vector3((tx + .5) * TILE, 0, (tz + .5) * TILE);
+      // 'detail' meshes (carvings, log corner overhangs) only near; 'far' stand-ins only beyond.
+      const root = new THREE.Group(), lod = new THREE.LOD(), detail = new THREE.Group(), far = new THREE.Group();
+      lod.position.copy(centre); detail.position.copy(centre).negate(); far.position.copy(centre).negate();
+      lod.addLevel(detail, 0); lod.addLevel(far, DETAIL_DISTANCE);
+      root.add(lod); root.name = `village tile ${builder.tile}`; group.add(root);
+      tiles.set(builder.tile, tile = { root, lod, detail, far });
+    }
+    const level = builder.lod === 'detail' ? tile.detail : tile.far;
+    level.add(mesh);
+    if (builder.lod === 'far') {
+      const [tx, tz] = builder.tile.split(',').map(Number), key = `${Math.floor(tx / 2)},${Math.floor(tz / 2)}|${builder.materialKey}`;
+      let list = farGroups.get(key); if (!list) farGroups.set(key, list = []);
+      list.push({ mesh, builder, lod: tile.lod, level });
+    } else addCaster(level, mesh, builder);
   }
-  snow.side = THREE.DoubleSide;
-  for (const [material, geometries] of batches) {
-    const merged = mergeGeometries(geometries); geometries.forEach(g => g.dispose());
-    const mesh = new THREE.Mesh(merged, material); mesh.castShadow = material !== windows; mesh.receiveShadow = true; group.add(mesh);
+  // Far stand-ins of one material over 2x2 LOD tiles share buffers: while all those tiles show
+  // their far level, one mesh over the whole range replaces the per-tile meshes (same
+  // triangles, one draw instead of up to four in every pass); otherwise the tiles draw their
+  // own ranges as before. Visibility is switched in update(), after the LODs.
+  const farSupers = [];
+  for (const list of farGroups.values()) {
+    if (list.length < 2) { for (const f of list) addCaster(f.level, f.mesh, f.builder); continue; }
+    const merged = mergeParts(list.map(f => f.builder.raw()), sizes);
+    const attributes = Object.fromEntries(Object.entries(sizes).map(([n, k]) => [n, new THREE.BufferAttribute(merged.attributes[n], k)]));
+    const index = new THREE.BufferAttribute(merged.index, 1);
+    list.forEach((f, i) => { f.mesh.geometry = rangeGeometry(attributes, index, merged.ranges[i], f.builder); });
+    const geometry = new THREE.BufferGeometry();
+    for (const [n, a] of Object.entries(attributes)) geometry.setAttribute(n, a);
+    geometry.setIndex(index);
+    geometry.boundingSphere = enclosingSphere(list.map(f => f.mesh.geometry.boundingSphere));
+    const whole = new THREE.Mesh(geometry, list[0].mesh.material);
+    whole.castShadow = list[0].mesh.castShadow; whole.receiveShadow = true; whole.visible = false;
+    whole.name = `${list[0].builder.materialKey} far x${list.length}`;
+    group.add(whole);
+    farSupers.push({ whole, parts: list });
   }
-  group.name = 'Village houses: deduplicated OSM and GBA';
-  return { group, rects, setLights(on) { windows.emissiveIntensity = on ? .85 : 0; windows.color.set(on ? '#dcb782' : '#526365'); } };
+  // Casters of one parent and shadow key share one set of vertex and index buffers: each mesh
+  // keeps its material and draws its own index range (same triangles, same bounding spheres),
+  // and one extra mesh over the whole range casts their shadows in a single draw (a shadow pass
+  // renders all of them with the same shadow material, so the depth is the same). That mesh is
+  // on SHADOW_LAYER, which only the shadow cameras see.
+  const proxyMats = new Map();
+  for (const [parent, byKey] of casters) {
+    for (const list of byKey.values()) {
+      if (list.length < 2) { list[0].mesh.geometry = list[0].builder.build(); continue; }
+      const merged = mergeParts(list.map(c => c.builder.raw()), sizes);
+      const attributes = Object.fromEntries(Object.entries(sizes).map(([n, k]) => [n, new THREE.BufferAttribute(merged.attributes[n], k)]));
+      const index = new THREE.BufferAttribute(merged.index, 1);
+      list.forEach(({ mesh, builder }, i) => { mesh.geometry = rangeGeometry(attributes, index, merged.ranges[i], builder); mesh.castShadow = false; });
+      const shadowGeometry = new THREE.BufferGeometry();
+      shadowGeometry.setAttribute('position', attributes.position); shadowGeometry.setIndex(index);
+      shadowGeometry.boundingSphere = enclosingSphere(list.map(c => c.mesh.geometry.boundingSphere));
+      const side = list[0].mesh.material.side;
+      if (!proxyMats.has(side)) proxyMats.set(side, new THREE.MeshBasicNodeMaterial({ side }));
+      const caster = new THREE.Mesh(shadowGeometry, proxyMats.get(side));
+      caster.castShadow = true; caster.receiveShadow = false;
+      caster.layers.set(SHADOW_LAYER);
+      caster.name = `village shadow casters x${list.length}`;
+      parent.add(caster);
+    }
+  }
+  group.add(fences.group);
+  if (poleBuild.wires.length) {
+    // Screen-space wide lines: a steady 1.6 px dark wire at any distance (1 px lines vanish
+    // against the bright overcast sky; real wires read as a canopy in every street photo).
+    const g = new LineSegmentsGeometry().setPositions(poleBuild.wires);
+    const wireMat = new THREE.Line2NodeMaterial({ color: '#25272a', linewidth: 1.6, worldUnits: false });
+    // Fade with distance (per segment, MSAA alpha to coverage: stays in the opaque pass), so
+    // distant spans do not sum into black bundles.
+    wireMat.alphaToCoverage = true;
+    wireMat.opacityNode = smoothstep(380, 70, attribute('instanceStart', 'vec3').sub(cameraPosition).length());
+    const wires = new LineSegments2(g, wireMat);
+    wires.name = 'power line wires';
+    group.add(wires);
+  }
+  const poles = poleBuild.count;
+  const smoke = createSmoke(chimneys);
+  group.add(smoke.object);
+  const mainHouses = main.plots.filter(p => p.house).length;
+  group.name = `Village: ${plan.plots.length} generic + ${mainHouses} passport houses`;
+  const stats = {
+    houses: plan.plots.length, passportHouses: mainHouses, passportPlots: main.plots.length, rects: plan.rects.length + mainRects.length,
+    pickets: fences.pickets, kitFencePieces: kitFences.pieces, fieldFences, stacks, cars, vergeItems, poles, sidewalkPieces, chimneys: chimneys.length, triangles, drawCalls, ms: Math.round(performance.now() - t0),
+  };
+  console.info('Kalenovo village', stats);
+  return {
+    group,
+    rects: [...plan.rects, ...mainRects],
+    plots: [...plan.plots, ...main.plots],
+    fenceColliders: [...fenceColliders(plan.plots), ...main.colliders],
+    family,
+    gardenBirches: yards.birches,
+    fieldTrees,
+    stats,
+    smoke,
+    setLights(on) { lights.value = on ? 1 : 0; kit.lights.value = on ? 1 : 0; },
+    // Call after the tile LODs are updated for the frame.
+    update() {
+      for (const { whole, parts } of farSupers) {
+        const all = parts.every(f => f.lod.getCurrentLevel() === 1);
+        whole.visible = all;
+        for (const f of parts) f.mesh.visible = !all;
+      }
+    },
+  };
 }

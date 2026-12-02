@@ -1,16 +1,24 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { inBuilding } from './buildings.js';
+import { createFenceIndex, stepMovement } from './playerMove.js';
 
-export function createWalkControls(camera, canvas, meta, ground, buildings, onReset) {
+export function createWalkControls(camera, canvas, meta, ground, buildings, { onReset, inspect, fences = [], radius = .35, houseMargin = .45, dynamicBlockers } = {}) {
   const keys=new Set(), euler=new THREE.Euler(0,0,0,'YXZ');
   const spawn=meta.defaultSpawn, limit=meta.halfSizeM-12;
-  let dragging=false, pointerId=null, yaw=0, pitch=0;
+  let dragging=false, pointerId=null, yaw=0, pitch=0, eye=1.6; // walker eye height (m)
   function applyLook(){ euler.set(pitch,yaw,0); camera.quaternion.setFromEuler(euler); }
   function reset(){
     keys.clear();
-    camera.position.set(spawn.x,ground(spawn.x,spawn.z)+1.7,spawn.z);
-    // The DEM rises to the southwest: frame the village against Malan-Khada.
-    yaw=2.15; pitch=.025; applyLook(); onReset?.();
+    if(inspect){
+      // ?cam= inspection view (debugging and screenshots only).
+      eye=inspect.height; camera.position.set(inspect.x,ground(inspect.x,inspect.z)+eye,inspect.z);
+      yaw=THREE.MathUtils.degToRad(inspect.yaw); pitch=THREE.MathUtils.degToRad(inspect.pitch); applyLook(); onReset?.();
+      return;
+    }
+    camera.position.set(spawn.x,ground(spawn.x,spawn.z)+eye,spawn.z);
+    // Look west along the street: the DEM hills rise beyond its end and to the
+    // south-west (straight south-west, yaw 2.15, the nearest house hides them).
+    yaw=1.75; pitch=.05; applyLook(); onReset?.();
   }
   function look(dx,dy){ yaw-=dx*.0022; pitch=THREE.MathUtils.clamp(pitch-dy*.0022,-Math.PI/2+.04,Math.PI/2-.04); applyLook(); }
   canvas.addEventListener('pointerdown',event=>{
@@ -41,7 +49,8 @@ export function createWalkControls(camera, canvas, meta, ground, buildings, onRe
   document.addEventListener('keyup',event=>keys.delete(event.code));
   window.addEventListener('blur',()=>{keys.clear();dragging=false;});
   document.addEventListener('visibilitychange',()=>keys.clear());
-  function blocked(x,z){return buildings.some(r=>inBuilding(x,z,r,.45));}
+  const fenceIndex=createFenceIndex(fences);
+  const blockedPoint=(x,z,m)=>buildings.some(r=>inBuilding(x,z,r,m));
   reset();
   return {
     reset,
@@ -63,15 +72,10 @@ export function createWalkControls(camera, canvas, meta, ground, buildings, onRe
         const speed=(keys.has('ShiftLeft')||keys.has('ShiftRight'))?8:3.4;
         const dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*side)*speed*dt;
         const dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*side)*speed*dt;
-        const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.4));
-        for(let i=0;i<steps;i++){
-          const x=THREE.MathUtils.clamp(camera.position.x+dx/steps,-limit,limit);
-          if(!blocked(x,camera.position.z)) camera.position.x=x;
-          const z=THREE.MathUtils.clamp(camera.position.z+dz/steps,-limit,limit);
-          if(!blocked(camera.position.x,z)) camera.position.z=z;
-        }
+        const next=stepMovement(camera.position,dx,dz,{limit,radius,houseMargin,blockedPoint,fenceIndex,dynamicBlocked:dynamicBlockers});
+        camera.position.x=next.x; camera.position.z=next.z;
       }
-      camera.position.y=ground(camera.position.x,camera.position.z)+1.7;
+      camera.position.y=ground(camera.position.x,camera.position.z)+eye;
     }
   };
 }
