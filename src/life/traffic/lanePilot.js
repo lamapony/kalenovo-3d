@@ -27,6 +27,10 @@ export const PILOT = Object.freeze({
   // inside `lateral` metres of clearance beside the body; the bumper stops `gap` metres short of
   // them, never closer than `minGap`, and waits `hold` seconds after they leave the corridor.
   obstacle: Object.freeze({ look: 8, lateral: 1.5, gap: 2, minGap: .3, brake: 3, hold: .8 }),
+  // Other vehicles: bumper gap `gap` plus `headway` seconds, never closer than minGap, `turningGap`
+  // more behind one turning round; their footprint counts when within our half-width + lateral.
+  follow: Object.freeze({ gap: 5, headway: 1.2, minGap: 1, turningGap: 7, lateral: .25 }),
+  id: undefined, // own id in shared obstacle lists (skipped)
   // Footprint (blockers, gaps, turn planning), centred between the axles. Dead ends whose turn needs
   // more than turn.maxMoves moves are avoided when the junction offers another way.
   footprint: Object.freeze({ halfLength: 2.2, halfWidth: 1.0 }),
@@ -91,6 +95,19 @@ export function laneSlice(edge, dir, s0, s1) {
   return makePiece(pts, { kind: 'lane', edge: edge.id, dir, s0, s1, cls: edge.cls, h0: a.heading, h1: b.heading });
 }
 
+// Oriented rectangles {x, z, h (heading), l, w (half length, half width)} overlap (separating axes).
+export function rectsOverlap(A, B) {
+  const ax = [[Math.sin(A.h), Math.cos(A.h)], [Math.cos(A.h), -Math.sin(A.h)]];
+  const bx = [[Math.sin(B.h), Math.cos(B.h)], [Math.cos(B.h), -Math.sin(B.h)]];
+  const dx = B.x - A.x, dz = B.z - A.z;
+  for (const [nx, nz] of [...ax, ...bx]) {
+    const ra = A.l * Math.abs(ax[0][0] * nx + ax[0][1] * nz) + A.w * Math.abs(ax[1][0] * nx + ax[1][1] * nz);
+    const rb = B.l * Math.abs(bx[0][0] * nx + bx[0][1] * nz) + B.w * Math.abs(bx[1][0] * nx + bx[1][1] * nz);
+    if (Math.abs(dx * nx + dz * nz) > ra + rb) return false;
+  }
+  return true;
+}
+
 // ----------------------------------------------------------------- pilot ----
 
 const piecesLength = pieces => pieces.reduce((s, p) => s + p.length, 0);
@@ -100,7 +117,7 @@ const piecesLength = pieces => pieces.reduce((s, p) => s + p.length, 0);
 export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
   const C = {
     ...PILOT, ...config, obstacle: { ...PILOT.obstacle, ...config.obstacle },
-    footprint: { ...PILOT.footprint, ...config.footprint }, turn: { ...PILOT.turn, ...config.turn },
+    footprint: { ...PILOT.footprint, ...config.footprint }, turn: { ...PILOT.turn, ...config.turn }, follow: { ...PILOT.follow, ...config.follow },
   };
   const turnRadius = C.turn.radius ?? C.wheelbase / Math.tan(40 * Math.PI / 180);
   let random, pieces, cur, u, steps, acc, pause = 0;
@@ -169,6 +186,7 @@ export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
       const piece = makePiece(c.pts, { kind: 'connector', h0: a.heading, h1: b.heading, turn: exit.turn });
       piece.cap = Math.min(cruise(edge.cls), cruise(e1.cls), Math.abs(exit.turn) > C.turnAngle ? C.turnSpeed : C.through);
       piece.next = { edge: exit.edge, dir: exit.dir, s: c.toS };
+      piece.node = last.dir === 'fwd' ? edge.b : edge.a; piece.fromCls = edge.cls; piece.toCls = e1.cls;
       pieces.push(piece);
     } else {
       // Rear axle where the front axle reaches the end of the lane piece, and the body heading then.
@@ -181,7 +199,7 @@ export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
       const lead = laneSlice(edge, exit.dir, s, Math.min(edge.length, s + wb + 1));
       const p0 = samplePiece(lead, 0), p1 = samplePiece(lead, wb);
       const join = { x: p0.x, z: p0.z, heading: headingOf(p1.x - p0.x, p1.z - p0.z) };
-      const piece = { kind: 'turn', ...turnSamples(plan, start, join, { wheelbase: wb }), cap: C.turn.cap, cls: edge.cls, edge: edge.id };
+      const piece = { kind: 'turn', ...turnSamples(plan, start, join, { wheelbase: wb }), cap: C.turn.cap, cls: edge.cls, edge: edge.id, fromDir: last.dir };
       piece.curv = piece.cum.map(() => 0);
       piece.next = { edge: exit.edge, dir: exit.dir, s, startU: wb };
       pieces.push(piece);
@@ -229,36 +247,77 @@ export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
     return Math.min(cap, pointAt(-C.wheelbase).piece.cap ?? cap);
   }
 
-  // Free distance from the front bumper to the nearest obstacle in the corridor ahead (Infinity if
-  // none). obstacles: [{x, z, r}]
-  function obstacleGap(obstacles) {
-    if (!obstacles?.length) return Infinity;
-    const O = C.obstacle, bumper = C.overhang, fx = Math.sin(state.heading), fz = Math.cos(state.heading);
-    const reach = bumper + Math.max(O.look, O.gap + state.speed * state.speed / (2 * O.brake) + 1);
-    let best = Infinity;
+  // Obstacles ahead on the route. Two kinds: points {x, z, r} (the player; later people and animals),
+  // stopped for `obstacle.gap` metres short in a wide corridor; and other vehicles' footprints {box:
+  // true, x, z, heading, halfLength, halfWidth, speed, id, turning}, followed in a narrow corridor
+  // (oncoming lanes pass). -> {point, car, lead} free distances from the front bumper (Infinity: none)
+  // and the leader's speed along this heading.
+  const scan = [];
+  function obstacleGaps(obstacles) {
+    const res = { point: Infinity, car: Infinity, lead: 0, turning: false };
+    if (!obstacles?.length) return res;
+    const O = C.obstacle, F = C.follow, bumper = C.overhang, fx = Math.sin(state.heading), fz = Math.cos(state.heading);
+    const v = Math.max(0, state.speed);
+    const reach = bumper + Math.max(O.look, O.gap + v * v / (2 * O.brake) + 1, F.gap + v * F.headway + v * v / (2 * C.brake) + 2);
+    const halfL = C.wheelbase / 2 + C.overhang;
+    let scanned = false;
     for (const o of obstacles) {
-      const r = o.r ?? 0, corridor = C.halfWidth + O.lateral + r;
-      // Touching the body (any side): no move at all.
-      const dx = o.x - state.x, dz = o.z - state.z;
+      if (o.id !== undefined && o.id === C.id) continue;
+      const dx = o.x - state.x, dz = o.z - state.z, far = o.box ? o.halfLength + 1 : (o.r ?? 0);
+      if (dx * dx + dz * dz > (reach + halfL + far + 2) ** 2) continue;
       const along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
-      const halfL = C.wheelbase / 2 + C.overhang;
-      if (Math.abs(along) <= halfL + r + O.minGap && side <= C.halfWidth + r + O.minGap) {
-        if (along > -halfL * .5) { best = Math.min(best, 0); continue; }
+      if (!o.box) {
+        const r = o.r ?? 0;
+        // Touching the body (any side): no move at all.
+        if (Math.abs(along) <= halfL + r + O.minGap && side <= C.halfWidth + r + O.minGap && along > -halfL * .5) { res.point = 0; continue; }
+      } else if (boxesTouch(o, .3) && along > 0) { res.car = 0; res.lead = 0; continue; }
+      if (!scanned) {
+        // Route points from just behind the bumper to the reach, once per step.
+        scan.length = 0;
+        for (let d = bumper - .5; d <= reach; d += .25) scan.push(pointAt(d));
+        scanned = true;
       }
-      let inside = false, prev = Infinity;
-      for (let d = bumper - .5; d <= reach; d += .25) {
-        const p = pointAt(d), dist = Math.hypot(o.x - p.x, o.z - p.z);
-        if (dist <= corridor) inside = true;
-        if (inside && dist > prev) break;
-        prev = dist;
-        if (inside) {
-          // Beside or behind the bumper: not in the way (the body check above covers contact).
-          const ahead = d + (o.x - p.x) * Math.sin(p.heading) + (o.z - p.z) * Math.cos(p.heading);
-          if (ahead >= bumper - .25) best = Math.min(best, Math.max(0, ahead - bumper - r));
+      if (!o.box) {
+        const r = o.r ?? 0, corridor = C.halfWidth + O.lateral + r;
+        let inside = false, prev = Infinity;
+        for (let i = 0; i < scan.length; i++) {
+          const p = scan[i], d = bumper - .5 + i * .25, dist = Math.hypot(o.x - p.x, o.z - p.z);
+          if (dist <= corridor) inside = true;
+          if (inside && dist > prev) break;
+          prev = dist;
+          if (inside) {
+            // Beside or behind the bumper: not in the way (the body check above covers contact).
+            const ahead = d + (o.x - p.x) * Math.sin(p.heading) + (o.z - p.z) * Math.cos(p.heading);
+            if (ahead >= bumper - .25) res.point = Math.min(res.point, Math.max(0, ahead - bumper - r));
+          }
+        }
+      } else {
+        // First route point whose distance to the footprint is under our half-width plus clearance.
+        const ofx = Math.sin(o.heading), ofz = Math.cos(o.heading), limit = C.footprint.halfWidth + F.lateral;
+        for (let i = 0; i < scan.length; i++) {
+          const p = scan[i], qx = p.x - o.x, qz = p.z - o.z;
+          const a = Math.max(0, Math.abs(qx * ofx + qz * ofz) - o.halfLength), b = Math.max(0, Math.abs(qx * ofz - qz * ofx) - o.halfWidth);
+          if (a * a + b * b > limit * limit) continue;
+          const d = bumper - .5 + i * .25;
+          if (d < bumper - .25) break; // beside us (contact is the check above)
+          const gap = Math.max(0, d - bumper);
+          if (gap < res.car) {
+            res.car = gap;
+            res.lead = Math.max(0, (o.speed ?? 0) * Math.cos(o.heading - p.heading));
+            res.turning = !!o.turning;
+          }
+          break;
         }
       }
     }
-    return best;
+    return res;
+  }
+
+  // Our footprint grown by margin overlaps the box (separating axes of two rectangles).
+  function boxesTouch(o, margin) {
+    const A = { x: state.x, z: state.z, h: state.heading, l: C.footprint.halfLength + margin, w: C.footprint.halfWidth + margin };
+    const B = { x: o.x, z: o.z, h: o.heading, l: o.halfLength, w: o.halfWidth };
+    return rectsOverlap(A, B);
   }
 
   function pose(snap = false) {
@@ -292,14 +351,25 @@ export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
     return Infinity;
   }
 
-  // Obstacles on the side the car is moving to (gear), inside the footprint's width plus clearance:
-  // free distance from that end of the footprint (Infinity if none).
+  // Obstacles on the side the car is moving to (gear): free distance from that end of the
+  // footprint (Infinity if none). Points within the footprint's width plus clearance; vehicle boxes
+  // the footprint would touch when shifted up to 2 m that way.
   function turnGap(obstacles, gear) {
     const { halfLength, halfWidth } = C.footprint, O = C.obstacle;
     const fx = Math.sin(state.heading), fz = Math.cos(state.heading);
     let best = Infinity;
     for (const o of obstacles ?? []) {
+      if (o.id !== undefined && o.id === C.id) continue;
       const r = o.r ?? 0, dx = o.x - state.x, dz = o.z - state.z;
+      if (dx * dx + dz * dz > (halfLength + O.look + (o.halfLength ?? r) + 2) ** 2) continue;
+      if (o.box) {
+        if ((dx * fx + dz * fz) * gear <= 0) continue;
+        for (let k = 0; k <= 4; k++) {
+          const A = { x: state.x + fx * gear * k * .5, z: state.z + fz * gear * k * .5, h: state.heading, l: halfLength + .1, w: halfWidth + .1 };
+          if (rectsOverlap(A, { x: o.x, z: o.z, h: o.heading, l: o.halfLength, w: o.halfWidth })) { best = Math.min(best, Math.max(0, (k - 1) * .5)); break; }
+        }
+        continue;
+      }
       const along = (dx * fx + dz * fz) * gear, side = Math.abs(dx * fz - dz * fx);
       if (side > halfWidth + r + .5 || along < -halfLength * .5 || along > halfLength + r + O.look) continue;
       best = Math.min(best, Math.max(0, along - halfLength - r));
@@ -322,6 +392,7 @@ export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
     if (move >= toStop - 1e-9 && cusp < Infinity) { move = toStop; v = 0; pause = T.pause; }
     state.accel = a * gear; state.gear = gear; state.speed = v * gear;
     state.braking = a < -.3 || (v < .05 && target < .05);
+    state.waiting = state.blocked && v < .05;
     u += move; state.odometer += move; state.travel += move * gear;
     if (u > piece.length) {
       u -= piece.length; cur++;
@@ -331,34 +402,53 @@ export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
     } else turnPose();
   }
 
-  function substep(h, obstacles) {
+  // ctl: {stop} free distance from the front bumper to a stop line (junction yield; Infinity: none).
+  function substep(h, obstacles, ctl) {
     fill();
     if (pieces[cur].kind === 'turn') { turnSubstep(h, obstacles); steps++; return; }
-    const gap = obstacleGap(obstacles), O = C.obstacle;
-    let target = roadCap(), brake = C.brake * 1.5;
-    state.blocked = gap < Infinity;
+    const g = obstacleGaps(obstacles), O = C.obstacle, F = C.follow, v = state.speed;
+    let target = roadCap(), brake = C.brake * 1.5, hard = Infinity;
+    const limit = (room, decel) => {
+      // Speed that still stops in `room` braking at `decel`; braking harder when already too fast.
+      const vMax = room > 0 ? Math.sqrt(2 * decel * room) : 0;
+      if (vMax < target) {
+        target = vMax;
+        brake = Math.max(brake, room > .01 ? Math.min(C.hardBrake, Math.max(C.brake, v * v / (2 * room))) : C.hardBrake);
+      }
+    };
+    state.blocked = g.point < Infinity;
     if (state.blocked) {
       state.hold = O.hold;
-      const room = gap - O.gap;
-      const vObs = room > 0 ? Math.sqrt(2 * O.brake * room) : 0;
-      if (vObs < target) {
-        target = vObs;
-        brake = room > .01 ? Math.min(C.hardBrake, Math.max(C.brake, state.speed * state.speed / (2 * room))) : C.hardBrake;
-      }
+      limit(g.point - O.gap, O.brake);
+      hard = Math.min(hard, g.point - O.minGap);
     } else if (state.hold > 0) {
       state.hold = Math.max(0, state.hold - h);
-      if (state.speed < .05) target = 0;
+      if (v < .05) target = 0;
     }
+    if (g.car < Infinity) {
+      // Following: bumper gap F.gap plus F.headway seconds (more behind a car turning round, which
+      // reverses), never closer than F.minGap.
+      const gap = g.car - (g.turning ? F.turningGap : 0), room = gap - F.gap;
+      const vFollow = room > 0 ? Math.min(g.lead + room / F.headway, Math.sqrt(g.lead * g.lead + 2 * C.brake * room)) : 0;
+      if (vFollow < target) {
+        target = vFollow;
+        if (room < v * v / (2 * C.brake * 1.5)) brake = Math.max(brake, room > .01 ? Math.min(C.hardBrake, v * v / (2 * room)) : C.hardBrake);
+      }
+      hard = Math.min(hard, g.car - F.minGap);
+    }
+    const stop = ctl?.stop ?? Infinity;
+    if (stop < Infinity) { limit(stop, C.brake); hard = Math.min(hard, stop); }
     // Speeding up is jerk limited (smooth pull away); braking follows the braking curves at once.
     let a;
-    if (target >= state.speed) a = Math.min(C.accel, Math.max(0, state.accel) + C.jerk * h, (target - state.speed) / h);
-    else a = -Math.min(brake, (state.speed - target) / h);
+    if (target >= v) a = Math.min(C.accel, Math.max(0, state.accel) + C.jerk * h, (target - v) / h);
+    else a = -Math.min(brake, (v - target) / h);
     state.accel = a;
-    state.speed = Math.max(0, state.speed + a * h);
+    state.speed = Math.max(0, v + a * h);
     let move = state.speed * h;
-    if (gap < Infinity) move = Math.min(move, Math.max(0, gap - O.minGap));
-    if (gap <= O.minGap) state.speed = 0;
+    if (hard < Infinity) move = Math.min(move, Math.max(0, hard));
+    if (hard <= 0) state.speed = 0;
     state.braking = a < -.3 || (state.speed < .05 && target < .05);
+    state.waiting = state.speed < .05 && target < .05;
     u += move; state.odometer += move; state.travel += move; state.gear = 1;
     while (u > pieces[cur].length && cur < pieces.length - 1) { u -= pieces[cur].length; cur++; u += pieces[cur].startU ?? 0; }
     if (pieces[cur].kind === 'turn') turnPose(); else pose();
@@ -385,17 +475,47 @@ export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
     // Route pieces from the current one on (inspection, tests).
     get route() { return pieces.slice(cur); },
     // Real time step: runs whole internal steps, keeps the remainder.
-    advance(dt, obstacles = []) {
+    advance(dt, obstacles = [], ctl = null) {
       if (!(dt > 0)) return state;
       acc += dt;
-      while (acc >= C.step - 1e-9) { substep(C.step, obstacles); acc -= C.step; }
+      while (acc >= C.step - 1e-9) { substep(C.step, obstacles, ctl); acc -= C.step; }
       return state;
     },
+    // One internal step (the fleet steps all its pilots together).
+    tick(obstacles = [], ctl = null) { substep(C.step, obstacles, ctl); return state; },
     // Runs until the simulated time reaches t seconds (absolute, from creation or respawn).
     fastForward(t, obstacles = []) {
       const target = Math.round(t / C.step);
       while (steps < target) substep(C.step, obstacles);
       return state;
+    },
+    // The footprint as an obstacle box for other vehicles (one object, refreshed on each call).
+    box() {
+      return Object.assign(boxOut, { x: state.x, z: state.z, heading: state.heading, speed: Math.abs(state.speed), turning: pieces[cur].kind === 'turn' });
+    },
+    // Turn round at the end of the current lane piece: {edge, dir, dist (front bumper to where the
+    // turn starts), clear (metres before that point the turn's footprint may use, exit S included)}.
+    turnAhead() {
+      const piece = pieces[cur];
+      if (piece.kind !== 'lane' || piece.exit?.kind !== 'turn') return null;
+      const plan = turnPlan(graph.edges[piece.edge]);
+      const clear = Math.max(0, plan.exit - plan.end.x) + C.wheelbase + 2 * C.footprint.halfLength;
+      return { edge: piece.edge, dir: piece.dir, dist: piece.length - u - C.overhang, clear };
+    },
+    // Next junction of the route whose connector is not yet behind the rear bumper:
+    // {node, dist (front bumper to the connector start; <= 0: inside), turn, fromCls, toCls,
+    // heading (on the way in), x, z (connector start)} or null (none within maxDist, or a turn first).
+    junction(maxDist = 40) {
+      const length = 2 * C.footprint.halfLength;
+      let i = cur, base = -(u + C.overhang);
+      while (i > 0 && base > -length) { i--; base -= pieces[i].length; }
+      for (; i < pieces.length && base <= maxDist; base += pieces[i].length, i++) {
+        const piece = pieces[i];
+        if (piece.kind === 'turn' && i >= cur) return null;
+        if (piece.kind !== 'connector' || base + piece.length < -length) continue;
+        return { node: piece.node, dist: base, turn: piece.turn, fromCls: piece.fromCls, toCls: piece.toCls, heading: piece.heads[0], x: piece.pts[0][0], z: piece.pts[0][1] };
+      }
+      return null;
     },
     // Explicit teleport to a lane point (the only jump the pilot ever makes); time restarts at 0.
     respawn(at) { place(at); steps = 0; acc = 0; return state; },
@@ -403,6 +523,7 @@ export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
     pointAt,
     config: C,
   };
+  const boxOut = { box: true, id: C.id, halfLength: C.footprint.halfLength, halfWidth: C.footprint.halfWidth };
   steps = 0; acc = 0;
   place(start ?? { edge: 0, dir: 'fwd', s: Math.min(10, graph.edges[0].length / 2) });
   return pilot;
