@@ -97,8 +97,8 @@ async function start() {
   const family = createFamilyMarker(houses.family);
   const atmosphere = createAtmosphere(scene, camera, { quality: params.quality, tod: params.tod, environment, ground });
   // ?life=1&player=dog: the dog stands on the drawn roads and the curbs (the same curb lines as
-  // buildings.js), not on the bare terrain under them.
-  const surface = params.life === 1 && params.player === 'dog'
+  // buildings.js), not on the bare terrain under them; so do the life vehicles (also with the walker).
+  const surface = params.life === 1 && (params.player === 'dog' || params.lifeDensity > 0)
     ? paths.walkSurface({ curbs: sidewalkRuns(street.lines, walkway, { roadHalf: MAIN_STREET_WIDTH / 2, corner }).curbs }).height : null;
   const life = createLife({ scene, camera, meta, ground, surface, osm, houses, street, params, atmosphere, renderer });
   scene.add(life.group);
