@@ -962,6 +962,29 @@ test('west/017-018: n-1182 teal picket garden in front of a tall teal profiled f
   assert.equal(s73.passport.fence.gate.pattern, 'chevron');
 });
 
+test('west/019: dark log house n-1130 west of the open dirt side lane, yellow gable house n-1121 east behind a metal-rail kerb, big corner tree, salmon gate, light-blue shed and plank continuation to n-1182', () => {
+  const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
+  const n30 = plot('n-1130'), n21 = plot('n-1121');
+  assert.ok(n30 && n30.passport.side === 'N' && n30.passport.footprintIndex === 420, 'dark log house on north-west corner of the side lane');
+  assert.equal(n30.passport.house.wall.material, 'log');
+  assert.equal(n30.passport.house.roof.ridge, 'perpendicular');
+  assert.equal(n30.passport.house.windows.street, 3);
+  assert.equal(n30.passport.house.windows.shutters.panels, 'plain');
+  assert.ok(n30.fences.some(f => f.role === 'yard' && f.type === 'plank'), 'plank fence up the left side of the lane');
+  assert.ok(n30.outbuildings.some(o => o.local.kind === 'barn'), 'observed log barn behind the lane fence');
+  assert.ok(n21 && n21.passport.footprintIndex === 421, 'yellow house owns GBA 421 east of the side lane');
+  assert.ok(n21.passport.lon > n30.passport.lon, 'n-1121 stands east of n-1130 across the lane');
+  assert.equal(n21.passport.sideLane?.side, 'left', 'open dirt side lane between n-1130 and n-1121');
+  assert.ok(!main.plots.some(p => p.id === 'tolstikhina-n-1121-gap'), 'no filler fence across the open side lane');
+  assert.equal(n21.passport.house.roof.frieze, true, 'carved white bargeboards on the yellow gable');
+  assert.ok(n21.fences.some(f => f.role === 'front' && f.type === 'metal-rail'), 'foreground dark metal railing');
+  const salmon = n21.fences.find(f => f.role === 'yard' && f.type === 'profiled');
+  assert.ok(salmon && salmon.gates.some(g => g.type === 'double' && g.material === 'metal'), 'salmon profiled yard fence with framed metal double gate');
+  assert.ok(n21.fences.some(f => f.role === 'extra' && f.type === 'plank'), 'wooden plank continuation closing the east gap to n-1182');
+  assert.ok(n21.outbuildings.some(o => o.local.kind === 'shed' && o.blankFront), 'light blue vertical-board shed behind the salmon fence');
+  assert.ok(n21.yard.some(t => t.local.kind === 'spruce') && n21.yard.filter(t => t.local.kind === 'appleTree').length >= 2, 'spruce and corner leafy tree');
+});
+
 test('west/020-021: n-1100 long plank fence with an apple behind, n-1121 east of it; south side across the junction in ref order (red-brown log houses, teal gate, blue chevron palisade under a big tree, long teal fence)', () => {
   const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
   const n00 = plot('n-1100'), n21 = plot('n-1121');
