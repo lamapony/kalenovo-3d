@@ -23,6 +23,21 @@ export function smoothDamp(current, target, velocity, smoothTime, dt) {
   return [target + (change + temp) * e, (velocity - omega * temp) * e];
 }
 
+// Height that follows a surface with steps in it (a ribbon lip, a curb, a seam between ribbons):
+// `carry` (the smooth part of this frame's target change, e.g. a slope walked up) is taken at
+// once, the rest by a critically damped follow that never overshoots, so a step becomes a ~0.1 s
+// ramp (smoothTime .045) and standing still settles exactly on the target. A first frame (y not
+// finite) or a jump beyond `snap` metres (teleport) lands at once. Returns [y, velocity].
+export function followHeight(y, velocity, target, dt, { carry = 0, smoothTime = .045, snap = 1.5 } = {}) {
+  if (!Number.isFinite(y) || Math.abs(target - y) > snap) return [target, 0];
+  if (!(dt > 0)) return [y, velocity];
+  y += carry;
+  const [next, v] = smoothDamp(y, target, velocity, smoothTime, dt);
+  // Crossed the target (or close enough to be exact): stop on it.
+  if ((target - y) * (target - next) <= 0 || Math.abs(target - next) < 1e-5 && Math.abs(v) < 1e-3) return [target, 0];
+  return [next, v];
+}
+
 export function damp(current, target, tau, dt) { return current + (target - current) * (1 - Math.exp(-Math.max(0, dt) / tau)); }
 
 // World direction from WASD-style input (forward, side in -1..1) relative to the camera yaw.

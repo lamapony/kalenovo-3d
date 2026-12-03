@@ -9,72 +9,33 @@ import { season } from './season.js';
 import { chainageRange, polylineTail, cornerFill } from './village/street.js';
 import { sampleMask } from './village/kit/groundMask.js';
 import { hexTiling } from './hexTile.js';
-
-// Cross-section height profile (metres above the sampled ground) for offset o.
-function profile(o, hw, bank, water) {
-  const a = Math.abs(o);
-  if (water) return a > hw ? .1 * Math.sin(Math.PI * Math.min(1, (a - hw) / bank)) : -.02;
-  // Just outside the track: a low grass lip, then the ribbon settles back onto the ground.
-  if (a > hw && season.summer) return .08 * Math.sin(Math.PI * Math.min(1, (a - hw) / bank));
-  if (a > hw) return .17 * Math.sin(Math.PI * Math.min(1, (a - hw) / bank)) * (1 - .25 * Math.min(1, (a - hw) / bank));
-  return .02 * (1 - (a / hw) ** 2);
-}
+import { ribbonProfile, ribbonVertices, smooth01 } from './ribbon.js';
+import { createWalkSurface } from './life/surface.js';
 
 // Height of the main street ribbon above the sampled ground at distance a from its centreline
 // (0 outside it), for things that lie on the verge (verge.js): lift + cross-section profile.
 export function mainStreetLift(a, width = MAIN_STREET_WIDTH) {
   const hw = width / 2, bank = season.summer ? 2 : 1.9;
-  return a < hw + bank ? .1 + profile(a, hw, bank, false) : 0;
+  return a < hw + bank ? .1 + ribbonProfile(a, hw, bank, false) : 0;
 }
 
-// Continuous ribbon along a polyline, resampled to follow the terrain. uv = (distance, offset) metres,
-// uv1 = (half width, bank width) so the shader can place ruts and soft edges in metres.
-// fade (0..1) dissolves a free end over fadeStart / fadeEnd metres, so a way that stops
-// (dead end, or a T junction inside another road) has no hard cut across the snow.
-function ribbonGeometry(points, width, bank, ground, { water = false, lift = .1, columns = 14, step = 2.2, fadeStart = 0, fadeEnd = 0, walk = null, bare = null, dense = null } = {}) {
-  const hw = width / 2, W2 = hw + bank;
-  // Cross-section offsets: uniform, or dense = [bank columns per side, track columns] so the
-  // track has denser vertices than its banks.
-  const offsets = [];
-  if (dense) {
-    const [nb, nr] = dense;
-    for (let j = 0; j < nb; j++) offsets.push(-W2 + bank * j / nb);
-    for (let j = 0; j < nr; j++) offsets.push(-hw + 2 * hw * j / nr);
-    for (let j = 0; j <= nb; j++) offsets.push(hw + bank * j / nb);
-    columns = offsets.length - 1;
-  } else for (let j = 0; j <= columns; j++) offsets.push(-W2 + 2 * W2 * j / columns);
-  const samples = [];
-  for (let i = 1; i < points.length; i++) {
-    const [ax, az] = points[i - 1], [bx, bz] = points[i], len = Math.hypot(bx - ax, bz - az);
-    const n = Math.max(1, Math.ceil(len / step));
-    for (let k = i === 1 ? 0 : 1; k <= n; k++) samples.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]);
-  }
-  if (samples.length < 2) return null;
-  let total = 0;
-  for (let i = 1; i < samples.length; i++) total += Math.hypot(samples[i][0] - samples[i - 1][0], samples[i][1] - samples[i - 1][1]);
-  const smooth = t => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c); };
-  const fadeAt = d => Math.min(fadeStart > 0 ? smooth(d / fadeStart) : 1, fadeEnd > 0 ? smooth((total - d) / fadeEnd) : 1);
-  const pos = [], uvs = [], uv1 = [], fades = [], walks = [], bares = [], idx = [];
+// Continuous ribbon along a polyline, resampled to follow the terrain (vertex grid: ribbonVertices).
+// uv = (distance, offset) metres, uv1 = (half width, bank width) so the shader can place ruts and
+// soft edges in metres. fade (0..1) dissolves a free end over fadeStart / fadeEnd metres, so a way
+// that stops (dead end, or a T junction inside another road) has no hard cut across the snow.
+function ribbonGeometry(points, width, bank, ground, { walk = null, bare = null, ...shape } = {}) {
+  const grid = ribbonVertices(points, width, bank, ground, shape);
+  if (!grid) return null;
+  const { hw, columns, offsets, rows, pos, dists, txs, fades: rowFades } = grid;
+  const uvs = [], uv1 = [], fades = [], walks = [], bares = [], idx = [];
   // walk: chainage range with a curb and walkway along the south edge (attribute 1 inside).
-  const walkAt = d => walk ? smooth((d - walk[0] + 2) / 4) * smooth((walk[1] + 2 - d) / 4) : 0;
-  let dist = 0;
-  for (let i = 0; i < samples.length; i++) {
-    const p = samples[i], prev = samples[Math.max(0, i - 1)], next = samples[Math.min(samples.length - 1, i + 1)];
-    if (i > 0) dist += Math.hypot(p[0] - prev[0], p[1] - prev[1]);
-    let tx = next[0] - prev[0], tz = next[1] - prev[1]; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
-    // Miter: widen at bends so the road keeps its width.
-    let miter = 1;
-    if (i > 0 && i < samples.length - 1) {
-      const ax = p[0] - prev[0], az = p[1] - prev[1], al = Math.hypot(ax, az) || 1;
-      miter = Math.min(1.6, 1 / Math.max(.2, Math.abs((ax / al) * tx + (az / al) * tz)));
-    }
-    const nx = -tz * miter, nz = tx * miter;
+  const walkAt = d => walk ? smooth01((d - walk[0] + 2) / 4) * smooth01((walk[1] + 2 - d) / 4) : 0;
+  for (let i = 0; i < rows; i++) {
+    const dist = dists[i], tx = txs[i];
     for (let j = 0; j <= columns; j++) {
-      const o = offsets[j];
-      const x = p[0] + nx * o, z = p[1] + nz * o;
-      pos.push(x, ground(x, z) + lift + profile(o, hw, bank, water), z);
-      uvs.push(dist, o); uv1.push(hw, bank); fades.push(fadeAt(dist)); walks.push(tx * o > 0 ? walkAt(dist) : 0); // south side only (normal z = tx * o)
-      bares.push(bare && Math.abs(o) > hw * .75 ? bare(x, z) : 0);
+      const o = offsets[j], k = (i * (columns + 1) + j) * 3;
+      uvs.push(dist, o); uv1.push(hw, bank); fades.push(rowFades[i]); walks.push(tx * o > 0 ? walkAt(dist) : 0); // south side only (normal z = tx * o)
+      bares.push(bare && Math.abs(o) > hw * .75 ? bare(pos[k], pos[k + 2]) : 0);
     }
     if (i > 0) for (let j = 0; j < columns; j++) {
       const a = (i - 1) * (columns + 1) + j, b = a + columns + 1;
@@ -307,6 +268,8 @@ export function createPaths(features, meta, ground, { textures = null, walkway =
   const mainBankMat = bankMat;
   const mainSurfaceMat = season.summer ? roadMaterial('surface', textures, { asphalt: true }) : surfaceMat;
   let cornerMat = null;
+  // Every drawn ribbon's shape and visible layer, for the dog's walk surface (walkSurface).
+  const ribbons = [];
   // An end shared with another way of the same kind continues the road; any other
   // end is free (dead end or T junction) and fades out.
   const ends = lines.flatMap(l => [l.points[0], l.points[l.points.length - 1]].map(p => ({ p, kind: l.kind })));
@@ -319,14 +282,18 @@ export function createPaths(features, meta, ground, { textures = null, walkway =
     const main = line.name === 'улица Толстихина';
     const bank = water ? (line.waterway === 'river' ? 4 : 1.6) : line.foot ? .6 : season.summer ? (main ? 2 : 1.5) : 1.9;
     const fadeLen = Math.max(3, line.width * .8);
-    const geo = ribbonGeometry(line.points, line.width, bank, ground, {
+    const shape = {
       water, columns: water ? 12 : line.foot ? 6 : 16, lift: water ? .14 : .1,
       fadeStart: continued(line, line.points[0]) ? 0 : fadeLen,
       fadeEnd: continued(line, line.points[line.points.length - 1]) ? 0 : fadeLen,
+    };
+    const geo = ribbonGeometry(line.points, line.width, bank, ground, {
+      ...shape,
       walk: main && season.summer ? chainageRange(line.points, walkway) : null,
       bare: main && season.summer && groundMask ? bareAt : null,
     });
     if (!geo) continue;
+    ribbons.push({ points: line.points, width: line.width, bank, options: shape, layer: water ? 'ice' : season.summer ? 'verge' : 'bank' });
     const name = `${water ? line.waterway : line.highway} ${line.name || ''}`.trim();
     // The main street lane draws after the other tracks, so a joining dirt road ends at its edge.
     const layers = water ? [[iceMat, -4]] : main ? [[mainBankMat, -3], [mainSurfaceMat, -1.5]] : [[bankMat, -3], [surfaceMat, -2]];
@@ -343,8 +310,10 @@ export function createPaths(features, meta, ground, { textures = null, walkway =
       const tail = polylineTail(line.points, line.asphaltEndM);
       // Drawn after the main lane, so its brown curb fringe does not cross the mouth; it fades out
       // over the last metres inside the main lane.
-      const mouth = ribbonGeometry(tail, Math.max(line.width, line.asphaltWidthM), bank, ground, { columns: 20, lift: .1, fadeStart: Math.min(10, line.asphaltEndM / 2), fadeEnd: 4 });
+      const mouthShape = { columns: 20, lift: .1, fadeStart: Math.min(10, line.asphaltEndM / 2), fadeEnd: 4 };
+      const mouth = ribbonGeometry(tail, Math.max(line.width, line.asphaltWidthM), bank, ground, mouthShape);
       if (mouth) {
+        ribbons.push({ points: tail, width: Math.max(line.width, line.asphaltWidthM), bank, options: mouthShape, layer: 'lane' });
         const mesh = new THREE.Mesh(mouth, mainSurfaceMat);
         mesh.receiveShadow = true;
         mesh.renderOrder = -1.4;
@@ -354,8 +323,10 @@ export function createPaths(features, meta, ground, { textures = null, walkway =
       // Rounded corner beside the mouth (junctionMouth.corner): asphalt right up to its curb.
       if (line.asphaltCorner) {
         const fill = cornerFill(line.asphaltCorner);
-        const geo2 = ribbonGeometry(fill.pts, fill.width, .6, ground, { columns: 16, lift: .1, fadeStart: 2, fadeEnd: 2 });
+        const cornerShape = { columns: 16, lift: .1, fadeStart: 2, fadeEnd: 2 };
+        const geo2 = ribbonGeometry(fill.pts, fill.width, .6, ground, cornerShape);
         if (geo2) {
+          ribbons.push({ points: fill.pts, width: fill.width, bank: .6, options: cornerShape, layer: 'corner' });
           cornerMat ??= roadMaterial('surface', textures, { asphalt: true, oneSided: true });
           const mesh = new THREE.Mesh(geo2, cornerMat);
           mesh.receiveShadow = true;
@@ -367,5 +338,6 @@ export function createPaths(features, meta, ground, { textures = null, walkway =
     }
   }
   group.name = 'OSM winter roads and Ivolga waterways';
-  return { group, exclusions, lines };
+  // walkSurface({ curbs }): the drawn surface for the player dog (life/surface.js), built on call.
+  return { group, exclusions, lines, walkSurface: (options = {}) => createWalkSurface(ribbons, ground, options) };
 }

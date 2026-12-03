@@ -10,9 +10,9 @@ export const BUILDS = ['lean', 'medium', 'stocky'];
 export const DEFAULT_DOG = Object.freeze({
   heightM: .55, lengthM: .65, build: 'medium', earType: 'erect', tailType: 'ring',
   colors: Object.freeze({
-    saddle: '#5e5650', back: '#76695f', flanks: '#8f7f70', chest: '#c4b8a8', legs: '#bdb09e', muzzle: '#b5a594',
-    forehead: '#9c8b7d', earOutside: '#857769', earInside: '#bfb1a0', nose: '#252326', eyes: '#352b29',
-    tail: '#b9ab98', tailTop: '#5e5650', tailTip: '#e8e0d4',
+    saddle: '#505253', back: '#6c6c68', flanks: '#8c877c', chest: '#b9b4a8', legs: '#b6b1a5', muzzle: '#b1aca0',
+    forehead: '#918b7e', earOutside: '#73726e', earInside: '#b0aba0', nose: '#242327', eyes: '#241f1f',
+    tail: '#c0bbb1', tailTop: '#4a4b4d', tailTip: '#d6d2c9',
   }),
 });
 
@@ -49,4 +49,22 @@ export function hexToLinear(hex) {
     const s = c / 255;
     return s <= .04045 ? s / 12.92 : ((s + .055) / 1.055) ** 2.4;
   });
+}
+
+// Strength 0..1 of the winter snow-bounce fill on the coat from the sun height (degrees):
+// full by day, fading through dusk, none at night (the moonlit snow adds no glow).
+export function snowFillFactor(sunElevationDeg) {
+  if (!Number.isFinite(sunElevationDeg)) return 1;
+  const t = Math.max(0, Math.min(1, (sunElevationDeg + 6) / 18));
+  return t * t * (3 - 2 * t);
+}
+
+// Direct-light albedo scale for the coat: fur facing the low sun gets several times the
+// light of the flat snow and would sit in the tone-map shoulder (pale, no saddle). Scales the
+// coat by the scene key light (intensity x exposure; three's ACES divides exposure by 0.6) so
+// a sun-facing flank lands mid-tone: ~0.2 in the winter sun, ~0.75 in the soft summer light,
+// 1 in moonlight. Pure; 1 when unknown.
+export function coatAlbedoScale(look) {
+  const sun = look && Number.isFinite(look.intensity) && Number.isFinite(look.exposure) ? look.intensity * look.exposure / .6 : 0;
+  return sun > 0 ? Math.max(.15, Math.min(1, (2.96 / sun) ** 1.4)) : 1;
 }

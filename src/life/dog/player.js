@@ -3,13 +3,15 @@
 import { createFenceIndex, stepMovement } from '../../playerMove.js';
 import { inRect } from '../../village/plan.js';
 import { gaitTarget, smoothGait, advancePhase, gaitName } from '../rig.js';
-import { wrapAngle, headingOf, turnToward, groundTilt, damp } from './motion.js';
+import { wrapAngle, headingOf, turnToward, groundTilt, damp, followHeight } from './motion.js';
 import { sealGaps } from './seal.js';
 
 export const DOG_MOVE = Object.freeze({
   radius: .28, houseMargin: .28, walk: 1.5, trot: 3.4, gallop: 8,
   turnRate: 540 * Math.PI / 180, accel: 7, gallopAccel: 11, decel: 10, bark: .5,
 });
+
+const SURFACE_SLOPE = .5;
 
 export function createEmitter() {
   const handlers = new Map();
@@ -27,14 +29,14 @@ export function createDogPlayer({ meta, ground, rects = [], fences = [], dynamic
   const moveOptions = { limit, radius: DOG_MOVE.radius, houseMargin: DOG_MOVE.houseMargin, blockedPoint, fenceIndex, dynamicBlocked: dynamicBlockers };
   const tiltOptions = { halfLength: (dog?.lengthM ?? .65) * .32, halfWidth: (dog?.heightM ?? .55) * .15 };
   const state = {
-    x: 0, z: 0, y: 0, heading: 0, speed: 0, gaitSpeed: 0, pitch: 0, roll: 0, phase: 0,
+    x: 0, z: 0, y: 0, vy: 0, groundY: 0, heading: 0, speed: 0, gaitSpeed: 0, pitch: 0, roll: 0, phase: 0,
     gait: { amount: 0, trot: 0, gallop: 0 }, barkTime: 0, bark: 0, jaw: 0, sniff: 0, wag: .15, idle: 0, seed,
   };
   function place(x, z, heading) {
     Object.assign(state, { x, z, heading: wrapAngle(heading), speed: 0, gaitSpeed: 0, idle: 0, barkTime: 0 });
     Object.assign(state.gait, { amount: 0, trot: 0, gallop: 0 });
     const t = groundTilt(ground, x, z, state.heading, tiltOptions);
-    state.pitch = t.pitch; state.roll = t.roll; state.y = t.y;
+    state.pitch = t.pitch; state.roll = t.roll; state.y = state.groundY = t.y; state.vy = 0;
   }
   // Moves from (x, z) along a heading as far as the collision step allows (spawn placement).
   function probe(x, z, heading, distance) {
@@ -73,7 +75,13 @@ export function createDogPlayer({ meta, ground, rects = [], fences = [], dynamic
     smoothGait(state.gait, gaitTarget(state.gaitSpeed), dt);
     state.phase = advancePhase(state.phase, Math.max(moved, turn * .12 * dt), Math.max(state.gaitSpeed, .5));
     const t = groundTilt(ground, state.x, state.z, state.heading, tiltOptions);
-    state.pitch = damp(state.pitch, t.pitch, .1, dt); state.roll = damp(state.roll, t.roll, .1, dt); state.y = t.y;
+    state.pitch = damp(state.pitch, t.pitch, .1, dt); state.roll = damp(state.roll, t.roll, .1, dt);
+    // The body follows slopes of the walk surface as they are and rides over its steps (ribbon
+    // lip, curb, ribbon ends) on a short ramp: a change steeper than SURFACE_SLOPE over the
+    // distance walked counts as a step.
+    const change = t.y - state.groundY, smooth = SURFACE_SLOPE * moved;
+    [state.y, state.vy] = followHeight(state.y, state.vy, t.y, dt, { carry: Math.max(-smooth, Math.min(smooth, change)) });
+    state.groundY = t.y;
     // Bark: head up and a jaw pulse over 0.5 s.
     state.barkTime = Math.max(0, state.barkTime - dt);
     const u = state.barkTime > 0 ? 1 - state.barkTime / DOG_MOVE.bark : 1;

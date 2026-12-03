@@ -18,7 +18,8 @@ import { loadTerrainTextures } from './terrainMaterial.js';
 import { keyLightDirection, prepareEnvironment } from './atmosphere.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { setSeason } from './season.js';
-import { alignStreet, alignWayEnd } from './village/street.js';
+import { alignStreet, alignWayEnd, sidewalkRuns } from './village/street.js';
+import { MAIN_STREET_WIDTH } from './village/plan.js';
 import { toLocal } from './geo.js';
 import passportDoc from '../data/main-street-houses.json';
 
@@ -95,7 +96,11 @@ async function start() {
   scene.add(forest);
   const family = createFamilyMarker(houses.family);
   const atmosphere = createAtmosphere(scene, camera, { quality: params.quality, tod: params.tod, environment, ground });
-  const life = createLife({ scene, camera, meta, ground, osm, houses, street, params, atmosphere, renderer });
+  // ?life=1&player=dog: the dog stands on the drawn roads and the curbs (the same curb lines as
+  // buildings.js), not on the bare terrain under them.
+  const surface = params.life === 1 && params.player === 'dog'
+    ? paths.walkSurface({ curbs: sidewalkRuns(street.lines, walkway, { roadHalf: MAIN_STREET_WIDTH / 2, corner }).curbs }).height : null;
+  const life = createLife({ scene, camera, meta, ground, surface, osm, houses, street, params, atmosphere, renderer });
   scene.add(life.group);
   // ?lifeDebug=lanes: lane graph debug view, its own chunk loaded only with the switch.
   if (params.lifeDebug === 'lanes') {

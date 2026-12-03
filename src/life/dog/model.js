@@ -21,6 +21,20 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const norm = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const lerp3 = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
+// Flat per-vertex arrays -> typed arrays plus the interleaved buffer (VERTEX_OFFSETS layout).
+export function packGeometry({ position, normal, color, part, pivot, pivot2 }) {
+  const vertices = position.length / 3, interleaved = new Float32Array(vertices * VERTEX_STRIDE);
+  const src = { position, normal, color, part, pivot, pivot2 };
+  for (const [name, [offset, size]] of Object.entries(VERTEX_OFFSETS))
+    for (let i = 0; i < vertices; i++)
+      for (let c = 0; c < size; c++) interleaved[i * VERTEX_STRIDE + offset + c] = src[name][i * size + c];
+  return {
+    position: new Float32Array(position), normal: new Float32Array(normal), color: new Float32Array(color),
+    part: new Float32Array(part), pivot: new Float32Array(pivot), pivot2: new Float32Array(pivot2),
+    interleaved, vertices, triangles: vertices / 3,
+  };
+}
+
 export function createPartBuilder() {
   const pos = [], nor = [], col = [], part = [], pivot = [], pivot2 = [];
   let current = { part: 0, pivot: [0, 0, 0], pivot2: [0, 0, 0] };
@@ -38,20 +52,23 @@ export function createPartBuilder() {
       }
     },
     quad(a, b, c, d, ca, cb, cc, cd, inside) { api.tri(a, b, c, ca, cb, cc, inside); api.tri(a, c, d, ca, cc, cd, inside); },
-    // Lofted tube through sections { c, hw, hh, right? }; color(t, up, side) per vertex, t along
-    // the tube 0..1, up/side the ring position in the section frame (-1..1). Flat top.
-    loft(sections, { sides = 8, color, caps = [true, true], capColor = [null, null] }) {
-      const n = sections.length, k = 1 / Math.cos(Math.PI / sides), rings = [], frames = [];
+    // Lofted tube through sections { c, hw, hh, hhUp?, hhDown?, pear?, right?, up? };
+    // color(t, up, side) per vertex, t along the tube 0..1, up/side in (-1..1).
+    // capTip: optional [startApex, endApex] points for rounded 3D dome caps.
+    loft(sections, { sides = 8, color, caps = [true, true], capColor = [null, null], capTip = [null, null], halfPhase = false }) {
+      const n = sections.length, phase = halfPhase ? Math.PI / sides : 0;
+      const rings = [];
       for (let i = 0; i < n; i++) {
         const s = sections[i], prev = sections[Math.max(0, i - 1)].c, next = sections[Math.min(n - 1, i + 1)].c;
         const t = norm(sub(next, prev));
         const right = s.right ? norm(s.right) : norm(cross(t, [0, 1, 0]));
-        const up = norm(cross(right, t));
-        frames.push({ t, right, up });
+        const up = s.up ? norm(s.up) : norm(cross(right, t));
+        const hhUp = s.hhUp ?? s.hh, hhDown = s.hhDown ?? s.hh, pear = s.pear ?? 0;
         const ring = [];
         for (let j = 0; j < sides; j++) {
-          const a = Math.PI / 2 + Math.PI / sides + j * 2 * Math.PI / sides, cx = Math.cos(a), sy = Math.sin(a);
-          const p = s.c.map((v, q) => v + right[q] * s.hw * cx * k + up[q] * s.hh * sy * k);
+          const a = Math.PI / 2 + phase + j * 2 * Math.PI / sides, cx = Math.cos(a), sy = Math.sin(a);
+          const hw = s.hw * (1 - pear * sy), hh = sy >= 0 ? hhUp : hhDown;
+          const p = s.c.map((v, q) => v + right[q] * hw * cx + up[q] * hh * sy);
           ring.push({ p, c: color(i / (n - 1), sy, cx) });
         }
         rings.push(ring);
@@ -65,7 +82,7 @@ export function createPartBuilder() {
       }
       [[0, 1], [n - 1, n - 2]].forEach(([i, other], e) => {
         if (!caps[e]) return;
-        const centre = sections[i].c, inside = lerp3(centre, sections[other].c, .5), ring = rings[i];
+        const centre = capTip[e] ?? sections[i].c, inside = lerp3(sections[i].c, sections[other].c, .5), ring = rings[i];
         const cc = capColor[e] ?? color(i / (n - 1), 0, 0);
         for (let j = 0; j < sides; j++) {
           const a = ring[j], b = ring[(j + 1) % sides];
@@ -88,20 +105,7 @@ export function createPartBuilder() {
       }
       return api;
     },
-    build() {
-      const vertices = pos.length / 3, interleaved = new Float32Array(vertices * VERTEX_STRIDE);
-      for (let i = 0; i < vertices; i++) {
-        const o = i * VERTEX_STRIDE, t3 = i * 3;
-        interleaved.set(pos.slice(t3, t3 + 3), o); interleaved.set(nor.slice(t3, t3 + 3), o + 3);
-        interleaved.set(col.slice(t3, t3 + 3), o + 6); interleaved[o + 9] = part[i];
-        interleaved.set(pivot.slice(t3, t3 + 3), o + 10); interleaved.set(pivot2.slice(t3, t3 + 3), o + 13);
-      }
-      return {
-        position: new Float32Array(pos), normal: new Float32Array(nor), color: new Float32Array(col),
-        part: new Float32Array(part), pivot: new Float32Array(pivot), pivot2: new Float32Array(pivot2),
-        interleaved, vertices, triangles: vertices / 3,
-      };
-    },
+    build() { return packGeometry({ position: pos, normal: nor, color: col, part, pivot, pivot2 }); },
   };
   return api;
 }
@@ -114,79 +118,199 @@ export function buildDogGeometry(dog, rig) {
   const mixc = (a, b, t) => a.map((v, i) => v + (b[i] - v) * Math.max(0, Math.min(1, t)));
   const b = createPartBuilder();
 
-  // Coat by height in the section: dark saddle on top, grey-sand flanks, cream belly.
-  const coat = up => up > .3 ? mixc(C.back, C.saddle, (up - .3) / .5) : up > -.3 ? mixc(C.flanks, C.back, (up + .3) / .6)
-    : mixc(C.chest, C.flanks, (up + .85) / .55);
-  const sec = (x, y, z, hw, hh, right) => ({ c: P(x, y, z), hw: hw * kx, hh: hh * ky, right });
+  // Coat by height in the section: generous mid-dark grey saddle over upper back & flanks,
+  // grey-sand mid flanks, pale cream belly.
+  const coat = up => up > .18 ? mixc(C.back, C.saddle, (up - .18) / .58)
+    : up > -.32 ? mixc(C.flanks, C.back, (up + .32) / .5)
+      : mixc(C.chest, C.flanks, (up + .88) / .56);
+  const X = [1, 0, 0];
+  const sec = (x, y, z, hw, hh, opts = {}) => ({
+    c: P(x, y, z), hw: hw * kx, hh: hh * ky,
+    hhUp: opts.hhUp !== undefined ? opts.hhUp * ky : undefined,
+    hhDown: opts.hhDown !== undefined ? opts.hhDown * ky : undefined,
+    pear: opts.pear ?? 0, right: opts.right ?? X, up: opts.up,
+  });
 
   b.setPart(PART.body, P(0, .42, 0));
-  // Trunk, rump to fore chest: deep ribs, tucked loin; the cream chest shows at the front end.
-  b.loft([sec(0, .44, .335, .08, .078), sec(0, .445, .2, .098, .092), sec(0, .45, .03, .094, .09), sec(0, .43, -.13, .116, .124),
-    sec(0, .445, -.28, .104, .114)], { color: (t, up) => t > .8 && up < .2 ? mixc(coat(up), C.chest, (t - .8) * 4) : coat(up),
-    caps: [true, false] });
-  // Neck rising to the head, light underneath.
-  b.loft([sec(0, .5, -.25, .082, .1), sec(0, .57, -.32, .07, .08), sec(0, .63, -.37, .058, .064)],
-    { color: (t, up) => up < -.2 ? C.chest : coat(up * .8 + .2), caps: [false, false] });
-  // Chest ruff and cream bib.
-  b.loft([sec(0, .56, -.315, .066, .045, [1, 0, 0]), sec(0, .45, -.335, .074, .055, [1, 0, 0]), sec(0, .36, -.305, .05, .04, [1, 0, 0])],
-    { sides: 6, color: (t, up) => up > .6 ? mixc(C.chest, C.flanks, .5) : C.chest, caps: [false, false] });
+  // Trunk (10-sided): softly rounded rump, tucked loin/waist, deep ribcage keel, proud forechest.
+  // Light cream-grey shoulder ruff wraps into the forechest ahead of the darker saddle; pale
+  // britches lighten the lower rear rump.
+  b.loft([
+    sec(0, .448, .312, .08, .06, { hhUp: .058, hhDown: .062, pear: -.06 }),
+    sec(0, .456, .2, .11, .08, { hhUp: .076, hhDown: .084, pear: -.1 }),
+    sec(0, .458, .045, .1, .084, { hhUp: .078, hhDown: .088, pear: -.16 }),
+    sec(0, .432, -.11, .128, .124, { hhUp: .114, hhDown: .136, pear: -.2 }),
+    sec(0, .436, -.245, .12, .116, { hhUp: .11, hhDown: .122, pear: -.12 }),
+  ], {
+    sides: 10, caps: [true, true], capTip: [P(0, .445, .34), P(0, .415, -.32)],
+    capColor: [null, C.chest],
+    color: (t, up) => {
+      const base = coat(up);
+      // Pale cream-grey britches on the lower rear rump.
+      if (t < .25 && up < -.15) return mixc(base, C.legs, (1 - t / .25) * Math.min(1, (-up - .15) / .55) * .75);
+      // Light ruff/chest cape over the forechest and shoulders (t > 0.62).
+      const front = Math.max(0, (t - .62) / .38);
+      if (front > 0) {
+        const chestW = up < .2 ? front * .9 : front * .46 * (1 - up * .55);
+        return mixc(base, C.chest, chestW);
+      }
+      return base;
+    },
+  });
 
-  const neck = P(0, .6, -.36);
+  // Sturdy, plush winter neck & laika ruff rising smoothly into the occiput (no collar step
+  // even at full downward sniff pitch).
+  b.loft([
+    sec(0, .458, -.195, .116, .112, { hhUp: .096, hhDown: .12, pear: .1 }),
+    sec(0, .512, -.26, .105, .098, { hhUp: .076, hhDown: .112, pear: .16 }),
+    sec(0, .562, -.302, .074, .064, { hhUp: .044, hhDown: .082, pear: .1 }),
+    sec(0, .602, -.332, .048, .044),
+  ], {
+    sides: 8, caps: [false, false],
+    color: (t, up) => {
+      if (up < -.08) return C.chest;
+      const ruff = mixc(C.chest, C.flanks, (up + .08) / .72);
+      return up > .5 ? mixc(ruff, C.back, (up - .5) / .5 * (1 - t * .3)) : ruff;
+    },
+  });
+
+  const neck = P(0, .592, -.318);
   b.setPart(PART.head, neck);
-  // Wedge head: broad skull, stop at the eyes, tapering muzzle, dark nose cap.
-  const head = (t, up) => t < .55 ? (up > .4 ? C.forehead : up > -.3 ? mixc(C.muzzle, C.forehead, (up + .3) / .7) : C.muzzle)
-    : (up > .5 ? mixc(C.muzzle, C.forehead, .4) : C.muzzle);
-  b.loft([sec(0, .655, -.36, .064, .064), sec(0, .665, -.425, .078, .072), sec(0, .656, -.482, .06, .054),
-    sec(0, .64, -.555, .036, .033), sec(0, .636, -.6, .023, .022)], { color: head, caps: [false, true], capColor: [null, C.nose] });
+  // Wedge head (10-sided, half-phase for a clean flat-ish canine forehead & nasal bridge
+  // without a sharp vertical knife crease), integrated plush cheeks, crisp stop, 3D dark nose.
+  const headColor = (t, up, side) => {
+    if (t < .5) {
+      // Classic laika mask: grey-sand forehead cap over bright pale cream cheeks.
+      if (up > .24) return mixc(C.forehead, C.back, (up - .24) / .76 * .38);
+      if (up > -.12) return mixc(C.chest, C.forehead, (up + .12) / .36 * (1 - Math.abs(side) * .35));
+      return C.chest;
+    }
+    // Muzzle: grey-sand bridge on top, pale cream sides/whisker pads.
+    if (up > .32) return mixc(C.muzzle, C.forehead, (up - .32) / .68 * .85);
+    return mixc(C.chest, C.muzzle, .35);
+  };
+  b.loft([
+    sec(0, .622, -.322, .076, .064, { hhUp: .064, hhDown: .062, pear: .14 }),
+    sec(0, .635, -.388, .092, .068, { hhUp: .068, hhDown: .068, pear: .24 }),
+    sec(0, .632, -.436, .068, .056, { hhUp: .06, hhDown: .052, pear: .16 }),
+    sec(0, .622, -.466, .048, .036, { hhUp: .037, hhDown: .035, pear: .12 }),
+    sec(0, .615, -.546, .026, .023, { hhUp: .024, hhDown: .022, pear: .08 }),
+  ], {
+    sides: 10, halfPhase: true, caps: [true, true],
+    capTip: [P(0, .61, -.275), P(0, .619, -.564)],
+    capColor: [null, C.nose],
+    color: headColor,
+  });
+
+  // Warm alert dark almond eyes seated flush at the brow/stop transition.
   for (const s of [-1, 1]) {
-    b.box(P(s * .05, .678, -.47), [.016 * kx, .015 * ky, .012 * kz], C.eyes, `${s > 0 ? 'px' : 'nx'} nz`);
-    // Cheek fur.
-    b.box(P(s * .07, .632, -.425), [.036 * kx, .064 * ky, .075 * kz], C.chest, `${s > 0 ? 'px' : 'nx'} py ny pz nz`);
+    const inside = P(0, .638, -.432);
+    const eTop = P(s * .048, .675, -.441), eBot = P(s * .049, .654, -.444);
+    const eIn = P(s * .036, .664, -.458), eOut = P(s * .062, .665, -.432);
+    b.tri(eIn, eTop, eOut, C.eyes, C.eyes, C.eyes, inside);
+    b.tri(eIn, eOut, eBot, C.eyes, C.eyes, C.eyes, inside);
   }
-  const hinge = P(0, .614, -.49);
+
+  // Lower jaw tucked cleanly beneath the upper muzzle, hinging down during bark.
+  const hinge = P(0, .594, -.445);
   b.setPart(PART.jaw, hinge, neck);
-  b.loft([sec(0, .608, -.49, .032, .014), sec(0, .609, -.592, .02, .01)], { sides: 4, color: () => C.muzzle });
+  b.loft([
+    sec(0, .594, -.445, .034, .014, { hhUp: .014, hhDown: .015 }),
+    sec(0, .595, -.53, .019, .011, { hhUp: .011, hhDown: .011 }),
+  ], {
+    sides: 6, caps: [false, true], capTip: [null, P(0, .598, -.546)],
+    color: () => C.chest,
+  });
 
-  // Erect triangular ears, inner side forward.
+  // Broad-based erect cupped triangular laika ears planted firmly on the wide skull dome.
+  const earRim = mixc(C.earOutside, C.saddle, .58);
   for (const s of [-1, 1]) {
-    const base = P(s * .044, .71, -.405);
+    const base = P(s * .048, .666, -.386);
     b.setPart(s < 0 ? PART.earL : PART.earR, base, neck);
-    const w = .031 * kx, dz = .015 * kz, tip = P(s * .062, .822, -.398);
-    const f0 = [base[0] - w, base[1], base[2] - dz], f1 = [base[0] + w, base[1], base[2] - dz];
-    const b0 = [base[0] - w, base[1], base[2] + dz], b1 = [base[0] + w, base[1], base[2] + dz];
-    const inside = [base[0], base[1] + .03 * ky, base[2]];
-    b.tri(f0, f1, tip, C.earInside, C.earInside, C.earOutside, inside);
-    b.tri(b0, b1, tip, C.earOutside, C.earOutside, C.earOutside, inside);
-    b.tri(f0, b0, tip, C.earOutside, C.earOutside, C.earOutside, inside);
-    b.tri(f1, b1, tip, C.earOutside, C.earOutside, C.earOutside, inside);
+    const inF = P(s * .02, .678, -.41), outF = P(s * .066, .652, -.402);
+    const outB = P(s * .064, .654, -.368), inB = P(s * .022, .676, -.372);
+    const mIn = P(s * .042, .736, -.402), mOut = P(s * .088, .722, -.39), mBack = P(s * .066, .73, -.37);
+    const tip = P(s * .082, .778, -.394);
+    const inside = P(s * .054, .708, -.388);
+    // Cupped pale inner front face.
+    b.quad(inF, outF, mOut, mIn, C.earInside, C.earInside, C.earInside, C.earInside, inside);
+    b.tri(mIn, mOut, tip, C.earInside, C.earInside, earRim, inside);
+    // Rounded grey-sand back and edges.
+    b.quad(outF, outB, mBack, mOut, C.earOutside, C.earOutside, C.earOutside, earRim, inside);
+    b.quad(inB, inF, mIn, mBack, C.earOutside, C.earOutside, C.earOutside, C.earOutside, inside);
+    b.tri(mOut, mBack, tip, earRim, C.earOutside, earRim, inside);
+    b.tri(mBack, mIn, tip, C.earOutside, C.earOutside, earRim, inside);
   }
 
-  // Legs: upper and lower segment, straight down from the rig joints.
+  // Legs: rounded upper arms/thighs tucked smoothly into shoulder/rump, nested joint overlap
+  // cuffs at elbow/knee/hock so gaits never tear, and sculpted 2-step forward paws on y = 0.
   const legs = [
     [PART.legFLu, -1, rig.shoulder, rig.frontUpper, rig.frontLower, true], [PART.legFRu, 1, rig.shoulder, rig.frontUpper, rig.frontLower, true],
     [PART.legHLu, -1, rig.hip, rig.hindUpper, rig.hindLower, false], [PART.legHRu, 1, rig.hip, rig.hindUpper, rig.hindLower, false],
   ];
-  const down = [1, 0, 0];
+  const fwd = [0, 0, -1];
   for (const [id, s, joint, upper, , front] of legs) {
-    const top = [s * joint.x * kx / ky, joint.y, joint.z], knee = [top[0], joint.y - upper, joint.z];
-    const at = (y, hw, hh, dz = 0) => ({ c: [top[0], y, top[2] + dz], hw: hw * kx, hh: hh * ky, right: down });
-    const legCoat = (t, up, side) => t < .35 && side * s > -.3 ? mixc(C.legs, C.flanks, .7) : C.legs;
+    const top = [s * joint.x * kx / ky, joint.y, joint.z], knee = [top[0], joint.y - upper, top[2]];
+    const at = (dx, y, dz, hw, hh, extra = {}) => ({
+      c: [top[0] + dx * kx, y, top[2] + dz * kz], hw: hw * kx, hh: hh * kz,
+      hhUp: extra.hhUp !== undefined ? extra.hhUp * kz : undefined,
+      hhDown: extra.hhDown !== undefined ? extra.hhDown * kz : undefined,
+      right: X, up: extra.up ?? fwd,
+    });
     b.setPart(id, top);
-    if (front) b.loft([at(top[1] + .05 * ky, .036, .05), at(knee[1], .024, .03)], { sides: 4, color: legCoat, caps: [false, false] });
-    else b.loft([at(top[1] + .05 * ky, .046, .085, .01), at(top[1] - upper * .45, .038, .055, .01), at(knee[1], .022, .03)],
-      { sides: 4, color: (t, up, side) => t < .55 && side * s > -.4 ? mixc(C.flanks, C.back, .25) : C.legs, caps: [false, false] });
+    if (front) {
+      b.loft([
+        at(-s * .018, top[1] + .052 * ky, .004, .042, .056),
+        at(0, knee[1] - .015 * ky, 0, .027, .03),
+      ], {
+        sides: 6, caps: [false, false],
+        color: (t, up, side) => t < .4 && side * s > -.2 ? mixc(C.legs, C.flanks, .45 * (1 - t / .4)) : C.legs,
+      });
+    } else {
+      b.loft([
+        at(-s * .018, top[1] + .048 * ky, .01, .043, .076),
+        at(-s * .004, top[1] - upper * .46, .015, .037, .055),
+        at(0, knee[1] - .015 * ky, 0, .026, .03),
+      ], {
+        sides: 6, caps: [false, false],
+        color: (t, up, side) => t < .55 && side * s > -.35 ? mixc(C.legs, C.flanks, .75 * (1 - t / .55)) : C.legs,
+      });
+    }
     b.setPart(id + 1, knee, top);
-    b.loft([at(knee[1], .023, .028), at(.03 * ky, .019, .023)], { sides: 4, color: () => C.legs, caps: [false, false] });
-    b.box([top[0], .02 * ky, top[2] - .014 * kz], [.044 * kx, .04 * ky, .066 * kz], C.legs, 'px nx py pz nz');
+    b.loft([
+      at(0, knee[1] + .016 * ky, 0, .026, .029),
+      at(0, .048 * ky, -.002, .023, .024),
+      at(0, .022 * ky, -.016, .029, .032, { hhUp: .04, hhDown: .023 }),
+      at(0, 0, -.022, .031, .034, { hhUp: .044, hhDown: .023 }),
+    ], {
+      sides: 5, caps: [false, true],
+      color: () => C.legs,
+    });
   }
 
-  // Ring tail curled high over the croup: dark on the outside near the root, cream plume, white tip.
-  const root = P(0, .49, .325);
+  // Fluffy laika ring tail (8-sided) curled densely over the croup and softly to +X:
+  // crisp dark-grey root & outer underside edge, lush wide creamy-white plume and tip.
+  const root = P(0, .476, .298);
   b.setPart(PART.tail, root);
-  const X = [1, 0, 0];
-  b.loft([sec(0, .49, .325, .032, .032, X), sec(.005, .59, .395, .046, .046, X), sec(.012, .7, .37, .058, .056, X),
-    sec(.025, .745, .275, .062, .058, X), sec(.045, .705, .175, .052, .05, X), sec(.06, .64, .13, .03, .028, X)],
-  { sides: 6, caps: [false, true], capColor: [null, C.tailTip],
-    color: (t, up) => t > .78 ? C.tailTip : up > .1 && t < .66 ? mixc(C.tailTop, C.tail, Math.max(0, t - .3) * 2.5) : mixc(C.tail, C.tailTip, t * .5) });
+  b.loft([
+    sec(0, .476, .298, .042, .044),
+    sec(.008, .542, .334, .06, .066),
+    sec(.02, .616, .302, .072, .08),
+    sec(.036, .64, .234, .074, .08),
+    sec(.048, .588, .195, .058, .062),
+    sec(.052, .548, .215, .036, .038),
+  ], {
+    sides: 8, caps: [false, true], capTip: [null, P(.045, .534, .248)], capColor: [null, C.tailTip],
+    color: (t, up) => {
+      if (t > .78) return C.tailTip;
+      // Distinct dark-grey guard hairs at root and outer/underside curve edge (matches photo).
+      if (t < .26) return mixc(C.tailTop, C.tail, t / .26 * (up > .1 ? .15 : .55));
+      if (up > .2 && t < .74) {
+        const edge = Math.min(1, (up - .2) / .52) * (1 - Math.max(0, (t - .34) / .4));
+        return mixc(C.tail, C.tailTop, edge * .95);
+      }
+      return mixc(C.tail, C.tailTip, Math.max(0, (t - .28) / .52) * .72);
+    },
+  });
   return b.build();
 }
