@@ -142,3 +142,13 @@ test('fence.footWeeds: optional density in [0, 1.5]; east/015 and east/019 front
   const bad = structuredClone(p45); bad.fence.footWeeds = 3;
   assert.ok(validatePassport(bad).some(e => e.includes('fence.footWeeds')));
 });
+
+test('east/011 kit fields: yardCapColor, gate.postColor and car.offsetM are validated', () => {
+  const p = structuredClone(doc.houses.find(h => h.id === 'tolstikhina-n-2343'));
+  assert.deepEqual(validatePassport(p), []);
+  p.fence.yardCapColor = 'grey';
+  p.fence.gate.postColor = 'teal';
+  p.cars[0].offsetM = [99, 'bad'];
+  const e = validatePassport(p).join('\n');
+  for (const k of ['fence.yardCapColor', 'gate.postColor', 'car.offsetM']) assert.match(e, new RegExp(k.replace('.', '\\.')));
+});

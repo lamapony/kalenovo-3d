@@ -1301,3 +1301,43 @@ test('east/013-015 house 45 pass 2: east roof and both inset dormers reach acros
   const [ch] = chimneyPositions(s45, s45.d, () => .5);
   assert.ok(Math.abs(ch.z - (s45.chimneyAt - .5) * s45.d) < 1e-6);
 });
+
+test('east/011 N: n-2343 facade and flush capped grey-blue plank fence line up with n-2382 green profiled fence, teal-framed chevron wood gate + wicket, gate-relative car, distant gable barn, and n-2382 horizontal gable', async () => {
+  const { toLocal } = await import('../src/geo.js');
+  const n43 = main.plots.find(p => p.id === 'tolstikhina-n-2343');
+  const n82 = main.plots.find(p => p.id === 'tolstikhina-n-2382');
+  const [cx, cz] = toLocal(107.1190567, 51.7543136, meta), y = -26.7 * Math.PI / 180;
+  const D = ([x, z]) => -(x - cx) * Math.sin(y) - (z - cz) * Math.cos(y);
+  const L = ([x, z]) => (x - cx) * Math.cos(y) - (z - cz) * Math.sin(y);
+  const sx = p => .5 + .5 * L(p) / D(p);
+  // Blue house n-2343 extends off the left edge of east/011 and ends near screen 0.21.
+  const hw = n43.passport.house.widthM / 2;
+  const fl = n43.frame.world(-hw, n43.zFacade), fr = n43.frame.world(hw, n43.zFacade);
+  assert.ok(sx(fl) < 0 && sx(fr) > .17 && sx(fr) < .24, `n-2343 front [${sx(fl).toFixed(3)}..${sx(fr).toFixed(3)}]`);
+  // White picket garden ends beside the car/wicket; solid capped grey plank yard fence is flush in depth and height with n-2382 green profiled fence.
+  const pick = n43.fences.find(f => f.role === 'front' && f.type === 'picket');
+  const plank = n43.fences.find(f => f.role === 'yard' && f.type === 'plank');
+  const green = n82.fences.find(f => f.role === 'yard' && f.type === 'profiled');
+  assert.ok(pick && plank && green);
+  assert.ok(plank.capColor && plank.height >= 1.8, 'level-topped solid plank yard fence');
+  assert.ok(Math.abs(D(plank.b) - D(green.a)) < .35, `plank D=${D(plank.b).toFixed(2)} vs green D=${D(green.a).toFixed(2)}`);
+  assert.ok(Math.abs(Math.max(L(plank.a), L(plank.b)) - Math.min(L(green.a), L(green.b))) < .25, 'plank meets green fence without a hole');
+  assert.ok(sx(green.a) > .74 && sx(green.a) < .80, `green fence starts at screen ${sx(green.a).toFixed(3)}`);
+  assert.ok(!green.lowSpans?.length && n82.passport.fence.hidesFacade, 'green profiled fence stays full height');
+  // Teal-framed pale chevron wooden wicket (left) + double gate (right).
+  const wicket = plank.gates.find(g => g.type === 'wicket'), dbl = plank.gates.find(g => g.type === 'double');
+  assert.ok(wicket && dbl && wicket.material === 'wood' && dbl.material === 'wood');
+  assert.ok(dbl.pattern === 'chevron' && dbl.postColor && wicket.postColor);
+  assert.ok(wicket.lx < dbl.lx, 'wicket stands left of the double gate');
+  // Silver hatchback sits outside the double gate rather than in front of the white picket.
+  assert.equal(n43.cars.length, 1);
+  assert.ok(D([n43.cars[0].x, n43.cars[0].z]) > 12 && D([n43.cars[0].x, n43.cars[0].z]) < 15.5, `car D=${D([n43.cars[0].x, n43.cars[0].z]).toFixed(2)}`);
+  // Distant blue-grey gable building sits well back (> 30 m) behind the garden shrubs.
+  const barn = n43.outbuildings.find(o => o.kind === 'barn');
+  assert.ok(barn && D([barn.x, barn.z]) > 32, `distant gable barn D=${D([barn.x, barn.z]).toFixed(1)}`);
+  // Honey-orange log house n-2382 has horizontal gable boards and no separate front porch canopy.
+  assert.equal(n82.passport.house.roof.gableBoards, 'horizontal');
+  assert.equal(n82.passport.house.porch, null);
+  const gPeak = n82.frame.world(0, n82.zFacade);
+  assert.ok(sx(gPeak) > .87 && sx(gPeak) < .93, `n-2382 gable peak at screen ${sx(gPeak).toFixed(3)}`);
+});

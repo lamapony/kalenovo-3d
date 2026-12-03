@@ -110,13 +110,13 @@ function brickPillars(B, f, { len, spans, P, M, h, tint }) {
   return ts.length;
 }
 
-function posts(B, f, { s0, s1, P, M, step = 2.4, size = .1, key = 'logs', tint, h, steel = false }) {
+function posts(B, f, { s0, s1, P, M, step = 2.4, size = .1, key = 'logs', tint, h, steel = false, zOff = 0 }) {
   const n = Math.max(1, Math.ceil((s1 - s0) / step));
   for (let i = 0; i <= n; i++) {
     const t = s0 + (s1 - s0) * i / n, [x, z] = P(t);
     const b = B.get(steel ? 'darkMetal' : key, x, z);
     b.setMatrix(M(t)); b.setColor(steel ? [1.4, 1.4, 1.4] : tint);
-    b.box(size, h + .35, size, 0, (h - .35) / 2, 0);
+    b.box(size, h + .35, size, 0, (h - .35) / 2, zOff);
   }
   return n + 1;
 }
@@ -187,10 +187,11 @@ function fenceSpan(B, ground, f, o) {
     else if (f.capColor && f.type === 'plank') {
       const ct = woodTint(f.capColor), ck = woodKey(f.capColor);
       rails(B, f, { s0, s1, P, M, ground, plotSide: 0, key: ck, tint: ct, heights: [h + .035], size: [.08, .08] });
-      rails(B, f, { s0, s1, P, M, ground, plotSide: -plotSide, key: ck, tint: ct.map(v => v * .94), heights: [.16, h - .06], size: [.09, .04] });
+      rails(B, f, { s0, s1, P, M, ground, plotSide: -plotSide, key: ck, tint: ct.map(v => v * .94), heights: [.12, h - .06], size: [.1, .045] });
     }
     const postTint = f.postColor ? woodTint(f.postColor) : color.map(v => v * .8);
-    count += posts(B, f, { s0, s1, P, M, key: f.postColor ? woodKey(f.postColor) : key, tint: postTint, h: fan ? h * 1.02 : h, size: f.type === 'plank' ? .14 : f.postColor ? .12 : .1 });
+    const flushPlank = f.type === 'plank' && !!f.capColor;
+    count += posts(B, f, { s0, s1, P, M, key: f.postColor ? woodKey(f.postColor) : key, tint: postTint, h: fan ? h * 1.02 : h, size: f.type === 'plank' ? (flushPlank ? .1 : .14) : f.postColor ? .12 : .1, zOff: flushPlank ? plotSide * .055 : 0 });
     if (f.diamonds && f.type === 'picket') count += diamondInserts(B, f, { s0, s1, P, M, plotSide, h, tint: woodTint(f.diamonds) });
     if (f.braces && f.type === 'picket') count += braceInserts(B, f, { s0, s1, P, M, plotSide, h, tint: woodTint(f.braces) });
     if (f.type === 'plank' && f.pattern === 'horizontal') {
@@ -233,7 +234,7 @@ function fenceSpan(B, ground, f, o) {
       b.setMatrix(M(t, .05));
       b.setColor(jitter(c2, random, painted ? .04 : .12));
       if (f.type === 'picket') b.geometry(picket(top), new THREE.Matrix4().makeScale(1, hh, 1));
-      else b.box(f.type === 'plank' ? bw * (.8 + random() * .4) : bw, hh, .025, 0, hh / 2, 0, { uo: random() * 5 });
+      else b.box(f.type === 'plank' ? (f.capColor ? pitch - .008 : bw * (.8 + random() * .4)) : bw, hh, .025, 0, hh / 2, 0, { uo: random() * 5 });
       count++;
     }
   } else if (f.type === 'profiled') {
@@ -498,13 +499,20 @@ function gate(B, ground, f, g, { P, M, plotSide, random }) {
           ob.box(o.len, o.frame ? .08 : .1, .025);
         }
       }
+      if (g.postColor) {
+        // Painted outer leaf frame matching the gate posts (east/011 N teal frame around pale chevron boards).
+        const fb = B.get(woodKey(g.postColor), x, z), hh = h - .1, zf = -plotSide * .032;
+        fb.setMatrix(base); fb.setColor(woodTint(g.postColor));
+        fb.box(lw, .065, .035, lx, .032, zf); fb.box(lw, .065, .035, lx, hh - .032, zf);
+        fb.box(.065, hh, .035, lx - lw / 2 + .032, hh / 2, zf); fb.box(.065, hh, .035, lx + lw / 2 - .032, hh / 2, zf);
+      }
     }
   }
   const steel = (profiled || metal) && !g.roofed;
-  const pk = steel ? 'paintedMetal' : woodKey(g.color);
+  const pk = steel ? 'paintedMetal' : woodKey(g.postColor ?? g.color);
   const pb = B.get(pk, x, z);
-  pb.setMatrix(M(g.t)); pb.setColor(steel ? lin(g.color).map(v => v * .7) : color.map(v => v * .88));
-  const cappedWicket = !steel && g.type === 'wicket' && !!f.capColor;
+  pb.setMatrix(M(g.t)); pb.setColor(g.postColor ? woodTint(g.postColor) : steel ? lin(g.color).map(v => v * .7) : color.map(v => v * .88));
+  const cappedWicket = !steel && g.type === 'wicket' && !!(f.capColor || g.postColor);
   const tallWoodPost = !steel && (g.type !== 'wicket' || cappedWicket);
   const ps = steel ? .08 : tallWoodPost ? .19 : .15;
   const ph = g.roofed ? h + .5 : cappedWicket ? Math.max(h + .26, 1.8) : tallWoodPost ? h + .22 : h + .06;

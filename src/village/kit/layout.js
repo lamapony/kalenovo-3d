@@ -179,6 +179,7 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
         pillars: role === 'yard' ? fence?.pillarColor : undefined,
         pillarStyle: role === 'yard' ? fence?.pillarStyle : undefined,
         ornamental: type === 'metal-rail' ? !!fence?.ornamental : undefined,
+        ...(role === 'yard' && fence?.yardCapColor ? { capColor: fence.yardCapColor } : {}),
         ...(own ? { picketTop: fence.picketTop, diamonds: fence.diamonds, braces: fence.braces, postColor: fence.postColor, capColor: fence.capColor, gapM: fence.picketGapM } : {}),
       });
     };
@@ -442,7 +443,9 @@ export function carPlacements(p, runs, zLine) {
   const gate = runs.flatMap(r => r.gates).find(g => g.type !== 'wicket' && g.lx !== undefined);
   return (p.cars || []).map((c, k) => {
     const [w, l] = CAR_SIZE[c.kind] ?? CAR_SIZE.car;
-    return { kind: c.kind, color: c.color, yawDeg: c.yawDeg ?? 0, w, l, lx: (gate ? gate.lx : 0) + k * (w + .8), lz: zLine + .5 + l / 2 };
+    const baseZ = c.offsetM && gate && gate.lz !== undefined ? gate.lz : zLine;
+    const [ox, oz] = c.offsetM ?? [0, .5];
+    return { kind: c.kind, color: c.color, yawDeg: c.yawDeg ?? 0, w, l, lx: (gate ? gate.lx : 0) + ox + k * (w + .8), lz: baseZ + oz + l / 2 };
   });
 }
 
@@ -465,7 +468,7 @@ export function vergePlacements(p, zLine) {
 // Gate (and wicket first) on a run, from its x0 end (or run.gateStart).
 function placeGates(run, gate) {
   const L = Math.hypot(run.x1 - run.x0, run.z1 - run.z0);
-  const pat = { pattern: gate.pattern, patternColor: gate.patternColor, material: gate.material ?? 'metal', ...(gate.railBreak === false ? { railBreak: false } : {}) };
+  const pat = { pattern: gate.pattern, patternColor: gate.patternColor, postColor: gate.postColor, material: gate.material ?? 'metal', ...(gate.railBreak === false ? { railBreak: false } : {}) };
   const wants = [];
   // gate.wicketSide ('left' | 'right' in the street view = house-local -x / +x): the ref shows
   // the wicket on that side of the gate (east/007 N); default: wicket first from the run start.

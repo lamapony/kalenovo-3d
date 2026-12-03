@@ -1579,72 +1579,84 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7544574,
-   "lon": 107.1194825,
+   "lat": 51.7544733,
+   "lon": 107.1194967,
    "side": "N",
    "setbackM": 24,
    "facadeYawDeg": -26.7,
    "footprintIndex": 270,
    "mergedFootprint": false,
    "house": {
-    "widthM": 7.5,
-    "depthM": 7,
+    "widthM": 9.2,
+    "depthM": 11,
     "floors": 1,
+    "wallHeightM": 3.05,
     "wall": {
      "material": "log",
-     "color": "#916b4c",
+     "color": "#945b32",
+     "logDiameterCm": 24,
      "cornerJoint": "boxed"
     },
     "roof": {
      "shape": "gable",
      "ridge": "perpendicular",
-     "pitchDeg": 35,
-     "material": "profiled",
-     "color": "#aba69b",
-     "overhangM": 0.4,
+     "pitchDeg": 36,
+     "material": "corrugated",
+     "color": "#c6c7bf",
+     "overhangM": 0.45,
      "gableFinish": "planks",
-     "gableColor": "#ab7a53"
+     "gableColor": "#9e6536",
+     "gableBoards": "horizontal",
+     "trimColor": "#6e4220"
     },
     "windows": {
      "street": 2,
      "side": 2,
-     "frameColor": "#bab9b1",
+     "widthM": 0.82,
+     "heightM": 1,
+     "frameColor": "#94643c",
      "nalichnik": {
       "style": "none",
-      "color": "#bab9b1"
+      "color": "#94643c"
      },
      "shutters": {
       "type": "none",
-      "color": "#bab9b1"
+      "color": "#94643c"
      }
     },
     "chimney": false,
-    "porch": {
-     "side": "front",
-     "roofed": true
-    },
+    "porch": null,
     "veranda": false,
-    "basementM": 0.3,
+    "basementM": 0.45,
     "notes": ""
    },
    "fence": {
     "type": "profiled",
-    "color": "#125128",
+    "color": "#0e692c",
     "heightM": 1.9,
     "lengthM": 4.3,
     "gate": null,
-    "gardenM": 7.6
+    "gardenM": 7.6,
+    "hidesFacade": true
    },
    "outbuildings": [],
-   "notes": "orange-brown boarded gable, lower walls dark; east/009 N: two-panel green profiled fence ~16.5 m from the camera, ~7.5 m in front of the house, meeting the weathered picket of n-2394; a big leafy tree behind the east part of the fence",
+   "notes": "broad warm honey-orange log house with horizontal-boarded gable and pale corrugated roof; east/011 N right + east/009 N left: full-height green profiled fence ~16.4 m from the camera meeting n-2343 pale grey plank fence on the west and n-2394 weathered picket on the east, ~7.6 m in front of the house; leafy shrub behind the west end and big leafy tree behind the east part of the fence",
    "plotExtentM": {
-    "right": 10.5
+    "right": 9.5
    },
    "trees": [
     {
      "kind": "leafy",
      "offsetM": [
-      9,
+      -7.8,
+      4.5
+     ],
+     "scale": 1.25
+    },
+    {
+     "kind": "leafy",
+     "offsetM": [
+      8.8,
       5
      ],
      "scale": 3
@@ -1882,120 +1894,188 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.754531,
-   "lon": 107.1190289,
+   "lat": 51.7545238,
+   "lon": 107.1190049,
    "side": "N",
-   "setbackM": 18,
+   "setbackM": 16.4,
    "facadeYawDeg": -26.7,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": {
-    "widthM": 6.5,
-    "depthM": 5.5,
+    "widthM": 8.2,
+    "depthM": 5.8,
     "floors": 1,
+    "wallHeightM": 2.95,
     "wall": {
      "material": "log",
-     "color": "#688a94",
+     "color": "#416c86",
      "logDiameterCm": 24,
-     "cornerJoint": "saddle"
+     "cornerJoint": "boxed"
     },
     "roof": {
      "shape": "gable",
      "ridge": "parallel",
      "pitchDeg": 28,
-     "material": "corrugated",
-     "color": "#b5ad9c",
-     "overhangM": 0.4,
+     "material": "slate",
+     "color": "#a9a395",
+     "overhangM": 0.45,
      "gableFinish": "planks",
-     "gableColor": "#678991"
+     "gableColor": "#436e88"
     },
     "windows": {
      "street": 3,
-     "side": 2,
-     "frameColor": "#cac5ba",
+     "side": 1,
+     "frameColor": "#e2e0d8",
      "nalichnik": {
       "style": "carved",
-      "color": "#1a4060",
-      "type": "east-030"
+      "color": "#266ea2",
+      "type": "east-030",
+      "insertColor": "#e4e2da"
      },
      "shutters": {
       "type": "wooden",
-      "color": "#1e3f5a"
+      "color": "#22689c"
      }
     },
     "chimney": false,
     "porch": null,
     "veranda": false,
-    "basementM": 0.3,
+    "basementM": 0.45,
     "notes": ""
    },
    "fence": {
     "type": "picket",
-    "color": "#e3e1da",
+    "color": "#e2e0d8",
     "heightM": 1.1,
+    "picketTop": "pointed",
+    "picketGapM": 0.045,
     "lengthM": 25,
+    "returnAtM": 5.4,
+    "gateOffsetM": 1.3,
     "gate": {
      "type": "double",
-     "color": "#bab7af",
+     "color": "#9aa4aa",
      "roofed": false,
-     "wicket": false
+     "wicket": true,
+     "wicketSide": "left",
+     "material": "wood",
+     "pattern": "chevron",
+     "patternColor": "#adb5b9",
+     "postColor": "#468272",
+     "widthM": 3.55
     },
     "yardType": "plank",
-    "yardColor": "#b3b2aa",
-    "gardenM": 5.3
+    "yardColor": "#87939b",
+    "yardCapColor": "#96a1a7",
+    "yardHeightM": 1.85,
+    "gardenM": 4.1
    },
    "outbuildings": [
     {
      "kind": "barn",
      "roof": "gable",
-     "color": "#9aa8ba",
-     "roofColor": "#b0a48c",
+     "color": "#6f8496",
+     "roofColor": "#9d998d",
      "approxOffsetM": [
-      13.1,
-      2.2
+      11.6,
+      17
      ],
      "sizeM": [
-      6,
-      9
+      5.2,
+      8
      ],
-     "heightM": 2.4,
+     "heightM": 3.5,
+     "pitchDeg": 38,
      "blankFront": true
     }
    ],
-   "notes": "blue-painted log walls; east/011 N: grey plank yard fence runs east to the green profiled fence of n-2382 (~8.7 m right of the camera), leafy trees and a spruce behind it, no open field; behind that fence a low blue-grey plank house with its gable to the street and a pale corrugated roof (GBA footprint), a rowan in front of it; east/011 + east/013 N: the white picket ~12.5 m from the camera runs ~25 m, from the end of the n-2314 teal plank fence (east/013 right) to the car east of this house (east/011); the rusty-roofed pale blue plank house in east/013 is n-2336 behind it, not this house; east/013 N right edge: a tall birch in front of the west half of the white picket line, over the east part of n-2336",
+   "notes": "blue-painted log walls with boxed corners and blue carved frames; east/011 N: front ~16.4 m from the street, flush with the solid pale blue-grey vertical plank yard fence (~1.85 m, level-topped) running east past the teal-framed pale chevron wooden wicket + double gate right up to the green profiled fence of n-2382; leafy tree over the east end of the house, garden shrubs and a compact spruce behind the long plank fence, distant blue-grey gabled building far back behind the shrubs; silver hatchback angled on the grass nose-in to the double gate; east/011 + east/013 N: white pointed picket ~12.3 m out runs from the end of n-2314 teal plank fence to the car beside the wicket; tall birch and garden shrub in east/013 right",
    "cars": [
     {
      "kind": "car",
      "color": "#b4b7b9",
-     "yawDeg": 18
+     "yawDeg": 42,
+     "offsetM": [
+      -1.7,
+      1.25
+     ]
     }
    ],
    "plotExtentM": {
-    "left": 16.65,
-    "right": 18
+    "left": 14.6,
+    "right": 18.5
    },
    "trees": [
     {
-     "kind": "spruce",
+     "kind": "shrub",
      "offsetM": [
-      20.5,
-      13
+      0.2,
+      1.5
      ],
-     "scale": 1
+     "scale": 1.45
     },
     {
      "kind": "leafy",
      "offsetM": [
-      12,
-      9.5
+      -1.5,
+      13.4
      ],
-     "scale": 2
+     "scale": 2.3
+    },
+    {
+     "kind": "apple",
+     "offsetM": [
+      5.8,
+      7.4
+     ],
+     "scale": 1.45
+    },
+    {
+     "kind": "leafy",
+     "offsetM": [
+      10.2,
+      9.2
+     ],
+     "scale": 1.15
+    },
+    {
+     "kind": "leafy",
+     "offsetM": [
+      15.2,
+      8.8
+     ],
+     "scale": 1.45
+    },
+    {
+     "kind": "leafy",
+     "offsetM": [
+      17.4,
+      8.7
+     ],
+     "scale": 1.75
+    },
+    {
+     "kind": "spruce",
+     "offsetM": [
+      21.8,
+      8.2
+     ],
+     "scale": 0.55,
+     "crownWidth": 1.3
+    },
+    {
+     "kind": "shrub",
+     "offsetM": [
+      -9.3,
+      2.6
+     ],
+     "scale": 1.65
     },
     {
      "kind": "birch",
      "offsetM": [
-      -11.5,
-      5.6
+      -10.5,
+      5.7
      ],
      "scale": 1
     }

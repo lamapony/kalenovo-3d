@@ -242,6 +242,8 @@ export function validatePassport(p) {
     num(f.lengthM, 'fence.lengthM', 0, 80);
     opt(f.yardType, v => oneOf(v, ENUMS.fence, 'fence.yardType'));
     opt(f.yardColor, v => hex(v, 'fence.yardColor'));
+    // Capped / flush painted plank yard line behind a different front garden (east/011 N n-2343).
+    opt(f.yardCapColor, v => hex(v, 'fence.yardCapColor'));
     // The yard line behind a low garden fence is this tall in the ref (west/016 S 2.2 m green planks).
     opt(f.yardHeightM, v => num(v, 'fence.yardHeightM', .5, 3.5));
     opt(f.pattern, v => oneOf(v, ENUMS.fencePattern, 'fence.pattern'));
@@ -282,6 +284,8 @@ export function validatePassport(p) {
       opt(g.widthM, v => num(v, 'gate.widthM', g.type === 'wicket' ? .7 : 1.5, 6));
       // Wicket in other boards than the gate (west/033 N: brown plank door beside a green gate).
       opt(g.wicketColor, v => { hex(v, 'gate.wicketColor'); if (!g.wicket) err('gate.wicketColor needs a wicket'); });
+      // Contrasting painted wooden gate posts and leaf perimeter frame (east/011 N teal posts around pale chevron gate).
+      opt(g.postColor, v => hex(v, 'gate.postColor'));
     };
     opt(f.gate, gateCheck);
     opt(f.picketTop, v => oneOf(v, ENUMS.picketTop, 'fence.picketTop'));
@@ -341,7 +345,13 @@ export function validatePassport(p) {
   opt(p.sideStreet, v => oneOf(v, ['left', 'right'], 'sideStreet'));
   opt(p.cars, cars => {
     if (!Array.isArray(cars)) return err('cars must be an array');
-    for (const c of cars) { oneOf(c.kind, ['car', 'truck'], 'car.kind'); hex(c.color, 'car.color'); opt(c.yawDeg, v => num(v, 'car.yawDeg', -60, 60)); }
+    for (const c of cars) {
+      oneOf(c.kind, ['car', 'truck'], 'car.kind'); hex(c.color, 'car.color'); opt(c.yawDeg, v => num(v, 'car.yawDeg', -60, 60));
+      opt(c.offsetM, v => {
+        if (!Array.isArray(v) || v.length !== 2 || !v.every(Number.isFinite)) err('car.offsetM must be [along, out]');
+        else { num(v[0], 'car.offsetM[0]', -12, 12); num(v[1], 'car.offsetM[1]', -2, 12); }
+      });
+    }
   });
   // Large garden trees seen in the ref in front of (often hiding) the house: [along, back] from
   // the passport point (along: + to the right in the street view; back: behind the fence line).
