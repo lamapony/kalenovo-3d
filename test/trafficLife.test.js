@@ -21,6 +21,7 @@ const view = { x: spawn.x, z: spawn.z, fx: -Math.sin(START_YAW), fz: -Math.cos(S
 const base = { life: 1, lifeDensity: 1, lifeSeed: 1, lifeFreeze: null };
 const noModel = () => null;
 const carMesh = life => life.group.children.find(o => o.name === 'life vehicles');
+const carMeshes = life => life.group.children.filter(o => o.name.startsWith('life vehicles'));
 
 test('createLife builds the lane graph only with life=1 or lifeDebug=lanes, and only with osm', () => {
   assert.equal(createLife({ params: { life: 0 }, meta, osm }).graph, null);
@@ -33,10 +34,14 @@ test('createLife builds the lane graph only with life=1 or lifeDebug=lanes, and 
 
 test('life=1 (walker): four vehicles at density 1 (six at 2), the first ahead of the start view; density 0: none', () => {
   const life = createLife({ params: { ...base }, meta, osm, ground: flat });
-  assert.deepEqual(life.stats(), { enabled: true, meshes: 1, actors: 4 });
+  assert.deepEqual(life.stats(), { enabled: true, meshes: 3, actors: 4 });
   assert.equal(createLife({ params: { ...base, lifeDensity: 2 }, meta, osm, ground: flat }).stats().actors, 6);
-  const mesh = carMesh(life);
-  assert.ok(mesh.isInstancedMesh && mesh.count === 4 && mesh.visible && mesh.castShadow && mesh.receiveShadow);
+  const mesh = carMesh(life), meshes = carMeshes(life);
+  // One mesh per type (capacity: the fleet), the first car is the UAZ; counts add up to the fleet.
+  assert.deepEqual(meshes.map(m => m.name), ['life vehicles', 'life vehicles niva', 'life vehicles bukhanka']);
+  assert.ok(meshes.every(m => m.isInstancedMesh && m.castShadow && m.receiveShadow && m.instanceMatrix.count === 4 && m.visible === m.count > 0));
+  assert.equal(meshes.reduce((n, m) => n + m.count, 0), 4);
+  assert.ok(mesh.count >= 1 && mesh.visible);
   const none = createLife({ params: { ...base, lifeDensity: 0 }, meta, osm, ground: flat });
   assert.deepEqual(none.stats(), { enabled: true, meshes: 0, actors: 0 });
   assert.equal(none.blockers(spawn.x, spawn.z), false);
@@ -49,7 +54,7 @@ test('life=1 (walker): four vehicles at density 1 (six at 2), the first ahead of
 
 test('life=1&player=dog: dog and vehicles, the vehicle footprints block the player', () => {
   const life = createLife({ params: { ...base, player: 'dog', lifeFreeze: 5 }, meta, osm, ground: flat, loadDogModel: noModel });
-  assert.deepEqual(life.stats(), { enabled: true, meshes: 2, actors: 5 });
+  assert.deepEqual(life.stats(), { enabled: true, meshes: 4, actors: 5 });
   life.update(1 / 60, null);
   const c = life.traffic.vehicles[0].pilot.state;
   assert.ok(Math.hypot(c.x - spawn.x, c.z - spawn.z) > 30, 'the car is away from the dog');

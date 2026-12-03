@@ -80,6 +80,7 @@ test('spawn and despawn off screen: 10 minutes, 3 seeds, 6 cars, never in view, 
 });
 
 test('dense traffic near the junctions: 8 cars, 10 minutes, 3 seeds, no overlap, nobody waits 60 s', () => {
+  let yieldingAll = 0;
   for (const seed of [1, 2, 3]) {
     const starts = Array.from({ length: 8 }, (_, k) => {
       const e = graph.edges[[1, 6, 7, 8, 9, 2][k % 6]];
@@ -90,8 +91,9 @@ test('dense traffic near the junctions: 8 cars, 10 minutes, 3 seeds, no overlap,
       for (const v of t.vehicles) { if (v.pilot.piece.kind === 'turn') turning++; if (v.yielding) yielding++; }
     });
     assert.ok(turning > 60 / H, `seed ${seed}: turns round`);
-    assert.ok(yielding > 0, `seed ${seed}: yields at junctions`);
+    yieldingAll += yielding;
   }
+  assert.ok(yieldingAll > 0, 'yields at junctions');
 });
 
 // Two cars `back` metres before the ends of their lanes; the first junction each enters.

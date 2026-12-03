@@ -16,7 +16,7 @@
 import { createLanePilot, startAhead, seededStart, mixSeed, PILOT } from './lanePilot.js';
 import { MAIN_STREET, sampleLane, nearestOnGraph } from '../graph/laneGraph.js';
 import { groundPose, smoothPose, inFootprint } from '../vehicles/pose.js';
-import { VEHICLE_DIMS } from '../vehicles/model.js';
+import { VEHICLE_TYPES } from '../vehicles/types.js';
 import { randomGenerator } from '../../geo.js';
 
 const TAU = Math.PI * 2;
@@ -75,7 +75,7 @@ function roadDistance(graph, at, nodes, edge, s) {
 // starts: [{edge, dir, s}] explicit initial cars instead of the showcase car and off-screen spawns.
 export function createTraffic({ graph, ground = () => 0, seed = 1, max = 1, view = null, freeze = null, street = MAIN_STREET, visible = null, types = null, starts = null, config = FLEET } = {}) {
   const F = { ...FLEET, ...config };
-  const kinds = types ?? [{ name: 'uaz', dims: VEHICLE_DIMS, footprint: PILOT.footprint }];
+  const kinds = types ?? VEHICLE_TYPES;
   const random = randomGenerator(mixSeed(seed, 0x27d4eb2f));
   const vehicles = [];
   const startVisible = visible ?? (view ? viewCone(view) : () => false);
@@ -100,7 +100,7 @@ export function createTraffic({ graph, ground = () => 0, seed = 1, max = 1, view
       seed: s, start,
       config: { id: k, wheelbase: type.dims.wheelbase, footprint: type.footprint, halfWidth: type.dims.width / 2, overhang: (type.dims.length - type.dims.wheelbase) / 2 },
     });
-    const v = { id: k, type, pilot, pose: null, instance: {}, wait: 0, yielding: false };
+    const v = { id: k, type, pilot, pose: null, instance: { paint: mixSeed(seed, 0xa11ce + k) % type.paints.length }, wait: 0, yielding: false };
     vehicles.push(v);
     refreshOne(v, 0, true);
     return v;
@@ -234,12 +234,22 @@ export function createTraffic({ graph, ground = () => 0, seed = 1, max = 1, view
     }
   }
 
-  function refresh(dt, snap) { for (const v of vehicles) refreshOne(v, dt, snap); }
+  // Instance states, all and per type (arrays reused frame to frame).
+  const all = [], byType = Object.fromEntries(kinds.map(t => [t.name, []]));
+  function refresh(dt, snap) {
+    all.length = 0;
+    for (const list of Object.values(byType)) list.length = 0;
+    for (const v of vehicles) { refreshOne(v, dt, snap); all.push(v.instance); byType[v.type.name].push(v.instance); }
+  }
+  refresh(0, true);
 
   return {
     vehicles,
     get time() { return steps * PILOT.step; },
-    get instances() { return vehicles.map(v => v.instance); },
+    get instances() { return all; },
+    // Instance states of one type (vehicles/types.js name).
+    instancesOf(name) { return byType[name] ?? []; },
+    types: kinds,
     // obstacles: [{x, z, r}] (the player); ctx: {player: {x, z}, visible(x, z)} (spawn / despawn).
     update(dt, obstacles = [], ctx = {}) {
       const c = { ...ctx, obstacles };

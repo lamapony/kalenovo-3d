@@ -32,14 +32,15 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   let player = null, dogs = null, controls = null, ready = Promise.resolve();
   const graph = (enabled || params.lifeDebug === 'lanes') && osm?.features && meta
     ? buildLaneGraph(roadWays(osm.features, meta), { halfSize: meta.halfSizeM }) : null;
-  let traffic = null, vehicles = null;
+  let traffic = null, vehicles = null; // vehicles: one mesh per type
   if (enabled && graph?.edges.length && (params.lifeDensity ?? 1) > 0) {
     const spawn = meta.defaultSpawn;
     const view = spawn ? { x: spawn.x, z: spawn.z, fx: -Math.sin(START_YAW), fz: -Math.cos(START_YAW) } : null;
     traffic = createTraffic({ graph, ground: surface ?? ground, seed: params.lifeSeed ?? 1, max: fleetSize(params.lifeDensity), view, freeze: params.lifeFreeze ?? null });
-    vehicles = createVehicleMesh({ albedo: coatAlbedoScale(atmosphere?.look), snowFill: snowFillFactor(atmosphere?.sun?.elevation) });
-    vehicles.update(traffic.instances);
-    group.add(vehicles.mesh);
+    // One InstancedMesh per type that can appear (the first car is always the UAZ), capacity the fleet.
+    const max = fleetSize(params.lifeDensity), look = { albedo: coatAlbedoScale(atmosphere?.look), snowFill: snowFillFactor(atmosphere?.sun?.elevation) };
+    vehicles = traffic.types.slice(0, max > 1 ? undefined : 1).map(type => createVehicleMesh({ type, capacity: max, ...look }));
+    for (const m of vehicles) { m.update(traffic.instancesOf(m.type)); group.add(m.mesh); }
   }
   const states = [{}];
   if (enabled && params.player === 'dog') {
@@ -94,7 +95,8 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
           frustum.setFromProjectionMatrix(viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
         }
         ctx.visible = camera ? visible : null;
-        vehicles.update(traffic.update(dt, at ? obstacles : [], at ? ctx : {}));
+        traffic.update(dt, at ? obstacles : [], at ? ctx : {});
+        for (const m of vehicles) m.update(traffic.instancesOf(m.type));
       }
     },
     blockers,
@@ -102,7 +104,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     get ready() { return ready; },
     stats() {
       const cars = traffic ? traffic.vehicles.length : 0;
-      return { enabled, meshes: (dogs ? 1 : 0) + (vehicles ? 1 : 0), actors: (player ? 1 : 0) + cars };
+      return { enabled, meshes: (dogs ? 1 : 0) + (vehicles?.length ?? 0), actors: (player ? 1 : 0) + cars };
     },
   };
 }
