@@ -102,10 +102,10 @@ async function start() {
     ? paths.walkSurface({ curbs: sidewalkRuns(street.lines, walkway, { roadHalf: MAIN_STREET_WIDTH / 2, corner }).curbs }).height : null;
   const life = createLife({ scene, camera, meta, ground, surface, osm, houses, street, params, atmosphere, renderer });
   scene.add(life.group);
-  // ?lifeDebug=lanes: lane graph debug view, its own chunk loaded only with the switch.
-  if (params.lifeDebug === 'lanes') {
-    const [{ buildLaneGraph, roadWays }, { createLaneDebug }] = await Promise.all([import('./life/graph/laneGraph.js'), import('./life/graph/debug.js')]);
-    scene.add(createLaneDebug({ graph: buildLaneGraph(roadWays(osm.features, meta), { halfSize: meta.halfSizeM }), ground }));
+  // ?lifeDebug=lanes: debug view of the lane graph createLife built, its own chunk loaded only with the switch.
+  if (params.lifeDebug === 'lanes' && life.graph) {
+    const { createLaneDebug } = await import('./life/graph/debug.js');
+    scene.add(createLaneDebug({ graph: life.graph, ground }));
   }
   renderer.toneMappingExposure = atmosphere.exposure;
   // ?cam= wins over ?view=; both are inspection cameras for screenshots.
