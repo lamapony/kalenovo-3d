@@ -1147,24 +1147,37 @@ test('west/030-031: n-0824 sheet-clad house with a plank garage flush on its wes
   assert.ok(doc.poleRefs.some(p => p.ref.startsWith('west/030 N')) && doc.poleRefs.some(p => p.ref.startsWith('west/031 S')), 'poles pinned from the refs');
 });
 
-test('west/032-033: n-0781 lattice garden deep in front of the house, tree on its west; n-0743 weathered plank fence, log lean-to shed on the street line, brown plank door, tall green double gate, lower green fence', () => {
+test('west/032-033: n-0781 lattice garden deep in front of the house, tree on its west, horizontal blue-roofed annex, plank wicket and closed street fence gaps; n-0743 weathered plank fence, log lean-to shed on the street line, brown plank door, tall green double gate, lower capped green fence and second green wicket', () => {
   const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
   const h = plot('n-0781');
-  assert.ok(h.garden >= 3, 'lattice garden ~3.5 m deep');
+  assert.ok(h.garden >= 3, 'lattice garden deep in front of the house');
+  assert.ok(h.passport.fence.capColor, 'white top cap rail on the mint lattice');
+  assert.ok(h.passport.house.annex.horizontal && h.passport.house.annex.roofColor, 'horizontal plank annex with blue roof');
+  assert.ok(h.fences.some(f => f.role === 'extra' && f.gates.some(g => g.type === 'wicket' && g.material === 'wood')), 'weathered wooden plank wicket east of the annex');
   assert.ok(h.passport.trees[0].offsetM[0] < -h.passport.house.widthM / 2, 'leafy tree west of the house');
   const n = plot('n-0743');
   const shed = n.outbuildings.find(o => o.kind === 'shed');
-  assert.ok(shed && shed.material === 'log' && shed.pitchDeg >= 15, 'log shed with a steep lean-to');
+  assert.ok(shed && shed.material === 'log' && shed.blankFront && shed.upperColor && shed.pitchDeg >= 15 && shed.heightM < 1.3, 'low horizontal-log shed with dark vertical spandrel and steep lean-to');
   assert.ok(shed.local.z + shed.local.d / 2 >= -.1, 'shed front on the street line');
   const lx = ([x, z]) => (x - n.frame.x) * Math.cos(n.frame.angle) + (z - n.frame.z) * Math.sin(n.frame.angle);
   const mid = f => (lx(f.a) + lx(f.b)) / 2;
   const left = n.fences.find(f => f.role === 'extra' && mid(f) < shed.local.x);
   const right = n.fences.find(f => f.role === 'extra' && mid(f) > shed.local.x);
   assert.ok(left && left.type === 'plank' && left.color === '#4a3d30', 'weathered plank fence west of the shed');
+  assert.ok(n.fences.some(f => f.role === 'extra' && f.type === 'poles' && mid(f) < mid(left)), 'field pole fence beyond the far-left plank fence');
   const yard = n.fences.find(f => f.role === 'yard');
   const wicket = yard.gates.find(g => g.type === 'wicket'), gate = yard.gates.find(g => g.type === 'double');
   assert.ok(wicket && gate && wicket.color !== gate.color && wicket.lx < gate.lx, 'brown door west of the green gate');
-  assert.ok(right && right.height < yard.height && Math.min(lx(right.a), lx(right.b)) > gate.lx, 'lower green fence east of the gate');
+  assert.ok(right && right.height < yard.height && right.capColor && Math.min(lx(right.a), lx(right.b)) > gate.lx, 'lower framed green fence east of the gate');
+  assert.ok(n.fences.some(f => f.role === 'extra' && f.gates.some(g => g.type === 'wicket' && g.material === 'wood')), 'second green wooden wicket east of the lower green fence');
+  // Continuous street fence lines closed without filler jumps between n-0824, n-0781 and n-0743, and east of s-0828.
+  assert.ok(!main.plots.some(p => p.id === 'tolstikhina-n-0824-gap' || p.id === 'tolstikhina-n-0781-gap'), 'no filler gaps between n-0824, n-0781 and n-0743');
+  const s28 = plot('s-0828');
+  assert.ok(s28.fences.some(f => f.role === 'yard' && f.type === 'plank'), 'plank fence east of s-0828 closing the gap to s-0856');
+  // Validate new kit fields: standalone wicket gate, low lean-to outbuilding heightM, annex options.
+  const badAnnex = structuredClone(h.passport); badAnnex.house.annex.roofColor = 'blue'; badAnnex.house.annex.heightM = 1; badAnnex.house.annex.horizontal = 'yes';
+  const ae = validatePassport(badAnnex).join('\n');
+  for (const k of ['annex.roofColor', 'annex.heightM', 'annex.horizontal']) assert.match(ae, new RegExp(k.replace('.', '\\.')));
 });
 
 test('east/033 N: n-1904 set back behind its fence line with a pale blue chevron wicket and double gate, horizontal planks either side; n-1914 pale blue picket in front of a narrow spruce, teal house behind', () => {

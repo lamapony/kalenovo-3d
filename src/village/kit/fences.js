@@ -121,15 +121,23 @@ function posts(B, f, { s0, s1, P, M, step = 2.4, size = .1, key = 'logs', tint, 
   return n + 1;
 }
 
-function rails(B, f, { s0, s1, P, M, plotSide, key, tint, heights, size = [.07, .035] }) {
-  // One rail per post interval so it follows the ground.
+function rails(B, f, { s0, s1, P, M, ground, plotSide, key, tint, heights, size = [.07, .035] }) {
+  // One rail per post interval, tilted to follow the ground slope so panels never stair-step.
   const n = Math.max(1, Math.ceil((s1 - s0) / 2.4));
   for (let i = 0; i < n; i++) {
-    const a = s0 + (s1 - s0) * i / n, c = s0 + (s1 - s0) * (i + 1) / n, [x, z] = P(a);
-    const b = B.get(key, x, z);
+    const a = s0 + (s1 - s0) * i / n, c = s0 + (s1 - s0) * (i + 1) / n, [xa, za] = P(a), [xc, zc] = P(c);
+    const W = c - a, dy = ground ? ground(xc, zc) - ground(xa, za) : 0;
+    const len = Math.hypot(W, dy), ang = Math.atan2(dy, W);
+    const b = B.get(key, xa, za);
     for (const y of heights) {
-      b.setMatrix(M((a + c) / 2, y)); b.setColor(tint);
-      b.box(c - a, size[0], size[1], 0, 0, plotSide * .04);
+      const m = M((a + c) / 2, y);
+      if (ground) {
+        const yMid = (ground(xa, za) + ground(xc, zc)) / 2;
+        m.elements[13] = yMid + y;
+        if (Math.abs(ang) > 1e-4) m.multiply(new THREE.Matrix4().makeRotationZ(ang));
+      }
+      b.setMatrix(m); b.setColor(tint);
+      b.box(len, size[0], size[1], 0, 0, plotSide * .04);
     }
   }
 }
@@ -173,8 +181,14 @@ function fenceSpan(B, ground, f, o) {
     const top = f.type === 'picket' ? (f.picketTop ?? 'pointed') : null, fan = top === 'fan';
     rails(B, f, { s0, s1, P, M, plotSide, key, tint: color.map(v => v * .85), heights: fan ? [.25, h * .55] : [.3, h - .3] });
     // Painted stripe palisades carry a flat cap board along the top (capColor when it contrasts, e.g. green over yellow-green).
-    if (f.type === 'stripe') rails(B, f, { s0, s1, P, M, plotSide: 0, key, tint: f.capColor ? woodTint(f.capColor) : color, heights: [h + .04], size: [.09, .08] });
-    else if (f.capColor && f.type === 'picket') rails(B, f, { s0, s1, P, M, plotSide: -plotSide, key: woodKey(f.capColor), tint: woodTint(f.capColor), heights: [h - .1], size: [.15, .03] });
+    // Capped plank fences (west/033 N lower framed green fence) carry flush boards between street-side top and bottom rails.
+    if (f.type === 'stripe') rails(B, f, { s0, s1, P, M, ground, plotSide: 0, key, tint: f.capColor ? woodTint(f.capColor) : color, heights: [h + .04], size: [.09, .08] });
+    else if (f.capColor && f.type === 'picket') rails(B, f, { s0, s1, P, M, ground, plotSide: -plotSide, key: woodKey(f.capColor), tint: woodTint(f.capColor), heights: [h - .1], size: [.15, .03] });
+    else if (f.capColor && f.type === 'plank') {
+      const ct = woodTint(f.capColor), ck = woodKey(f.capColor);
+      rails(B, f, { s0, s1, P, M, ground, plotSide: 0, key: ck, tint: ct, heights: [h + .035], size: [.08, .08] });
+      rails(B, f, { s0, s1, P, M, ground, plotSide: -plotSide, key: ck, tint: ct.map(v => v * .94), heights: [.16, h - .06], size: [.09, .04] });
+    }
     const postTint = f.postColor ? woodTint(f.postColor) : color.map(v => v * .8);
     count += posts(B, f, { s0, s1, P, M, key: f.postColor ? woodKey(f.postColor) : key, tint: postTint, h: fan ? h * 1.02 : h, size: f.type === 'plank' ? .14 : f.postColor ? .12 : .1 });
     if (f.diamonds && f.type === 'picket') count += diamondInserts(B, f, { s0, s1, P, M, plotSide, h, tint: woodTint(f.diamonds) });
@@ -215,7 +229,7 @@ function fenceSpan(B, ground, f, o) {
       // Alternating second colour: stripe boards, and pickets painted in two colours (west/024 N).
       const c2 = (f.type === 'stripe' || f.type === 'picket') && k % 2 && f.color2 ? woodTint(f.color2) : color;
       const b = B.get(key, x, z);
-      const hh = f.type === 'plank' ? h * (.95 + random() * .1) : f.type === 'picket' ? h * (.98 + random() * .04) : h;
+      const hh = f.type === 'plank' ? (f.capColor ? h : h * (.95 + random() * .1)) : f.type === 'picket' ? h * (.98 + random() * .04) : h;
       b.setMatrix(M(t, .05));
       b.setColor(jitter(c2, random, painted ? .04 : .12));
       if (f.type === 'picket') b.geometry(picket(top), new THREE.Matrix4().makeScale(1, hh, 1));
@@ -244,26 +258,28 @@ function fenceSpan(B, ground, f, o) {
   } else if (f.type === 'lattice') {
     const key = 'painted', step = .2, y0 = .1, y1 = h - .06;
     // Light garden lattice: posts only every ~6 m, a flat cap board, thin slats.
-    // postColor / capColor: the ref shows the lattice in a painted frame (west/029 S: white posts,
-    // a broad white cap board and a white bottom board round the teal slats).
+    // postColor + capColor: full painted frame (west/029 S white posts, cap and bottom board).
+    // capColor alone: contrasting top cap board with matching posts and bottom rail (west/032 N).
     const capTint = f.capColor ? woodTint(f.capColor) : null;
-    count += posts(B, f, { s0, s1, P, M, key, tint: f.postColor ? woodTint(f.postColor) : color, h, size: f.postColor ? .1 : .07, step: f.postColor ? 4 : 6 });
-    rails(B, f, { s0, s1, P, M, plotSide, key, tint: capTint ?? color.map(v => v * 1.08), heights: [y1 + .02], size: capTint ? [.12, .17] : [.03, .11] });
-    rails(B, f, { s0, s1, P, M, plotSide, key, tint: capTint ?? color, heights: [y0], size: capTint ? [.16, .05] : [.05, .03] });
+    const framed = !!(capTint && f.postColor);
+    count += posts(B, f, { s0, s1, P, M, key, tint: f.postColor ? woodTint(f.postColor) : color, h, size: f.postColor ? .1 : .085, step: f.postColor ? 4 : 6 });
+    rails(B, f, { s0, s1, P, M, ground, plotSide: 0, key, tint: capTint ?? color.map(v => v * 1.08), heights: [y1 + .02], size: capTint ? (framed ? [.12, .17] : [.085, .12]) : [.03, .11] });
+    rails(B, f, { s0, s1, P, M, ground, plotSide, key, tint: framed ? capTint : color, heights: [y0], size: framed ? [.16, .05] : [.05, .03] });
     const n = Math.max(1, Math.ceil(L / 2.4));
     for (let i = 0; i < n; i++) {
-      const a = s0 + L * i / n, c = s0 + L * (i + 1) / n, base = M(a);
-      const b = B.get(key, ...P(a));
+      const a = s0 + L * i / n, c = s0 + L * (i + 1) / n, [xa, za] = P(a), [xc, zc] = P(c), base = M(a);
+      const b = B.get(key, xa, za);
       b.setColor(color);
-      const W = c - a;
-      // Two families of slats: x - y = k * step and x + y = k * step (panel-local metres).
+      const W = c - a, slope = (ground(xc, zc) - ground(xa, za)) / (W || 1);
+      // Two families of slats following the ground slope so panels stay continuous without stair-steps.
       for (const fam of [1, -1]) {
         const k0 = Math.floor((fam > 0 ? -y1 : y0) / step) - 1, k1 = Math.ceil((fam > 0 ? W - y0 : W + y1) / step) + 1;
         for (let k = k0; k <= k1; k++) {
           const cc = k * step;
           const lo = fam > 0 ? Math.max(0, cc + y0) : Math.max(0, cc - y1), hi = fam > 0 ? Math.min(W, cc + y1) : Math.min(W, cc - y0);
           if (hi - lo < .05) continue;
-          const p0 = [lo, fam > 0 ? lo - cc : cc - lo], p1 = [hi, fam > 0 ? hi - cc : cc - hi];
+          const p0 = [lo, (fam > 0 ? lo - cc : cc - lo) + slope * lo];
+          const p1 = [hi, (fam > 0 ? hi - cc : cc - hi) + slope * hi];
           const sl = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
           const m = base.clone().multiply(new THREE.Matrix4().makeTranslation((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, fam * .012)).multiply(new THREE.Matrix4().makeRotationZ(Math.atan2(p1[1] - p0[1], p1[0] - p0[0])));
           b.setMatrix(m);
@@ -487,10 +503,14 @@ function gate(B, ground, f, g, { P, M, plotSide, random }) {
   const steel = (profiled || metal) && !g.roofed;
   const pk = steel ? 'paintedMetal' : woodKey(g.color);
   const pb = B.get(pk, x, z);
-  pb.setMatrix(M(g.t)); pb.setColor(steel ? lin(g.color).map(v => v * .7) : color.map(v => v * .8));
-  const ps = steel ? .08 : .15, ph = h + (g.roofed ? .5 : .06);
+  pb.setMatrix(M(g.t)); pb.setColor(steel ? lin(g.color).map(v => v * .7) : color.map(v => v * .88));
+  const cappedWicket = !steel && g.type === 'wicket' && !!f.capColor;
+  const tallWoodPost = !steel && (g.type !== 'wicket' || cappedWicket);
+  const ps = steel ? .08 : tallWoodPost ? .19 : .15;
+  const ph = g.roofed ? h + .5 : cappedWicket ? Math.max(h + .26, 1.8) : tallWoodPost ? h + .22 : h + .06;
   if (f.pillarStyle !== 'round-gate') {
     for (const s of [-1, 1]) pb.box(ps, ph + .35, ps, s * (g.width / 2 + ps / 2), (ph - .35) / 2, 0);
+    if (cappedWicket) pb.box(g.width + ps * 2, .055, .055, 0, ph - .14, 0);
   }
   if (g.roofed) {
     pb.box(g.width + ps * 2 + .3, .16, .16, 0, ph, 0);

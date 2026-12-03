@@ -850,15 +850,71 @@ function brickChimney(ctx, spec, rg, at, random) {
 // Lower annex: a glazed veranda (small panes) or a closed plank annex, shed roof against the house.
 function annex(ctx, spec, a, deco, random, gsMin) {
   const { x0, x1, z0, z1, glazed, outward } = a;
-  const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, H = 2.3;
-  const wallC = lin(a.color ?? spec.roof.gableColor), mat = woodMat(a.color ?? spec.roof.gableColor);
-  const pl = ctx.b('concrete');
-  pl.setColor([1, 1, 1]);
-  pl.box(w + .06, .02 - gsMin + .3, d + .06, cx, (gsMin - .3 + .02) / 2, cz, { faces: ['px', 'nx', 'pz', 'nz', 'py'] });
+  const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, H = a.heightM ?? 2.3;
+  const colHex = a.color ?? spec.roof.gableColor;
+  const wallC = a.horizontal ? woodTint(colHex) : lin(colHex), mat = woodMat(colHex);
+  const rawWood = !glazed && isRawWood(colHex);
+  const pl = ctx.b(rawWood ? 'logs' : 'concrete');
+  pl.setColor(rawWood ? [.2, .17, .14] : [1, 1, 1]);
+  const plPad = a.horizontal && !glazed ? -.02 : .06;
+  pl.box(w + plPad, .02 - gsMin + .3, d + plPad, cx, (gsMin - .3 + .02) / 2, cz, { faces: ['px', 'nx', 'pz', 'nz', 'py'] });
   const body = ctx.b(mat);
-  body.setColor(wallC);
+  body.setColor(a.horizontal ? wallC.map(v => v * .45) : wallC);
   const lower = glazed ? .9 : H;
   body.box(w, lower, d, cx, lower / 2, cz, { faces: ['px', 'nx', 'pz', 'nz'] });
+  const yHigh = Math.min(spec.wallH - .05, H + .65), yLow = H + .02, ov = .3;
+  const ox = outward[0], oz = outward[1];
+  if (a.horizontal && !glazed) {
+    // Horizontal clapboards matching the main house (west/032 N n-0781 brown plank annex),
+    // including the triangular front/back spandrels up to the sloping shed roof.
+    const bh = .15, b = ctx.b(mat);
+    const yStart = Math.min(0, Math.floor((gsMin - .35) / bh) * bh);
+    const xInner = ox > 0 ? x0 : x1, xOuter = ox > 0 ? x1 : x0;
+    const roofY = px => {
+      const t = Math.max(0, Math.min(1, (px - xInner) / ((xOuter - xInner) || 1)));
+      return yHigh + (yLow - yHigh) * t;
+    };
+    for (const sz of [-1, 1]) {
+      const zf = cz + sz * (d / 2), nZ = [0, 0, sz];
+      for (let y = yStart; y < yHigh - .01; y += bh) {
+        const y1 = Math.min(yHigh, y + bh);
+        let xa = x0, xb = x1;
+        if (y1 > yLow) {
+          const frac = Math.max(0, Math.min(1, (yHigh - y) / ((yHigh - yLow) || .01)));
+          const xCut = xInner + (xOuter - xInner) * frac;
+          if (ox > 0) xb = Math.min(xb, xCut); else xa = Math.max(xa, xCut);
+          if (xb - xa < .06) continue;
+        }
+        const y1a = Math.min(y1, roofY(xa)), y1b = Math.min(y1, roofY(xb));
+        b.setColor(jitter(wallC, random, .05));
+        const uo = random() * 4;
+        const pts = sz > 0
+          ? [[xa, y, zf + .024], [xb, y, zf + .024], [xb, y1b, zf + .005], [xa, y1a, zf + .005]]
+          : [[xb, y, zf - .024], [xa, y, zf - .024], [xa, y1a, zf - .005], [xb, y1b, zf - .005]];
+        const uvs = [[y * .5 + uo, xa], [y * .5 + uo, xb], [y1 * .5 + uo, xb], [y1 * .5 + uo, xa]];
+        gquad(b, pts, uvs, [.72, .72, 1.04, 1.04]);
+      }
+      void nZ;
+    }
+    const xf = ox > 0 ? x1 : x0;
+    for (let y = yStart; y < H - .01; y += bh) {
+      const y1 = Math.min(H, y + bh), uo = random() * 4;
+      b.setColor(jitter(wallC, random, .05));
+      const pts = ox > 0
+        ? [[xf + .024, y, z1], [xf + .024, y, z0], [xf + .005, y1, z0], [xf + .005, y1, z1]]
+        : [[xf - .024, y, z0], [xf - .024, y, z1], [xf - .005, y1, z1], [xf - .005, y1, z0]];
+      gquad(b, pts, [[y * .5 + uo, z0], [y * .5 + uo, z1], [y1 * .5 + uo, z1], [y1 * .5 + uo, z0]], [.72, .72, 1.04, 1.04]);
+    }
+  } else if (!glazed && ox) {
+    // Close the front/back triangular spandrels under the sloping roof.
+    const sp = ctx.b(mat);
+    sp.setColor(wallC);
+    const xInner = ox > 0 ? x0 : x1, xOuter = ox > 0 ? x1 : x0;
+    for (const sz of [-1, 1]) {
+      const zf = cz + sz * (d / 2 + .004);
+      fan(sp, [[xInner, H, zf], [xOuter, H, zf], [xInner, yHigh, zf]], [[0, 0], [w, 0], [0, yHigh - H]], [0, 0, sz]);
+    }
+  }
   if (glazed) {
     body.box(w, .3, d, cx, H - .15, cz, { faces: ['px', 'nx', 'pz', 'nz'] });
     const gl = ctx.b('kitGlass');
@@ -885,24 +941,27 @@ function annex(ctx, spec, a, deco, random, gsMin) {
     }
   }
   // Shed roof falling away from the house.
-  const yHigh = Math.min(spec.wallH - .05, H + .7), yLow = H + .02, ov = .3;
-  const ox = outward[0], oz = outward[1];
   const corners = [];
   for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
     const px = cx + sx * (w / 2 + ov), pz = cz + sz * (d / 2 + ov);
     const along = ((px - cx) * ox + (pz - cz) * oz) / ((ox ? w : d) / 2 + ov);
     corners.push([px, yHigh + (yLow - yHigh) * (along + 1) / 2 - (along > 0 ? .05 : 0), pz]);
   }
-  const key = `roof-${spec.roof.material}`, tint = lin(spec.roof.color);
+  const key = `roof-${spec.roof.material}`, tint = lin(a.roofColor ?? spec.roof.color);
   const rb = ctx.b(key);
   rb.setColor(tint);
   const eave = ox ? [0, 0, 1] : [1, 0, 0];
-  const top = corners.map(q => add(q, [0, .05, 0]));
+  const top = corners.map(q => add(q, [0, .055, 0]));
   fan(rb, top, top.map(q => [dot(q, eave), q[1] * 1.4 + (q[0] * ox + q[2] * oz) * -1]), [0, 1, 0]);
+  // Visible edge thickness along the roof perimeter (shows clearly when roofColor contrasts, e.g. blue roof on west/032).
+  const rCen = corners.reduce((acc, q) => add(acc, scl(q, 1 / corners.length)), [0, 0, 0]);
+  for (let i = 0; i < corners.length; i++) {
+    const j = (i + 1) % corners.length, mid = scl(add(corners[i], corners[j]), .5);
+    fan(rb, [corners[i], corners[j], top[j], top[i]], [[0, 0], [1, 0], [1, .06], [0, .06]], sub(mid, rCen), .9);
+  }
   const so = ctx.b('logs');
   so.setColor([.12, .1, .085]);
   fan(so, corners, corners.map(q => [q[0], q[2]]), [0, -1, 0]);
-  // Gable-like triangles closing the gap under the sloping roof on the side faces.
   return { H };
 }
 
@@ -1021,7 +1080,7 @@ export function buildKitHouse(B, ground, plot) {
   const af = annexFootprint(spec, yardSide);
   if (af) {
     const { x0, x1, z0, z1, glazed, side } = af;
-    annex(ctx, spec, { x0, x1, z0, z1, glazed, outward: [side, 0], color: spec.annex?.color }, deco, random, gsMin);
+    annex(ctx, spec, { x0, x1, z0, z1, glazed, outward: [side, 0], color: spec.annex?.color, roofColor: spec.annex?.roofColor, heightM: spec.annex?.heightM, horizontal: spec.annex?.horizontal }, deco, random, gsMin);
     const [ax, az] = frame.world((x0 + x1) / 2, (z0 + z1) / 2);
     extraRects.push({ x: ax, z: az, w: af.w, d: af.d, angle, kind: 'annex', id: `${p.id}-annex` });
   }
@@ -1287,31 +1346,49 @@ export function buildKitOutbuilding(B, ground, r) {
   const random = randomGenerator(r.seed || 7);
   const pre = context(B, r.x, r.z, 0, r.angle);
   const gs = groundStats(pre, ground, r.w, r.d);
-  const base = gs.max + .1;
-  const ctx = context(B, r.x, r.z, base, r.angle);
   // outbuilding.material (round 4): low metal / siding / log garages in the observed wall
   // colour with doors in doorColor; without it, weathered boards and the colour is the doors.
   const om = r.material ?? null;
+  const base = om === 'metal' || om === 'siding' ? gs.max + .1 : gs.max;
+  const ctx = context(B, r.x, r.z, base, r.angle);
   const { w, d } = r, H = r.heightM ?? (r.kind === 'barn' ? 3 : r.kind === 'garage' ? (om === 'metal' || om === 'siding' ? 2.25 : 2.5) : 2.2);
   const wallHex = om ? r.color : r.kind === 'garage' && !isRawWood(r.color) ? '#7a6a55' : r.color;
   const tint = woodTint(wallHex), mat = om === 'metal' ? 'paintedMetal' : om === 'siding' ? 'siding' : om === 'log' ? 'logs' : woodMat(wallHex);
   const metalGarage = om === 'metal' && r.kind === 'garage' && r.roof !== 'gable';
   const yDrop = metalGarage ? Math.min(0, gs.min - base - .08) : 0;
-  const pl = ctx.b('concrete');
   // Wooden sheds and log barns stand on dark sills and stones where the ground drops (west/031 S,
   // west/033 N: grass and shadow under the boards, no pale concrete band); metal/siding garages keep it.
-  pl.setColor(om === 'metal' || om === 'siding' ? [1, 1, 1] : [.34, .31, .27]);
-  if (!metalGarage) pl.box(w + .04, .06 - (gs.min - base) + .2, d + .04, 0, (gs.min - base - .2 + .06) / 2, 0, { faces: ['px', 'nx', 'pz', 'nz', 'py'] });
+  const sillMat = om === 'metal' || om === 'siding' ? 'concrete' : 'logs';
+  const pl = ctx.b(sillMat);
+  pl.setColor(om === 'metal' || om === 'siding' ? [1, 1, 1] : [.18, .15, .12]);
+  if (!metalGarage) pl.box(w + .04, .04 - (gs.min - base) + .2, d + .04, 0, (gs.min - base - .2 + .04) / 2, 0, { faces: ['px', 'nx', 'pz', 'nz', 'py'] });
   const wallSpanH = H - yDrop;
   const core = ctx.b(mat);
-  core.setColor(om === 'metal' || om === 'siding' ? lin(wallHex) : tint.map(v => v * .5));
+  core.setColor(om === 'metal' || om === 'siding' ? lin(wallHex) : tint.map(v => v * .42));
   core.box(w, wallSpanH, d, 0, yDrop + wallSpanH / 2, 0, { faces: ['px', 'nx', 'pz', 'nz'] });
+  const ub = om === 'log' && r.upperBoardsM ? Math.min(r.upperBoardsM, H - .4) : 0;
   if (om === 'metal') {
     // Ribbed sheet: thin vertical ribs proud of the painted core.
     for (const [, f] of Object.entries(wallFrames(w, d))) {
       const b = ctx.b('paintedMetal', f.m);
       b.setColor(lin(wallHex).map(v => v * 1.06));
       for (let x = -f.L / 2 + .12; x < f.L / 2 - .05; x += .24) b.box(.035, wallSpanH - .02, .02, x, yDrop + wallSpanH / 2, .012, { faces: ['pz', 'px', 'nx'] });
+    }
+  } else if (om === 'log') {
+    // Horizontal round/hewn log courses up to H - ub (west/033 N street-line log shed, etc.).
+    const logH = H - ub, pitch = .19, rz = .105, ry = pitch * .58;
+    const nCourses = Math.max(2, Math.round(logH / pitch));
+    const logTintBase = lin(wallHex);
+    for (const [, f] of Object.entries(wallFrames(w, d))) {
+      const b = ctx.b('logs', f.m);
+      const offset = f.A ? pitch / 2 : 0;
+      const end = f.L / 2 + rz * .8;
+      for (let k = 0; k < nCourses; k++) {
+        const y = offset + k * pitch;
+        if (y > logH + .04) break;
+        b.setColor(jitter(random() < .15 ? logTintBase.map(v => v * .84) : logTintBase, random, .09));
+        b.log(-end, end, y, 0, ry, rz, { segments: 7, arc: [-Math.PI / 2 - .2, Math.PI / 2 + .2], caps: [false, false], uo: random() * 3, vo: random() * 6 });
+      }
     }
   } else if (!om || om === 'boards') {
     // Vertical boards with small gaps and uneven tops.
@@ -1325,12 +1402,12 @@ export function buildKitOutbuilding(B, ground, r) {
     }
   }
   // upperBoardsM: a band of weathered vertical boards over the top of the log walls (east/044 S barn);
-  // the gable / lean-to side walls above it are boards too.
-  const ub = om === 'log' && r.upperBoardsM ? Math.min(r.upperBoardsM, H - .4) : 0;
-  const upTint = ub ? woodTint(r.upperColor ?? '#5a4232') : null;
+  // upperColor on a log outbuilding also sheathes its gable / lean-to spandrel walls in vertical boards (west/033 N).
+  const upHex = r.upperColor ?? '#5a4232';
+  const upTint = (ub || (om === 'log' && r.upperColor)) ? woodTint(upHex) : null;
   if (ub) {
     for (const [, f] of Object.entries(wallFrames(w, d))) {
-      const b = ctx.b(woodMat(r.upperColor ?? '#5a4232'), f.m);
+      const b = ctx.b(woodMat(upHex), f.m);
       for (let x = -f.L / 2; x < f.L / 2 - .02; x += .19) {
         const bw = Math.min(.175, f.L / 2 - x);
         b.setColor(jitter(upTint, random, .1));
@@ -1389,10 +1466,18 @@ export function buildKitOutbuilding(B, ground, r) {
     const eave = map(s.eave), down = map(s.down), o = map(s.eaveA);
     let n = newell(pts);
     if (n[1] < 0) { pts = pts.reverse(); n = scl(n, -1); }
-    const top = pts.map(q => add(q, scl(n, .04)));
+    const top = pts.map(q => add(q, scl(n, .045)));
     const b = ctx.b(roofMat);
     b.setColor(roofC);
     fan(b, top, top.map(q => [dot(sub(q, o), eave), -dot(sub(q, o), down)]), n);
+    // Visible corrugated/slate sheet edge thickness along the roof perimeter.
+    if (!metalGarage) {
+      const centre = pts.reduce((a, q) => add(a, scl(q, 1 / pts.length)), [0, 0, 0]);
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], c = pts[(i + 1) % pts.length], mid = scl(add(a, c), .5);
+        fan(b, [a, c, top[(i + 1) % pts.length], top[i]], [[0, 0], [1, 0], [1, .05], [0, .05]], sub(mid, centre), .85);
+      }
+    }
     if (metalGarage) {
       // Neat fascia edges along a low metal garage roof (east/013 N beige garage).
       const fa = ctx.b('paintedMetal');
@@ -1414,10 +1499,23 @@ export function buildKitOutbuilding(B, ground, r) {
   }
   for (const gw of rg.gableWalls) {
     const N = gw.axis === 'x' ? map([gw.outward, 0, 0]) : map([0, 0, gw.outward]);
-    const toW = (c, y) => (gw.axis === 'x' ? map([gw.at + gw.outward * .02, y, c]) : map([c, y, gw.at + gw.outward * .02]));
-    const b = ctx.b(ub ? woodMat(r.upperColor ?? '#5a4232') : mat);
-    b.setColor(ub ? upTint : om === 'metal' || om === 'siding' ? lin(wallHex) : tint);
-    fan(b, gw.poly.map(([c, y]) => toW(c, y)), gw.poly.map(([c, y]) => [c, y]), N);
+    const toW = (c, y, off = .02) => (gw.axis === 'x' ? map([gw.at + gw.outward * off, y, c]) : map([c, y, gw.at + gw.outward * off]));
+    if (upTint) {
+      const bm = woodMat(upHex);
+      const back = ctx.b(bm);
+      back.setColor(upTint.map(v => v * .38));
+      fan(back, gw.poly.map(([c, y]) => toW(c, y, .016)), gw.poly.map(([c, y]) => [c, y]), N);
+      const b = ctx.b(bm);
+      for (const { poly, index } of boardPolygons(gw.poly, { pattern: 'vertical', board: .15 })) {
+        b.setColor(jitter(upTint, random, .09));
+        const off = index % 2 ? .034 : .026;
+        fan(b, poly.map(([c, y]) => toW(c, y, off)), poly.map(([c, y]) => [c + index * .31, y]), N);
+      }
+    } else {
+      const b = ctx.b(mat);
+      b.setColor(om === 'metal' || om === 'siding' ? lin(wallHex) : tint);
+      fan(b, gw.poly.map(([c, y]) => toW(c, y)), gw.poly.map(([c, y]) => [c, y]), N);
+    }
   }
   return { base, height: rg.ridgeY };
 }

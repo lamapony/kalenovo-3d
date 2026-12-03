@@ -12,7 +12,7 @@ import { randomGenerator } from '../../geo.js';
 export const PALISADE_TYPES = new Set(['picket', 'lattice', 'mesh', 'metal-rail', 'concrete']);
 export const SOLID_TYPES = new Set(['plank', 'profiled', 'stripe']);
 export const OUTBUILDING_SIZE = { shed: [3, 3.4], garage: [3.6, 6], barn: [6, 7], banya: [3.4, 3.8], greenhouse: [3, 6] };
-export const GATE_WIDTH = { double: 3.2, swing: 2.8, sliding: 4 };
+export const GATE_WIDTH = { double: 3.2, swing: 2.8, sliding: 4, wicket: 1 };
 export const WICKET_WIDTH = 1;
 const MAX_YARD = 14, BACK_DEPTH = 20, NO_HOUSE_DEPTH = 4, ROAD_CLEAR = 6.2, MAX_OBSERVED_BARN = 20;
 // Street fences in front of a facade: at most this tall when solid (lowered to FACADE_FENCE_LOW).
@@ -473,10 +473,14 @@ function placeGates(run, gate) {
   const wicketAfter = gate.wicketSide !== undefined && (gate.wicketSide === 'right') === (dir > 0);
   // gate.wicketColor: the ref shows the wicket in other boards than the gate (west/033 N brown plank door).
   const wc = gate.wicketColor ?? gate.color;
-  if (gate.wicket && !wicketAfter) wants.push({ type: 'wicket', width: WICKET_WIDTH, color: wc, roofed: false, ...pat });
-  // gate.widthM: the ref shows a wider (or narrower) gate than the type default (east/015 N 4.4 m double).
-  wants.push({ type: gate.type, width: gate.widthM ?? GATE_WIDTH[gate.type] ?? 3, color: gate.color, roofed: gate.roofed, ...pat });
-  if (gate.wicket && wicketAfter) wants.push({ type: 'wicket', width: WICKET_WIDTH, color: wc, roofed: false, ...pat });
+  if (gate.type === 'wicket') {
+    wants.push({ type: 'wicket', width: gate.widthM ?? WICKET_WIDTH, color: gate.color, roofed: gate.roofed, ...pat });
+  } else {
+    if (gate.wicket && !wicketAfter) wants.push({ type: 'wicket', width: WICKET_WIDTH, color: wc, roofed: false, ...pat });
+    // gate.widthM: the ref shows a wider (or narrower) gate than the type default (east/015 N 4.4 m double).
+    wants.push({ type: gate.type, width: gate.widthM ?? GATE_WIDTH[gate.type] ?? 3, color: gate.color, roofed: gate.roofed, ...pat });
+    if (gate.wicket && wicketAfter) wants.push({ type: 'wicket', width: WICKET_WIDTH, color: wc, roofed: false, ...pat });
+  }
   let t = run.gateStart ?? .35;
   for (const g of wants) {
     if (t + g.width + .2 > L) { g.width = Math.max(0, L - t - .25); if (g.width < .9) break; }

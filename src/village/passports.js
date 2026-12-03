@@ -30,7 +30,7 @@ export const ENUMS = {
   fencePattern: ['vertical', 'horizontal'],
   gateSide: ['left', 'right'],
   crownShape: ['kokoshnik', 'pediment', 'trapezoid'],
-  gate: ['swing', 'double', 'sliding'],
+  gate: ['swing', 'double', 'sliding', 'wicket'],
   outbuilding: ['shed', 'garage', 'banya', 'barn', 'greenhouse'],
   floors: [1, 1.5, 2],
   // Round 4 kit fields (all optional).
@@ -206,6 +206,9 @@ export function validatePassport(p) {
         oneOf(a.side, ENUMS.annexSide, 'annex.side');
         opt(a.widthM, v => num(v, 'annex.widthM', 1, 12)); opt(a.depthM, v => num(v, 'annex.depthM', 1, 15));
         opt(a.color, v => hex(v, 'annex.color'));
+        opt(a.roofColor, v => hex(v, 'annex.roofColor'));
+        opt(a.heightM, v => num(v, 'annex.heightM', 1.5, 4));
+        opt(a.horizontal, v => { if (typeof v !== 'boolean') err('annex.horizontal must be boolean'); });
         opt(a.glazingColor, v => hex(v, 'annex.glazingColor'));
         if (typeof a.glazed !== 'boolean') err('annex.glazed must be boolean');
       });
@@ -276,7 +279,7 @@ export function validatePassport(p) {
       // railBreak false: the ref shows the street railing running on in front of this gate (east/044 S).
       opt(g.railBreak, v => { if (typeof v !== 'boolean') err('gate.railBreak must be boolean'); });
       // Gate width seen in the ref when it differs from the type default (GATE_WIDTH).
-      opt(g.widthM, v => num(v, 'gate.widthM', 1.5, 6));
+      opt(g.widthM, v => num(v, 'gate.widthM', g.type === 'wicket' ? .7 : 1.5, 6));
       // Wicket in other boards than the gate (west/033 N: brown plank door beside a green gate).
       opt(g.wicketColor, v => { hex(v, 'gate.wicketColor'); if (!g.wicket) err('gate.wicketColor needs a wicket'); });
     };
@@ -387,7 +390,7 @@ export function validatePassport(p) {
     opt(o.doorTrim, v => hex(v, 'outbuilding.doorTrim'));
     // doorWidthM: the ref shows a narrower double door than the kind default (east/035 N log shed).
     opt(o.doorWidthM, v => num(v, 'outbuilding.doorWidthM', .6, 4));
-    opt(o.heightM, v => num(v, 'outbuilding.heightM', 1.6, 5));
+    opt(o.heightM, v => num(v, 'outbuilding.heightM', 1.1, 5));
     opt(o.roofFlip, v => { if (typeof v !== 'boolean') err('outbuilding.roofFlip must be boolean'); });
     // pitchDeg: the ref shows a steeper (or flatter) roof than the kind default (west/033 N log shed lean-to).
     opt(o.pitchDeg, v => num(v, 'outbuilding.pitchDeg', 5, 45));
