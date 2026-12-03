@@ -487,17 +487,17 @@ test('verge items: in front of the street fence line, toward the road, from the 
   for (const v of plot.verge) assert.ok(dRoad([v.x, v.z]) < fenceD - .8, 'verge item between fence and road');
 });
 
-test('east/023-025 N: n-2123 and n-2108 back on the ~18-19 m fence line, verge apples, white gate on the n-2082 line behind the n-2070 picket', () => {
+test('east/023-025 N: n-2123 and n-2108 back on the ~18-19 m fence line, verge apples, grey metal gate on the n-2082 line behind the n-2070 two-tone picket and hipped house', () => {
   const plot = id => main.plots.find(p => p.id === id);
   const dist = (p, z) => nearestOnLines(...p.frame.world(0, z), lines).distance;
   const n2123 = plot('tolstikhina-n-2123'), n2108 = plot('tolstikhina-n-2108'), n2082 = plot('tolstikhina-n-2082'), n2070 = plot('tolstikhina-n-2070');
   assert.ok(dist(n2108, n2108.zFacade) > dist(n2123, n2123.zFacade) + 2, 'n-2108 facade behind n-2123');
   assert.equal(n2123.yard.filter(y => y.kind === 'appleTree').length, 2, 'two apples in front of n-2123');
   assert.ok(n2123.yard.filter(y => y.kind === 'appleTree').every(y => y.local.z > n2123.zFront), 'apples on the verge');
-  // The white gate stands ~4 m behind the n-2070 picket, at the west end of the n-2082 plank fence.
+  // The light-grey metal gate stands ~4 m behind the n-2070 picket, at the west side of the n-2082 plank fence.
   const yard = n2082.fences.find(f => f.role === 'yard');
-  assert.ok(yard.gates.length === 1 && yard.gates[0].t > 8, 'gate set off west of the house corner');
-  assert.ok(n2082.passport.fence.hidesFacade && dist(n2082, n2082.zFront) > dist(n2070, 0) + 2.5, 'gate line behind the picket');
+  assert.ok(yard.gates.length === 1 && yard.gates[0].lx < -10, 'gate set off west of the house corner');
+  assert.ok(n2082.passport.fence.hidesFacade && dist(n2082, n2082.zFront) > dist(n2070, n2070.zFront) + 2.5, 'gate line behind the picket');
 });
 
 test('east/026 S: s-2081 behind its tall green fence with wicket + gate at the corner, white-framed shed doors in the fence line, s-2064 behind the slab fence', () => {
@@ -1340,4 +1340,39 @@ test('east/011 N: n-2343 facade and flush capped grey-blue plank fence line up w
   assert.equal(n82.passport.house.porch, null);
   const gPeak = n82.frame.world(0, n82.zFacade);
   assert.ok(sx(gPeak) > .87 && sx(gPeak) < .93, `n-2382 gable peak at screen ${sx(gPeak).toFixed(3)}`);
+});
+
+test('east/025 N: n-2070 hipped slate house behind dense garden trees and plank + grey/green flat-top picket line; n-2082 hipped slate roof, dark metal flue, front lean-to shed and vertical grey metal gate', async () => {
+  const { toLocal } = await import('../src/geo.js');
+  const n70 = main.plots.find(p => p.id === 'tolstikhina-n-2070');
+  const n82 = main.plots.find(p => p.id === 'tolstikhina-n-2082');
+  const [cx, cz] = toLocal(107.1153602, 51.7554396, meta), y = -26.7 * Math.PI / 180;
+  const D = ([x, z]) => -(x - cx) * Math.sin(y) - (z - cz) * Math.cos(y);
+  const L = ([x, z]) => (x - cx) * Math.cos(y) - (z - cz) * Math.sin(y);
+  const sx = p => .5 + .5 * L(p) / D(p);
+  // n-2070 has its real GBA #308 hipped slate house behind the garden trees.
+  assert.ok(n70.house && n70.passport.house.roof.shape === 'hip' && n70.passport.house.roof.material === 'slate');
+  assert.ok(n70.yard.filter(t => t.id.includes('-tree')).length >= 8, 'dense main tree and left bushes on n-2070');
+  // Street line (~11.5 m): left plank, unpainted grey flat-top pickets, then weathered sea-green flat-top pickets meeting n-2082.
+  const leftPlank = n70.fences.find(f => f.role === 'extra' && f.type === 'plank');
+  const greyPick = n70.fences.find(f => f.role === 'extra' && f.type === 'picket');
+  const greenPick = n70.fences.find(f => f.role === 'front' && f.type === 'picket');
+  assert.ok(leftPlank && greyPick && greenPick);
+  assert.equal(greyPick.picketTop, 'flat');
+  assert.equal(greenPick.picketTop, 'flat');
+  assert.ok(Math.abs(D(greenPick.a) - 11.5) < .5 && Math.abs(D(leftPlank.b) - 11.5) < .5);
+  assert.ok(sx(greyPick.a) > .21 && sx(greyPick.a) < .27 && sx(greenPick.a) > .29 && sx(greenPick.a) < .35 && sx(greenPick.b) > .48 && sx(greenPick.b) < .54);
+  // n-2082: hipped slate roof with dark metal flue, front pale lean-to shed, plain vertical light-grey metal double gate.
+  const s82 = resolveHouse(n82.passport);
+  assert.equal(s82.roof.shape, 'hip');
+  assert.equal(s82.chimneyType, 'metal-pipe');
+  assert.ok(s82.chimneyColor, 'dark rusty metal pipe chimney');
+  assert.ok(n82.outbuildings.length >= 2 && n82.outbuildings[0].local.z > n82.zFacade, 'front lean-to shed in front of n-2082 facade');
+  const yard82 = n82.fences.find(f => f.role === 'yard');
+  const gate = yard82.gates[0];
+  assert.ok(gate && gate.material === 'metal' && gate.pattern === 'vertical');
+  const gPos = n82.frame.world(gate.lx, gate.lz);
+  assert.ok(sx(gPos) > .61 && sx(gPos) < .68, `grey gate at screen ${sx(gPos).toFixed(3)}`);
+  // Continuous fence join between n-2070 green picket return and n-2082 west plank end.
+  assert.ok(Math.abs(L(greenPick.b) - Math.min(L(yard82.a), L(yard82.b))) < .25, 'no lateral hole between n-2070 and n-2082');
 });

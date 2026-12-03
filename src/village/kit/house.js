@@ -783,16 +783,17 @@ function roofYAt(spec, rg, x, z) {
 // down to the roof.
 function metalFlue(ctx, spec, rg, at, random) {
   const { x, z } = at, ys = roofYAt(spec, rg, x, z), top = Math.max(ys + .9, rg.ridgeY + .45) + random() * .35;
-  const r = .065 + random() * .02, len = top - ys + .1;
-  const steel = random() < .7, tone = steel ? [1.9, 1.9, 1.95] : [.55, .55, .55];
-  const p = ctx.b('darkMetal', mul(T(x, ys - .1, z), new THREE.Matrix4().makeRotationZ(Math.PI / 2)));
+  const r = .065 + random() * .02, baseDrop = spec.chimneyColor ? .35 : .1, len = top - ys + baseDrop;
+  const painted = !!spec.chimneyColor, mat = painted ? 'paintedMetal' : 'darkMetal';
+  const steel = random() < .7, tone = painted ? lin(spec.chimneyColor) : steel ? [1.9, 1.9, 1.95] : [.55, .55, .55];
+  const p = ctx.b(mat, mul(T(x, ys - baseDrop, z), new THREE.Matrix4().makeRotationZ(Math.PI / 2)));
   p.setColor(tone);
   p.log(0, len, 0, 0, r, r, { segments: 8, caps: [false, true] });
-  const c = ctx.b('darkMetal', mul(T(x, ys - .02, z), new THREE.Matrix4().makeRotationZ(Math.PI / 2)), 'detail');
+  const c = ctx.b(mat, mul(T(x, ys - .02, z), new THREE.Matrix4().makeRotationZ(Math.PI / 2)), 'detail');
   c.setColor(tone.map(v => v * .8));
   c.log(0, .12, 0, 0, r * 2.2, r * 2.2, { segments: 8, caps: [false, true] });
   // Rain hat: a flat cone of 8 facets.
-  const hat = ctx.b('darkMetal', T(x, top + .14, z));
+  const hat = ctx.b(mat, T(x, top + .14, z));
   hat.setColor(tone.map(v => v * 1.05));
   const R = r * 2.6, hh = .1;
   for (let i = 0; i < 8; i++) {
@@ -801,7 +802,7 @@ function metalFlue(ctx, spec, rg, at, random) {
     hat.triangle([[0, hh, 0], Bv, A], [[.5, 1], [1, 0], [0, 0]]);
     hat.triangle([[0, -.005, 0], A, Bv], [[.5, 1], [0, 0], [1, 0]], .6);
   }
-  const legs = ctx.b('darkMetal', T(x, top, z), 'detail');
+  const legs = ctx.b(mat, T(x, top, z), 'detail');
   legs.setColor(tone);
   for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; legs.box(.015, .16, .015, Math.cos(a) * r, .07, Math.sin(a) * r); }
   if (top - ys > 1.2) {
