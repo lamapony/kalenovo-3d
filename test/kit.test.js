@@ -879,6 +879,48 @@ test('east/021 N: n-2151 is one long red-brown house behind the mesh and the blu
   assert.ok(barn.local.w > barn.local.d && barn.heightM <= 2.5, 'barn long along the street and low');
 });
 
+test('west/003-004: s-1492 hip slate roof behind continuous emerald profiled fence meeting s-1531; s-1480 dark log house behind turquoise-framed mesh garden, leafy trees and horizontal log-slab fence closing the gap to s-1440; n-1488 beige siding hip roof with red arched canopy, chevron wood gate and flush continuous plank fence to n-1469', () => {
+  const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
+  const s31 = plot('s-1531'), s92 = plot('s-1492'), s80 = plot('s-1480'), s40 = plot('s-1440');
+  const n88 = plot('n-1488'), n69 = plot('n-1469');
+  assert.equal(s92.passport.house.roof.shape, 'hip');
+  assert.equal(s92.passport.fence.type, 'profiled');
+  assert.equal(s92.passport.fence.hidesFacade, true);
+  assert.ok(s92.fences.some(f => f.role === 'yard' && f.type === 'profiled' && f.gates.some(g => g.type === 'double' && g.material === 'metal')), 'green profiled fence with metal gate on s-1492');
+  assert.ok(s80.house && s80.passport.house.wall.material === 'log', 'dark log house behind the trees at s-1480');
+  assert.equal(s80.plan.kind, 'palisade');
+  assert.ok(s80.fences.some(f => f.role === 'front' && f.type === 'mesh' && f.capColor), 'turquoise-framed mesh front garden on s-1480');
+  assert.ok(s80.fences.some(f => f.role === 'extra' && f.type === 'plank' && f.pattern === 'horizontal'), 'horizontal log-slab fence west of s-1480');
+  assert.ok(s80.fences.some(f => f.role === 'extra' && f.type === 'picket'), 'weathered wooden picket run meeting s-1440');
+  assert.ok(s80.outbuildings.some(o => o.local.kind === 'barn' && o.blankFront), 'observed grey-roofed building on GBA 353 behind s-1480');
+  // Both audited south-side fence gaps near west/004 (s-1531 -> s-1480 -> s-1440) are closed (< 1 m).
+  const sRuns = [s31, s92, s80, s40].flatMap(p => p.fences.filter(f => f.role !== 'side' && f.role !== 'back' && f.role !== 'return')).map(f => {
+    const a = chainage(f.a[0], f.a[1], lines).s, b = chainage(f.b[0], f.b[1], lines).s;
+    return [Math.min(a, b), Math.max(a, b)];
+  }).sort((x, y) => x[0] - y[0]);
+  let maxEnd = sRuns[0][1];
+  for (let i = 1; i < sRuns.length; i++) {
+    assert.ok(sRuns[i][0] - maxEnd < 1, `south fence gap of ${(sRuns[i][0] - maxEnd).toFixed(2)} m between s-1531 and s-1440`);
+    maxEnd = Math.max(maxEnd, sRuns[i][1]);
+  }
+  assert.equal(n88.passport.house.roof.shape, 'hip');
+  assert.equal(n88.passport.house.canopies?.length, 1);
+  assert.ok(n88.passport.house.canopies[0].frameColor && n88.passport.house.canopies[0].stepColor, 'red canopy with orange frame and red steps on n-1488');
+  const n88Gates = n88.fences.flatMap(f => f.gates);
+  assert.deepEqual(n88Gates.map(g => g.type), ['wicket', 'double']);
+  assert.ok(n88Gates.every(g => g.material === 'wood'), 'chevron wooden plank gate and wicket on n-1488');
+  assert.ok(n88.verge.some(v => v.kind === 'heap'), 'gravel heap on verge in front of n-1488 plank fence');
+  assert.equal(n69.passport.fence.hidesFacade, true);
+  assert.equal(n69.passport.house.windows.side, 0);
+  // Optional canopy frameColor/stepColor validation.
+  const badCanopy = structuredClone(n88.passport);
+  badCanopy.house.canopies[0].frameColor = 'orange';
+  badCanopy.house.canopies[0].stepColor = 'red';
+  const ce = validatePassport(badCanopy).join('\n');
+  assert.match(ce, /canopy\.frameColor/);
+  assert.match(ce, /canopy\.stepColor/);
+});
+
 test('west/009-010: teal fence of n-1351 runs on to the pink annex of the plank shop n-1361 with its red dish; s-1349 teal palisade with white X braces; s-1363 grey plank gate and wicket', () => {
   const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
   const n51 = plot('n-1351'), n61 = plot('n-1361'), s49 = plot('s-1349'), s63 = plot('s-1363');

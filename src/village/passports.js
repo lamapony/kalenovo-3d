@@ -219,6 +219,8 @@ export function validatePassport(p) {
           opt(c.widthM, v => num(v, 'canopy.widthM', 1.2, 6));
           opt(c.depthM, v => num(v, 'canopy.depthM', .8, 3.5));
           hex(c.color, 'canopy.color');
+          opt(c.frameColor, v => hex(v, 'canopy.frameColor'));
+          opt(c.stepColor, v => hex(v, 'canopy.stepColor'));
           opt(c.steps, v => oneOf(v, ['front', 'left', 'right', 'both'], 'canopy.steps'));
           opt(c.sign, v => { if (typeof v !== 'boolean') err('canopy.sign must be boolean'); });
         }

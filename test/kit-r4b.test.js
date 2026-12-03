@@ -60,7 +60,7 @@ test('metal gates by default with welded frames; the board patterns only where s
   // allowlist below is the real guard: wood only on passports whose ref shows it.
   assert.ok(gates.filter(g => g.material === 'metal').length / gates.length > .68);
   const woodOwners = new Set(main.plots.flatMap(p => p.fences.filter(f => f.gates.some(g => g.material === 'wood')).map(f => f.owner)));
-  const refWood = ['s-2266', 's-1954', 'n-1944', 's-1913', 'n-1870', 'n-1789', 'n-1754', 'n-2234', 's-1363', 'n-1227', 's-1237', 's-1173', 's-1077', 's-1061', 'n-0893', 's-0894', 'n-0743', 'n-1904'].map(s => `tolstikhina-${s}`);
+  const refWood = ['s-2266', 's-1954', 'n-1944', 's-1913', 'n-1870', 'n-1789', 'n-1754', 'n-2234', 's-1363', 'n-1227', 's-1237', 's-1173', 's-1077', 's-1061', 'n-0893', 's-0894', 'n-0743', 'n-1904', 'n-1488'].map(s => `tolstikhina-${s}`);
   assert.deepEqual([...woodOwners].filter(id => !refWood.includes(id)), []);
   for (const pat of ['frame', 'rails']) {
     const o = gateOverlay(pat, 1.5, 1.9);

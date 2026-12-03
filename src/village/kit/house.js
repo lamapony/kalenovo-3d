@@ -1132,32 +1132,32 @@ function canopyEntrance(ctx, ground, spec, frameM, c, surf, random) {
   // Commercial entrance door centred under the canopy.
   const dw = 1.05, dh = 2.08;
   const dr = ctx.b('paintedMetal', at(atX, 0, surf + .018));
-  dr.setColor(lin('#423630'));
+  dr.setColor(c.frameColor ? lin(c.frameColor).map(v => v * .88) : lin('#423630'));
   dr.box(dw, dh, .045, 0, dh / 2, 0);
-  const dfr = ctx.b('darkMetal', at(atX, 0, surf + .03));
-  dfr.setColor([.7, .7, .72]);
+  const dfr = ctx.b(c.frameColor ? 'paintedMetal' : 'darkMetal', at(atX, 0, surf + .03));
+  dfr.setColor(c.frameColor ? lin(c.frameColor) : [.7, .7, .72]);
   dfr.box(.08, dh + .08, .06, -dw / 2 - .04, dh / 2, 0); dfr.box(.08, dh + .08, .06, dw / 2 + .04, dh / 2, 0);
   dfr.box(dw + .16, .09, .06, 0, dh + .045, 0);
   const dg = ctx.b('kitGlass', at(atX, 1.18, surf + .044));
   dg.setColor([0, random(), 0]);
   dg.quad([[-.28, 0, 0], [.28, 0, 0], [.28, .66, 0], [-.28, .66, 0]], [[0, 0], [1, 0], [1, 1], [0, 1]]);
 
-  // Concrete porch deck & foundation skirt down into the ground.
+  // Porch deck & foundation skirt down into the ground (concrete by default, or painted steps when stepColor is set).
   const conc = ctx.b('concrete', at(atX, 0, surf));
-  conc.setColor(lin('#7e7b76').map(v => v / .58));
+  conc.setColor((c.stepColor ? lin(c.stepColor) : lin('#7e7b76')).map(v => v / .58));
   conc.box(W, rise + .35, D, 0, -(rise + .35) / 2, D / 2);
-  conc.setColor(lin('#9c9891').map(v => v / .58));
+  conc.setColor((c.stepColor ? lin(c.stepColor).map(v => v * 1.1) : lin('#9c9891')).map(v => v / .58));
   conc.box(W + .08, .08, D + .06, 0, -.02, D / 2 + .02);
 
-  // Concrete steps and black metal handrails.
+  // Steps and metal/painted handrails.
   const n = Math.max(3, Math.round(rise / .18)), tread = .28, run = n * tread;
-  const railC = lin('#1c1e20');
+  const railC = lin(c.frameColor ?? '#1c1e20');
   const sideStepDirs = steps === 'both' ? [-1, 1] : steps === 'left' ? [-1] : steps === 'right' ? [1] : [];
   for (const dir of sideStepDirs) {
     const sd = D - .14;
     for (let k = 1; k <= n; k++) {
       const top = -rise * k / (n + .25), x = dir * (W / 2 + (k - .5) * tread), sh = top + rise + .35;
-      conc.setColor(lin(k % 2 ? '#8a8680' : '#807c76').map(v => v / .58));
+      conc.setColor((c.stepColor ? lin(c.stepColor).map(v => v * (k % 2 ? 1.06 : .94)) : lin(k % 2 ? '#8a8680' : '#807c76')).map(v => v / .58));
       conc.box(tread + .02, sh, sd, x, top - sh / 2, D / 2);
     }
     // Outer sloped black handrail + balusters descending along the steps.
@@ -1179,7 +1179,7 @@ function canopyEntrance(ctx, ground, spec, frameM, c, surf, random) {
     const sw = Math.min(W - .4, 1.8);
     for (let k = 1; k <= n; k++) {
       const top = -rise * k / (n + .25), z = D + (k - .5) * tread, sh = top + rise + .35;
-      conc.setColor(lin('#86827c').map(v => v / .58));
+      conc.setColor((c.stepColor ? lin(c.stepColor).map(v => v * 1.02) : lin('#86827c')).map(v => v / .58));
       conc.box(sw, sh, tread + .02, 0, top - sh / 2, z);
     }
     const dy = rise * n / (n + .25), ang = Math.atan2(dy, run), len = Math.hypot(run, dy);
@@ -1224,11 +1224,13 @@ function canopyEntrance(ctx, ground, spec, frameM, c, surf, random) {
     sf.box(1.18, .04, .045, W * .12, .85, D - .02); sf.box(1.18, .04, .045, W * .12, .27, D - .02);
   }
 
-  // Yellow barrel-vault arched polycarbonate canopy on dark steel posts and arch ribs.
+  // Barrel-vault arched polycarbonate canopy on steel or painted posts and arch ribs.
   const eaveY = Math.min(spec.wallH - .82, 2.26), rx = W / 2 + .14, ry = Math.min(.92, W * .29);
   const z0 = -.03, z1 = D + .18;
-  const st = ctx.b('darkMetal', at(atX, 0, surf));
-  st.setColor([.75, .75, .78]);
+  const frameKey = c.frameColor ? 'paintedMetal' : 'darkMetal';
+  const frameC = c.frameColor ? lin(c.frameColor) : [.75, .75, .78];
+  const st = ctx.b(frameKey, at(atX, 0, surf));
+  st.setColor(frameC);
   for (const sx of [-1, 1]) {
     const px = sx * (W / 2 - .05);
     st.box(.055, eaveY + .04, .055, px, eaveY / 2, D - .07);
@@ -1253,15 +1255,15 @@ function canopyEntrance(ctx, ground, spec, frameM, c, surf, random) {
     cp.setColor(polyIn);
     cp.quad([[x1 - nx, y1 - ny, z0], [x1 - nx, y1 - ny, z1], [x0 - nx, y0 - ny, z1], [x0 - nx, y0 - ny, z0]], [[arcLen + dl, z0], [arcLen + dl, z1], [arcLen, z1], [arcLen, z0]], .88);
     arcLen += dl;
-    // Steel arch ribs at front, middle and back of the vault.
+    // Arch ribs at front, middle and back of the vault.
     for (const zr of [z0 + .05, (z0 + z1) / 2, z1 - .02]) {
       const m = mul(at(atX + (x0 + x1) / 2, (y0 + y1) / 2, surf + zr), new THREE.Matrix4().makeRotationZ(Math.atan2(y1 - y0, x1 - x0)));
-      const rb = ctx.b('darkMetal', m);
-      rb.setColor([.65, .65, .68]);
+      const rb = ctx.b(frameKey, m);
+      rb.setColor(c.frameColor ? frameC.map(v => v * .9) : [.65, .65, .68]);
       rb.box(dl + .02, .042, .042);
     }
   }
-  // Arched yellow front spandrel / lunette + slim dark vertical mullions.
+  // Arched front spandrel / lunette + slim vertical mullions.
   cp.setColor(polyFront);
   const zf = z1 - .04;
   for (let i = 0; i < segs; i++) {
@@ -1269,8 +1271,8 @@ function canopyEntrance(ctx, ground, spec, frameM, c, surf, random) {
     cp.triangle([[0, eaveY, zf], [x1, y1, zf], [x0, y0, zf]], [[.5, 0], [x1 / (2 * rx) + .5, (y1 - eaveY) / ry], [x0 / (2 * rx) + .5, (y0 - eaveY) / ry]]);
     cp.triangle([[0, eaveY, zf - .015], [x0, y0, zf - .015], [x1, y1, zf - .015]], [[.5, 0], [x0 / (2 * rx) + .5, (y0 - eaveY) / ry], [x1 / (2 * rx) + .5, (y1 - eaveY) / ry]], .75);
   }
-  const vm = ctx.b('darkMetal', at(atX, 0, surf));
-  vm.setColor([.7, .7, .72]);
+  const vm = ctx.b(frameKey, at(atX, 0, surf));
+  vm.setColor(c.frameColor ? frameC.map(v => v * .92) : [.7, .7, .72]);
   for (const fx of [-.48, 0, .48]) {
     const x = fx * rx, h = ry * Math.sqrt(Math.max(0, 1 - fx * fx));
     vm.box(.03, h, .04, x, eaveY + h / 2, zf);
