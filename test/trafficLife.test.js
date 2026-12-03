@@ -31,11 +31,12 @@ test('createLife builds the lane graph only with life=1 or lifeDebug=lanes, and 
   assert.deepEqual(createLife({ params: { life: 0 }, meta, osm }).stats(), { enabled: false, meshes: 0, actors: 0 });
 });
 
-test('life=1 (walker): one vehicle on the main street ahead of the start view; density 0: none', () => {
+test('life=1 (walker): four vehicles at density 1 (six at 2), the first ahead of the start view; density 0: none', () => {
   const life = createLife({ params: { ...base }, meta, osm, ground: flat });
-  assert.deepEqual(life.stats(), { enabled: true, meshes: 1, actors: 1 });
+  assert.deepEqual(life.stats(), { enabled: true, meshes: 1, actors: 4 });
+  assert.equal(createLife({ params: { ...base, lifeDensity: 2 }, meta, osm, ground: flat }).stats().actors, 6);
   const mesh = carMesh(life);
-  assert.ok(mesh.isInstancedMesh && mesh.count === 1 && mesh.visible && mesh.castShadow && mesh.receiveShadow);
+  assert.ok(mesh.isInstancedMesh && mesh.count === 4 && mesh.visible && mesh.castShadow && mesh.receiveShadow);
   const none = createLife({ params: { ...base, lifeDensity: 0 }, meta, osm, ground: flat });
   assert.deepEqual(none.stats(), { enabled: true, meshes: 0, actors: 0 });
   assert.equal(none.blockers(spawn.x, spawn.z), false);
@@ -46,11 +47,11 @@ test('life=1 (walker): one vehicle on the main street ahead of the start view; d
   assert.ok(mesh.visible && Number.isFinite(mesh.boundingSphere.center.x));
 });
 
-test('life=1&player=dog: dog and vehicle, the vehicle footprint blocks the player', () => {
+test('life=1&player=dog: dog and vehicles, the vehicle footprints block the player', () => {
   const life = createLife({ params: { ...base, player: 'dog', lifeFreeze: 5 }, meta, osm, ground: flat, loadDogModel: noModel });
-  assert.deepEqual(life.stats(), { enabled: true, meshes: 2, actors: 2 });
+  assert.deepEqual(life.stats(), { enabled: true, meshes: 2, actors: 5 });
   life.update(1 / 60, null);
-  const mesh = carMesh(life), c = mesh.boundingSphere.center;
+  const c = life.traffic.vehicles[0].pilot.state;
   assert.ok(Math.hypot(c.x - spawn.x, c.z - spawn.z) > 30, 'the car is away from the dog');
   // Footprint: the player is blocked at the car's centre, free at the start point.
   assert.equal(life.blockers(c.x, c.z), true);

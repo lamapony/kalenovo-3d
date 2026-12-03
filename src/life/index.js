@@ -6,7 +6,7 @@ import { createDogPlayer } from './dog/player.js';
 import { createDogMesh } from './dog/mesh.js';
 import { createDogControls } from './dog/controller.js';
 import { buildLaneGraph, roadWays } from './graph/laneGraph.js';
-import { createTraffic } from './traffic/traffic.js';
+import { createTraffic, fleetSize } from './traffic/traffic.js';
 import { createVehicleMesh } from './vehicles/mesh.js';
 
 // The live layer is a separate sibling, never frozen by freezeMatrices or merged into TiledBuilders.
@@ -19,10 +19,11 @@ import { createVehicleMesh } from './vehicles/mesh.js';
 // stands on and its camera keeps clear of; the terrain ground without it.
 // Lane graph (graph/laneGraph.js) of the drawn roads: built from osm (features already aligned as in
 // main.js) with ?life=1 or ?lifeDebug=lanes, exposed as life.graph (null without osm).
-// ?life=1 with lifeDensity > 0: one test vehicle drives it (traffic/), standing on the same surface
-// as the dog; it stops for the player (the dog, or the walker's camera), and blockers(x, z) keeps
-// the player out of its footprint. lifeSeed picks its start and route, lifeFreeze (s) holds it at
-// that simulated time.
+// ?life=1 with lifeDensity > 0: a fleet of vehicles drives it (traffic/; 4 at density 1, 6 at 2),
+// standing on the same surface as the dog; they follow each other, yield at junctions, stop for the
+// player (the dog, or the walker's camera), appear and leave only outside the camera frustum, and
+// blockers(x, z) keeps the player out of their footprints. lifeSeed picks starts, routes and types,
+// lifeFreeze (s) holds the fleet at that simulated time.
 export function createLife({ params = {}, meta, ground = () => 0, surface = null, osm = null, houses, atmosphere, loadDogModel = defaultDogModel } = {}) {
   const enabled = params.life === 1;
   const group = new THREE.Group();
@@ -35,7 +36,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   if (enabled && graph?.edges.length && (params.lifeDensity ?? 1) > 0) {
     const spawn = meta.defaultSpawn;
     const view = spawn ? { x: spawn.x, z: spawn.z, fx: -Math.sin(START_YAW), fz: -Math.cos(START_YAW) } : null;
-    traffic = createTraffic({ graph, ground: surface ?? ground, seed: params.lifeSeed ?? 1, count: 1, view, freeze: params.lifeFreeze ?? null });
+    traffic = createTraffic({ graph, ground: surface ?? ground, seed: params.lifeSeed ?? 1, max: fleetSize(params.lifeDensity), view, freeze: params.lifeFreeze ?? null });
     vehicles = createVehicleMesh({ albedo: coatAlbedoScale(atmosphere?.look), snowFill: snowFillFactor(atmosphere?.sun?.elevation) });
     vehicles.update(traffic.instances);
     group.add(vehicles.mesh);
@@ -63,12 +64,19 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     dogs.update([player.instance(states[0])]);
   }
   function blockers(x, z) { return traffic ? traffic.blocked(x, z, BLOCK_MARGIN) : false; }
+  // Obstacles for the vehicles: the player now; people and animals join this list later.
   const obstacles = [{ x: 0, z: 0, r: 0 }];
+  const frustum = new THREE.Frustum(), viewProj = new THREE.Matrix4(), sphere = new THREE.Sphere(new THREE.Vector3(), 3.5);
+  const height = surface ?? ground;
+  const visible = (x, z) => { sphere.center.set(x, height(x, z) + 1, z); return frustum.intersectsSphere(sphere); };
+  const ctx = { player: { x: 0, z: 0 }, visible: null };
   return {
     enabled,
     group,
     graph,
     player,
+    // The vehicle fleet (traffic/traffic.js) or null.
+    traffic,
     // Third-person dog controls (same interface as createWalkControls) or null for the walker.
     createControls: player ? (camera, canvas, options = {}) => {
       controls = createDogControls(camera, canvas, { ...options, player, meta, ground: surface ?? ground, dog: player.dog });
@@ -80,7 +88,13 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
         // The car stops for the player: the dog, else the walker (camera).
         const at = player ? player.state : camera?.position;
         if (at) Object.assign(obstacles[0], { x: at.x, z: at.z, r: player ? DOG_RADIUS : WALKER_RADIUS });
-        vehicles.update(traffic.update(dt, at ? obstacles : []));
+        if (at) Object.assign(ctx.player, { x: at.x, z: at.z });
+        // main.js has updated the camera's matrices for this frame.
+        if (camera) {
+          frustum.setFromProjectionMatrix(viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+        }
+        ctx.visible = camera ? visible : null;
+        vehicles.update(traffic.update(dt, at ? obstacles : [], at ? ctx : {}));
       }
     },
     blockers,
