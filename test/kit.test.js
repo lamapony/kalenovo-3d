@@ -1376,3 +1376,46 @@ test('east/025 N: n-2070 hipped slate house behind dense garden trees and plank 
   // Continuous fence join between n-2070 green picket return and n-2082 west plank end.
   assert.ok(Math.abs(L(greenPick.b) - Math.min(L(yard82.a), L(yard82.b))) < .25, 'no lateral hole between n-2070 and n-2082');
 });
+
+test('east/020 S & east/021 N: s-2203 gable-end log house, flush log shed, continuous green fence with wooden gate+wicket closing the 16 m gap to s-2163 (open side street preserved); n-2151 protruding green mesh, black-framed sky-blue gate+tail, n-2162 sloping tan sheds', async () => {
+  const { toLocal } = await import('../src/geo.js');
+  const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
+  const s03 = plot('s-2203'), s63 = plot('s-2163'), n51 = plot('n-2151'), n62 = plot('n-2162');
+  // east/020 S: s-2203 low log house gable-end to street, bare log gable, rusty corrugated roof.
+  const h03 = resolveHouse(s03.passport);
+  assert.equal(h03.roof.ridge, 'perpendicular');
+  assert.equal(h03.roof.material, 'rusty-corrugated');
+  assert.equal(h03.roof.bareGable, true);
+  assert.equal(h03.roof.gableFinish, 'log');
+  assert.equal(s03.plan.kind, 'flush');
+  assert.ok(s03.fences.some(f => f.role === 'extra' && f.type === 'poles'), 'low post-and-rail garden fence in front of s-2203');
+  const y03 = s03.fences.find(f => f.role === 'yard' && f.type === 'plank');
+  assert.deepEqual(y03.gates.map(g => g.type), ['double', 'wicket'], 'double gate left of wicket');
+  assert.ok(y03.gates.every(g => g.material === 'wood'), 'observed wooden green gate and wicket');
+  // 16 m gap between s-2203 and s-2163 is closed without a diagonal filler; s-2163 open side street remains untouched.
+  const s03End = chainage(y03.b[0], y03.b[1], lines).s;
+  const s63Yard = s63.fences.find(f => f.role === 'yard' && f.type === 'plank');
+  const s63Start = Math.min(chainage(s63Yard.a[0], s63Yard.a[1], lines).s, chainage(s63Yard.b[0], s63Yard.b[1], lines).s);
+  assert.ok(Math.abs(s63Start - s03End) < 1, `s-2203 meets s-2163 fence without gap (${s03End.toFixed(1)} vs ${s63Start.toFixed(1)})`);
+  assert.ok(!main.plots.some(p => p.filler && p.id === 'tolstikhina-s-2203-gap'), 'no diagonal filler between s-2203 and s-2163');
+  assert.equal(s63.passport.footprintIndex, 300, 's-2163 owns GBA 300 (no phantom generic barn)');
+  assert.ok(s63.passport.sideLane?.side === 'right' && s63.passport.sideLane.widthM >= 12, 'open side street west of s-2163 preserved');
+  assert.ok(s03.outbuildings.some(o => o.kind === 'shed' && o.material === 'log' && o.rustyRoof), 'flush low log shed right of s-2203');
+  assert.ok(s03.outbuildings.some(o => o.kind === 'barn' && o.color === '#2695a8'), 'observed teal GBA 299 building behind green fence');
+  // east/021 N: n-2151 russet house, protruding green-framed mesh with return, black-framed blue gate + right blue tail.
+  const [cx21, cz21] = toLocal(107.1165054, 51.7550952, meta), y21 = -26.7 * Math.PI / 180;
+  const D21 = ([x, z]) => -(x - cx21) * Math.sin(y21) - (z - cz21) * Math.cos(y21);
+  const L21 = ([x, z]) => (x - cx21) * Math.cos(y21) - (z - cz21) * Math.sin(y21);
+  const sx21 = p => .5 + .5 * L21(p) / D21(p);
+  assert.ok(n51.passport.house.windows.streetSpanM && n51.passport.house.annex?.side === 'right');
+  const mesh51 = n51.fences.find(f => f.role === 'extra' && f.type === 'mesh');
+  const blue51 = n51.fences.find(f => f.role === 'yard' && f.type === 'profiled');
+  assert.ok(mesh51 && mesh51.capColor && D21(blue51.a) - D21(mesh51.b) > 3, 'protruding green-framed mesh front garden');
+  assert.ok(n51.fences.some(f => f.role === 'return' && f.type === 'mesh'), 'mesh returns back to the blue fence');
+  assert.ok(blue51.gates.every(g => g.pattern === 'frame' && g.patternColor && g.postColor), 'black-framed sky-blue wicket and double gate');
+  const dbl51 = blue51.gates.find(g => g.type === 'double');
+  assert.ok(blue51.t1 - (dbl51.t + dbl51.width / 2) > .4, 'short sky-blue profiled tail right of double gate');
+  assert.ok(sx21(blue51.b) > .51 && sx21(blue51.b) < .56, `blue fence meets n-2162 plank fence at ${sx21(blue51.b).toFixed(3)}`);
+  assert.ok(n62.outbuildings.length >= 4 && n62.outbuildings.some(o => o.kind === 'shed' && o.roofFlip), 'sloping golden-tan sheds and background buildings on n-2162');
+  assert.ok(doc.poleRefs.some(p => /^east\/020 S/.test(p.ref)) && doc.poleRefs.some(p => /^east\/021 N/.test(p.ref)), 'observed east/020 and east/021 poles pinned');
+});
