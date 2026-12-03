@@ -8,6 +8,7 @@ import { createDogControls } from './dog/controller.js';
 import { buildLaneGraph, roadWays } from './graph/laneGraph.js';
 import { createTraffic, fleetSize } from './traffic/traffic.js';
 import { createVehicleMesh } from './vehicles/mesh.js';
+import { createHorn, hornPlan } from './sound/horn.js';
 
 // The live layer is a separate sibling, never frozen by freezeMatrices or merged into TiledBuilders.
 // ?life=1&player=dog: the player is a dog seen from behind (instance 0 of the dog mesh);
@@ -23,7 +24,8 @@ import { createVehicleMesh } from './vehicles/mesh.js';
 // standing on the same surface as the dog; they follow each other, yield at junctions, stop for the
 // player (the dog, or the walker's camera), appear and leave only outside the camera frustum, and
 // blockers(x, z) keeps the player out of their footprints. lifeSeed picks starts, routes and types,
-// lifeFreeze (s) holds the fleet at that simulated time.
+// lifeFreeze (s) holds the fleet at that simulated time. With sound on (and no freeze), a car
+// standing for the player honks (sound/horn.js; audio starts only after a user gesture).
 export function createLife({ params = {}, meta, ground = () => 0, surface = null, osm = null, houses, atmosphere, loadDogModel = defaultDogModel } = {}) {
   const enabled = params.life === 1;
   const group = new THREE.Group();
@@ -71,6 +73,10 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   const height = surface ?? ground;
   const visible = (x, z) => { sphere.center.set(x, height(x, z) + 1, z); return frustum.intersectsSphere(sphere); };
   const ctx = { player: { x: 0, z: 0 }, visible: null };
+  // Horn: per car, seconds standing for the player and the time of its last honk.
+  const horn = traffic && params.sound !== 0 && params.lifeFreeze == null ? createHorn({ enabled: true }) : null;
+  const honks = new WeakMap();
+  let clock = 0;
   return {
     enabled,
     group,
@@ -97,6 +103,18 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
         ctx.visible = camera ? visible : null;
         traffic.update(dt, at ? obstacles : [], at ? ctx : {});
         for (const m of vehicles) m.update(traffic.instancesOf(m.type));
+        if (horn) {
+          clock += dt;
+          for (const v of traffic.vehicles) {
+            const s = v.pilot.state, h = honks.get(v) ?? { stopped: 0, last: -Infinity };
+            honks.set(v, h);
+            h.stopped = s.blocked && Math.abs(s.speed) < .05 ? h.stopped + dt : 0;
+            const beeps = hornPlan(h.stopped, clock, h.last, 2 + (v.id % 2));
+            if (!beeps) continue;
+            h.last = clock;
+            if (camera) horn.play(beeps, Math.hypot(s.x - camera.position.x, s.z - camera.position.z));
+          }
+        }
       }
     },
     blockers,
