@@ -97,12 +97,20 @@ async function start() {
   const atmosphere = createAtmosphere(scene, camera, { quality: params.quality, tod: params.tod, environment, ground });
   const life = createLife({ scene, camera, meta, ground, osm, houses, street, params, atmosphere, renderer });
   scene.add(life.group);
+  // ?lifeDebug=lanes: lane graph debug view, its own chunk loaded only with the switch.
+  if (params.lifeDebug === 'lanes') {
+    const [{ buildLaneGraph, roadWays }, { createLaneDebug }] = await Promise.all([import('./life/graph/laneGraph.js'), import('./life/graph/debug.js')]);
+    scene.add(createLaneDebug({ graph: buildLaneGraph(roadWays(osm.features, meta), { halfSize: meta.halfSizeM }), ground }));
+  }
   renderer.toneMappingExposure = atmosphere.exposure;
   // ?cam= wins over ?view=; both are inspection cameras for screenshots.
   const preset = params.view === 'street' ? streetView(osm.features, meta)
     : params.view === 'bird' && terrain.farElevations ? birdView(terrain.farElevations, dem.far) : null;
   const inspect = params.camera?.lat !== undefined ? refCamera(osm.features, meta, params.camera) : params.camera;
-  const controls = createWalkControls(camera, canvas, meta, ground, houses.rects, { inspect: inspect ?? preset, fences: houses.fenceColliders, dynamicBlockers: (x, z) => life.blockers(x, z) });
+  // ?life=1&player=dog: third-person dog, also at a ?cam= point; named ?view= presets keep the walker.
+  const controls = life.createControls && (inspect || !preset)
+    ? life.createControls(camera, canvas, { inspect, rects: houses.rects, fences: houses.fenceColliders })
+    : createWalkControls(camera, canvas, meta, ground, houses.rects, { inspect: inspect ?? preset, fences: houses.fenceColliders, dynamicBlockers: (x, z) => life.blockers(x, z) });
   const post = createPost(renderer, scene, camera, { quality: params.quality, tod: params.tod });
   const stats = createStats(renderer, { backend, quality: params.quality, effects: post.enabled, debug: params.debug && !params.nohud, tod: params.tod, scene, life });
 

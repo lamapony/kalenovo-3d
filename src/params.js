@@ -4,7 +4,8 @@
 // every overlay, ?tm=agx swaps ACES for AgX tone mapping,
 // ?season=summer swaps the first snow for a hazy August day (no snow on roofs,
 // no falling snow, grass and dry dirt roads; default stays first snow),
-// ?fov=deg sets the vertical camera field of view (default 64).
+// ?fov=deg sets the vertical camera field of view (default 64),
+// ?lifeDebug=lanes draws the lane graph of the live layer (works without ?life=1; other values off).
 // Inspection camera: ?cam=x,z,yawDeg,pitchDeg,heightAboveGround in local metres, or
 // ?cam=ll:lat,lon,yaw,pitch,height in degrees, where yaw may be N or S to look
 // perpendicular to улица Толстихина at its north or south side (street imagery framing);
@@ -13,6 +14,7 @@
 export const TODS = ['afternoon', 'sunset', 'night'];
 export const VIEWS = ['street', 'bird'];
 export const SEASONS = ['winter', 'summer'];
+export const LIFE_DEBUG = ['lanes'];
 
 function parseCamera(raw) {
   if (!raw) return null;
@@ -61,5 +63,6 @@ export function parseParams(search = '') {
   const lifeSeed = Number.isInteger(seed) ? seed : 1;
   const lifeFreeze = freeze !== null && freeze >= 0 ? freeze : null;
   const sound = binary('sound', 1);
-  return { forceWebGL: flag('webgl'), quality, debug: flag('debug'), camera, tod, view, nohud: flag('nohud'), toneMapping, season, fov, life, player, lifeDensity, lifeSeed, lifeFreeze, sound };
+  const lifeDebug = LIFE_DEBUG.includes(query.get('lifeDebug')) ? query.get('lifeDebug') : null;
+  return { forceWebGL: flag('webgl'), quality, debug: flag('debug'), camera, tod, view, nohud: flag('nohud'), toneMapping, season, fov, life, player, lifeDensity, lifeSeed, lifeFreeze, sound, lifeDebug };
 }
