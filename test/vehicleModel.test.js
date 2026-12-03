@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { buildUazGeometry, PART, VERTEX_STRIDE, VERTEX_OFFSETS, VEHICLE_DIMS, hexToLinear } from '../src/life/vehicles/model.js';
 import { VEHICLE_INSTANCE_LAYOUT, VEHICLE_INSTANCE_STRIDE, VEHICLE_INSTANCE_OFFSETS, createVehicleInstanceArray, writeVehicleInstance } from '../src/life/vehicles/instances.js';
 import { groundPose, smoothPose, inFootprint, FOOTPRINT } from '../src/life/vehicles/pose.js';
+import { VEHICLE_TYPES, typeByName } from '../src/life/vehicles/types.js';
 
 const g = buildUazGeometry();
 
@@ -37,7 +38,7 @@ test('4x4 model: part on every vertex, wheels pivot on their hubs', () => {
   const ids = new Set(Object.values(PART));
   const count = {};
   for (let i = 0; i < g.vertices; i++) { assert.ok(ids.has(g.part[i])); count[g.part[i]] = (count[g.part[i]] ?? 0) + 1; }
-  for (const id of Object.values(PART)) assert.ok(count[id] > 0, `part ${id} has vertices`);
+  for (const id of Object.values(PART)) if (id !== PART.paint) assert.ok(count[id] > 0, `part ${id} has vertices`);
   const r = VEHICLE_DIMS.wheelRadius;
   for (let i = 0; i < g.vertices; i++) {
     const id = g.part[i], p = [g.pivot[i * 3], g.pivot[i * 3 + 1], g.pivot[i * 3 + 2]];
@@ -89,4 +90,41 @@ test('footprint: oriented 2.0 x 4.4 m rectangle, grown by a margin', () => {
   assert.ok(!inFootprint(10, 21.1, car));
   assert.ok(inFootprint(10, 21.1, car, .3));
   assert.ok(!inFootprint(10, 22.3, car, .3));
+});
+
+test('vehicle types: Niva and bukhanka on budget, proportions, parts and wheel pivots, paints', () => {
+  const budget = { uaz: [250, 500], niva: [300, 450], bukhanka: [350, 500] };
+  for (const type of VEHICLE_TYPES) {
+    const m = type.build(), d = type.dims;
+    assert.ok(m.triangles >= budget[type.name][0] && m.triangles <= budget[type.name][1], `${type.name}: ${m.triangles} triangles`);
+    assert.ok(m.interleaved.every(Number.isFinite));
+    const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < m.vertices; i++) for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], m.position[i * 3 + k]); max[k] = Math.max(max[k], m.position[i * 3 + k]); }
+    if (type.name !== 'uaz') {
+      assert.ok(Math.abs(max[2] - min[2] - d.length) < .02, `${type.name} length ${max[2] - min[2]}`);
+      assert.ok(Math.abs(max[1] - d.height) < .02, `${type.name} height ${max[1]}`);
+      assert.ok(max[0] - min[0] >= d.width - .02 && max[0] - min[0] <= d.width + .1, `${type.name} width ${max[0] - min[0]}`);
+      assert.ok(m.part.includes(PART.paint) && m.part.includes(PART.glass) && m.part.includes(PART.lamp));
+      assert.ok(type.paints.length >= 2 && type.paints.length <= 3);
+    }
+    assert.ok(min[1] >= 0 && min[1] < .03);
+    // Wheels: each on its hub, front at +Z, left at +X; the body never below the clearance.
+    for (let i = 0; i < m.vertices; i++) {
+      const id = m.part[i], p = [m.pivot[i * 3], m.pivot[i * 3 + 1], m.pivot[i * 3 + 2]];
+      if (id < PART.wheelFL || id > PART.wheelRR) {
+        assert.deepEqual(p, [0, 0, 0]);
+        assert.ok(m.position[i * 3 + 1] >= d.clearance - 1e-6, `${type.name}: body vertex below the clearance`);
+        continue;
+      }
+      assert.ok(Math.abs(p[1] - d.wheelRadius) < 1e-6 && Math.abs(Math.abs(p[2]) - d.wheelbase / 2) < 1e-6 && Math.abs(Math.abs(p[0]) - d.track / 2) < 1e-6);
+      assert.equal(Math.sign(p[2]), id <= PART.wheelFR ? 1 : -1);
+      assert.equal(Math.sign(p[0]), id === PART.wheelFL || id === PART.wheelRL ? 1 : -1);
+    }
+    // Footprint: the body plus a little air.
+    assert.ok(type.footprint.halfLength * 2 > d.length && type.footprint.halfLength * 2 < d.length + .5);
+    assert.ok(type.footprint.halfWidth * 2 > d.width && type.footprint.halfWidth * 2 < d.width + .3);
+  }
+  assert.deepEqual(typeByName('uaz').footprint, FOOTPRINT);
+  assert.equal(typeByName('niva').dims.length, 3.74);
+  assert.equal(typeByName('bukhanka').dims.width, 1.97);
 });

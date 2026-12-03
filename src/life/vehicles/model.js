@@ -4,7 +4,8 @@
 // with smooth side normals, vertex colours (linear). Every vertex carries `part` (PART) and `pivot`
 // (its wheel centre; origin for the body), so the rig can spin and steer the wheels.
 
-export const PART = Object.freeze({ body: 0, wheelFL: 1, wheelFR: 2, wheelRL: 3, wheelRR: 4, lamp: 5, glass: 6 });
+// paint: body panels in the instance's paint (vehicles/types.js palettes; the vertex colour is a shade).
+export const PART = Object.freeze({ body: 0, wheelFL: 1, wheelFR: 2, wheelRL: 3, wheelRR: 4, lamp: 5, glass: 6, paint: 7 });
 // One interleaved vertex buffer: position 3, normal 3, color 3, part 1, pivot 3.
 export const VERTEX_STRIDE = 13;
 export const VERTEX_OFFSETS = Object.freeze({ position: [0, 3], normal: [3, 3], color: [6, 3], part: [9, 1], pivot: [10, 3] });
@@ -29,8 +30,9 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const norm = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const area = (a, b, c) => Math.hypot(...cross(sub(b, a), sub(c, a))) / 2;
 
-function createBuilder() {
+export function createBuilder() {
   const pos = [], nor = [], col = [], part = [], pivot = [];
   let cur = { part: PART.body, pivot: [0, 0, 0] };
   const api = {
@@ -81,6 +83,38 @@ function createBuilder() {
         api.tri(p01, p11, h1, colours.tyre, behind); api.tri(p01, h1, h0, colours.tyre, behind);
         api.tri(centre, h0, h1, i % 2 ? colours.hubDark : colours.hub, behind);
       }
+      return api;
+    },
+    // Loft through cross sections along z (front to back), each a chamfered rectangle {z, hw, y0, y1,
+    // ct (top corner chamfer), cb (bottom corner chamfer)}. kind(seg, edge) -> [part, colour] or null
+    // (skip) for the quad of edge 0..7 (bottom, bottom-left chamfer, left side, top-left chamfer, top,
+    // top-right chamfer, right side, bottom-right chamfer; left is +X) between sections seg and seg + 1;
+    // cap(end) the same for the front (0) and back (1) caps.
+    loft(sections, kind, cap = () => null) {
+      const ring = ({ hw, y0, y1, ct = 0, cb = 0, z }) => [[-hw + cb, y0], [hw - cb, y0], [hw, y0 + cb], [hw, y1 - ct], [hw - ct, y1], [-hw + ct, y1], [-hw, y1 - ct], [-hw, y0 + cb]].map(([x, y]) => [x, y, z]);
+      const rings = sections.map(ring);
+      const keep = cur;
+      for (let k = 0; k + 1 < rings.length; k++) {
+        const A = rings[k], B = rings[k + 1], a = sections[k], b = sections[k + 1];
+        const inside = [0, (a.y0 + a.y1 + b.y0 + b.y1) / 4, (a.z + b.z) / 2];
+        for (let e = 0; e < 8; e++) {
+          const got = kind(k, e);
+          if (!got) continue;
+          api.set(got[0], keep.pivot);
+          const p = A[e], q = A[(e + 1) % 8], r = B[(e + 1) % 8], t = B[e];
+          if (area(p, q, r) > 1e-8) api.tri(p, q, r, got[1], inside);
+          if (area(p, r, t) > 1e-8) api.tri(p, r, t, got[1], inside);
+        }
+      }
+      [[0, 1], [rings.length - 1, -1]].forEach(([k, toward], end) => {
+        const got = cap(end);
+        if (!got) return;
+        api.set(got[0], keep.pivot);
+        const R = rings[k], s0 = sections[k], s1 = sections[k + toward];
+        const inside = [0, (s0.y0 + s0.y1) / 2, s0.z + Math.sign(s1.z - s0.z) * .5];
+        for (let e = 1; e < 7; e++) if (area(R[0], R[e], R[e + 1]) > 1e-8) api.tri(R[0], R[e], R[e + 1], got[1], inside);
+      });
+      cur = keep;
       return api;
     },
     build() {

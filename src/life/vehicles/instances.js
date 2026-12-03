@@ -3,7 +3,7 @@
 export const VEHICLE_INSTANCE_LAYOUT = Object.freeze({
   carXform: ['x', 'y', 'z', 'yaw'],
   carTilt: ['pitch', 'roll', 'scale', 'brake'],
-  carWheel: ['spin', 'steer', 'pad0', 'pad1'],
+  carWheel: ['spin', 'steer', 'paint', 'pad1'], // paint: index into the type's paints (types.js)
 });
 export const VEHICLE_INSTANCE_STRIDE = 12;
 export const VEHICLE_INSTANCE_OFFSETS = Object.freeze(Object.fromEntries(Object.keys(VEHICLE_INSTANCE_LAYOUT).map((name, i) => [name, i * 4])));
