@@ -1,20 +1,24 @@
 // Lane pilot: one vehicle driving a seeded random route over the lane graph (graph/laneGraph.js),
 // right-hand traffic. Pure, no three.js. The route is a queue of polyline pieces: a stretch of
-// one lane (edge, dir), a junction connector, or a U-turn bulb where the road ends (dead end or
-// portal at the tile border), so the vehicle never leaves the graph and never jumps. The front
-// axle runs on the pieces; the rear axle trails one wheelbase behind on the same pieces, so the
-// body (centre between the axles, heading rear -> front) turns smoothly through every joint.
+// one lane (edge, dir), a junction connector, or a turn round where the road ends (dead end or
+// portal at the tile border; turn.js: a multi-point turn with reversing that keeps the footprint
+// inside the road), so the vehicle never leaves the graph and never jumps. On lanes and connectors
+// the front axle runs on the pieces and the rear axle trails one wheelbase behind on the same
+// pieces, so the body (centre between the axles, heading rear -> front) turns smoothly through every
+// joint; on a turn piece the rear axle runs on its samples and the body follows their heading.
+// state.speed is signed (negative while reversing); state.travel is the signed wheel travel.
 // Speed: cruise by surface, capped by curvature and by the piece (connectors, U-turns) with a
 // braking curve over the road ahead; stops in front of obstacles in its corridor and never moves
 // into them. Fixed internal step: advance(dt) and fastForward(t) give the same states.
 import { sampleLane, nextEdges, connector, connectorTrim } from '../graph/laneGraph.js';
 import { randomGenerator } from '../../geo.js';
+import { planTurn, turnSamples, sampleTurn } from './turn.js';
 
 const KMH = 1 / 3.6;
 export const PILOT = Object.freeze({
   step: 1 / 60,
   cruise: Object.freeze({ asphalt: 25 * KMH, dirt: 15 * KMH }),
-  turn: 9 * KMH, // connectors that turn, U-turns
+  turnSpeed: 9 * KMH, // connectors that turn
   through: 15 * KMH, // connectors that go almost straight on
   minCurve: 8 * KMH, // curvature caps never go below this
   latAccel: 1, accel: 1.2, jerk: 3, brake: 2, hardBrake: 6,
@@ -23,7 +27,14 @@ export const PILOT = Object.freeze({
   // inside `lateral` metres of clearance beside the body; the bumper stops `gap` metres short of
   // them, never closer than `minGap`, and waits `hold` seconds after they leave the corridor.
   obstacle: Object.freeze({ look: 8, lateral: 1.5, gap: 2, minGap: .3, brake: 3, hold: .8 }),
-  uturnRadius: 4.5,
+  // Footprint (blockers, gaps, turn planning), centred between the axles. Dead ends whose turn needs
+  // more than turn.maxMoves moves are avoided when the junction offers another way.
+  footprint: Object.freeze({ halfLength: 2.2, halfWidth: 1.0 }),
+  // Turning round: rear axle radius at full lock (null: wheelbase / tan 40 deg), footprint slack beyond
+  // the road edge, planning margin, speed, braking towards a gear change, pause there; endGap: the
+  // footprint keeps this far from the end node (null: the free-end fade of the drawn road, paths.js).
+  turn: Object.freeze({ radius: null, slack: .3, margin: .08, cap: 2, brake: 1.2, pause: .6, endGap: null, maxMoves: 7 }),
+  steerRate: 1.6, // front wheels turn at most this fast (rad/s)
   turnAngle: .35, // connectors turning more than this (rad) count as turns
   ahead: 45, // route kept queued past the front axle (m)
 });
@@ -80,37 +91,6 @@ export function laneSlice(edge, dir, s0, s1) {
   return makePiece(pts, { kind: 'lane', edge: edge.id, dir, s0, s1, cls: edge.cls, h0: a.heading, h1: b.heading });
 }
 
-// U-turn bulb from pose a to pose b (b heading opposite, b offset to the left of a): a short arc
-// right, a wide arc left, a short arc right (radius R). Its forward reach is uturnReach(w, R).
-export function uturnAngle(w, R) { return Math.acos(Math.max(-1, Math.min(1, (w + 2 * R) / (4 * R)))); }
-export const uturnReach = (w, R) => 2 * R * Math.sin(uturnAngle(w, R)) + R;
-
-export function uturnPiece(a, b, R = PILOT.uturnRadius) {
-  const fx = Math.sin(a.heading), fz = Math.cos(a.heading), lx = fz, lz = -fx; // forward, left
-  const w = Math.max(.5, (b.x - a.x) * lx + (b.z - a.z) * lz);
-  const alpha = uturnAngle(w, R);
-  const raw = [];
-  let px = 0, pl = 0, h = 0; // forward, left, heading (left positive) in a's frame
-  const arc = (turn, radius) => {
-    const n = Math.max(2, Math.ceil(Math.abs(turn) * radius / .5)), sgn = Math.sign(turn);
-    const cx = px - Math.sin(h) * radius * sgn, cl = pl + Math.cos(h) * radius * sgn;
-    for (let k = 1; k <= n; k++) {
-      const hk = h + turn * k / n;
-      raw.push([cx + Math.sin(hk) * radius * sgn, cl - Math.cos(hk) * radius * sgn]);
-    }
-    px = raw[raw.length - 1][0]; pl = raw[raw.length - 1][1]; h += turn;
-  };
-  raw.push([0, 0]);
-  arc(-alpha, R); arc(Math.PI + 2 * alpha, R); arc(-alpha, R);
-  // Into world space; the small miss at the end (lanes not exactly parallel) fades in along the bulb.
-  const end = [a.x + fx * px + lx * pl, a.z + fz * px + lz * pl], miss = [b.x - end[0], b.z - end[1]];
-  const pts = raw.map(([f, l], i) => {
-    const t = i / (raw.length - 1), s = t * t * (3 - 2 * t);
-    return [a.x + fx * f + lx * l + miss[0] * s, a.z + fz * f + lz * l + miss[1] * s];
-  });
-  return makePiece(pts, { kind: 'uturn', h0: a.heading, h1: b.heading });
-}
-
 // ----------------------------------------------------------------- pilot ----
 
 const piecesLength = pieces => pieces.reduce((s, p) => s + p.length, 0);
@@ -118,9 +98,29 @@ const piecesLength = pieces => pieces.reduce((s, p) => s + p.length, 0);
 // graph: buildLaneGraph result. start: {edge, dir, s} (s along the lane from its entry node).
 // seed: route choices. config: PILOT overrides.
 export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
-  const C = { ...PILOT, ...config, obstacle: { ...PILOT.obstacle, ...config.obstacle } };
-  let random, pieces, cur, u, steps, acc;
-  const state = { x: 0, z: 0, heading: 0, speed: 0, accel: 0, odometer: 0, steer: 0, curvature: 0, braking: false, blocked: false, hold: 0, cls: 'asphalt' };
+  const C = {
+    ...PILOT, ...config, obstacle: { ...PILOT.obstacle, ...config.obstacle },
+    footprint: { ...PILOT.footprint, ...config.footprint }, turn: { ...PILOT.turn, ...config.turn },
+  };
+  const turnRadius = C.turn.radius ?? C.wheelbase / Math.tan(40 * Math.PI / 180);
+  let random, pieces, cur, u, steps, acc, pause = 0;
+  const state = { x: 0, z: 0, heading: 0, speed: 0, accel: 0, odometer: 0, travel: 0, gear: 1, steer: 0, curvature: 0, braking: false, blocked: false, hold: 0, cls: 'asphalt' };
+  const turnPlans = new Map();
+
+  // Turn plan of an edge's end (same for both ends: it depends on the width only).
+  function turnPlan(edge) {
+    if (!turnPlans.has(edge.width)) {
+      const dims = { wheelbase: C.wheelbase, ...C.footprint };
+      let plan = { ok: false };
+      // Always some plan: widen the corridor if a road were too narrow for the footprint.
+      for (let extra = 0; !plan.ok && extra < 4; extra += .25)
+        plan = planTurn({ lo: edge.laneOffset, W: edge.width / 2 + C.turn.slack - C.turn.margin + extra, dims, radius: turnRadius });
+      turnPlans.set(edge.width, plan);
+    }
+    return turnPlans.get(edge.width);
+  }
+  // Front axle chainage where the turn starts: the footprint's forward reach ends endGap short of the node.
+  const turnStart = edge => edge.length - (C.turn.endGap ?? Math.max(3, edge.width * .8)) - turnPlan(edge).reachX + C.wheelbase;
 
   function cruise(cls) { return C.cruise[cls] ?? C.cruise.dirt; }
   function curveCap(k) { return Math.max(C.minCurve, Math.sqrt(C.latAccel / Math.max(Math.abs(k), 1e-4))); }
@@ -129,7 +129,13 @@ export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
   function lanePiece(edgeId, dir, s0) {
     const edge = graph.edges[edgeId];
     const options = nextEdges(graph, edgeId, dir);
-    const forward = options.filter(o => !(o.edge === edgeId && o.dir !== dir));
+    let forward = options.filter(o => !(o.edge === edgeId && o.dir !== dir));
+    // Long vehicles keep off dead ends that would need a long shuffle to turn round.
+    const easy = forward.filter(o => {
+      const e = graph.edges[o.edge];
+      return !graph.nodes[o.dir === 'fwd' ? e.b : e.a].deadEnd || turnPlan(e).moves.length <= C.turn.maxMoves;
+    });
+    if (easy.length) forward = easy;
     let exit, s1;
     if (forward.length) {
       const pick = forward[Math.floor(random() * forward.length)];
@@ -137,10 +143,9 @@ export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
       exit = { kind: 'connector', edge: pick.edge, dir: pick.dir, turn: pick.turn };
       s1 = edge.length - trim;
     } else {
-      // Dead end or portal: turn round on this edge, the bulb ending one metre short of the node.
-      const w = 2 * edge.laneOffset;
-      exit = { kind: 'uturn', edge: edgeId, dir: dir === 'fwd' ? 'bwd' : 'fwd' };
-      s1 = edge.length - uturnReach(w, C.uturnRadius) - 1;
+      // Dead end or portal: turn round on this edge.
+      exit = { kind: 'turn', edge: edgeId, dir: dir === 'fwd' ? 'bwd' : 'fwd' };
+      s1 = turnStart(edge);
     }
     s1 = Math.max(s0, Math.min(edge.length, s1));
     const piece = laneSlice(edge, dir, s0, s1);
@@ -151,7 +156,9 @@ export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
   function appendNext() {
     const last = pieces[pieces.length - 1];
     if (last.kind !== 'lane') {
-      pieces.push(lanePiece(last.next.edge, last.next.dir, last.next.s));
+      const piece = lanePiece(last.next.edge, last.next.dir, last.next.s);
+      piece.startU = last.next.startU ?? 0;
+      pieces.push(piece);
       return;
     }
     const exit = last.exit, edge = graph.edges[last.edge];
@@ -160,15 +167,23 @@ export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
       const e1 = graph.edges[exit.edge];
       const a = sampleLane(edge, last.dir, c.fromS), b = sampleLane(e1, exit.dir, c.toS);
       const piece = makePiece(c.pts, { kind: 'connector', h0: a.heading, h1: b.heading, turn: exit.turn });
-      piece.cap = Math.min(cruise(edge.cls), cruise(e1.cls), Math.abs(exit.turn) > C.turnAngle ? C.turn : C.through);
+      piece.cap = Math.min(cruise(edge.cls), cruise(e1.cls), Math.abs(exit.turn) > C.turnAngle ? C.turnSpeed : C.through);
       piece.next = { edge: exit.edge, dir: exit.dir, s: c.toS };
       pieces.push(piece);
     } else {
-      const a = sampleLane(edge, last.dir, last.s1), s = edge.length - last.s1;
-      const b = sampleLane(edge, exit.dir, s);
-      const piece = uturnPiece(a, b, C.uturnRadius);
-      piece.cap = Math.min(cruise(edge.cls), C.turn);
-      piece.next = { edge: exit.edge, dir: exit.dir, s };
+      // Rear axle where the front axle reaches the end of the lane piece, and the body heading then.
+      const plan = turnPlan(edge), wb = C.wheelbase, i = pieces.length - 1;
+      const front = pointOn(i, last.length), rear = pointOn(i, last.length - wb);
+      const start = { x: rear.x, z: rear.z, heading: headingOf(front.x - rear.x, front.z - rear.z) };
+      // Join the opposite lane with the rear axle a few metres back towards the road (forward S).
+      const xJoin = plan.end.x - plan.exit;
+      const s = Math.max(0, Math.min(edge.length - wb - 1, edge.length - (last.s1 - wb + xJoin)));
+      const lead = laneSlice(edge, exit.dir, s, Math.min(edge.length, s + wb + 1));
+      const p0 = samplePiece(lead, 0), p1 = samplePiece(lead, wb);
+      const join = { x: p0.x, z: p0.z, heading: headingOf(p1.x - p0.x, p1.z - p0.z) };
+      const piece = { kind: 'turn', ...turnSamples(plan, start, join, { wheelbase: wb }), cap: C.turn.cap, cls: edge.cls, edge: edge.id };
+      piece.curv = piece.cum.map(() => 0);
+      piece.next = { edge: exit.edge, dir: exit.dir, s, startU: wb };
       pieces.push(piece);
     }
   }
@@ -182,8 +197,9 @@ export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
 
   // Point d metres from the front axle along the route (d < 0 behind; before the first piece the
   // route is extended straight back).
-  function pointAt(d) {
-    let i = cur, v = u + d;
+  function pointAt(d) { return pointOn(cur, u + d); }
+  // Point v metres into piece i (walking into the neighbouring pieces past its ends).
+  function pointOn(i, v) {
     while (v < 0 && i > 0) { i--; v += pieces[i].length; }
     while (v > pieces[i].length && i < pieces.length - 1) { v -= pieces[i].length; i++; }
     const p = samplePiece(pieces[i], v);
@@ -200,6 +216,7 @@ export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
     for (let i = cur; i < pieces.length && base < reach; i++) {
       const piece = pieces[i];
       if (i > cur) cap = Math.min(cap, Math.sqrt(piece.cap * piece.cap + 2 * C.brake * base));
+      if (piece.kind === 'turn') break;
       for (let j = 0; j < piece.cum.length; j++) {
         const d = base + piece.cum[j];
         if (d <= 0 || d > reach) continue;
@@ -244,18 +261,79 @@ export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
     return best;
   }
 
-  function pose() {
+  function pose(snap = false) {
     const front = pointAt(0), rear = pointAt(-C.wheelbase);
     state.x = (front.x + rear.x) / 2; state.z = (front.z + rear.z) / 2;
     state.heading = headingOf(front.x - rear.x, front.z - rear.z);
     state.curvature = front.curvature;
     // Front wheels point along the route at the front axle.
-    state.steer = Math.max(-.6, Math.min(.6, wrap(front.heading - state.heading)));
+    steerTo(Math.max(-.6, Math.min(.6, wrap(front.heading - state.heading))), snap);
     state.cls = front.piece.cls ?? state.cls;
+  }
+
+  function steerTo(target, snap = false) {
+    const m = C.steerRate * C.step;
+    state.steer = snap ? target : state.steer + Math.max(-m, Math.min(m, target - state.steer));
+  }
+
+  // Body on a turn piece: rear axle on the samples, centre half a wheelbase ahead along the heading.
+  function turnPose() {
+    const p = sampleTurn(pieces[cur], u);
+    state.heading = wrap(p.heading);
+    state.x = p.x + Math.sin(p.heading) * C.wheelbase / 2; state.z = p.z + Math.cos(p.heading) * C.wheelbase / 2;
+    state.curvature = 0;
+    steerTo(p.steer);
+    return p;
+  }
+
+  // Next gear change on the turn piece after u (Infinity: none, the piece ends forward).
+  function nextCusp() {
+    for (const c of pieces[cur].cusps) if (c > u + 1e-9) return c;
+    return Infinity;
+  }
+
+  // Obstacles on the side the car is moving to (gear), inside the footprint's width plus clearance:
+  // free distance from that end of the footprint (Infinity if none).
+  function turnGap(obstacles, gear) {
+    const { halfLength, halfWidth } = C.footprint, O = C.obstacle;
+    const fx = Math.sin(state.heading), fz = Math.cos(state.heading);
+    let best = Infinity;
+    for (const o of obstacles ?? []) {
+      const r = o.r ?? 0, dx = o.x - state.x, dz = o.z - state.z;
+      const along = (dx * fx + dz * fz) * gear, side = Math.abs(dx * fz - dz * fx);
+      if (side > halfWidth + r + .5 || along < -halfLength * .5 || along > halfLength + r + O.look) continue;
+      best = Math.min(best, Math.max(0, along - halfLength - r));
+    }
+    return best;
+  }
+
+  function turnSubstep(h, obstacles) {
+    const piece = pieces[cur], T = C.turn, O = C.obstacle;
+    const gear = sampleTurn(piece, u + 1e-6).gear, cusp = nextCusp(), toStop = Math.min(cusp, piece.length + 1e3) - u;
+    let v = Math.abs(state.speed), target = Math.min(piece.cap, Math.sqrt(2 * T.brake * Math.max(0, toStop)) + .1);
+    const gap = turnGap(obstacles, gear);
+    state.blocked = gap < Infinity;
+    if (state.blocked) target = Math.min(target, gap > O.minGap + .5 ? Math.sqrt(2 * O.brake * (gap - O.minGap - .5)) : 0);
+    if (pause > 0) { pause = Math.max(0, pause - h); target = 0; }
+    const a = target >= v ? Math.min(C.accel, (target - v) / h) : -Math.min(C.hardBrake, (v - target) / h);
+    v = Math.max(0, v + a * h);
+    let move = Math.min(v * h, toStop);
+    if (gap < Infinity) move = Math.min(move, Math.max(0, gap - O.minGap));
+    if (move >= toStop - 1e-9 && cusp < Infinity) { move = toStop; v = 0; pause = T.pause; }
+    state.accel = a * gear; state.gear = gear; state.speed = v * gear;
+    state.braking = a < -.3 || (v < .05 && target < .05);
+    u += move; state.odometer += move; state.travel += move * gear;
+    if (u > piece.length) {
+      u -= piece.length; cur++;
+      u += pieces[cur].startU ?? 0;
+      state.gear = 1;
+      pose();
+    } else turnPose();
   }
 
   function substep(h, obstacles) {
     fill();
+    if (pieces[cur].kind === 'turn') { turnSubstep(h, obstacles); steps++; return; }
     const gap = obstacleGap(obstacles), O = C.obstacle;
     let target = roadCap(), brake = C.brake * 1.5;
     state.blocked = gap < Infinity;
@@ -281,22 +359,22 @@ export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
     if (gap < Infinity) move = Math.min(move, Math.max(0, gap - O.minGap));
     if (gap <= O.minGap) state.speed = 0;
     state.braking = a < -.3 || (state.speed < .05 && target < .05);
-    u += move; state.odometer += move;
-    while (u > pieces[cur].length && cur < pieces.length - 1) { u -= pieces[cur].length; cur++; }
-    pose();
+    u += move; state.odometer += move; state.travel += move; state.gear = 1;
+    while (u > pieces[cur].length && cur < pieces.length - 1) { u -= pieces[cur].length; cur++; u += pieces[cur].startU ?? 0; }
+    if (pieces[cur].kind === 'turn') turnPose(); else pose();
     steps++;
   }
 
   function place({ edge, dir, s }) {
     random = random ?? randomGenerator(mixSeed(seed));
     const e = graph.edges[edge];
-    // Keep clear of the far end so the first lane piece has room before its connector or U-turn.
-    s = Math.max(0, Math.min(s, e.length - uturnReach(2 * e.laneOffset, C.uturnRadius) - 2));
+    // Keep clear of the far end so the first lane piece has room before its connector or turn.
+    s = Math.max(0, Math.min(s, turnStart(e) - 2));
     const back = Math.min(s, C.wheelbase + 8);
     pieces = [lanePiece(edge, dir, s - back)];
-    cur = 0; u = back;
-    Object.assign(state, { speed: 0, accel: 0, hold: 0, blocked: false, braking: false, cls: e.cls });
-    fill(); pose();
+    cur = 0; u = back; pause = 0;
+    Object.assign(state, { speed: 0, accel: 0, gear: 1, hold: 0, blocked: false, braking: false, cls: e.cls });
+    fill(); pose(true);
   }
 
   const pilot = {

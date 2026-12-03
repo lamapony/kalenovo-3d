@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import { segmentDistanceSq } from '../src/geo.js';
 import { alignStreet, alignWayEnd } from '../src/village/street.js';
 import { roadWays, buildLaneGraph, MAIN_STREET } from '../src/life/graph/laneGraph.js';
-import { createLanePilot, makePiece, samplePiece, uturnPiece, uturnReach, seededStart, PILOT } from '../src/life/traffic/lanePilot.js';
+import { createLanePilot, makePiece, samplePiece, seededStart, PILOT } from '../src/life/traffic/lanePilot.js';
+import { planTurn, footprintCorners, cornersAt } from '../src/life/traffic/turn.js';
 
 // Real roads prepared exactly as in main.js (as test/laneGraph.real.test.js does).
 const read = f => JSON.parse(fs.readFileSync(new URL(`../public/data/${f}`, import.meta.url)));
@@ -57,15 +58,29 @@ test('pieces: arc length, headings and curvature of a quarter circle', () => {
   assert.deepEqual([end.x, end.z].map(v => Math.round(v * 1e6) / 1e6), [10, 10]);
 });
 
-test('U-turn bulb: turns round onto the opposite lane, radius never below the bulb radius', () => {
-  const a = { x: 0, z: 0, heading: 0 }, b = { x: 4.8, z: 0, heading: Math.PI }; // +z forward, left is +x
-  const p = uturnPiece(a, b, 4.5);
-  const end = samplePiece(p, p.length);
-  assert.ok(Math.hypot(end.x - b.x, end.z - b.z) < 1e-6);
-  assert.ok(Math.abs(wrap(end.heading - Math.PI)) < .05);
-  const reach = Math.max(...p.pts.map(q => q[1]));
-  assert.ok(Math.abs(reach - uturnReach(4.8, 4.5)) < .05, `reach ${reach}`);
-  for (let i = 2; i < p.curv.length - 2; i++) assert.ok(Math.abs(p.curv[i]) < 1 / 4.5 * 1.15, `curvature ${p.curv[i]}`);
+test('turn plan: footprint inside the corridor, faces back, moves by road width', () => {
+  const dims = { wheelbase: PILOT.wheelbase, ...PILOT.footprint }, radius = PILOT.wheelbase / Math.tan(40 * Math.PI / 180);
+  const counts = {};
+  for (const [lo, half] of [[1.2, 2.5], [1.8, 3.5], [2.4, 5]]) {
+    const W = half + .3 - .08, plan = planTurn({ lo, W, dims, radius });
+    assert.ok(plan.ok, `${half * 2} m road`);
+    counts[half * 2] = plan.moves.length;
+    assert.ok(Math.abs(plan.end.phi - Math.PI) < 1e-9);
+    // Moves alternate forward (left lock) and reverse (right lock); replay them through the corners.
+    const corners = footprintCorners(dims);
+    let x = plan.lead, y = plan.y0, phi = 0;
+    plan.moves.forEach((m, i) => {
+      assert.equal(m.gear, i % 2 ? -1 : 1);
+      const n = Math.ceil(m.length / .02);
+      for (let j = 0; j < n; j++) {
+        const d = m.gear * m.length / n, turn = m.k * Math.abs(d), h = phi + turn / 2, chord = 2 * Math.sin(turn / 2) / m.k;
+        x += Math.cos(h) * chord * Math.sign(d); y += Math.sin(h) * chord * Math.sign(d); phi += turn;
+        for (const [cx, cy] of cornersAt(corners, x, y, phi)) { assert.ok(Math.abs(cy - lo) <= W + 1e-3); assert.ok(cx <= plan.reachX + 1e-3); }
+      }
+    });
+    assert.ok(Math.abs(x - plan.end.x) < 1e-6 && Math.abs(y - plan.end.y) < 1e-6);
+  }
+  assert.deepEqual(counts, { 10: 1, 7: 2, 5: 7 });
 });
 
 test('ten simulated minutes on the real graph: on the lane, right of the road, continuous, finite', () => {
@@ -95,7 +110,7 @@ test('ten simulated minutes on the real graph: on the lane, right of the road, c
     assert.ok(maxJump < 25 / 3.6 * H + 1e-6, `jump ${maxJump}`);
     assert.ok(maxTurn < .04, `turn ${maxTurn} rad per step`);
     assert.ok(pilot.state.odometer > 3000, `odometer ${pilot.state.odometer}`);
-    assert.ok(kinds.has('lane') && (kinds.has('connector') || kinds.has('uturn')));
+    assert.ok(kinds.has('lane') && (kinds.has('connector') || kinds.has('turn')));
   }
 });
 
@@ -109,6 +124,8 @@ test('junction connectors: position and heading continuous at both joints', () =
       if (pilot.piece !== pieces[pieces.length - 1]) pieces.push(pilot.piece);
     }
     for (let i = 1; i < pieces.length; i++) {
+      // A turn piece runs the rear axle (its joints are checked on the body in the turn test).
+      if (pieces[i - 1].kind === 'turn' || pieces[i].kind === 'turn') continue;
       const a = samplePiece(pieces[i - 1], pieces[i - 1].length), b = samplePiece(pieces[i], 0);
       assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 1e-6, `gap ${pieces[i - 1].kind} -> ${pieces[i].kind}`);
       assert.ok(Math.abs(wrap(a.heading - b.heading)) < .03, `heading jump ${wrap(a.heading - b.heading)} ${pieces[i - 1].kind} -> ${pieces[i].kind}`);
@@ -124,9 +141,9 @@ test('speed: cruise by surface, slow through connectors, U-turns and curves', ()
     const s = p.state, piece = p.piece, cls = piece.cls;
     const cap = Math.max(PILOT.minCurve, Math.sqrt(PILOT.latAccel / Math.max(Math.abs(s.curvature), 1e-4)));
     assert.ok(s.speed <= PILOT.cruise.asphalt + 1e-9);
-    assert.ok(s.speed <= cap * 1.1 + .05, `speed ${s.speed} over curve cap ${cap}`);
+    if (piece.kind !== 'turn') assert.ok(s.speed <= cap * 1.1 + .05, `speed ${s.speed} over curve cap ${cap}`);
     if (piece.kind !== 'lane' && p.pieceU > PILOT.wheelbase) assert.ok(s.speed <= piece.cap + 1e-6 && piece.cap <= PILOT.through + 1e-9);
-    if (piece.kind === 'uturn' && p.pieceU > PILOT.wheelbase) assert.ok(s.speed <= PILOT.turn + 1e-6);
+    if (piece.kind === 'turn' && p.pieceU > .5) assert.ok(Math.abs(s.speed) <= PILOT.turn.cap + 1e-6);
     if (cls === 'asphalt') asphalt = Math.max(asphalt, s.speed);
     if (cls === 'dirt') { dirt = Math.max(dirt, s.speed); assert.ok(s.speed <= PILOT.cruise.dirt + 1e-9); }
   });
@@ -211,23 +228,43 @@ test('deterministic by seed, fastForward equals stepping, respawn is the only ju
   assert.ok(lineDist(p.x, p.z, main.lanes.fwd) < .1);
 });
 
-test('U-turn at a dead end and at a portal, never leaving the graph', () => {
-  const deadEdge = graph.edges.find(e => graph.nodes[e.b].deadEnd && e.length < 600);
-  const portalEdge = graph.edges.find(e => graph.nodes[e.b].portal && graph.nodes[e.a].edges.length > 1);
-  for (const edge of [deadEdge, portalEdge]) {
-    const pilot = createLanePilot(graph, { seed: 3, start: { edge: edge.id, dir: 'fwd', s: Math.max(0, edge.length - 80) } });
-    const seen = [];
-    for (let i = 0; i < 90 / H; i++) {
-      pilot.advance(H);
-      const k = pilot.piece.kind;
-      if (seen[seen.length - 1] !== k) seen.push(k);
-      const n = graph.nodes[edge.b], s = pilot.state;
-      assert.ok(Math.max(Math.abs(s.x), Math.abs(s.z)) < meta.halfSizeM, 'stays in the tile');
-      assert.ok(Math.hypot(s.x - n.x, s.z - n.z) > 1, 'turns round before the end node');
-    }
-    assert.ok(seen.includes('uturn'), `${edge.id}: ${seen}`);
-    const piece = pilot.piece;
-    assert.equal(piece.kind, 'lane');
-    assert.equal(piece.edge, edge.id); assert.equal(piece.dir, 'bwd');
+test('turn round at every dead end and portal: footprint inside the road + 0.3 m, reverses, deterministic', () => {
+  const axisDist = (x, z, pts) => lineDist(x, z, pts);
+  const ends = [];
+  for (const e of graph.edges) for (const [dir, end] of [['fwd', e.b], ['bwd', e.a]]) if (graph.nodes[end].portal || graph.nodes[end].deadEnd) ends.push({ e, dir, node: graph.nodes[end] });
+  assert.ok(ends.filter(x => x.node.deadEnd).length >= 3 && ends.filter(x => x.node.portal).length >= 3);
+  for (const { e, dir, node } of ends) {
+    const run = () => {
+      const pilot = createLanePilot(graph, { seed: 3, start: { edge: e.id, dir, s: Math.max(0, e.length - 60) } });
+      const kinds = [];
+      let worst = -Infinity, reversed = 0, prev = { ...pilot.state };
+      for (let i = 0; i < 90 / H; i++) {
+        pilot.advance(H);
+        const s = pilot.state;
+        for (const v of [s.x, s.z, s.heading, s.speed, s.steer, s.travel]) assert.ok(Number.isFinite(v));
+        if (kinds[kinds.length - 1] !== pilot.piece.kind) kinds.push(pilot.piece.kind);
+        if (s.speed < 0) { reversed++; assert.ok(s.travel < prev.travel + 1e-12, 'wheels turn backwards'); }
+        assert.ok(Math.hypot(s.x - prev.x, s.z - prev.z) < 25 / 3.6 * H + 1e-6);
+        assert.ok(Math.abs(wrap(s.heading - prev.heading)) < .04);
+        const fx = Math.sin(s.heading), fz = Math.cos(s.heading), { halfLength: a, halfWidth: b } = PILOT.footprint;
+        for (const [f, l] of [[a, b], [a, -b], [-a, b], [-a, -b]]) {
+          const cx = s.x + fx * f + fz * l, cz = s.z + fz * f - fx * l;
+          worst = Math.max(worst, axisDist(cx, cz, e.pts) - e.width / 2);
+          // Never past the end node.
+          const out = (cx - node.x) * Math.sin(prev.heading) + (cz - node.z) * Math.cos(prev.heading);
+          if (pilot.piece.kind === 'turn' && Math.hypot(cx - node.x, cz - node.z) < 3) assert.ok(out < 0 || worst <= .3);
+        }
+        prev = { ...s };
+        if (kinds.length >= 3 && pilot.piece.kind === 'lane') break;
+      }
+      return { pilot, kinds, worst, reversed };
+    };
+    const a = run(), b = run();
+    const tag = `edge ${e.id} ${dir} (${e.width} m, ${node.portal ? 'portal' : 'dead end'})`;
+    assert.deepEqual(a.kinds, ['lane', 'turn', 'lane'], tag);
+    assert.ok(a.worst <= .3, `${tag}: ${a.worst.toFixed(3)} m beyond the road edge`);
+    assert.equal(a.pilot.piece.edge, e.id); assert.notEqual(a.pilot.piece.dir, dir);
+    if (e.width < 10) assert.ok(a.reversed > 0, `${tag} reverses`); else assert.equal(a.reversed, 0);
+    assert.deepEqual(b.pilot.state, a.pilot.state);
   }
 });

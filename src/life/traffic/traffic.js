@@ -25,7 +25,7 @@ export function createTraffic({ graph, ground = () => 0, seed = 1, count = 1, vi
       v.pose = smoothPose(snap ? null : v.pose, groundPose(ground, s.x, s.z, s.heading), dt);
       Object.assign(v.instance, {
         x: s.x, y: v.pose.y, z: s.z, yaw: s.heading, pitch: v.pose.pitch, roll: v.pose.roll, scale: 1,
-        brake: s.braking ? 1 : 0, spin: (s.odometer / VEHICLE_DIMS.wheelRadius) % TAU, steer: s.steer,
+        brake: s.braking ? 1 : 0, spin: (s.travel / VEHICLE_DIMS.wheelRadius) % TAU, steer: s.steer,
       });
     }
   }
