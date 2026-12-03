@@ -44,6 +44,7 @@ export function resolveHouse(p) {
   const logD = (wallIn.logDiameterCm ?? 24) / 100;
   const wall = {
     material, color: wallIn.color, logD, band: wallIn.band ?? null, vertical: !!wallIn.vertical,
+    cornerColor: wallIn.cornerColor ?? null, sideColor: wallIn.sideColor ?? null,
     corner: wallIn.cornerJoint ?? (material === 'log' ? 'saddle' : material === 'planks' ? 'boxed' : null),
   };
   const wh = wallHeight(material, floors, logD, h.wallHeightM ?? null);
@@ -63,6 +64,7 @@ export function resolveHouse(p) {
     frieze: r.frieze ?? false,
     bareGable: r.bareGable ?? false,
     trimColor: r.trimColor ?? null,
+    endColor: r.endColor ?? null,
     upperPitchDeg: r.upperPitchDeg ?? MANSARD_UPPER_PITCH,
     dormers: r.dormers ?? [],
     hipUpper: r.hipUpper ?? false,

@@ -104,14 +104,38 @@ function cornerBoards(ctx, w, d, H, tint, material) {
   }
 }
 
-// Horizontal clapboard (обшивка доской): tilted boards with a shadowed lap, split at openings.
+// Horizontal clapboard or vertical board cladding (обшивка доской), split at openings.
 function boardWalls(ctx, spec, openings, random, H) {
   const tint = woodTint(spec.wall.color), mat = woodMat(spec.wall.color), bh = .15;
+  const sideHex = spec.wall.sideColor ?? spec.wall.color;
+  const sideTint = woodTint(sideHex), sideMat = woodMat(sideHex);
   const core = ctx.b(mat);
   core.setColor(tint.map(v => v * .45));
-  core.box(spec.w, H, spec.d, 0, H / 2, 0, { faces: ['px', 'nx', 'pz', 'nz'] });
+  core.box(spec.w, H, spec.d, 0, H / 2, 0, { faces: ['pz', 'nz'] });
+  const score = ctx.b(sideMat);
+  score.setColor(sideTint.map(v => v * .45));
+  score.box(spec.w, H, spec.d, 0, H / 2, 0, { faces: ['px', 'nx'] });
   for (const [name, f] of Object.entries(wallFrames(spec.w, spec.d))) {
-    const ops = openings[name] || [], b = ctx.b(mat, f.m);
+    const ops = openings[name] || [], isSide = name === 'left' || name === 'right';
+    const wt = isSide ? sideTint : tint, wm = isSide ? sideMat : mat, b = ctx.b(wm, f.m);
+    if (spec.wall.vertical) {
+      const bw = .14;
+      for (let x = -f.L / 2; x < f.L / 2 - .01; x += bw) {
+        const x1 = Math.min(f.L / 2, x + bw);
+        let pieces = [[0, H]];
+        for (const o of ops) {
+          if (x1 <= o.x0 + .01 || x >= o.x1 - .01) continue;
+          pieces = pieces.flatMap(([a, c]) => (o.y1 <= a || o.y0 >= c) ? [[a, c]] : [[a, o.y0], [o.y1, c]].filter(([p, q]) => q - p > .03));
+        }
+        b.setColor(jitter(wt, random, .05));
+        const uo = random() * 4;
+        for (const [a, c] of pieces) {
+          gquad(b, [[x, a, .026], [x1, a, .016], [x1, c, .016], [x, c, .026]], [[x * .5 + uo, a], [x1 * .5 + uo, a], [x1 * .5 + uo, c], [x * .5 + uo, c]], [1.03, .78, .78, 1.03]);
+          b.quad([[x1, a, .016], [x1, a, .006], [x1, c, .006], [x1, c, .016]], [[0, a], [.015, a], [.015, c], [0, c]], .55);
+        }
+      }
+      continue;
+    }
     for (let y = 0; y < H - .01; y += bh) {
       const y1 = Math.min(H, y + bh);
       let pieces = [[-f.L / 2, f.L / 2]];
@@ -119,7 +143,7 @@ function boardWalls(ctx, spec, openings, random, H) {
         if (y1 <= o.y0 + .01 || y >= o.y1 - .01) continue;
         pieces = pieces.flatMap(([a, c]) => (o.x1 <= a || o.x0 >= c) ? [[a, c]] : [[a, o.x0], [o.x1, c]].filter(([p, q]) => q - p > .03));
       }
-      b.setColor(jitter(tint, random, .05));
+      b.setColor(jitter(wt, random, .05));
       const uo = random() * 4;
       for (const [a, c] of pieces) {
         // uv: grain of the wood texture runs along v, so v follows the board.
@@ -128,7 +152,8 @@ function boardWalls(ctx, spec, openings, random, H) {
       }
     }
   }
-  cornerBoards(ctx, spec.w + .06, spec.d + .06, H, brighten(tint, 1.08), mat);
+  const cHex = spec.wall.cornerColor;
+  cornerBoards(ctx, spec.w + .06, spec.d + .06, H, cHex ? woodTint(cHex) : brighten(tint, 1.08), cHex ? woodMat(cHex) : mat);
   // Clapboard is framed: a frieze board under the eaves and a water-table board with a drip
   // over the plinth, both standing proud of the laps (logs have neither).
   const fr = ctx.b(mat);
@@ -476,14 +501,14 @@ function buildRoof(ctx, spec, rg, deco, random) {
   const insetDormers = rg.shape === 'mansard' && spec.roof.ridge === 'perpendicular'
     ? (spec.roof.dormers || []).filter(dm => dm.kind === 'inset').map(dm => insetDormerBox(spec, rg, dm))
     : [];
-  const emitSlope = (pts, eave, down, o) => {
+  const emitSlope = (pts, eave, down, o, keyOverride = null, tintOverride = null) => {
     let p = pts;
     let n = newell(p);
     if (n[1] < 0) { p = [...p].reverse(); n = scl(n, -1); }
     const uvOf = q => [dot(sub(q, o), eave), -dot(sub(q, o), down)];
     const top = p.map(q => add(q, scl(n, t)));
-    const b = ctx.b(roofKey);
-    b.setColor(tint);
+    const b = ctx.b(keyOverride ?? roofKey);
+    b.setColor(tintOverride ?? tint);
     fan(b, top, top.map(uvOf), n);
     const centre = p.reduce((a, q) => add(a, scl(q, 1 / p.length)), [0, 0, 0]);
     for (let i = 0; i < p.length; i++) {
@@ -508,9 +533,11 @@ function buildRoof(ctx, spec, rg, deco, random) {
       }
     }
   };
+  const endTint = spec.roof.endColor ? lin(spec.roof.endColor) : null;
   for (const s of rg.slopes) {
     const pts = s.pts.map(map);
     const eave = map(s.eave), down = map(s.down), o = map(s.eaveA);
+    const hipEnd = endTint && rg.shape === 'hip' && pts.length === 3;
     // Split a lower mansard side slope around any recessed inset dormers so their glass and cheeks are unobstructed.
     const yMin = Math.min(...pts.map(p => p[1])), yMax = Math.max(...pts.map(p => p[1]));
     const isLowerMansard = insetDormers.length && pts.length === 4 && yMin <= rg.eaveY + .05 && yMax <= rg.kneeY + .05;
@@ -533,7 +560,7 @@ function buildRoof(ctx, spec, rg, deco, random) {
         zCur = c1;
       }
       strip(zCur, zMax, yMin, yMax);
-    } else emitSlope(pts, eave, down, o);
+    } else emitSlope(pts, eave, down, o, hipEnd ? 'roof-rusty-corrugated' : null, hipEnd ? endTint : null);
   }
   // Fascia boards along the eaves; carved valance (подзор) under them on decorated houses.
   for (const e of rg.eaves) {

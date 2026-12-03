@@ -37,7 +37,7 @@ export const ENUMS = {
   chimneyType: ['brick', 'metal-pipe'],
   verandaSide: ['left', 'right'],
   picketTop: ['pointed', 'flat', 'rounded', 'fan'],
-  gatePattern: ['vertical', 'chevron', 'x', 'diamond', 'frame', 'rails', 'chevron-diamond'],
+  gatePattern: ['vertical', 'chevron', 'x', 'diamond', 'frame', 'rails', 'chevron-diamond', 'frame-diamond'],
   outbuildingMaterial: ['boards', 'metal', 'siding', 'log'],
   vergeItem: ['slab', 'stone', 'board', 'heap'],
   // Round 4b: наличник library (src/village/kit/nalichniki.js) and shutter panels.
@@ -127,11 +127,15 @@ export function validatePassport(p) {
           if (!(b.toM > b.fromM)) err('wall.band.toM must be above fromM');
           if (h.wall.material === 'log' || h.wall.material === 'planks') err('wall.band only on box walls');
         });
-        // wall.vertical: vertical profiled/corrugated metal siding (east/024 S shop).
+        // wall.vertical: vertical profiled/corrugated metal siding (east/024 S shop) or vertical wooden boards (east/037 N, east/039 N).
         opt(h.wall?.vertical, v => {
           if (typeof v !== 'boolean') err('wall.vertical must be boolean');
-          else if (v && h.wall.material !== 'siding') err('wall.vertical only on siding walls');
+          else if (v && h.wall.material !== 'siding' && h.wall.material !== 'planks') err('wall.vertical only on siding or planks walls');
         });
+        // wall.cornerColor: contrasting painted boxed corner boards (east/037 N blue corner board on green planks).
+        opt(h.wall?.cornerColor, v => hex(v, 'wall.cornerColor'));
+        // wall.sideColor: differently clad or painted side walls (east/039 N dark green west wall on olive-green n-1799).
+        opt(h.wall?.sideColor, v => hex(v, 'wall.sideColor'));
       }
       const r = h.roof;
       if (!r || typeof r !== 'object') err('house.roof required');
@@ -146,6 +150,8 @@ export function validatePassport(p) {
         opt(r.gableColor, v => hex(v, 'roof.gableColor'));
         opt(r.gableBoards, v => oneOf(v, ENUMS.gableBoards, 'roof.gableBoards'));
         opt(r.trimColor, v => hex(v, 'roof.trimColor'));
+        // roof.endColor: contrasting hip-end slope colour (east/039 N rusty hip end on pale corrugated roof).
+        opt(r.endColor, v => hex(v, 'roof.endColor'));
         opt(r.upperPitchDeg, v => num(v, 'roof.upperPitchDeg', 10, 50));
         opt(r.dormers, v => {
           if (!Array.isArray(v)) return err('roof.dormers must be an array');

@@ -8,7 +8,7 @@
  "railPatternAnchor": [51.7536535, 107.121074],
  "railGapsSource": "street imagery east/022 S and east/024 S: no railing in front of the shop s-2144, the side street and the pedestrian crossing; railing seen again in east/020 S and east/026 S; east/040 S: railing only at the left (east) edge, none in front of s-1795 and the open field west of it; east/042 S: one railing section in front of the hut s-1757 only; east/044 S: railing again from the green gate westward",
  "railGaps": [{"from": [51.7550149, 107.1165085], "to": [51.7552021, 107.1158654]}, {"from": [51.7565169, 107.1117374], "to": [51.7566537, 107.1112995]}, {"from": [51.7566814, 107.1112099], "to": [51.7568152, 107.1107711]}],
- "poleRefs": [{"lat": 51.7547868, "lon": 107.1170715, "ref": "east/020 S: pole at 0.08 of the frame, ~13.5 m from the street in front of the weathered plank fence east of s-2203"}, {"lat": 51.7551533, "lon": 107.1167452, "ref": "east/021 N: pole at 0.96 of the frame, ~13.5 m from the street in front of the weathered plank fence of n-2162"}, {"lat": 51.7549901, "lon": 107.1164456, "ref": "east/022 S: pole at 0.44 of the frame, ~11.8 m from the street on the east edge of the side street by the s-2163 fence"}, {"lat": 51.7577959, "lon": 107.1077678, "ref": "west/003 N: pole at 0.92 of the frame, ~5.8 m out, in front of the orange porch of n-1488"}, {"lat": 51.7586331, "lon": 107.1049496, "ref": "west/013 N: pole at 0.78 of the frame, ~5 m from the camera on the N verge, in front of the dark plank fence east of the teal gate of n-1258"}, {"lat": 51.7588064, "lon": 107.1044233, "ref": "west/015 N: pole with a strut leaning to its right at 0.61 of the frame, on the grass ~1.5 m in front of the faded teal board fence of n-1227, right of its brown gate"}, {"lat": 51.7587803, "lon": 107.1037215, "ref": "west/018 S: pole at 0.43 of the frame, ~9 m out on the S verge, in front of the east end of the green plank fence of s-1192 by the whitewashed garage"}, {"lat": 51.758997, "lon": 107.1032394, "ref": "west/019 N: pole at 0.73 of the frame, ~8.4 m out on the N verge, in front of the yellow gable house n-1121"}, {"lat": 51.7591546, "lon": 107.0988659, "ref": "west/030 N: pole at 0.95 of the frame, on the line of the green profiled fence east of n-0824"}, {"lat": 51.7589866, "lon": 107.0985457, "ref": "west/031 S: pole at 0.79 of the frame, in front of the plank fence by the east end of the long low shed of s-0817"}, {"lat": 51.756584, "lon": 107.1112614, "ref": "east/042 S: leaning pole at 0.30 of the frame, ~11 m out, in front of the broken grey plank fence east of the s-1757 hut"}],
+ "poleRefs": [{"lat": 51.7547868, "lon": 107.1170715, "ref": "east/020 S: pole at 0.08 of the frame, ~13.5 m from the street in front of the weathered plank fence east of s-2203"}, {"lat": 51.7551533, "lon": 107.1167452, "ref": "east/021 N: pole at 0.96 of the frame, ~13.5 m from the street in front of the weathered plank fence of n-2162"}, {"lat": 51.7549901, "lon": 107.1164456, "ref": "east/022 S: pole at 0.44 of the frame, ~11.8 m from the street on the east edge of the side street by the s-2163 fence"}, {"lat": 51.7565947, "lon": 107.1118619, "ref": "east/039 N: pole at 0.95 of the frame, ~7.6 m out on the N verge in front of the olive-green house n-1799"}, {"lat": 51.7577959, "lon": 107.1077678, "ref": "west/003 N: pole at 0.92 of the frame, ~5.8 m out, in front of the orange porch of n-1488"}, {"lat": 51.7586331, "lon": 107.1049496, "ref": "west/013 N: pole at 0.78 of the frame, ~5 m from the camera on the N verge, in front of the dark plank fence east of the teal gate of n-1258"}, {"lat": 51.7588064, "lon": 107.1044233, "ref": "west/015 N: pole with a strut leaning to its right at 0.61 of the frame, on the grass ~1.5 m in front of the faded teal board fence of n-1227, right of its brown gate"}, {"lat": 51.7587803, "lon": 107.1037215, "ref": "west/018 S: pole at 0.43 of the frame, ~9 m out on the S verge, in front of the east end of the green plank fence of s-1192 by the whitewashed garage"}, {"lat": 51.758997, "lon": 107.1032394, "ref": "west/019 N: pole at 0.73 of the frame, ~8.4 m out on the N verge, in front of the yellow gable house n-1121"}, {"lat": 51.7591546, "lon": 107.0988659, "ref": "west/030 N: pole at 0.95 of the frame, on the line of the green profiled fence east of n-0824"}, {"lat": 51.7589866, "lon": 107.0985457, "ref": "west/031 S: pole at 0.79 of the frame, in front of the plank fence by the east end of the long low shed of s-0817"}, {"lat": 51.756584, "lon": 107.1112614, "ref": "east/042 S: leaning pole at 0.30 of the frame, ~11 m out, in front of the broken grey plank fence east of the s-1757 hut"}],
  "centreline": [[51.7536535, 107.121074], [51.7538217, 107.120571], [51.753988, 107.1200698], [51.7541502, 107.1195616], [51.7543101, 107.1190538], [51.754472, 107.1185393], [51.7546317, 107.118025], [51.7547868, 107.117518], [51.7549403, 107.1170104], [51.7550909, 107.1165019], [51.7552419, 107.1159917], [51.7554358, 107.1153571], [51.755592, 107.1148504], [51.7557482, 107.1143453], [51.7559063, 107.1138359], [51.756063, 107.1133276], [51.7562181, 107.1128201], [51.7563708, 107.1123228], [51.7565553, 107.111718], [51.7566873, 107.1112755], [51.7568445, 107.1107536], [51.7570027, 107.1102278], [51.7575769, 107.1083011], [51.7577642, 107.1076642], [51.7579117, 107.1071597], [51.7580629, 107.1066473], [51.7582524, 107.1060162], [51.7584068, 107.105509], [51.7585961, 107.1048741], [51.7587366, 107.1043608], [51.7588518, 107.1037355], [51.7589314, 107.1031574], [51.7588303, 107.1026035], [51.7587364, 107.1011017], [51.7588015, 107.1006841], [51.7589182, 107.0997807], [51.7589895, 107.0992234], [51.7590606, 107.0986713], [51.7591287, 107.0981186], [51.7591948, 107.0975655]],
  "houses": [
   {
@@ -6662,7 +6662,7 @@
       "type": "picket",
       "color": "#8a8478",
       "side": "left",
-      "lengthM": 8.4,
+      "lengthM": 11.2,
       "heightM": 1.3,
       "picketTop": "pointed"
      }
@@ -6689,11 +6689,20 @@
      ]
     }
    ],
-   "notes": "east/035 N: grey weathered pointed picket behind a dense leafy thicket on the west, then a plank wicket and a wide grey plank double gate (house number plate) ~12.5 m from the camera, a short plank piece, then a low log building with a wavy grey roof and orange-brown double doors in a teal frame just behind the fence line; leafy tree rising behind the east end of the shed, just west of the n-1885 roof",
+   "notes": "east/035 N: grey weathered pointed picket behind a dense leafy thicket on the west (running past the left edge to meet the brown plank fence of n-1836), then a plank wicket and a wide grey plank double gate (house number plate) ~12.5 m from the camera, a short plank piece, then a low log building with a wavy grey roof and orange-brown double doors in a teal frame just behind the fence line; leafy tree rising behind the east end of the shed, just west of the n-1885 roof",
    "plotExtentM": {
+    "left": 11.2,
     "right": 5.8
    },
    "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      -11.5,
+      2.2
+     ],
+     "scale": 2.2
+    },
     {
      "kind": "leafy",
      "offsetM": [
@@ -6727,45 +6736,53 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7565222,
-   "lon": 107.1124331,
+   "lat": 51.7565237,
+   "lon": 107.1124282,
    "side": "N",
    "setbackM": 13.3,
    "facadeYawDeg": -26.7,
    "footprintIndex": 329,
    "mergedFootprint": true,
    "house": {
-    "widthM": 5.5,
+    "widthM": 5.9,
     "depthM": 7,
     "floors": 1,
     "wall": {
      "material": "planks",
-     "color": "#2f4632",
-     "cornerJoint": "boxed"
+     "color": "#4b5824",
+     "vertical": true,
+     "cornerJoint": "boxed",
+     "cornerColor": "#224a8c"
     },
     "roof": {
      "shape": "gable",
      "ridge": "perpendicular",
-     "pitchDeg": 35,
-     "material": "profiled",
-     "color": "#776043",
+     "pitchDeg": 42,
+     "material": "corrugated",
+     "color": "#bd6634",
      "overhangM": 0.4,
      "gableFinish": "planks",
-     "gableColor": "#575a41",
-     "gableBoards": "sunburst"
+     "gableColor": "#4c5a2b",
+     "gableBoards": "chevron"
     },
     "windows": {
      "street": 3,
      "side": 2,
-     "frameColor": "#b9b8b2",
+     "widthM": 0.66,
+     "heightM": 1.24,
+     "frameColor": "#ecebe4",
      "nalichnik": {
       "style": "carved-crown",
-      "color": "#579499",
+      "color": "#4ca2be",
+      "crownColor": "#4ca2be",
+      "insertColor": "#357890",
       "type": "east-030"
      },
      "shutters": {
       "type": "wooden",
-      "color": "#5796a3"
+      "color": "#4ca2be",
+      "panels": "outlined",
+      "panelColor": "#357890"
      }
     },
     "chimney": false,
@@ -6776,38 +6793,97 @@
    },
    "fence": {
     "type": "picket",
-    "color": "#346860",
+    "color": "#217168",
     "heightM": 1.2,
-    "lengthM": 16,
+    "lengthM": 24,
+    "picketTop": "flat",
+    "capColor": "#cfcec4",
+    "diamonds": "#cfcec4",
+    "gardenM": 4.3,
+    "returnAtM": 4.0,
+    "gateSide": "right",
+    "gateOffsetM": 2.13,
+    "yardType": "plank",
+    "yardColor": "#22756a",
+    "yardCapColor": "#1d665d",
+    "yardHeightM": 1.55,
     "gate": {
      "type": "double",
-     "color": "#33655c",
+     "color": "#34786e",
      "roofed": false,
-     "wicket": false,
-     "pattern": "x",
-     "patternColor": "#d9dcd4"
+     "wicket": true,
+     "wicketSide": "left",
+     "widthM": 2.75,
+     "pattern": "frame-diamond",
+     "patternColor": "#cacbc2",
+     "postColor": "#1c665c"
     },
-    "diamonds": "#e2e0d8",
-    "gardenM": 4.3
+    "extra": [
+     {
+      "type": "plank",
+      "color": "#4c3826",
+      "side": "right",
+      "lengthM": 12.26,
+      "heightM": 1.75
+     }
+    ]
    },
-   "outbuildings": [],
-   "notes": "east/037 N: sunburst gable; teal picket with white diamonds; big Siberian spruce in the front garden left of the house, tall leafy tree behind the teal gate; the picket runs on west in front of the spruce to the frame edge",
+   "outbuildings": [
+    {
+     "kind": "barn",
+     "roof": "gable",
+     "color": "#4b3929",
+     "material": "log",
+     "roofColor": "#c2baaa",
+     "blankFront": true,
+     "sizeM": [
+      5.4,
+      4.6
+     ],
+     "heightM": 2.0,
+     "approxOffsetM": [
+      16.9,
+      1.2
+     ]
+    }
+   ],
+   "notes": "east/037 N: olive-green vertical-board house gable to the street with a blue corner board, steep chevron olive gable, rusty roof edge and three sky-blue shuttered windows; big Siberian spruce in the front garden left of the house behind a flat-top teal picket fence with a white top rail and hollow white diamonds running west past the frame edge; east (right) of the house: teal plank yard fence with a left white-framed diamond wicket and double gate, tall airy and wide spreading leafy trees behind the gate, then a dark weathered brown vertical plank fence closing the gap to n-1870 in front of the observed GBA 330 log building at the far right edge",
+   "plotExtentM": {
+    "right": 20.16
+   },
    "trees": [
     {
      "kind": "spruce",
      "offsetM": [
-      -7.6,
-      5
+      -6.8,
+      5.8
      ],
-     "scale": 1.6
+     "scale": 1.6,
+     "crownWidth": 1.25
+    },
+    {
+     "kind": "apple",
+     "offsetM": [
+      5.4,
+      7.8
+     ],
+     "scale": 1.7
     },
     {
      "kind": "leafy",
      "offsetM": [
-      7,
-      5
+      9.8,
+      7.2
      ],
-     "scale": 2.6
+     "scale": 2.2
+    },
+    {
+     "kind": "leafy",
+     "offsetM": [
+      12.8,
+      8.0
+     ],
+     "scale": 1.8
     }
    ]
   },
@@ -6972,45 +7048,53 @@
    ],
    "source": "street",
    "confidence": "medium",
-   "lat": 51.7566303,
-   "lon": 107.1119785,
+   "lat": 51.7566371,
+   "lon": 107.1119758,
    "side": "N",
-   "setbackM": 10.7,
+   "setbackM": 10.65,
    "facadeYawDeg": -26.7,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": {
-    "widthM": 6.5,
-    "depthM": 5.5,
+    "widthM": 6.6,
+    "depthM": 6.8,
     "floors": 1,
     "wall": {
-     "material": "log",
-     "color": "#344834",
-     "logDiameterCm": 24,
-     "cornerJoint": "saddle"
+     "material": "planks",
+     "color": "#4f5822",
+     "vertical": true,
+     "cornerJoint": "boxed",
+     "sideColor": "#103a23"
     },
     "roof": {
      "shape": "hip",
      "ridge": "parallel",
-     "pitchDeg": 25,
+     "pitchDeg": 24,
      "material": "corrugated",
-     "color": "#b2a088",
+     "color": "#c6baa5",
+     "endColor": "#aa6a42",
      "overhangM": 0.4,
      "gableFinish": null,
      "gableColor": null
     },
     "windows": {
      "street": 3,
-     "side": 2,
-     "frameColor": "#b8bab7",
+     "side": 0,
+     "widthM": 0.72,
+     "heightM": 1.28,
+     "frameColor": "#ecebe5",
      "nalichnik": {
       "style": "carved-crown",
-      "color": "#3f7063",
+      "color": "#45afa3",
+      "crownColor": "#45afa3",
+      "insertColor": "#a8ded6",
       "type": "east-027"
      },
      "shutters": {
       "type": "wooden",
-      "color": "#2f6fa0"
+      "color": "#45afa3",
+      "panels": "outlined",
+      "panelColor": "#e6ebe6"
      }
     },
     "chimney": false,
@@ -7019,9 +7103,30 @@
     "basementM": 0.3,
     "notes": ""
    },
-   "fence": null,
+   "fence": {
+    "type": "plank",
+    "color": "#584a3b",
+    "heightM": 1.65,
+    "lengthM": 14,
+    "gardenM": 0,
+    "gateSide": "right",
+    "gate": null
+   },
    "outbuildings": [],
-   "notes": "east/039 N: hip end (rust) and street slope (pale beige-grey, rust streaks) of worn corrugated sheet; the dark green boarded wall left of the windows is the west end wall seen obliquely; front corner ~1650 px, a brown plank fence (n-1789) runs to it"
+   "notes": "east/039 N: hip roof with rusty corrugated west hip end and pale beige-grey street slope; olive-green vertical-plank street front with turquoise carved crowns and white-outlined 3-panel turquoise shutters, dark emerald-green windowless west side wall; flush wooden plank yard fence east closing the gap to n-1836; front corner ~0.855 of the frame, met by the brown plank fence of n-1789",
+   "plotExtentM": {
+    "left": 0.3
+   },
+   "trees": [
+    {
+     "kind": "shrub",
+     "offsetM": [
+      -2.8,
+      -1.05
+     ],
+     "scale": 0.85
+    }
+   ]
   },
   {
    "id": "tolstikhina-s-1795",
@@ -7174,55 +7279,60 @@
    },
    "fence": {
     "type": "plank",
-    "color": "#544839",
-    "heightM": 2,
+    "color": "#42362a",
+    "heightM": 2.05,
     "lengthM": 20,
-    "gardenM": 6.6,
-    "gateOffsetM": 2.65,
+    "gardenM": 7.4,
+    "gateOffsetM": 3.45,
     "gate": {
      "type": "double",
-     "color": "#5a4d3c",
+     "color": "#473a2c",
      "roofed": false,
      "wicket": true,
+     "wicketSide": "right",
      "material": "wood",
      "pattern": "vertical"
     },
     "extra": [
      {
       "type": "picket",
-      "color": "#8f887a",
+      "color": "#888172",
       "side": "left",
       "lengthM": 14.7,
-      "heightM": 1.1,
+      "heightM": 1.05,
+      "offsetM": 1.6,
+      "returnEnd": true,
       "picketTop": "flat"
      },
      {
       "type": "plank",
-      "color": "#4a3a2c",
+      "color": "#3d2f22",
+      "capColor": "#34271c",
       "side": "right",
-      "lengthM": 3.8,
-      "heightM": 1.6
+      "lengthM": 3.85,
+      "heightM": 1.6,
+      "offsetM": 1.0
      }
     ]
    },
    "outbuildings": [],
-   "notes": "east/039 N: broken grey picket on a low concrete strip behind a huge dense leafy tree (west), then a tall grey plank fence with a wide plank double gate (wicket with the house plate next to it, east of the gate in the ref) ~14 m from the camera, a lower brown plank fence to the n-1799 corner; house hidden behind the tree; two leafy trees in the yard behind the gate",
+   "notes": "east/039 N: weathered grey flat-top picket standing out ~1.6 m in front of the plank line and turning back behind a huge dense leafy tree (west), then a tall dark weathered plank fence with a wide plank double gate and right-side wooden wicket ~13.4 m from the camera, a lower capped dark brown plank fence to the n-1799 corner; house hidden behind the tree; two leafy trees in the yard behind the gate",
    "trees": [
     {
      "kind": "leafy",
      "offsetM": [
-      -1.5,
-      2
+      -1.8,
+      2.1
      ],
-     "scale": 3.4
+     "scale": 3.5
     },
     {
      "kind": "leafy",
      "offsetM": [
-      -6,
-      3
+      -5.6,
+      2.6
      ],
-     "scale": 2.6
+     "scale": 3.3
     },
     {
      "kind": "leafy",
@@ -7230,27 +7340,27 @@
       2.6,
       2.2
      ],
-     "scale": 2.2
+     "scale": 2.5
     },
     {
      "kind": "leafy",
      "offsetM": [
-      10.5,
-      7
+      10.2,
+      6.5
      ],
-     "scale": 1.7
+     "scale": 1.9
     },
     {
      "kind": "leafy",
      "offsetM": [
-      14,
-      8.5
+      13.6,
+      8
      ],
-     "scale": 1.5
+     "scale": 1.6
     }
    ],
    "plotExtentM": {
-    "right": 12.2
+    "right": 12.05
    }
   },
   {

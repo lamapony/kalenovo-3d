@@ -183,7 +183,7 @@ function fenceSpan(B, ground, f, o) {
     // Painted stripe palisades carry a flat cap board along the top (capColor when it contrasts, e.g. green over yellow-green).
     // Capped plank fences (west/033 N lower framed green fence) carry flush boards between street-side top and bottom rails.
     if (f.type === 'stripe') rails(B, f, { s0, s1, P, M, ground, plotSide: 0, key, tint: f.capColor ? woodTint(f.capColor) : color, heights: [h + .04], size: [.09, .08] });
-    else if (f.capColor && f.type === 'picket') rails(B, f, { s0, s1, P, M, ground, plotSide: -plotSide, key: woodKey(f.capColor), tint: woodTint(f.capColor), heights: [h - .1], size: [.15, .03] });
+    else if (f.capColor && f.type === 'picket') rails(B, f, { s0, s1, P, M, ground, plotSide: -plotSide, key: woodKey(f.capColor), tint: woodTint(f.capColor), heights: [f.diamonds ? h * .73 : h - .1], size: f.diamonds ? [.075, .03] : [.15, .03] });
     else if (f.capColor && f.type === 'plank') {
       const ct = woodTint(f.capColor), ck = woodKey(f.capColor);
       rails(B, f, { s0, s1, P, M, ground, plotSide: 0, key: ck, tint: ct, heights: [h + .035], size: [.08, .08] });
@@ -369,12 +369,14 @@ function fenceSpan(B, ground, f, o) {
 }
 
 // Pale diamond (rhombus) inserts nailed over the pickets on the street side, one per post
-// section, with a short rail through the middle as in the street imagery.
+// section. With capColor (east/037 N teal picket with a white upper rail above the diamonds),
+// the hollow diamonds sit cleanly below that rail without a centre bar crossing them.
 function diamondInserts(B, f, { s0, s1, P, M, plotSide, h, tint }) {
   let n = 0;
-  const key = isRawWood(f.diamonds) ? 'logs' : 'painted', zf = -plotSide * .035, cy = h * .5;
+  const key = isRawWood(f.diamonds) ? 'logs' : 'painted', zf = -plotSide * .035;
+  const topRail = !!f.capColor, cy = topRail ? h * .38 : h * .5;
   for (const { t, w } of diamondStations(s0, s1)) {
-    const [x, z] = P(t), b = B.get(key, x, z), hy = Math.min(h * .3, w * .32);
+    const [x, z] = P(t), b = B.get(key, x, z), hy = topRail ? Math.min(h * .25, w * .26) : Math.min(h * .3, w * .32);
     const corners = [[0, -hy], [w / 2, 0], [0, hy], [-w / 2, 0]];
     b.setColor(tint);
     for (let i = 0; i < 4; i++) {
@@ -382,8 +384,8 @@ function diamondInserts(B, f, { s0, s1, P, M, plotSide, h, tint }) {
       b.setMatrix(M(t, .05).multiply(new THREE.Matrix4().makeTranslation((ax + bx) / 2, cy + (ay + by) / 2, zf)).multiply(new THREE.Matrix4().makeRotationZ(Math.atan2(by - ay, bx - ax))));
       b.box(len, .06, .02);
     }
-    b.setMatrix(M(t, .05)); b.box(w * 1.25, .05, .02, 0, cy, zf * .7);
-    n += 5;
+    if (!topRail) { b.setMatrix(M(t, .05)); b.box(w * 1.25, .05, .02, 0, cy, zf * .7); n++; }
+    n += 4;
   }
   return n;
 }
@@ -411,7 +413,7 @@ function gate(B, ground, f, g, { P, M, plotSide, random }) {
   // profiled sheet in a profiled fence) in a tube frame, with welded rails / frames / motifs.
   const metal = (g.material ?? 'metal') === 'metal';
   const profiled = f.type === 'profiled';
-  const flushTop = f.height >= 1.85 || g.pattern === 'vertical' || g.pattern === 'frame' || g.pattern === 'chevron-diamond';
+  const flushTop = f.height >= 1.85 || g.pattern === 'vertical' || g.pattern === 'frame' || g.pattern === 'chevron-diamond' || g.pattern === 'frame-diamond';
   const h = flushTop ? f.height : Math.max(f.height, g.type === 'wicket' ? f.height : Math.min(2.1, f.height + .1));
   const leaves = g.type === 'wicket' ? [[0, g.width - .06]] : [[-g.width / 4, g.width / 2 - .05], [g.width / 4, g.width / 2 - .05]];
   const key = profiled || metal ? 'paintedMetal' : woodKey(g.color);
@@ -444,6 +446,20 @@ function gate(B, ground, f, g, { P, M, plotSide, random }) {
         fr.box(lw, .055, .042, lx, .028, zf); fr.box(lw, .055, .042, lx, hh - .028, zf);
         fr.box(.055, hh, .042, lx - lw / 2 + .028, hh / 2, zf); fr.box(.055, hh, .042, lx + lw / 2 - .028, hh / 2, zf);
         fr.box(lw, .055, .042, lx, hh * .5, zf);
+        continue;
+      }
+      if (g.pattern === 'frame-diamond') {
+        // Contrasting perimeter frame, upper frieze rail, lower rail, and solid vertical diamond plaque in the main panel (east/037 N teal gate & wicket).
+        const pc = g.patternColor ? lin(g.patternColor) : lin('#e2e0d6');
+        fr.setMatrix(base); fr.setColor(pc);
+        fr.box(lw, .055, .042, lx, hh - .028, zf);
+        fr.box(lw, .05, .042, lx, hh * .74, zf);
+        fr.box(lw, .055, .042, lx, hh * .17, zf);
+        fr.box(.055, hh - .04, .042, lx - lw / 2 + .028, hh / 2, zf);
+        fr.box(.055, hh - .04, .042, lx + lw / 2 - .028, hh / 2, zf);
+        const py = hh * .46, sz = Math.min(.26, lw * .32);
+        fr.setMatrix(base.clone().multiply(new THREE.Matrix4().makeTranslation(lx, py, zf * 1.4)).multiply(new THREE.Matrix4().makeScale(.65, 1.35, 1)).multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 4)));
+        fr.box(sz, sz, .025);
         continue;
       }
       if (g.pattern === 'chevron-diamond') {
@@ -514,8 +530,9 @@ function gate(B, ground, f, g, { P, M, plotSide, random }) {
   pb.setMatrix(M(g.t)); pb.setColor(g.postColor ? woodTint(g.postColor) : steel ? lin(g.color).map(v => v * .7) : color.map(v => v * .88));
   const cappedWicket = !steel && g.type === 'wicket' && !!(f.capColor || g.postColor);
   const tallWoodPost = !steel && (g.type !== 'wicket' || cappedWicket);
-  const ps = steel ? .08 : tallWoodPost ? .19 : .15;
-  const ph = g.roofed ? h + .5 : cappedWicket ? Math.max(h + .26, 1.8) : tallWoodPost ? h + .22 : h + .06;
+  const framedWoodPost = steel && g.pattern === 'frame-diamond';
+  const ps = framedWoodPost ? .17 : steel ? .08 : tallWoodPost ? .19 : .15;
+  const ph = g.roofed ? h + .5 : cappedWicket ? Math.max(h + .26, 1.8) : tallWoodPost ? h + .22 : framedWoodPost ? h + .2 : h + .06;
   if (f.pillarStyle !== 'round-gate') {
     for (const s of [-1, 1]) pb.box(ps, ph + .35, ps, s * (g.width / 2 + ps / 2), (ph - .35) / 2, 0);
     if (cappedWicket) pb.box(g.width + ps * 2, .055, .055, 0, ph - .14, 0);
