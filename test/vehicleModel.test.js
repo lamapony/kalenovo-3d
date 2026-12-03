@@ -69,9 +69,15 @@ test('ground pose: flat, slope along and across the heading, clamped', () => {
   const side = groundPose(x => x * .1, 0, 0, 0);
   assert.ok(Math.abs(side.roll - Math.atan(.1)) < 1e-9 && Math.abs(side.pitch) < 1e-9);
   assert.ok(Math.abs(groundPose(x => x * 5, 0, 0, 0).roll - .3) < 1e-9);
-  const s = smoothPose({ y: 0, pitch: 0, roll: 0 }, { y: 1, pitch: .2, roll: -.2 }, .12, .12);
-  assert.ok(Math.abs(s.y - (1 - Math.exp(-1))) < 1e-9);
-  assert.deepEqual(smoothPose(null, { y: 1, pitch: 0, roll: 0 }, .01), { y: 1, pitch: 0, roll: 0 });
+  // A step of the ground (curb) is eased, pitch and roll lag.
+  const s = smoothPose({ y: 0, pitch: 0, roll: 0, ty: 0 }, { y: .3, pitch: .2, roll: -.2 }, .12, .12);
+  assert.ok(Math.abs(s.y - .3 * (1 - Math.exp(-1))) < 1e-9);
+  assert.ok(Math.abs(s.pitch - .2 * (1 - Math.exp(-1))) < 1e-9);
+  // A slope driven at speed is followed without lag.
+  let p = smoothPose(null, { y: 0, pitch: 0, roll: 0 }, 0);
+  for (let i = 1; i <= 120; i++) p = smoothPose(p, { y: i * .0117, pitch: 0, roll: 0 }, 1 / 60);
+  assert.ok(Math.abs(p.y - 120 * .0117) < 1e-9);
+  assert.deepEqual(smoothPose(null, { y: 1, pitch: 0, roll: 0 }, .01), { y: 1, pitch: 0, roll: 0, ty: 1 });
 });
 
 test('footprint: oriented 2.0 x 4.4 m rectangle, grown by a margin', () => {

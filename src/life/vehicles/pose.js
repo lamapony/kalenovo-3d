@@ -18,12 +18,19 @@ export function groundPose(ground, x, z, heading, { wheelbase = VEHICLE_DIMS.whe
   };
 }
 
-// Suspension-like smoothing of {y, pitch, roll} towards target (time constant tau, seconds);
-// prev null takes the target at once.
-export function smoothPose(prev, target, dt, tau = .12) {
-  if (!prev) return { ...target };
-  const k = 1 - Math.exp(-Math.max(0, dt) / tau);
-  return { y: prev.y + (target.y - prev.y) * k, pitch: prev.pitch + (target.pitch - prev.pitch) * k, roll: prev.roll + (target.roll - prev.roll) * k };
+// Suspension-like smoothing towards target {y, pitch, roll} (time constant tau, seconds): pitch and
+// roll follow with a lag; the height follows the target exactly while it changes slower than
+// stepRate (m/s; a slope at speed, so no sinking uphill) and eases a faster change (curb, ribbon
+// end) as a decaying offset. prev null takes the target at once. -> {y, pitch, roll, ty}
+// (ty: the target height, for the next call)
+export function smoothPose(prev, target, dt, tau = .12, stepRate = 2) {
+  if (!prev) return { ...target, ty: target.y };
+  const k = 1 - Math.exp(-Math.max(0, dt) / tau), ty = prev.ty ?? prev.y;
+  const step = Math.abs(target.y - ty) > stepRate * Math.max(dt, 1e-6) ? ty - target.y : 0;
+  return {
+    y: target.y + (prev.y - ty + step) * (1 - k),
+    pitch: prev.pitch + (target.pitch - prev.pitch) * k, roll: prev.roll + (target.roll - prev.roll) * k, ty: target.y,
+  };
 }
 
 // Oriented footprint (about 2.0 x 4.4 m: the 1.8 x 4.1 m body and a little air) grown by margin.

@@ -5,6 +5,9 @@ import { validateDog, snowFillFactor, coatAlbedoScale } from './dog/params.js';
 import { createDogPlayer } from './dog/player.js';
 import { createDogMesh } from './dog/mesh.js';
 import { createDogControls } from './dog/controller.js';
+import { buildLaneGraph, roadWays } from './graph/laneGraph.js';
+import { createTraffic } from './traffic/traffic.js';
+import { createVehicleMesh } from './vehicles/mesh.js';
 
 // The live layer is a separate sibling, never frozen by freezeMatrices or merged into TiledBuilders.
 // ?life=1&player=dog: the player is a dog seen from behind (instance 0 of the dog mesh);
@@ -14,12 +17,29 @@ import { createDogControls } from './dog/controller.js';
 // loadDogModel(dog) -> Promise<geometry> | null (null: procedural) is injectable for tests.
 // surface(x, z): the drawn walk surface (roads, verge lips, curbs; paths.walkSurface) the dog
 // stands on and its camera keeps clear of; the terrain ground without it.
-export function createLife({ params = {}, meta, ground = () => 0, surface = null, houses, atmosphere, loadDogModel = defaultDogModel } = {}) {
+// Lane graph (graph/laneGraph.js) of the drawn roads: built from osm (features already aligned as in
+// main.js) with ?life=1 or ?lifeDebug=lanes, exposed as life.graph (null without osm).
+// ?life=1 with lifeDensity > 0: one test vehicle drives it (traffic/), standing on the same surface
+// as the dog; it stops for the player (the dog, or the walker's camera), and blockers(x, z) keeps
+// the player out of its footprint. lifeSeed picks its start and route, lifeFreeze (s) holds it at
+// that simulated time.
+export function createLife({ params = {}, meta, ground = () => 0, surface = null, osm = null, houses, atmosphere, loadDogModel = defaultDogModel } = {}) {
   const enabled = params.life === 1;
   const group = new THREE.Group();
   group.name = 'life';
   group.matrixAutoUpdate = false;
   let player = null, dogs = null, controls = null, ready = Promise.resolve();
+  const graph = (enabled || params.lifeDebug === 'lanes') && osm?.features && meta
+    ? buildLaneGraph(roadWays(osm.features, meta), { halfSize: meta.halfSizeM }) : null;
+  let traffic = null, vehicles = null;
+  if (enabled && graph?.edges.length && (params.lifeDensity ?? 1) > 0) {
+    const spawn = meta.defaultSpawn;
+    const view = spawn ? { x: spawn.x, z: spawn.z, fx: -Math.sin(START_YAW), fz: -Math.cos(START_YAW) } : null;
+    traffic = createTraffic({ graph, ground: surface ?? ground, seed: params.lifeSeed ?? 1, count: 1, view, freeze: params.lifeFreeze ?? null });
+    vehicles = createVehicleMesh();
+    vehicles.update(traffic.instances);
+    group.add(vehicles.mesh);
+  }
   const states = [{}];
   if (enabled && params.player === 'dog') {
     const { dog } = validateDog(dogDoc);
@@ -42,28 +62,42 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     if (spawn) player.place(spawn.x, spawn.z, 1.75);
     dogs.update([player.instance(states[0])]);
   }
-  function blockers() { return false; }
+  function blockers(x, z) { return traffic ? traffic.blocked(x, z, BLOCK_MARGIN) : false; }
+  const obstacles = [{ x: 0, z: 0, r: 0 }];
   return {
     enabled,
     group,
+    graph,
     player,
     // Third-person dog controls (same interface as createWalkControls) or null for the walker.
     createControls: player ? (camera, canvas, options = {}) => {
       controls = createDogControls(camera, canvas, { ...options, player, meta, ground: surface ?? ground, dog: player.dog });
       return controls;
     } : null,
-    update() {
-      if (!dogs) return;
-      dogs.update([player.instance(states[0], !controls?.camera.eye)]);
+    update(dt, camera) {
+      if (dogs) dogs.update([player.instance(states[0], !controls?.camera.eye)]);
+      if (traffic) {
+        // The car stops for the player: the dog, else the walker (camera).
+        const at = player ? player.state : camera?.position;
+        if (at) Object.assign(obstacles[0], { x: at.x, z: at.z, r: player ? DOG_RADIUS : WALKER_RADIUS });
+        vehicles.update(traffic.update(dt, at ? obstacles : []));
+      }
     },
     blockers,
     // Settles once the player dog model is final (glb or procedural fallback).
     get ready() { return ready; },
-    stats() { return { enabled, meshes: dogs ? 1 : 0, actors: player ? 1 : 0 }; },
+    stats() {
+      const cars = traffic ? traffic.vehicles.length : 0;
+      return { enabled, meshes: (dogs ? 1 : 0) + (vehicles ? 1 : 0), actors: (player ? 1 : 0) + cars };
+    },
   };
 }
 
 const MODEL_TIMEOUT_MS = 10000;
+// Start view yaw of the walker and the dog camera (controls.js, dog/controller.js): forward (-sin, -cos).
+const START_YAW = 1.75;
+// Player radii as vehicle obstacles, and the margin of the vehicle footprint for the player's centre.
+const DOG_RADIUS = .3, WALKER_RADIUS = .35, BLOCK_MARGIN = .3;
 
 // Browser only; ?dogModel=procedural keeps the procedural dog.
 function defaultDogModel(dog) {

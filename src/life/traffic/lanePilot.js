@@ -29,6 +29,12 @@ export const PILOT = Object.freeze({
 });
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+// Integer hash (seeds 1, 2, 3 ... must not start the LCG of geo.js on nearly equal states).
+export function mixSeed(seed, salt = 0) {
+  let h = ((seed >>> 0) ^ salt) >>> 0;
+  h ^= h >>> 16; h = Math.imul(h, 0x7feb352d); h ^= h >>> 15; h = Math.imul(h, 0x846ca68b); h ^= h >>> 16;
+  return h >>> 0 || 1;
+}
 const headingOf = (dx, dz) => Math.atan2(dx, dz);
 
 // ---------------------------------------------------------------- pieces ----
@@ -282,7 +288,7 @@ export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
   }
 
   function place({ edge, dir, s }) {
-    random = random ?? randomGenerator((seed >>> 0) || 1);
+    random = random ?? randomGenerator(mixSeed(seed));
     const e = graph.edges[edge];
     // Keep clear of the far end so the first lane piece has room before its connector or U-turn.
     s = Math.max(0, Math.min(s, e.length - uturnReach(2 * e.laneOffset, C.uturnRadius) - 2));
@@ -327,8 +333,30 @@ export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
 // Start on `edge`, `dir`, `s` metres in (all optional); with only a seed: deterministic pick among
 // the given candidates [{edge, dir, s}] (or anywhere on the graph).
 export function seededStart(graph, seed, candidates = null) {
-  const random = randomGenerator(((seed >>> 0) ^ 0x9e3779b9) >>> 0 || 1);
+  const random = randomGenerator(mixSeed(seed, 0x9e3779b9));
   if (candidates?.length) return candidates[Math.floor(random() * candidates.length)];
   const edge = graph.edges[Math.floor(random() * graph.edges.length)];
   return { edge: edge.id, dir: random() < .5 ? 'fwd' : 'bwd', s: edge.length * (.2 + .6 * random()) };
+}
+
+// Lane points of the named street `near`..`far` metres from a viewpoint (x, z looking along unit
+// (fx, fz)) and within `angle` radians of its line of sight (in view); the seed picks the travel
+// direction (away from or towards the viewer, both when only one exists) and the point.
+// -> {edge, dir, s, away} or null.
+export function startAhead(graph, { x, z, fx, fz }, seed, { name, near = 40, far = 90, angle = .75 } = {}) {
+  const random = randomGenerator(mixSeed(seed, 0x5bd1e995));
+  const found = { away: [], towards: [] };
+  for (const edge of graph.edges) {
+    if (name && edge.name !== name) continue;
+    for (const dir of ['fwd', 'bwd']) for (let s = 0; s <= edge.length; s += 2) {
+      const p = sampleLane(edge, dir, s), dx = p.x - x, dz = p.z - z;
+      const along = dx * fx + dz * fz, d = Math.hypot(dx, dz);
+      if (d < near || d > far || Math.atan2(Math.abs(dx * fz - dz * fx), along) > angle) continue;
+      const away = Math.sin(p.heading) * fx + Math.cos(p.heading) * fz > 0;
+      found[away ? 'away' : 'towards'].push({ edge: edge.id, dir, s, away });
+    }
+  }
+  const pickAway = random() < .5;
+  const list = found[pickAway ? 'away' : 'towards'].length ? found[pickAway ? 'away' : 'towards'] : found[pickAway ? 'towards' : 'away'];
+  return list.length ? list[Math.floor(random() * list.length)] : null;
 }
