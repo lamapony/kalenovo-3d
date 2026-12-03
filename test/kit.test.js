@@ -935,13 +935,32 @@ test('west/009-010: teal fence of n-1351 runs on to the pink annex of the plank 
   assert.ok(gates.every(g => g.material === 'wood'), 'weathered plank gates');
 });
 
-test('west/011-012: tall dark plank fence of n-1322 from n-1306 to its deep turquoise-roofed house, white picket in front of the gable; blue fence of s-1325 with gate and wicket runs to the corner of s-1309', () => {
+test('west/011-012: n-1306 gable-to-street log house with rusty corrugated roof, east veranda, mint picket and wooden wicket + double gate; n-1322 on GBA 439 with turquoise roof, lace trim, west garage, pointed white picket, warm plank fence and continuous plank link to n-1351; blue fence of s-1325 runs to s-1309', () => {
   const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
-  const n22 = plot('n-1322'), s25 = plot('s-1325'), s09 = plot('s-1309');
+  const n06 = plot('n-1306'), n22 = plot('n-1322'), n51 = plot('n-1351'), s25 = plot('s-1325'), s09 = plot('s-1309');
+  assert.equal(n06.passport.house.roof.ridge, 'perpendicular');
+  assert.equal(n06.passport.house.roof.material, 'rusty-corrugated');
+  assert.ok(n06.passport.house.annex?.glazed && n06.passport.house.annex.side === 'right', 'glazed east veranda on n-1306');
+  assert.ok(n06.fences.some(f => f.role === 'extra' && f.type === 'picket'), 'mint picket garden in front of n-1306');
+  const y06 = n06.fences.find(f => f.role === 'yard' && f.type === 'plank');
+  assert.ok(y06 && y06.height >= 1.9, 'tall dark plank yard line on n-1306');
+  assert.deepEqual(y06.gates.map(g => [g.type, g.material]), [['wicket', 'wood'], ['double', 'wood']], 'wooden wicket and double gate on n-1306');
   const plank = n22.fences.find(f => f.role === 'extra' && f.type === 'plank');
-  assert.ok(plank && plank.height >= 1.8, 'tall plank run west of the house');
-  assert.ok(n22.fences.some(f => f.role === 'front' && f.type === 'picket'), 'picket garden in front of the gable');
+  assert.ok(plank && plank.height >= 1.8, 'tall warm plank run west of n-1322');
+  assert.ok(n22.fences.some(f => f.role === 'front' && f.type === 'picket' && f.picketTop === 'pointed'), 'pointed white picket garden in front of n-1322 gable');
   assert.ok(n22.passport.house.depthM >= 12 && n22.passport.house.roof.ridge === 'perpendicular', 'long house gable to the street');
+  assert.equal(n22.passport.house.windows.nalichnik?.style, 'lace');
+  assert.ok(n22.outbuildings.some(o => o.kind === 'garage' && o.local.x < -3), 'attached shed-roofed garage west of n-1322');
+  // Audited ~8 m gap between n-1351 and n-1322 near west/009 is closed continuously (< 1 m).
+  const nRuns = [n51, n22, n06].flatMap(p => p.fences.filter(f => f.role !== 'side' && f.role !== 'back' && f.role !== 'return' && f.type !== 'none')).map(f => {
+    const a = chainage(f.a[0], f.a[1], lines).s, b = chainage(f.b[0], f.b[1], lines).s;
+    return [Math.min(a, b), Math.max(a, b)];
+  }).sort((x, y) => x[0] - y[0]);
+  let maxEnd = nRuns[0][1];
+  for (let i = 1; i < nRuns.length; i++) {
+    assert.ok(nRuns[i][0] - maxEnd < 1, `north fence gap of ${(nRuns[i][0] - maxEnd).toFixed(2)} m between n-1351 and n-1306`);
+    maxEnd = Math.max(maxEnd, nRuns[i][1]);
+  }
   assert.equal(s25.plan.kind, 'front');
   const blue = s25.fences.find(f => f.role === 'yard' && f.type === 'profiled');
   assert.ok(blue && blue.height >= 1.8, 'tall blue profiled fence across the plot');

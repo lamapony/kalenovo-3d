@@ -8836,86 +8836,121 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7584939,
-   "lon": 107.1056992,
+   "lat": 51.7585032,
+   "lon": 107.1057515,
    "side": "N",
-   "setbackM": 8.4,
+   "setbackM": 13.8,
    "facadeYawDeg": -25.7,
    "footprintIndex": 439,
    "mergedFootprint": false,
    "house": {
-    "widthM": 6.2,
-    "depthM": 14,
+    "widthM": 6.4,
+    "depthM": 12,
     "floors": 1,
     "wall": {
      "material": "planks",
-     "color": "#502d1a",
-     "logDiameterCm": 24,
-     "cornerJoint": "saddle"
+     "color": "#61371e",
+     "cornerJoint": "boxed"
     },
+    "wallHeightM": 3.55,
     "roof": {
      "shape": "gable",
      "ridge": "perpendicular",
-     "pitchDeg": 38,
+     "pitchDeg": 43,
      "material": "metal-tile",
-     "color": "#539299",
-     "overhangM": 0.4,
+     "color": "#429aa4",
+     "overhangM": 0.45,
      "gableFinish": "planks",
-     "gableColor": "#9f693d"
+     "gableColor": "#b57a42",
+     "gableBoards": "vertical",
+     "trimColor": "#784822"
     },
     "windows": {
      "street": 2,
-     "side": 2,
-     "frameColor": "#babbb7",
+     "side": 0,
+     "frameColor": "#e4e2dc",
+     "widthM": 1.15,
+     "heightM": 1.32,
+     "panes": 2,
+     "streetSpanM": [
+      -3.15,
+      2.35
+     ],
      "nalichnik": {
-      "style": "carved-crown",
-      "color": "#babbb8",
-      "type": "east-030"
+      "style": "lace",
+      "color": "#e5e0d4",
+      "insertColor": "#59331c"
      },
      "shutters": {
       "type": "none",
-      "color": "#babbb7"
+      "color": "#e4e2dc"
      }
     },
     "chimney": true,
+    "chimneyType": "metal-pipe",
+    "chimneyAt": 0.48,
     "porch": null,
     "veranda": false,
-    "basementM": 0.3,
-    "notes": "",
-    "chimneyType": "metal-pipe"
+    "basementM": 1.35,
+    "plinthColor": "#472a18",
+    "notes": ""
    },
    "fence": {
     "type": "picket",
-    "color": "#dcdcd4",
-    "heightM": 1,
-    "lengthM": 6.5,
+    "color": "#dcd5c8",
+    "heightM": 1.05,
+    "lengthM": 7,
     "gate": null,
-    "gardenM": 3.5,
-    "picketTop": "flat",
+    "gardenM": 2.8,
+    "gateSide": "left",
+    "returnAtM": 3.2,
+    "picketTop": "pointed",
+    "yardType": "plank",
+    "yardColor": "#745233",
+    "yardHeightM": 1.95,
     "extra": [
      {
       "type": "plank",
-      "color": "#5e4a3a",
+      "color": "#774d28",
       "side": "left",
-      "lengthM": 10.5,
-      "heightM": 1.9,
-      "offsetM": -3.5
+      "lengthM": 6.9,
+      "heightM": 2.05
      }
     ]
    },
-   "outbuildings": [],
-   "notes": "west/011 N: orange-brown plank house gable to the street with a bright turquoise metal-tile roof, a long west wall (grey garage door in it) running far back; white picket garden in front of the gable; tall weathered dark plank fence set back on the line of n-1306, from the mint picket of n-1306 to the west corner of the house, a big leafy tree behind it",
+   "outbuildings": [
+    {
+     "kind": "garage",
+     "roof": "shed",
+     "material": "boards",
+     "color": "#94572a",
+     "doorColor": "#6c6962",
+     "roofColor": "#b7b5ae",
+     "sizeM": [
+      3.8,
+      5.2
+     ],
+     "heightM": 2.95,
+     "doorWidthM": 2.9,
+     "approxOffsetM": [
+      -5.15,
+      2.7
+     ]
+    }
+   ],
+   "notes": "west/011 N: chestnut-brown plank house on GBA 439, gable to the street with warm orange vertical-plank gable and bright turquoise metal-tile roof, 2-pane white PVC window in a white scalloped lace surround, shed-roofed orange-brown garage with wide flat grey door attached on its west side; pointed white picket front garden turning back at the front-west corner; warm golden-brown vertical slab/plank fence flush with the facade west to the n-1306 boundary post, plank continuation east closing the gap to n-1351",
    "plotExtentM": {
-    "left": 8
+    "left": 6.9,
+    "right": 13.5
    },
    "trees": [
     {
-     "kind": "leafy",
+     "kind": "shrub",
      "offsetM": [
-      -7,
-      10
+      -9.2,
+      4.2
      ],
-     "scale": 2
+     "scale": 1.35
     }
    ]
   },
@@ -8991,68 +9026,121 @@
    ],
    "source": "street",
    "confidence": "high",
-   "lat": 51.7585764,
-   "lon": 107.1054986,
+   "lat": 51.7585828,
+   "lon": 107.1054761,
    "side": "N",
-   "setbackM": 10.4,
+   "setbackM": 13.5,
    "facadeYawDeg": -25.7,
    "footprintIndex": null,
    "mergedFootprint": false,
    "house": {
-    "widthM": 8.3,
-    "depthM": 6.2,
+    "widthM": 6,
+    "depthM": 12.5,
     "floors": 1,
     "wall": {
      "material": "log",
-     "color": "#37291c",
+     "color": "#332216",
      "logDiameterCm": 24,
      "cornerJoint": "saddle"
     },
+    "wallHeightM": 3.25,
     "roof": {
      "shape": "gable",
-     "ridge": "parallel",
-     "pitchDeg": 28,
-     "material": "corrugated",
-     "color": "#a3988c",
-     "overhangM": 0.4,
+     "ridge": "perpendicular",
+     "pitchDeg": 40,
+     "material": "rusty-corrugated",
+     "color": "#7e6850",
+     "overhangM": 0.45,
      "gableFinish": "planks",
-     "gableColor": "#3f261a"
+     "gableColor": "#482819",
+     "gableBoards": "vertical",
+     "trimColor": "#4a301e"
     },
     "windows": {
-     "street": 4,
-     "side": 2,
-     "frameColor": "#bfc0bb",
+     "street": 3,
+     "side": 4,
+     "frameColor": "#d8d9d3",
+     "widthM": 0.9,
+     "heightM": 1.25,
      "nalichnik": {
       "style": "carved-crown",
-      "color": "#5a9880",
-      "type": "east-003"
+      "color": "#3d9984",
+      "crownColor": "#3d9984",
+      "type": "east-005",
+      "insertColor": "#a8d4c8"
      },
      "shutters": {
       "type": "wooden",
-      "color": "#5a9880"
+      "color": "#3d9984",
+      "panels": "plain"
      }
     },
     "chimney": true,
+    "chimneyType": "metal-pipe",
+    "chimneyAt": 0.45,
     "porch": null,
     "veranda": true,
-    "basementM": 0.3,
-    "notes": "",
-    "chimneyType": "metal-pipe"
+    "verandaSide": "right",
+    "annex": {
+     "side": "right",
+     "widthM": 2.2,
+     "depthM": 4.5,
+     "color": "#452e1e",
+     "roofColor": "#7c6750",
+     "heightM": 2.35,
+     "glazed": true,
+     "glazingColor": "#446e62"
+    },
+    "basementM": 0.55,
+    "notes": ""
    },
    "fence": {
-    "type": "picket",
-    "color": "#718f7d",
-    "heightM": 1.2,
-    "lengthM": 3.3,
+    "type": "plank",
+    "color": "#4e3925",
+    "heightM": 2,
+    "lengthM": 12,
+    "gardenM": 0.2,
+    "gateSide": "right",
+    "gateOffsetM": 2.85,
     "gate": {
-     "type": "swing",
-     "color": "#463322",
+     "type": "double",
+     "color": "#543c26",
      "roofed": false,
-     "wicket": false
-    }
+     "wicket": true,
+     "wicketSide": "left",
+     "material": "wood",
+     "widthM": 2.6
+    },
+    "extra": [
+     {
+      "type": "picket",
+      "color": "#79a993",
+      "side": "left",
+      "lengthM": 8.65,
+      "heightM": 1.25,
+      "picketTop": "flat",
+      "picketGapM": 0.055,
+      "offsetM": 1.15,
+      "returnEnd": true
+     }
+    ]
    },
    "outbuildings": [],
-   "notes": "glazed veranda on the east side"
+   "notes": "west/011 N: dark round-log house gable to the street with vertical brown plank gable, rusty corrugated roof, teal shutters and teal carved-crown platbands, glazed veranda at the back of the east side; pale mint flat-topped picket garden standing out in front and turning back east of the corner; dark weathered plank yard fence with wooden wicket and double gate (dirt drive in front) running east to the n-1322 boundary post, leafy tree behind the east end",
+   "plotExtentM": {
+    "left": 0.6,
+    "right": 7.85
+   },
+   "trees": [
+    {
+     "kind": "leafy",
+     "offsetM": [
+      9.6,
+      2.2
+     ],
+     "scale": 1.55
+    }
+   ]
   },
   {
    "id": "tolstikhina-s-1278",
