@@ -4,14 +4,19 @@
 // (shadow cascades and the view frustum cull it like any mesh). Instances beyond count are not
 // drawn; with no active instance the mesh is hidden.
 import * as THREE from 'three/webgpu';
-import { attribute, float, mix, step, vec3 } from 'three/tsl';
+import { attribute, float, max, mix, normalWorld, step, vec3 } from 'three/tsl';
+import { season } from '../../season.js';
 import { buildUazGeometry, PART, VERTEX_OFFSETS, VERTEX_STRIDE, VEHICLE_DIMS } from './model.js';
 import { vehiclePositionNode } from './rigNode.js';
 import { createVehicleInstanceArray, writeVehicleInstance, VEHICLE_INSTANCE_OFFSETS, VEHICLE_INSTANCE_STRIDE } from './instances.js';
 
 const BRAKE_GLOW = [1.4, .06, .03];
+const SNOW_FILL = [.62, .66, .74];
 
-export function createVehicleMesh({ capacity = 6 } = {}) {
+// albedo: direct-light scale of the paint (the dog's coatAlbedoScale of the scene look), so the
+// muted green stays muted under the bright snow exposure; snowFill: 0..1 winter snow-bounce fill
+// (the dog's snowFillFactor), so faces in shade keep their colour instead of going black.
+export function createVehicleMesh({ capacity = 6, albedo = 1, snowFill = 0 } = {}) {
   const data = buildUazGeometry();
   const array = createVehicleInstanceArray(capacity);
   const instanceBuffer = new THREE.InstancedInterleavedBuffer(array, VEHICLE_INSTANCE_STRIDE).setUsage(THREE.DynamicDrawUsage);
@@ -27,11 +32,19 @@ export function createVehicleMesh({ capacity = 6 } = {}) {
 
   const part = attribute('part', 'float');
   const is = id => step(id - .5, part).sub(step(id + .5, part));
-  const material = new THREE.MeshStandardNodeMaterial({ roughness: .72, metalness: 0 });
-  material.colorNode = attribute('color', 'vec3');
+  // Painted steel like the parked passport vehicles (village/kit/materials.js paintedMetal).
+  const material = new THREE.MeshStandardNodeMaterial({ roughness: .5, metalness: .3 });
+  const baseColor = attribute('color', 'vec3');
+  material.colorNode = albedo === 1 ? baseColor : baseColor.mul(albedo);
   // Glass is smoother (sky reflections); tail lamps glow red while braking.
-  material.roughnessNode = mix(float(.72), float(.18), is(PART.glass));
-  material.emissiveNode = vec3(...BRAKE_GLOW).mul(is(PART.lamp)).mul(attribute('carTilt', 'vec4').w);
+  material.roughnessNode = mix(float(.5), float(.15), is(PART.glass));
+  let emissive = vec3(...BRAKE_GLOW).mul(is(PART.lamp)).mul(attribute('carTilt', 'vec4').w);
+  if (!season.summer && snowFill > 0) {
+    // Cool bounce from the snow, mostly from below (as the dog's coat), proportional to the paint.
+    const bounce = float(1).sub(max(normalWorld.y, 0).mul(.35));
+    emissive = emissive.add(baseColor.mul(vec3(...SNOW_FILL.map(v => v * snowFill))).mul(bounce));
+  }
+  material.emissiveNode = emissive;
   material.positionNode = vehiclePositionNode();
   material.name = 'life vehicle (rig)';
 

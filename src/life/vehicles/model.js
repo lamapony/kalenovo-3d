@@ -21,8 +21,8 @@ export function hexToLinear(hex) {
 
 // Muted army green, as the passport army truck (data/main-street-houses.json), canvas-toned top.
 export const UAZ_COLORS = Object.freeze({
-  body: '#56603e', top: '#5f6149', dark: '#262725', tyre: '#1d1d1b', hubDark: '#3a3f2c',
-  glass: '#1b2024', lamp: '#e6e0cc', rear: '#8a1d1d', grille: '#1f201e',
+  body: '#3b4a2d', top: '#454a36', dark: '#232422', tyre: '#1b1b1a', hub: '#36432b', hubDark: '#262a20',
+  glass: '#26343c', lamp: '#e6e0cc', rear: '#8a1d1d', grille: '#1f201e',
 });
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -63,7 +63,7 @@ function createBuilder() {
     },
     // Wheel: tyre along `axis` ('x' or 'z') of radius r and width w centred at c; smooth tread,
     // outer face (sign +1/-1 along the axis) a hub of alternating shades in a tyre ring.
-    wheel(c, r, w, axis, outer, { segments = 10, hub = .55, colours }) {
+    wheel(c, r, w, axis, outer, { segments = 10, hub = .5, colours }) {
       const at = (rad, ang, off) => {
         const u = Math.cos(ang) * rad, v = Math.sin(ang) * rad;
         return axis === 'x' ? [c[0] + off, c[1] + v, c[2] + u] : [c[0] + u, c[1] + v, c[2] + off];
@@ -105,31 +105,31 @@ export function buildUazGeometry(colors = UAZ_COLORS, dims = VEHICLE_DIMS) {
   b.box([-.45, dims.clearance, -zBody + .15], [.45, .52, zBody - .1], K.dark, 'px nx ny pz nz');
   for (const z of [-zf, zf]) b.box([-dims.track / 2 + .1, r - .07, z - .07], [dims.track / 2 - .1, r + .07, z + .07], K.dark, 'py ny pz nz');
   // Tub (doors, rear body) and hood between flat wings.
-  b.box([-hw + .06, .52, -zBody], [hw - .06, 1.12, .98], K.body, 'px nx ny pz nz py');
-  b.box([-.66, .64, .98], [.66, 1.08, zBody - .04], K.body, 'px nx py pz');
-  for (const s of [-1, 1]) b.box([s > 0 ? .66 : -hw + .01, .8, .72], [s > 0 ? hw - .01 : -.66, .92, zBody - .02], K.body, 'px nx py ny pz nz');
-  // Grille, headlights, bumpers, tail lamps.
-  b.box([-.5, .66, zBody - .04], [.5, 1.04, zBody - .01], K.grille, 'pz');
-  for (const s of [-1, 1]) b.box([s * .78 - .08, .82, zBody - .02], [s * .78 + .08, .9, zBody + .005], K.lamp, 'pz');
-  b.box([-hw, .44, zBody - .05], [hw, .58, hl], K.dark, 'px nx py ny pz nz');
-  b.box([-hw, .44, -hl], [hw, .58, -zBody + .05], K.dark, 'px nx py ny pz nz');
-  // Windshield frame and glass, the glass band of the cab, its pillars, the top.
-  b.box([-hw + .07, 1.12, .94], [hw - .07, 1.6, 1.0], K.body, 'px nx py pz');
+  b.box([-hw + .06, .52, -zBody], [hw - .06, 1.2, .98], K.body, 'px nx ny pz nz py');
+  b.box([-.64, .56, .98], [.64, 1.1, zBody - .04], K.body, 'px nx py pz');
+  for (const s of [-1, 1]) b.box([s > 0 ? .64 : -hw + .01, .84, .72], [s > 0 ? hw - .01 : -.64, .93, zBody - .02], K.body, 'px nx py ny pz nz');
+  // Grille slots and round-ish headlights in the front panel, thin bumpers, tail lamps.
+  b.box([-.34, .68, zBody - .04], [.34, 1.02, zBody - .015], K.grille, 'pz');
+  for (const s of [-1, 1]) b.box([s * .5 - .09, .82, zBody - .04], [s * .5 + .09, .98, zBody - .005], K.lamp, 'pz');
+  b.box([-hw, .46, zBody - .04], [hw, .57, hl], K.dark, 'px nx py ny pz nz');
+  b.box([-hw, .46, -hl], [hw, .57, -zBody + .04], K.dark, 'px nx py ny pz nz');
+  // Windshield frame and glass, the tall glass band of the cab, its pillars, a thin top.
+  b.box([-hw + .07, 1.1, .94], [hw - .07, 1.78, 1.0], K.body, 'px nx py pz');
   b.set(PART.glass);
-  b.box([-hw + .14, 1.17, .99], [hw - .14, 1.55, 1.006], K.glass, 'pz');
-  b.box([-hw + .08, 1.12, -zBody + .02], [hw - .08, 1.6, .94], K.glass, 'px nx nz');
+  b.box([-hw + .13, 1.16, .99], [hw - .13, 1.73, 1.006], K.glass, 'pz');
+  b.box([-hw + .08, 1.2, -zBody + .02], [hw - .08, 1.78, .94], K.glass, 'px nx nz');
   b.set(PART.body);
-  for (const z of [.02, -1.0, -zBody + .03]) b.box([-hw + .07, 1.12, z - .05], [hw - .07, 1.6, z + .05], K.body, 'px nx');
-  b.box([-hw + .06, 1.6, -zBody], [hw - .06, 1.99, .97], K.top, 'px nx py pz nz');
+  for (const z of [.02, -1.0, -zBody + .03]) b.box([-hw + .07, 1.2, z - .05], [hw - .07, 1.78, z + .05], K.body, 'px nx');
+  b.box([-hw + .06, 1.78, -zBody - .01], [hw - .06, 1.99, .99], K.top, 'px nx py pz nz');
   // Spare wheel on the back door (does not spin).
-  b.wheel([0, 1.02, -zBody - .13], .36, .22, 'z', -1, { colours: { tyre: K.tyre, hub: K.body, hubDark: K.hubDark } });
+  b.wheel([0, 1.02, -zBody - .13], .36, .22, 'z', -1, { colours: { tyre: K.tyre, hub: K.hub, hubDark: K.hubDark } });
   b.set(PART.lamp);
   for (const s of [-1, 1]) b.box([s * .72 - .07, .78, -zBody - .005], [s * .72 + .07, .92, -zBody + .02], K.rear, 'nz');
   // Road wheels (part per wheel, pivot at the hub).
   const wx = dims.track / 2;
   [[PART.wheelFL, 1, zf], [PART.wheelFR, -1, zf], [PART.wheelRL, 1, -zf], [PART.wheelRR, -1, -zf]].forEach(([id, side, z]) => {
     const c = [side * wx, r, z];
-    b.set(id, c).wheel(c, r, dims.wheelWidth, 'x', side, { colours: { tyre: K.tyre, hub: K.body, hubDark: K.hubDark } });
+    b.set(id, c).wheel(c, r, dims.wheelWidth, 'x', side, { colours: { tyre: K.tyre, hub: K.hub, hubDark: K.hubDark } });
   });
   return b.build();
 }

@@ -36,7 +36,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     const spawn = meta.defaultSpawn;
     const view = spawn ? { x: spawn.x, z: spawn.z, fx: -Math.sin(START_YAW), fz: -Math.cos(START_YAW) } : null;
     traffic = createTraffic({ graph, ground: surface ?? ground, seed: params.lifeSeed ?? 1, count: 1, view, freeze: params.lifeFreeze ?? null });
-    vehicles = createVehicleMesh();
+    vehicles = createVehicleMesh({ albedo: coatAlbedoScale(atmosphere?.look), snowFill: snowFillFactor(atmosphere?.sun?.elevation) });
     vehicles.update(traffic.instances);
     group.add(vehicles.mesh);
   }
