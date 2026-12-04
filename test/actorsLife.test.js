@@ -4,6 +4,7 @@ import * as THREE from 'three/webgpu';
 import { createLife } from '../src/life/index.js';
 import { osm, meta, rects, fences } from './actorsWorld.js';
 import { SHADOW_LAYER } from '../src/village/shadowMerge.js';
+import { ACTOR_DRAW_DISTANCE, VEHICLE_DRAW_DISTANCE, SHADOW_DISTANCE } from '../src/life/cull.js';
 
 const houses = { rects, fenceColliders: fences };
 const base = { life: 1, lifeDensity: 1, lifeSeed: 1, lifeFreeze: null };
@@ -61,7 +62,7 @@ test('actors block the player, run with the cars, and lifeFreeze holds cars and 
   assert.deepEqual(snap(f1), before);
 });
 
-test('actors draw within 200 m of the camera, vehicles within 320 m, shadows only within 80 m; far away nothing', () => {
+test('actors and vehicles draw within their distances of the camera, shadows only from near ones; far away nothing', () => {
   const life = make({ lifeDensity: 2, lifeFreeze: 4 });
   const camera = new THREE.PerspectiveCamera();
   const look = (x, z) => { camera.position.set(x, 2, z); camera.updateMatrixWorld(); life.update(1 / 60, camera); };
@@ -70,11 +71,11 @@ test('actors draw within 200 m of the camera, vehicles within 320 m, shadows onl
   const near = (list, r) => list.filter(p => Math.hypot(p.x - spawn.x, p.z - spawn.z) <= r).length;
   const people = life.group.children.find(m => m.name === 'life people');
   const persons = life.actors.actors.filter(a => a.kind !== 'cow' && a.kind !== 'dog');
-  assert.equal(people.count, near(persons, 200));
-  assert.equal(people.children[0].count, near(persons, 80));
+  assert.equal(people.count, near(persons, ACTOR_DRAW_DISTANCE));
+  assert.equal(people.children[0].count, near(persons, SHADOW_DISTANCE));
   assert.ok(people.count > people.children[0].count && people.children[0].count > 0);
   const cars = life.group.children.filter(m => m.name.startsWith('life vehicles')).reduce((n, m) => n + m.count, 0);
-  assert.equal(cars, near(life.traffic.vehicles.map(v => v.pilot.state), 320));
+  assert.equal(cars, near(life.traffic.vehicles.map(v => v.pilot.state), VEHICLE_DRAW_DISTANCE));
   // The twin's sphere holds only the casters: much smaller than the drawn set's.
   assert.ok(people.children[0].boundingSphere.radius < people.boundingSphere.radius);
   // 3 km away (frozen, nothing moves): every mesh hidden, no draw at all.
@@ -82,5 +83,5 @@ test('actors draw within 200 m of the camera, vehicles within 320 m, shadows onl
   assert.ok(life.group.children.every(m => !m.visible && !m.children[0].visible));
   // Back: drawn again, the same counts.
   look(spawn.x, spawn.z);
-  assert.equal(people.count, near(persons, 200));
+  assert.equal(people.count, near(persons, ACTOR_DRAW_DISTANCE));
 });

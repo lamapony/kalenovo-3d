@@ -1,16 +1,18 @@
 // Distance culling of life instances (people, animals, vehicles). Pure, no three.js.
 // Every life kind is one InstancedMesh, and three draws it in every pass whose camera sees its
 // bounding sphere (beauty, AO pre-pass, each shadow cascade). With the sphere around all actors
-// (up to 270 m away) every kind was drawn in every pass. Only instances within `draw` metres of
-// the eye are drawn, and only those within `shadow` metres cast shadows (a 1.7 m figure 80 m
-// away throws a shadow of a few texels in the far cascades); the casters come first, so the
-// shadow caster draws the first `casters` instances of the same buffer.
+// (up to 270 m away) every kind was drawn in every shadow cascade. Only instances within `draw`
+// metres of the eye are drawn, and only those within `shadow` metres cast shadows; the casters
+// come first, so the shadow twin (instanced.js) draws the first `casters` instances of the same
+// buffer and far cascades cull it when no instance of the kind is near.
 
-// Actors are drawn within 200 m of the camera (a person there is about 7 px tall at 1072 px and
-// the default FOV); vehicles are larger and drive faster, so they keep the shadow far distance.
-export const ACTOR_DRAW_DISTANCE = 200;
-export const VEHICLE_DRAW_DISTANCE = 320;
-export const SHADOW_DISTANCE = 80;
+// Draw distances sit just beyond the despawn radii (actors 270 m, vehicles 350 m; both leave only
+// outside the view), so nothing vanishes in view while the camera stands; a figure walked away
+// from goes at 280 m (about 5 px tall). Shadows: within 120 m (a person there is about 12 px
+// tall at the default FOV; at 80 m the long winter shadows of figures beyond were missed).
+export const ACTOR_DRAW_DISTANCE = 280;
+export const VEHICLE_DRAW_DISTANCE = 360;
+export const SHADOW_DISTANCE = 120;
 
 // states: instance states with x, z (scale 0: never drawn); eye: {x, z}; out: reused result.
 // Returns out with list (drawn states: casters first, each band in input order) and casters.

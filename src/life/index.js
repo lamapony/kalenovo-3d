@@ -41,9 +41,9 @@ import { cullInstances, ACTOR_DRAW_DISTANCE, VEHICLE_DRAW_DISTANCE, SHADOW_DISTA
 // the verges, with the same house and fence collisions as the player. They are point obstacles of
 // the cars (which stop for them and pass them slowly) and blockers of the player. lifeFreeze runs
 // cars and actors together to that time on the first frame, then holds both.
-// Vehicles and actors are drawn by distance from the camera (cull.js): actors within 200 m,
-// vehicles within 320 m, shadows only from those within 80 m (a shadow twin per mesh,
-// instanced.js), so far ones no longer cost a draw in every shadow cascade.
+// Vehicles and actors are drawn by distance from the camera (cull.js): actors within 280 m,
+// vehicles within 360 m, shadows only from those within 120 m (a shadow twin per mesh,
+// instanced.js), so kinds with nothing near no longer cost a draw in every shadow cascade.
 export function createLife({ params = {}, meta, ground = () => 0, surface = null, osm = null, houses, atmosphere, renderer = null, loadDogModel = defaultDogModel } = {}) {
   const enabled = params.life === 1;
   const group = new THREE.Group();
