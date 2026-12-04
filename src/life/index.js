@@ -18,6 +18,7 @@ import { animalInstance } from './animals/instances.js';
 import { buildCowGeometry, cowRig, COW_COATS } from './animals/model.js';
 import { buildDogGeometry } from './dog/model.js';
 import { DOG_PAINTS } from './actors/kinds.js';
+import { cullInstances, ACTOR_DRAW_DISTANCE, VEHICLE_DRAW_DISTANCE, SHADOW_DISTANCE } from './cull.js';
 
 // The live layer is a separate sibling, never frozen by freezeMatrices or merged into TiledBuilders.
 // ?life=1&player=dog: the player is a dog seen from behind (instance 0 of the dog mesh);
@@ -40,6 +41,9 @@ import { DOG_PAINTS } from './actors/kinds.js';
 // the verges, with the same house and fence collisions as the player. They are point obstacles of
 // the cars (which stop for them and pass them slowly) and blockers of the player. lifeFreeze runs
 // cars and actors together to that time on the first frame, then holds both.
+// Vehicles and actors are drawn by distance from the camera (cull.js): actors within 200 m,
+// vehicles within 320 m, shadows only from those within 80 m (a shadow twin per mesh,
+// instanced.js), so far ones no longer cost a draw in every shadow cascade.
 export function createLife({ params = {}, meta, ground = () => 0, surface = null, osm = null, houses, atmosphere, renderer = null, loadDogModel = defaultDogModel } = {}) {
   const enabled = params.life === 1;
   const group = new THREE.Group();
@@ -60,8 +64,16 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     // One InstancedMesh per type that can appear (the first car is always the UAZ), capacity the fleet.
     const max = fleetSize(params.lifeDensity);
     vehicles = traffic.types.slice(0, max > 1 ? undefined : 1).map(type => createVehicleMesh({ type, capacity: max, ...look }));
-    for (const m of vehicles) { m.update(traffic.instancesOf(m.type)); group.add(m.mesh); }
+    for (const m of vehicles) group.add(m.mesh);
   }
+  // Eye of the distance culling: the camera once known, the start spawn before.
+  const eye = { x: meta?.defaultSpawn?.x ?? 0, z: meta?.defaultSpawn?.z ?? 0 }, culled = { list: [], casters: 0 };
+  const draw = (mesh, states, distance) => {
+    cullInstances(states, eye, { draw: distance, shadow: SHADOW_DISTANCE }, culled);
+    mesh.update(culled.list, culled.casters);
+  };
+  function drawVehicles() { for (const m of vehicles) draw(m, traffic.instancesOf(m.type), VEHICLE_DRAW_DISTANCE); }
+  if (vehicles) drawVehicles();
   // Actors need the house and fence colliders (main.js passes houses); without them, cars only.
   if (traffic && houses?.rects) {
     const spawn = meta.defaultSpawn;
@@ -95,7 +107,9 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       else if (a.kind === 'dog') dogStates.push(animalInstance(a, pose, pool.dog[dogStates.length] ??= {}, LIE_DROP));
       else personStates.push(personInstance(a, pose, pool.person[personStates.length] ??= {}));
     }
-    people?.update(personStates); cows?.update(cowStates); villageDogs?.update(dogStates);
+    if (people) draw(people, personStates, ACTOR_DRAW_DISTANCE);
+    if (cows) draw(cows, cowStates, ACTOR_DRAW_DISTANCE);
+    if (villageDogs) draw(villageDogs, dogStates, ACTOR_DRAW_DISTANCE);
   }
   if (actors) drawActors();
   const states = [{}];
@@ -166,6 +180,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
         if (at) { Object.assign(ctx.player, { x: at.x, z: at.z }); Object.assign(actorPlayer, playerObstacle); }
         // main.js has updated the camera's matrices for this frame.
         if (camera) {
+          eye.x = camera.position.x; eye.z = camera.position.z;
           frustum.setFromProjectionMatrix(viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
         }
         ctx.visible = camera ? visible : null;
@@ -175,7 +190,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
           for (let i = Math.round(freeze / FREEZE_STEP); i > 0; i--) advance(FREEZE_STEP, at);
           frozen = true;
         }
-        for (const m of vehicles) m.update(traffic.instancesOf(m.type));
+        drawVehicles();
         if (actors) drawActors();
         if (horn) {
           clock += dt;

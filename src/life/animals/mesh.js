@@ -1,13 +1,13 @@
 // InstancedMeshes of the life animals with the dog's quadruped rig (dog/rigNode.js) and per-instance
 // coats: cows (model.js, coat paint markers with patches) and village dogs (the procedural dog of
 // dog/model.js, its coat remapped from dark to light by luminance into the instance's two colours).
-// The world transform lives in the instance attributes, so the instance matrices stay identity and
-// the bounding sphere is kept around the active instances by hand. Hidden with no active instance.
+// Instances and the shadow twin as in ../instanced.js; hidden with no instance.
 import * as THREE from 'three/webgpu';
 import { attribute, dot, float, max, mix, normalWorld, smoothstep, step, vec3 } from 'three/tsl';
 import { season } from '../../season.js';
 import { VERTEX_OFFSETS, VERTEX_STRIDE } from '../dog/model.js';
 import { quadrupedPositionNode } from '../dog/rigNode.js';
+import { createLifeInstances } from '../instanced.js';
 import { createAnimalInstanceArray, writeAnimalInstance, ANIMAL_INSTANCE_OFFSETS, ANIMAL_INSTANCE_STRIDE } from './instances.js';
 
 const SNOW_FILL = [.62, .66, .74];
@@ -48,32 +48,10 @@ export function createAnimalMesh({ name, data, rig, coats, coatMode = 'markers',
   material.positionNode = quadrupedPositionNode(rig);
   material.name = `${name} (rig)`;
 
-  const mesh = new THREE.InstancedMesh(geometry, material, capacity);
-  mesh.name = name;
-  mesh.count = 0; mesh.visible = false;
-  mesh.castShadow = true; mesh.receiveShadow = true;
-  mesh.matrixAutoUpdate = false;
-  mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), radius);
-  const box = new THREE.Box3(), point = new THREE.Vector3();
+  const life = createLifeInstances({ geometry, material, capacity, name, radius, lift, array, instanceBuffer, write: writeAnimalInstance });
   return {
-    mesh,
+    ...life,
     triangles: data.triangles,
-    capacity,
-    update(states) {
-      const n = Math.min(states.length, capacity);
-      box.makeEmpty();
-      for (let i = 0; i < n; i++) {
-        writeAnimalInstance(array, i, states[i]);
-        if ((states[i].scale ?? 1) > 0) box.expandByPoint(point.set(states[i].x, states[i].y, states[i].z));
-      }
-      mesh.count = n; mesh.visible = !box.isEmpty();
-      if (mesh.visible) {
-        box.getCenter(mesh.boundingSphere.center);
-        mesh.boundingSphere.center.y += lift;
-        mesh.boundingSphere.radius = radius + box.getSize(point).length() / 2;
-      }
-      instanceBuffer.needsUpdate = true;
-    },
     dispose() { geometry.dispose(); material.dispose(); },
   };
 }

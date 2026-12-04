@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three/webgpu';
 import { createLife } from '../src/life/index.js';
 import { osm, meta, rects, fences } from './actorsWorld.js';
+import { SHADOW_LAYER } from '../src/village/shadowMerge.js';
 
 const houses = { rects, fenceColliders: fences };
 const base = { life: 1, lifeDensity: 1, lifeSeed: 1, lifeFreeze: null };
@@ -16,7 +18,14 @@ test('life=1 with houses: 14 people, 4 cows, 3 dogs and 4 cars at density 1, one
   const names = life.group.children.map(o => o.name);
   for (const n of ['life people', 'life cows', 'life village dogs', 'life dogs']) assert.ok(names.includes(n), n);
   assert.ok(s.meshes <= 9 && s.meshes === life.group.children.length);
-  assert.ok(life.group.children.every(m => m.isInstancedMesh && m.castShadow && m.receiveShadow));
+  // The player dog casts its own shadow; every other kind casts through its shadow twin (SHADOW_LAYER).
+  for (const m of life.group.children) {
+    assert.ok(m.isInstancedMesh && m.receiveShadow, m.name);
+    if (m.name === 'life dogs') { assert.ok(m.castShadow); continue; }
+    const twin = m.children[0];
+    assert.ok(!m.castShadow && twin?.isInstancedMesh && twin.castShadow && twin.layers.mask === 1 << SHADOW_LAYER, m.name);
+    assert.ok(twin.geometry === m.geometry && twin.material === m.material && twin.count <= m.count, m.name);
+  }
   const big = make({ lifeDensity: 2 }).stats();
   assert.deepEqual([big.people, big.cows, big.dogs, big.cars], [24, 8, 4, 6]);
   const none = make({ lifeDensity: 0 });
@@ -50,4 +59,28 @@ test('actors block the player, run with the cars, and lifeFreeze holds cars and 
   const before = snap(f1);
   for (let i = 0; i < 30; i++) f1.update(1 / 60, null);
   assert.deepEqual(snap(f1), before);
+});
+
+test('actors draw within 200 m of the camera, vehicles within 320 m, shadows only within 80 m; far away nothing', () => {
+  const life = make({ lifeDensity: 2, lifeFreeze: 4 });
+  const camera = new THREE.PerspectiveCamera();
+  const look = (x, z) => { camera.position.set(x, 2, z); camera.updateMatrixWorld(); life.update(1 / 60, camera); };
+  const spawn = meta.defaultSpawn;
+  look(spawn.x, spawn.z);
+  const near = (list, r) => list.filter(p => Math.hypot(p.x - spawn.x, p.z - spawn.z) <= r).length;
+  const people = life.group.children.find(m => m.name === 'life people');
+  const persons = life.actors.actors.filter(a => a.kind !== 'cow' && a.kind !== 'dog');
+  assert.equal(people.count, near(persons, 200));
+  assert.equal(people.children[0].count, near(persons, 80));
+  assert.ok(people.count > people.children[0].count && people.children[0].count > 0);
+  const cars = life.group.children.filter(m => m.name.startsWith('life vehicles')).reduce((n, m) => n + m.count, 0);
+  assert.equal(cars, near(life.traffic.vehicles.map(v => v.pilot.state), 320));
+  // The twin's sphere holds only the casters: much smaller than the drawn set's.
+  assert.ok(people.children[0].boundingSphere.radius < people.boundingSphere.radius);
+  // 3 km away (frozen, nothing moves): every mesh hidden, no draw at all.
+  look(spawn.x + 3000, spawn.z);
+  assert.ok(life.group.children.every(m => !m.visible && !m.children[0].visible));
+  // Back: drawn again, the same counts.
+  look(spawn.x, spawn.z);
+  assert.equal(people.count, near(persons, 200));
 });
