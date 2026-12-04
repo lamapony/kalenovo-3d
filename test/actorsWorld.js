@@ -10,9 +10,10 @@ import { roadWays, buildLaneGraph } from '../src/life/graph/laneGraph.js';
 
 const read = f => JSON.parse(fs.readFileSync(new URL(f, import.meta.url)));
 export const meta = read('../public/data/meta.json');
-const osm = read('../public/data/osm.geojson'), gba = read('../public/data/buildings-gba.geojson'), doc = read('../data/main-street-houses.json');
-let features = alignStreet(osm.features, meta, doc.centreline);
+const osmDoc = read('../public/data/osm.geojson'), gba = read('../public/data/buildings-gba.geojson'), doc = read('../data/main-street-houses.json');
+let features = alignStreet(osmDoc.features, meta, doc.centreline);
 features = alignWayEnd(features, meta, doc.junctionMouth);
+export const osm = { features };
 export const graph = buildLaneGraph(roadWays(features, meta), { halfSize: meta.halfSizeM });
 const passports = loadPassports(doc), lines = streetLines(features, meta, doc.street);
 const footprints = collectFootprints(features, gba.features, meta);
