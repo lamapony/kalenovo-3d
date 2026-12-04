@@ -36,7 +36,9 @@ export function personPositionNode() {
 
     // Gait: legs swing about the hip joints, knees bend in the swing, arms swing opposite.
     const a = phase.mul(TAU), sw = sin(a), cw = cos(a);
-    const legAmp = mix(float(.42), float(.78), run).mul(amount), kneeAmp = mix(float(.6), float(1.35), run).mul(amount);
+    // Under the long coat: short steps and slimmer thighs, so the legs stay inside the skirt.
+    const skirt = legs.w;
+    const legAmp = mix(float(.42), float(.78), run).mul(amount).mul(mix(float(1), float(.4), skirt)), kneeAmp = mix(float(.6), float(1.35), run).mul(amount);
     const armAmp = mix(float(.3), float(.75), run).mul(amount);
     const isArm = is(part, PART.armL).add(is(part, PART.armR));
     const isLeg = step(PART.thighL - .5, part).mul(step(part, PART.shinR + .5)), isShin = is(part, PART.shinL).add(is(part, PART.shinR));
@@ -46,7 +48,9 @@ export function personPositionNode() {
     const arm = sw.mul(armAmp).mul(side).sub(run.mul(.55)).sub(gesture).mul(isArm), out = side.mul(.07).add(run.mul(side).mul(.05)).mul(isArm);
     const shoulder = vec3(side.mul(JOINTS.shoulder[0]), JOINTS.shoulder[1], 0);
     const kneeJ = vec3(side.mul(JOINTS.knee[0]), JOINTS.knee[1], 0), hipJ = vec3(side.mul(JOINTS.hipJoint[0]), JOINTS.hipJoint[1], 0);
-    const p2 = rotX(rotZ(p1.sub(shoulder), out), arm).add(shoulder);
+    const p2 = rotX(rotZ(p1.sub(shoulder), out), arm).add(shoulder).toVar();
+    const slim = mix(float(1), float(.7), skirt.mul(is(part, PART.thighL).add(is(part, PART.thighR))));
+    p2.x.assign(p2.x.sub(hipJ.x).mul(slim).add(hipJ.x)); p2.z.assign(p2.z.mul(slim));
     const p3 = rotX(rotX(p2.sub(kneeJ), knee).add(kneeJ).sub(hipJ), thigh).add(hipJ);
     const n3 = rotX(rotX(rotX(rotZ(n1, out), arm), knee), thigh);
 
