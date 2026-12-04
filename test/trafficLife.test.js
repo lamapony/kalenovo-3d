@@ -39,7 +39,7 @@ test('life=1 (walker): four vehicles at density 1 (six at 2), the first ahead of
   const mesh = carMesh(life), meshes = carMeshes(life);
   // One mesh per type (capacity: the fleet), the first car is the UAZ; counts add up to the fleet.
   assert.deepEqual(meshes.map(m => m.name), ['life vehicles', 'life vehicles niva', 'life vehicles bukhanka']);
-  assert.ok(meshes.every(m => m.isInstancedMesh && m.castShadow && m.receiveShadow && m.instanceMatrix.count === 4 && m.visible === m.count > 0));
+  assert.ok(meshes.every(m => m.isInstancedMesh && !m.castShadow && m.children[0].castShadow && m.receiveShadow && m.instanceMatrix.count === 4 && m.visible === m.count > 0));
   assert.equal(meshes.reduce((n, m) => n + m.count, 0), 4);
   assert.ok(mesh.count >= 1 && mesh.visible);
   const none = createLife({ params: { ...base, lifeDensity: 0 }, meta, osm, ground: flat });
