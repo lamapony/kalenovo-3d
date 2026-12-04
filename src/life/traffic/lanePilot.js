@@ -27,6 +27,9 @@ export const PILOT = Object.freeze({
   // inside `lateral` metres of clearance beside the body; the bumper stops `gap` metres short of
   // them, never closer than `minGap`, and waits `hold` seconds after they leave the corridor.
   obstacle: Object.freeze({ look: 8, lateral: 1.5, gap: 2, minGap: .3, brake: 3, hold: .8 }),
+  // Point obstacles flagged `slow` (people, animals) closer than `lateral` metres beside the body or
+  // the road ahead: pass them at no more than `speed`, braking toward it over the road ahead.
+  slow: Object.freeze({ lateral: 3, speed: 10 * KMH }),
   // Other vehicles: bumper gap `gap` plus `headway` seconds, never closer than minGap, `turningGap`
   // more behind one turning round; their footprint counts when within our half-width + lateral.
   follow: Object.freeze({ gap: 5, headway: 1.2, minGap: 1, turningGap: 7, lateral: .25 }),
@@ -119,12 +122,12 @@ const piecesLength = pieces => pieces.reduce((s, p) => s + p.length, 0);
 // seed: route choices. config: PILOT overrides.
 export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
   const C = {
-    ...PILOT, ...config, obstacle: { ...PILOT.obstacle, ...config.obstacle },
+    ...PILOT, ...config, obstacle: { ...PILOT.obstacle, ...config.obstacle }, slow: { ...PILOT.slow, ...config.slow },
     footprint: { ...PILOT.footprint, ...config.footprint }, turn: { ...PILOT.turn, ...config.turn }, follow: { ...PILOT.follow, ...config.follow }, pass: { ...PILOT.pass, ...config.pass },
   };
   const turnRadius = C.turn.radius ?? C.wheelbase / Math.tan(40 * Math.PI / 180);
   let random, pieces, cur, u, steps, acc, pause = 0, shift = 0, shiftVel = 0, wantShift = false;
-  const state = { x: 0, z: 0, heading: 0, speed: 0, accel: 0, odometer: 0, travel: 0, gear: 1, shift: 0, steer: 0, curvature: 0, braking: false, blocked: false, hold: 0, cls: 'asphalt' };
+  const state = { x: 0, z: 0, heading: 0, speed: 0, accel: 0, odometer: 0, travel: 0, gear: 1, shift: 0, steer: 0, curvature: 0, braking: false, blocked: false, blockedBy: null, slowing: false, hold: 0, cls: 'asphalt' };
   const turnPlans = new Map();
 
   // Turn plan of an edge's end (same for both ends: it depends on the width only).
@@ -250,14 +253,15 @@ export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
     return Math.min(cap, pointAt(-C.wheelbase).piece.cap ?? cap);
   }
 
-  // Obstacles ahead on the route. Two kinds: points {x, z, r} (the player; later people and animals),
-  // stopped for `obstacle.gap` metres short in a wide corridor; and other vehicles' footprints {box:
-  // true, x, z, heading, halfLength, halfWidth, speed, id, turning}, followed in a narrow corridor
-  // (oncoming lanes pass). -> {point, car, lead} free distances from the front bumper (Infinity: none)
-  // and the leader's speed along this heading.
+  // Obstacles ahead on the route. Two kinds: points {x, z, r, slow?} (the player, people, animals),
+  // stopped for `obstacle.gap` metres short in a wide corridor (slow ones are also passed slowly);
+  // and other vehicles' footprints {box: true, x, z, heading, halfLength, halfWidth, speed, id,
+  // turning}, followed in a narrow corridor (oncoming lanes pass). -> {point, who, car, lead, slow}
+  // free distances from the front bumper (Infinity: none), the nearest point obstacle in the way,
+  // the leader's speed along this heading.
   const scan = [];
   function obstacleGaps(obstacles) {
-    const res = { point: Infinity, car: Infinity, lead: 0, turning: false };
+    const res = { point: Infinity, who: null, car: Infinity, lead: 0, turning: false, slow: Infinity };
     wantShift = false;
     if (!obstacles?.length) return res;
     const O = C.obstacle, F = C.follow, bumper = C.overhang, fx = Math.sin(state.heading), fz = Math.cos(state.heading);
@@ -275,7 +279,7 @@ export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
       if (!o.box) {
         const r = o.r ?? 0;
         // Touching the body (any side): no move at all.
-        if (Math.abs(along) <= halfL + r + O.minGap && side <= C.halfWidth + r + O.minGap && along > -halfL * .5) { res.point = 0; continue; }
+        if (Math.abs(along) <= halfL + r + O.minGap && side <= C.halfWidth + r + O.minGap && along > -halfL * .5) { res.point = 0; res.who = o; continue; }
       } else if (boxesTouch(o, .3) && along > 0) { res.car = 0; res.lead = 0; continue; }
       if (!scanned) {
         // Route points from just behind the bumper to the reach, once per step.
@@ -284,17 +288,23 @@ export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
         scanned = true;
       }
       if (!o.box) {
-        const r = o.r ?? 0, corridor = C.halfWidth + O.lateral + r;
-        let inside = false, prev = Infinity;
+        const r = o.r ?? 0, corridor = C.halfWidth + O.lateral + r, slowLimit = o.slow ? C.halfWidth + C.slow.lateral + r : -1;
+        let inside = false, prev = Infinity, slowSeen = false;
         for (let i = 0; i < scan.length; i++) {
           const p = scan[i], d = bumper - .5 + i * .25, dist = Math.hypot(o.x - p.x, o.z - p.z);
+          if (!slowSeen && dist <= slowLimit) {
+            // Beside the body or ahead: pass slowly (the first scan point near it is enough).
+            slowSeen = true;
+            const ahead = d + (o.x - p.x) * Math.sin(p.heading) + (o.z - p.z) * Math.cos(p.heading);
+            if (ahead >= -C.wheelbase - bumper - r) res.slow = Math.min(res.slow, Math.max(0, ahead - bumper - r));
+          }
           if (dist <= corridor) inside = true;
           if (inside && dist > prev) break;
           prev = dist;
           if (inside) {
             // Beside or behind the bumper: not in the way (the body check above covers contact).
             const ahead = d + (o.x - p.x) * Math.sin(p.heading) + (o.z - p.z) * Math.cos(p.heading);
-            if (ahead >= bumper - .25) res.point = Math.min(res.point, Math.max(0, ahead - bumper - r));
+            if (ahead >= bumper - .25 && Math.max(0, ahead - bumper - r) < res.point) { res.point = Math.max(0, ahead - bumper - r); res.who = o; }
           }
         }
       } else {
@@ -392,7 +402,7 @@ export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
     const gear = sampleTurn(piece, u + 1e-6).gear, cusp = nextCusp(), toStop = Math.min(cusp, piece.length + 1e3) - u;
     let v = Math.abs(state.speed), target = Math.min(piece.cap, Math.sqrt(2 * T.brake * Math.max(0, toStop)) + .1);
     const gap = turnGap(obstacles, gear);
-    state.blocked = gap < Infinity;
+    state.blocked = gap < Infinity; state.blockedBy = null; state.slowing = false;
     if (state.blocked) target = Math.min(target, gap > O.minGap + .5 ? Math.sqrt(2 * O.brake * (gap - O.minGap - .5)) : 0);
     if (pause > 0) { pause = Math.max(0, pause - h); target = 0; }
     const a = target >= v ? Math.min(C.accel, (target - v) / h) : -Math.min(C.hardBrake, (v - target) / h);
@@ -427,6 +437,12 @@ export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
       }
     };
     state.blocked = g.point < Infinity;
+    state.blockedBy = g.who;
+    if (g.slow < Infinity) {
+      const S = C.slow.speed, vSlow = Math.sqrt(S * S + 2 * C.brake * Math.max(0, g.slow - 2));
+      if (vSlow < target) target = vSlow;
+    }
+    state.slowing = g.slow < Infinity;
     if (state.blocked) {
       state.hold = O.hold;
       limit(g.point - O.gap, O.brake);
@@ -486,7 +502,7 @@ export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
     const back = Math.min(s, C.wheelbase + 8);
     pieces = [lanePiece(edge, dir, s - back)];
     cur = 0; u = back; pause = 0; shift = 0; shiftVel = 0;
-    Object.assign(state, { speed: 0, accel: 0, gear: 1, hold: 0, blocked: false, braking: false, cls: e.cls });
+    Object.assign(state, { speed: 0, accel: 0, gear: 1, hold: 0, blocked: false, blockedBy: null, slowing: false, braking: false, cls: e.cls });
     fill(); pose(true);
   }
 
