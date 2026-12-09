@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { bindHelp } from '../src/help.js';
+import { bindCredits, bindHelp } from '../src/help.js';
 
 // Minimal DOM stand-ins: a <dialog> that fires 'close', buttons with listeners.
 function fakeDom() {
@@ -62,4 +62,27 @@ test('help: the panel lists the desktop, dog and touch controls', () => {
   const panel = html.slice(html.indexOf('<dialog id="help-panel"'), html.indexOf('</dialog>'));
   for (const key of ['WASD', 'Shift', 'Мышь', 'Esc', '<dt>R</dt>', '<dt>L</dt>', '<dt>B</dt>', '<dt>C</dt>', 'Колесо', 'Джойстик', 'Тянуть']) assert.ok(panel.includes(key), key);
   assert.match(html, /<button id="help"[^>]*aria-controls="help-panel"/);
+});
+
+test('credits: the phone toggle expands and folds the full attribution', () => {
+  const classes = new Set(), attrs = { 'aria-expanded': 'false' }, listeners = [];
+  const footer = { classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) } };
+  const toggle = { closest: () => footer, getAttribute: k => attrs[k], setAttribute: (k, v) => { attrs[k] = v; }, addEventListener: (t, f) => listeners.push(f) };
+  bindCredits({ doc: { querySelector: s => (s === '#credits-toggle' ? toggle : null) } });
+  listeners[0]();
+  assert.ok(classes.has('open'));
+  assert.equal(attrs['aria-expanded'], 'true');
+  listeners[0]();
+  assert.equal(classes.has('open'), false);
+  assert.equal(attrs['aria-expanded'], 'false');
+});
+
+test('credits: every attribution stays in the footer', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const footer = html.slice(html.indexOf('<footer>'), html.indexOf('</footer>'));
+  const full = footer.slice(footer.indexOf('id="credits"'));
+  for (const text of ['© OpenStreetMap contributors (ODbL)', 'Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved',
+    'href="https://github.com/zhu-xlab/GlobalBuildingAtlas"', 'href="https://creativecommons.org/licenses/by-nc/4.0/"', 'CC BY-NC 4.0', 'Poly Haven', 'ambientCG']) assert.ok(full.includes(text), text);
+  assert.match(footer, /<button id="credits-toggle"[^>]*aria-controls="credits"[^>]*>Данные и лицензии</);
+  assert.match(footer, /class="credits-short">© OpenStreetMap contributors/);
 });

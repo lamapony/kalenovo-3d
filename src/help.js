@@ -19,3 +19,13 @@ export function bindHelp({ doc = globalThis.document, dog = false } = {}) {
   dialog.addEventListener('close', () => { button.setAttribute('aria-expanded', 'false'); button.focus(); });
   return { open, close };
 }
+
+// Phone footer: one short credits line and «Данные и лицензии», which shows the full
+// attribution text (always shown on wider screens by CSS).
+export function bindCredits({ doc = globalThis.document } = {}) {
+  const toggle = doc.querySelector('#credits-toggle'), footer = toggle?.closest?.('footer');
+  if (!toggle || !footer) return null;
+  const set = open => { footer.classList.toggle('open', open); toggle.setAttribute('aria-expanded', String(open)); };
+  toggle.addEventListener('click', () => set(toggle.getAttribute('aria-expanded') !== 'true'));
+  return { set };
+}
