@@ -35,13 +35,14 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   const graph = (enabled || params.lifeDebug === 'lanes') && osm?.features && meta
     ? buildLaneGraph(roadWays(osm.features, meta), { halfSize: meta.halfSizeM }) : null;
   let traffic = null, vehicles = null; // vehicles: one mesh per type
-  if (enabled && graph?.edges.length && (params.lifeDensity ?? 1) > 0) {
+  const max = fleetSize(params.lifeDensity);
+  if (enabled && graph?.edges.length && max > 0) {
     const spawn = meta.defaultSpawn;
     const view = spawn ? { x: spawn.x, z: spawn.z, fx: -Math.sin(START_YAW), fz: -Math.cos(START_YAW) } : null;
-    traffic = createTraffic({ graph, ground: surface ?? ground, seed: params.lifeSeed ?? 1, max: fleetSize(params.lifeDensity), view, freeze: params.lifeFreeze ?? null });
-    // One InstancedMesh per type that can appear (the first car is always the UAZ), capacity the fleet.
-    const max = fleetSize(params.lifeDensity), look = { albedo: coatAlbedoScale(atmosphere?.look), snowFill: snowFillFactor(atmosphere?.sun?.elevation) };
-    vehicles = traffic.types.slice(0, max > 1 ? undefined : 1).map(type => createVehicleMesh({ type, capacity: max, ...look }));
+    traffic = createTraffic({ graph, ground: surface ?? ground, seed: params.lifeSeed ?? 1, max, view, freeze: params.lifeFreeze ?? null });
+    // One InstancedMesh per vehicle type the fleet can spawn, capacity the fleet (hidden at count 0).
+    const look = { albedo: coatAlbedoScale(atmosphere?.look), snowFill: snowFillFactor(atmosphere?.sun?.elevation) };
+    vehicles = traffic.types.map(type => createVehicleMesh({ type, capacity: max, ...look }));
     for (const m of vehicles) { m.update(traffic.instancesOf(m.type)); group.add(m.mesh); }
   }
   const states = [{}];

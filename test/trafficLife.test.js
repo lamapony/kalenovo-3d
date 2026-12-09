@@ -109,3 +109,71 @@ test('vehicle towards the dog: stops in front of it on the lane and waits', () =
   assert.ok(Math.hypot(s.x - s0.x, s.z - s0.z) > 15);
   assert.equal(t.blocked(dog.x, dog.z, .3), false);
 });
+
+function assertDrawnCoverage(life, typeMesh) {
+  const meshes = life.group.children.filter(o => o.isInstancedMesh);
+  const drawn = [];
+  for (const m of meshes) {
+    assert.equal(m.visible, m.count > 0);
+    if (!m.visible) continue;
+    assert.ok(Number.isFinite(m.boundingSphere.center.x));
+    const xform = m.geometry.getAttribute('carXform');
+    const tilt = m.geometry.getAttribute('carTilt');
+    for (let i = 0; i < m.count; i++) {
+      const x = xform.getX(i), z = xform.getZ(i), scale = tilt.getZ(i);
+      assert.ok(Number.isFinite(x) && Number.isFinite(z) && scale > 0);
+      drawn.push({ mesh: m, x, z, used: false });
+    }
+  }
+  const active = life.traffic.vehicles;
+  assert.equal(drawn.length, active.length, 'drawn instances equal active cars');
+  const activeByType = new Map();
+  for (const v of active) {
+    const t = v.type.name;
+    activeByType.set(t, (activeByType.get(t) ?? 0) + 1);
+    const s = v.pilot.state;
+    const hit = drawn.find(d => !d.used && Math.hypot(d.x - s.x, d.z - s.z) < 1e-3);
+    assert.ok(hit, `active ${t} car ${v.id} has a visible drawn instance`);
+    hit.used = true;
+    const expected = typeMesh.get(t);
+    if (expected) assert.equal(hit.mesh, expected, `${t} stays on one representation`);
+    else {
+      assert.ok(![...typeMesh.values()].includes(hit.mesh), 'each vehicle type has its own representation');
+      typeMesh.set(t, hit.mesh);
+    }
+  }
+  for (const [t, m] of typeMesh) {
+    const count = activeByType.get(t) ?? 0;
+    assert.equal(m.count, count, `drawn instances of ${t} equal active cars of ${t}`);
+    assert.equal(m.visible, count > 0, `representation of ${t} visible only while active`);
+  }
+}
+
+test('small fleet (1 and 2 cars): every active car stays visibly represented across despawn/spawn cycles', () => {
+  // Camera off the road so cars circulate freely through despawn/spawn replacements.
+  const camera = new THREE.PerspectiveCamera(64, 16 / 9, .2, 16000);
+  camera.position.set(spawn.x, 1.6, spawn.z + 20);
+  camera.rotation.order = 'YXZ';
+  camera.rotation.set(.05, START_YAW, 0);
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+
+  for (const [density, max] of [[.25, 1], [.5, 2]]) {
+    const life = createLife({ params: { ...base, lifeDensity: density, lifeSeed: 1, sound: 0 }, meta, osm, ground: flat });
+    assert.equal(life.traffic.vehicles.length, max);
+    const typeMesh = new Map(), seenIds = new Set(), seenTypes = new Set();
+    assertDrawnCoverage(life, typeMesh);
+    for (const v of life.traffic.vehicles) { seenIds.add(v.id); seenTypes.add(v.type.name); }
+    for (let i = 0; i < 4000; i++) {
+      life.update(.25, camera);
+      assert.ok(life.traffic.vehicles.length <= max);
+      assertDrawnCoverage(life, typeMesh);
+      for (const v of life.traffic.vehicles) { seenIds.add(v.id); seenTypes.add(v.type.name); }
+    }
+    assert.ok(seenIds.size >= max + 3, `fleet ${max}: expected multiple replacements, saw ${seenIds.size} cars`);
+    assert.equal(seenTypes.size, life.traffic.types.length, `fleet ${max}: expected every vehicle type, saw ${[...seenTypes].join(', ')}`);
+  }
+  const tiny = createLife({ params: { ...base, lifeDensity: .1, sound: 0 }, meta, osm, ground: flat });
+  assert.equal(tiny.traffic, null);
+  assert.deepEqual(tiny.stats(), { enabled: true, meshes: 0, actors: 0 });
+});
