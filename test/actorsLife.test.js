@@ -35,9 +35,21 @@ test('life=1 with houses: 14 people, 4 cows, 3 dogs and 4 cars at density 1, one
   assert.deepEqual(none.stats(), { enabled: true, meshes: 0, actors: 0 });
 });
 
-test('counts halve on the WebGL2 backend and again on low quality; no houses: cars only', () => {
-  const gl = make({}, { renderer: { backend: { isWebGPUBackend: false } } }).stats();
+test('counts halve on automatic WebGL2 fallback and forced webgl, stay full on WebGPU, and halve again on low quality; no houses: cars only', () => {
+  const glBackend = new THREE.WebGLBackend(), gpuBackend = new THREE.WebGPUBackend();
+  assert.equal(glBackend.isWebGLBackend, true);
+  assert.equal('isWebGPUBackend' in glBackend, false);
+  assert.equal(gpuBackend.isWebGPUBackend, true);
+  assert.equal('isWebGLBackend' in gpuBackend, false);
+
+  const gpu = make({ forceWebGL: false }, { renderer: { backend: gpuBackend } }).stats();
+  assert.deepEqual([gpu.people, gpu.cows, gpu.dogs], [14, 4, 3]);
+  const gl = make({ forceWebGL: false }, { renderer: { backend: glBackend } }).stats();
   assert.deepEqual([gl.people, gl.cows, gl.dogs], [7, 3, 2]);
+  const glDense = make({ forceWebGL: false, lifeDensity: 2 }, { renderer: { backend: glBackend } }).stats();
+  assert.deepEqual([glDense.people, glDense.cows, glDense.dogs], [12, 4, 2]);
+  const forced = make({ forceWebGL: true }).stats();
+  assert.deepEqual([forced.people, forced.cows, forced.dogs], [7, 3, 2]);
   const low = make({ quality: 'low', forceWebGL: true }).stats();
   assert.equal(low.people, 4);
   const carsOnly = createLife({ params: base, meta, osm, ground: flat });

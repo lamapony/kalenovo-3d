@@ -78,7 +78,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   if (traffic && houses?.rects) {
     const spawn = meta.defaultSpawn;
     const view = spawn ? { x: spawn.x, z: spawn.z, fx: -Math.sin(START_YAW), fz: -Math.cos(START_YAW) } : null;
-    const webgl = params.forceWebGL || renderer?.backend?.isWebGPUBackend === false;
+    const webgl = Boolean(params.forceWebGL || renderer?.backend?.isWebGLBackend === true);
     const counts = actorCounts(params.lifeDensity, { webgl, low: params.quality === 'low' });
     actors = createActors({
       graph, rects: houses?.rects ?? [], fences: houses?.fenceColliders ?? [], ground: surface ?? ground, seed: params.lifeSeed ?? 1,
