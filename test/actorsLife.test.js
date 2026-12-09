@@ -259,55 +259,38 @@ test('an actor staying in view while the camera backs past draw distance is neve
   assert.equal(isDrawnAt(peopleMesh, farX, farZ), false, 'once out of view past draw distance, the actor is no longer drawn');
 });
 
-test('view=street with player=dog: no person, cow or village dog walks through the idle dog standing on its path', () => {
-  const params = { ...parseParams('?life=1&player=dog&view=street&lifeDensity=1&lifeSeed=1&sound=0'), lifeFreeze: null };
+test('view=street with player=dog: the hidden idle dog at the real start holds up no person, cow or village dog (5 min)', () => {
+  // main.js: a named ?view= preset keeps the walker controller; the dog stays idle at meta.defaultSpawn
+  // (on the main street axis at the T junction), where people and village dogs cross the road.
+  const q = '&view=street&lifeDensity=2&lifeSeed=13&sound=0';
+  const withDog = make({ ...parseParams(`?life=1&player=dog${q}`), lifeFreeze: null });
+  const alone = make({ ...parseParams(`?life=1${q}`), lifeFreeze: null });
   const preset = streetView(osm.features, meta);
-  // Mirror main.js: a named ?view= preset keeps the walker controller, the dog stands idle.
-  const walkControls = { reset() {}, update() {} };
   const camera = new THREE.PerspectiveCamera(64, 16 / 9, .2, 16000);
   camera.position.set(preset.x, preset.height, preset.z);
-  camera.rotation.set(preset.pitch * Math.PI / 180, preset.yaw, 0, 'YXZ');
+  camera.rotation.order = 'YXZ';
+  camera.rotation.set(THREE.MathUtils.degToRad(preset.pitch), THREE.MathUtils.degToRad(preset.yaw), 0);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
-  const DOG_R = .3, STEPS = 12 * 60;
-  const run = dogAt => {
-    const life = make(params);
-    life.player.place(dogAt.x, dogAt.z, 0);
-    const track = [];
-    for (let i = 0; i < STEPS; i++) {
-      life.update(1 / 60, camera, walkControls);
-      track.push(life.actors.actors.map(a => ({ id: a.id, kind: a.kind, x: a.x, z: a.z, r: a.r })));
-    }
-    return { life, track };
-  };
-  // Without the dog in the way (it stands 2 km off): pick a walking actor and a point of its path
-  // 3..6 s in, away from the walker camera.
-  const free = run({ x: preset.x + 2000, z: preset.z });
-  let path = null;
-  for (let k = 3 * 60; k < 6 * 60 && !path; k += 10) {
-    for (const a of free.track[k]) {
-      const a0 = free.track[k - 60].find(b => b.id === a.id);
-      if (Math.hypot(a.x - a0.x, a.z - a0.z) > .8 && Math.hypot(a.x - camera.position.x, a.z - camera.position.z) > 20) { path = { id: a.id, kind: a.kind, x: a.x, z: a.z }; break; }
+  const walker = { reset() {}, update() {} }, spawn = meta.defaultSpawn, DOG_R = .3;
+  assert.equal(Boolean(withDog.createControls && !preset), false, 'the preset keeps the walker');
+  const crossed = new Set(), kinds = new Set(withDog.actors.actors.map(a => a.kind === 'cow' || a.kind === 'dog' ? a.kind : 'person'));
+  for (let i = 0; i < 5 * 60 * 60; i++) {
+    withDog.update(1 / 60, camera, walker);
+    alone.update(1 / 60, camera, walker);
+    assert.equal(Math.hypot(withDog.player.state.x - spawn.x, withDog.player.state.z - spawn.z) < 1e-6, true, 'the idle dog stays at the start');
+    const a = withDog.actors.actors, b = alone.actors.actors;
+    // Every person, cow and village dog moves exactly as without the idle dog.
+    assert.equal(a.length, b.length, `t=${(i / 60).toFixed(1)} s`);
+    for (let k = 0; k < a.length; k++) {
+      if (a[k].id !== b[k].id || a[k].x !== b[k].x || a[k].z !== b[k].z) assert.fail(`${a[k].kind} ${a[k].id} differs at t=${(i / 60).toFixed(1)} s`);
+      if (Math.hypot(a[k].x - spawn.x, a[k].z - spawn.z) < a[k].r + DOG_R) crossed.add(a[k].kind === 'dog' ? 'dog' : a[k].kind === 'cow' ? 'cow' : 'person');
     }
   }
-  assert.ok(path, 'an actor walks a path away from the camera');
-  // The idle dog stands on that point: every actor keeps out of it, the chosen one does not freeze.
-  const { life, track } = run(path);
-  assert.equal(Math.hypot(life.player.state.x - path.x, life.player.state.z - path.z) < 1e-6, true, 'the dog stays where it was put');
-  let closest = Infinity;
-  for (const frame of track) {
-    for (const a of frame) {
-      const d = Math.hypot(a.x - path.x, a.z - path.z);
-      assert.ok(d >= a.r + DOG_R - 1e-6, `${a.kind} ${a.id} walked into the idle dog (${d.toFixed(3)} m)`);
-      if (a.id === path.id) closest = Math.min(closest, d);
-    }
-  }
-  assert.ok(closest < 3, `the ${path.kind} came to the dog (${closest.toFixed(2)} m)`);
-  const me = track.map(f => f.find(a => a.id === path.id));
-  let walked = 0;
-  for (let i = 1; i < me.length; i++) walked += Math.hypot(me[i].x - me[i - 1].x, me[i].z - me[i - 1].z);
-  assert.ok(walked > 4, `the ${path.kind} goes round or turns back instead of freezing (${walked.toFixed(1)} m)`);
-  life.dispose();
+  assert.deepEqual([...kinds].sort(), ['cow', 'dog', 'person']);
+  // People and village dogs walk right through the spot where the hidden dog stands.
+  assert.ok(crossed.has('person') && crossed.has('dog'), [...crossed].join(', '));
+  withDog.dispose(); alone.dispose();
 });
 
 test('lifeDensity 0.1: no cars, yet the actors of actorCounts walk, block, draw, freeze and dispose; lifeDensity 0: nothing', () => {

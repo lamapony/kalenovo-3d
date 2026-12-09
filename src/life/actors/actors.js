@@ -69,7 +69,7 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
   const startVisible = visible ?? (view ? viewCone(view) : () => false);
   const blockedPoint = (x, z, m) => houses.blocked(x, z, m);
   const tmp = {}, tmp2 = {}, near = [];
-  let steps = 0, acc = 0, cars = initialCars, player = null, extra = [];
+  let steps = 0, acc = 0, cars = initialCars, player = null;
 
   const CAR_MARGIN = .15;
   function carBlocked(x, z, r) {
@@ -223,8 +223,8 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
   for (let i = actors.length - 1; i >= 0; i--) if (!actors[i].route) actors.splice(i, 1);
 
   // --------------------------------------------------------------- driving ----
-  // Dynamic blocker of the current mover: car footprints (grown by its radius + 0.15 m), the
-  // player and the extra point blockers (the idle dog). A point is blocked when it lies deeper inside them than where the move started, so an
+  // Dynamic blocker of the current mover: car footprints (grown by its radius + 0.15 m) and the
+  // player. A point is blocked when it lies deeper inside them than where the move started, so an
   // actor a car came close to can still step away but never closer.
   let moverR = .3, moverDepth = 0;
   function dynamicDepth(x, z) {
@@ -236,7 +236,6 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
       depth = Math.max(depth, Math.min(f.halfLength + m - Math.abs(dx * fx + dz * fz), f.halfWidth + m - Math.abs(dx * fz - dz * fx)));
     }
     if (player) depth = Math.max(depth, moverR + player.r - Math.hypot(x - player.x, z - player.z));
-    for (const b of extra) depth = Math.max(depth, moverR + b.r - Math.hypot(x - b.x, z - b.z));
     return depth;
   }
   const dynamicBlocked = (x, z) => dynamicDepth(x, z) > moverDepth + 1e-6;
@@ -289,10 +288,9 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
 
   // Turn toward the target and move at speed with the collision step. -> distance moved.
   function locomote(a, tx, tz, speed) {
-    // Separation from nearby actors and the extra point blockers (steers round the idle dog).
+    // Separation from nearby actors and the player.
     let sx = 0, sz = 0;
     hash.query(a.x, a.z, 2.2, near);
-    for (const b of extra) near.push(b);
     for (const b of near) {
       if (b === a) continue;
       const dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz), min = a.r + b.r + .5;
@@ -519,7 +517,6 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
   function stepOnce(ctx) {
     cars = ctx.cars ?? [];
     player = ctx.player && ctx.player.r ? ctx.player : null;
-    extra = ctx.blockers ?? [];
     for (const a of actors) { a.px = a.x; a.pz = a.z; a.ph = a.heading; a.py = a.y; a.jumped = false; a.blockMark = false; }
     for (const v of cars) {
       const s = v.pilot.state, b = s.blockedBy?.actor;
@@ -548,8 +545,7 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
     get time() { return steps * H; },
     // Interpolation weight of the drawn pose between the last two steps.
     get alpha() { return clamp(acc / H, 0, 1); },
-    // ctx: {cars: traffic.vehicles ({pilot: {state}, type: {footprint}}), player: {x, z, r}, visible(x, z),
-    // blockers: [{x, z, r}] other points nobody walks into (the idle dog)}.
+    // ctx: {cars: traffic.vehicles ({pilot: {state}, type: {footprint}}), player: {x, z, r}, visible(x, z)}.
     update(dt, ctx = {}) {
       acc += Math.max(0, dt);
       while (acc >= H - 1e-9) { stepOnce(ctx); acc -= H; }

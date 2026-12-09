@@ -148,9 +148,8 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     return !disposed && ((traffic ? traffic.blocked(x, z, BLOCK_MARGIN) : false) || (actors ? actors.blocked(x, z, BLOCK_MARGIN) : false));
   }
   // Obstacles for the vehicles: the active controller first, then people and animals.
-  const playerObstacle = { x: 0, z: 0, r: 0 }, idleDog = { x: 0, z: 0, r: DOG_RADIUS }, obstacles = [];
-  let dogIdle = false;
-  const actorPlayer = { x: 0, z: 0, r: 0 }, actorCtx = { cars: [], player: actorPlayer, visible: null, blockers: [] };
+  const playerObstacle = { x: 0, z: 0, r: 0 }, obstacles = [];
+  const actorPlayer = { x: 0, z: 0, r: 0 }, actorCtx = { cars: [], player: actorPlayer, visible: null };
   // Horn: per car, seconds standing for the player and the time of its last honk.
   const horn = traffic && params.sound !== 0 && params.lifeFreeze == null ? createHorn({ enabled: true }) : null;
   const honks = new WeakMap();
@@ -166,9 +165,6 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     if (actors) {
       actorCtx.cars = traffic?.vehicles ?? []; actorCtx.visible = ctx.visible;
       actorCtx.player = at ? actorPlayer : null;
-      // The idle dog: actors keep out of it as they keep out of the active controller.
-      actorCtx.blockers.length = 0;
-      if (dogIdle) actorCtx.blockers.push(idleDog);
       actors.update(dt, actorCtx);
     }
   }
@@ -189,13 +185,11 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     update(dt, camera, activeControls = controls) {
       if (disposed) return;
       const dogActive = Boolean(player && activeControls?.player === player);
-      // Drawn only while controlled and not in its eye view; the idle dog is hidden (and no car obstacle).
+      // Drawn only while controlled and not in its eye view; the idle dog is hidden and blocks nothing.
       if (dogs) dogs.update([player.instance(states[0], dogActive && !activeControls.camera?.eye)]);
       if (traffic || actors) {
         // The car stops for the active controller: the dog when controlled, else the walker (camera).
         const at = dogActive ? player.state : camera?.position;
-        dogIdle = Boolean(player && !dogActive);
-        if (dogIdle) Object.assign(idleDog, { x: player.state.x, z: player.state.z });
         if (at) {
           Object.assign(playerObstacle, { x: at.x, z: at.z, r: dogActive ? DOG_RADIUS : WALKER_RADIUS });
           Object.assign(ctx.player, { x: at.x, z: at.z });
