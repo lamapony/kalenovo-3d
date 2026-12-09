@@ -265,7 +265,7 @@ test('view=street with player=dog: the hidden idle dog at the real start holds u
   const q = '&view=street&lifeDensity=2&lifeSeed=13&sound=0';
   const withDog = make({ ...parseParams(`?life=1&player=dog${q}`), lifeFreeze: null });
   const alone = make({ ...parseParams(`?life=1${q}`), lifeFreeze: null });
-  const preset = streetView(osm.features, meta);
+  const preset = streetView(osm.features, meta, { rects, fences });
   const camera = new THREE.PerspectiveCamera(64, 16 / 9, .2, 16000);
   camera.position.set(preset.x, preset.height, preset.z);
   camera.rotation.order = 'YXZ';

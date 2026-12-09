@@ -118,7 +118,7 @@ async function start() {
   }
   renderer.toneMappingExposure = atmosphere.exposure;
   // ?cam= wins over ?view=; both are inspection cameras for screenshots.
-  const preset = params.view === 'street' ? streetView(osm.features, meta)
+  const preset = params.view === 'street' ? streetView(osm.features, meta, { rects: houses.rects, fences: houses.fenceColliders })
     : params.view === 'bird' && terrain.farElevations ? birdView(terrain.farElevations, dem.far) : null;
   const inspect = params.camera?.lat !== undefined ? refCamera(osm.features, meta, params.camera) : params.camera;
   // ?life=1&player=dog: third-person dog, also at a ?cam= point; named ?view= presets keep the walker.

@@ -10,6 +10,7 @@ import { createLife } from '../src/life/index.js';
 import { parseParams } from '../src/params.js';
 import { birdView, streetView } from '../src/views.js';
 import { parseHeightmap } from '../src/heightfield.js';
+import { rects as houseRects, fences as houseFences } from './actorsWorld.js';
 
 const read = f => JSON.parse(fs.readFileSync(new URL(`../public/data/${f}`, import.meta.url)));
 const doc = JSON.parse(fs.readFileSync(new URL('../data/main-street-houses.json', import.meta.url)));
@@ -209,7 +210,7 @@ function presetViews() {
   const dem = read('dem-info.json');
   const rawFar = fs.readFileSync(new URL(`../public/data/${dem.far.file}`, import.meta.url));
   const far = parseHeightmap(rawFar.buffer.slice(rawFar.byteOffset, rawFar.byteOffset + rawFar.byteLength), dem.far.gridSize);
-  return { street: streetView(osm.features, meta), bird: birdView(far, dem.far) };
+  return { street: streetView(osm.features, meta, { rects: houseRects, fences: houseFences }), bird: birdView(far, dem.far) };
 }
 function presetCamera(preset) {
   const camera = new THREE.PerspectiveCamera(64, 16 / 9, .2, 16000);
@@ -278,6 +279,39 @@ test('player=dog with view=street|bird at the real start: the idle dog is hidden
       life.dispose();
     });
   }
+});
+
+test('view=street with life=1: cars pass the still walker on the verge without stopping or honking, unlike on the street axis (seeds 1..3, 3 min)', () => {
+  const preset = presetViews().street;
+  const run = (seed, at) => withFakeAudio((win, heard) => {
+    const params = parseParams(`?life=1&view=street&lifeDensity=1&lifeSeed=${seed}&sound=1`);
+    const life = createLife({ params, meta, osm, ground: flat, loadDogModel: noModel });
+    const camera = presetCamera({ ...preset, x: at[0], z: at[1] });
+    win.dispatchEvent(new Event('pointerdown'));
+    const near6 = new Set();
+    let standingNear = 0;
+    for (let i = 0; i < 180 * 10; i++) {
+      life.update(.1, camera, { reset() {}, update() {} });
+      for (const v of life.traffic.vehicles) {
+        const s = v.pilot.state, near = Math.hypot(s.x - at[0], s.z - at[1]);
+        if (near < 6) near6.add(v.id);
+        if (near < 15 && s.blocked && Math.abs(s.speed) < .05) standingNear += .1;
+      }
+    }
+    life.dispose();
+    return { passed: near6.size, standingNear, beeps: heard.oscillators };
+  });
+  let passed = 0;
+  for (const seed of [1, 2, 3]) {
+    const verge = run(seed, [preset.x, preset.z]);
+    passed += verge.passed;
+    assert.equal(verge.beeps, 0, `seed ${seed}: a car honked at the camera`);
+    assert.ok(verge.standingNear < .5, `seed ${seed}: cars stood ${verge.standingNear.toFixed(1)} s by the camera`);
+  }
+  assert.ok(passed >= 2, `only ${passed} cars passed the camera`);
+  // The same walker on the street axis holds the cars up and they honk.
+  const axis = run(1, preset.axis);
+  assert.ok(axis.beeps > 0 && axis.standingNear > 3, `axis: ${JSON.stringify(axis)}`);
 });
 
 test('view=street with player=dog: the car drives through the hidden idle dog and stops for the active walker', () => {
