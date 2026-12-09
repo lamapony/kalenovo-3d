@@ -327,8 +327,12 @@ test('lifeDensity 0.1: no cars, yet the actors of actorCounts walk, block, draw,
   const held = snap(f1);
   for (let i = 0; i < 60; i++) f1.update(1 / 60, camera, walker);
   assert.deepEqual(snap(f1), held);
-  // WebGL2 halving keeps the one person (0.7 rounds to 1).
-  assert.equal(make({ lifeDensity: .1, forceWebGL: true }).stats().people, actorCounts(.1, { webgl: true }).people);
+  // WebGL2 halving without a fleet: at 0.12 (no cars yet) 2 people on WebGPU (1.68 rounds up),
+  // 1 on WebGL2 (0.84), forced or by the automatic fallback.
+  const sparse = [make({ lifeDensity: .12 }), make({ lifeDensity: .12, forceWebGL: true }), make({ lifeDensity: .12, forceWebGL: false }, { renderer: { backend: new THREE.WebGLBackend() } })];
+  assert.ok(sparse.every(l => l.traffic === null));
+  assert.deepEqual(sparse.map(l => l.stats().people), [2, 1, 1]);
+  for (const l of sparse) l.dispose();
   life.dispose();
   assert.equal(life.group.children.length, 0);
   assert.equal(life.blockers(person.x, person.z), false);
