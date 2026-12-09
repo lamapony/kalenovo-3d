@@ -16,6 +16,10 @@ button:disabled { cursor: wait; opacity: .75; }
 kbd { font: inherit; font-weight: 650; margin-right: 5px; }
 #status { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); max-width: min(90%, 460px); padding: 18px 22px; background: #e5ece8f5; font-size: 14px; line-height: 1.6; text-align: center; border-radius: 4px; }
 #status[hidden], #marker[hidden] { display: none; }
+#status .status-text { display: block; }
+#status .progress { display: block; width: min(260px, 70vw); height: 4px; margin: 12px auto 6px; overflow: hidden; border-radius: 2px; background: #243c3e24; }
+#status .progress-fill { display: block; height: 100%; background: #2e4844; transform: scaleX(0); transform-origin: left; transition: transform .25s ease-out; }
+#status .progress-step { display: block; font-size: 11px; line-height: 1.4; color: #496965; font-variant-numeric: tabular-nums; }
 #marker { position: absolute; left: 0; top: 0; padding: 6px 9px; border-radius: 3px; background: #edf0e6ed; color: #4f493d; font-size: 11px; white-space: nowrap; pointer-events: none; }
 #marker span { color: #615d50; }
 .walk-help { position: absolute; bottom: 64px; left: 24px; right: 24px; text-align: center; pointer-events: none; }
@@ -55,4 +59,4 @@ body.touch .touch-stick.active { opacity: 1; }
 .touch-stick-knob { position: absolute; left: 26px; top: 26px; width: 48px; height: 48px; border-radius: 50%; background: #e5ece8eb; box-shadow: 0 1px 4px #243c3e47; }
 /* ?nohud=1: clean screenshots, only the canvas (attributions stay in DATA-SOURCES.md). */
 body.nohud .hud, body.nohud .actions, body.nohud .walk-help, body.nohud #marker, body.nohud footer, body.nohud .debug-overlay, body.nohud .touch-stick { display: none !important; }
-@media (prefers-reduced-motion: reduce) { button { transition: none; } }
+@media (prefers-reduced-motion: reduce) { button, #status .progress-fill { transition: none; } }

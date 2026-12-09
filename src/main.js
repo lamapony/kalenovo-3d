@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { fetchData } from './prefetch.js';
+import { loadProgress } from './loadProgress.js';
 import { createTerrain } from './terrain.js';
 import { createPaths } from './paths.js';
 import { createBuildings, mainStreetLayout, villagePlan } from './buildings.js';
@@ -69,10 +70,12 @@ async function start() {
     fetchData('meta.json'), fetchData('dem-info.json'),
     fetchData('heightmap-513.f32', 'binary'), fetchData('heightmap-far-7500m-257.f32', 'binary'),
     fetchData('osm.geojson'), fetchData('buildings-gba.geojson'),
-    loadTerrainTextures(base),
+    loadTerrainTextures(base, { onProgress: (n, total) => loadProgress.part('textures', n / total) }),
     // CC0 HDRI (public/env/CREDITS.md), float data so the sun can be clamped out.
-    new HDRLoader().setDataType(THREE.FloatType).loadAsync(`${base}env/stierberg_sunrise_1k.hdr`).then(prepareEnvironment),
+    new HDRLoader().setDataType(THREE.FloatType).loadAsync(`${base}env/stierberg_sunrise_1k.hdr`, event => loadProgress.bytes('hdri', event.loaded, event.total))
+      .then(texture => { loadProgress.done('hdri'); return prepareEnvironment(texture); }),
   ]);
+  loadProgress.done('textures');
   // улица Толстихина follows the road the street imagery was captured on (src/village/street.js).
   osm.features = alignStreet(osm.features, meta, passportDoc.centreline);
   // The road from the south meets it where the east/001 capture stood (asphalt mouth).
@@ -184,7 +187,9 @@ async function start() {
     if (show) label.style.transform = `translate(${(projected.x * .5 + .5) * canvas.clientWidth}px,${(-projected.y * .5 + .5) * canvas.clientHeight}px) translate(-50%,-100%)`;
   }
   // Compile every pipeline before the first visible frame to avoid a hitch.
+  loadProgress.stage('compile');
   await renderer.compileAsync(scene, camera).catch(() => {});
+  loadProgress.stage('done');
   renderer.setAnimationLoop(frame);
   status.hidden = true; enter.disabled = false; enter.textContent = 'Начать прогулку';
   console.info(`Kalenovo: ${backend}, ${params.quality} quality (${post.enabled.join(', ')}), ${params.tod}; sun ${atmosphere.sun.elevation.toFixed(1)}° high, azimuth ${atmosphere.sun.azimuth.toFixed(0)}°; ${houses.rects.length} deduplicated houses, ${paths.exclusions.length} path segments.`);
