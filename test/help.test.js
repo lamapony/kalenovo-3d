@@ -64,6 +64,17 @@ test('help: the panel lists the desktop, dog and touch controls', () => {
   assert.match(html, /<button id="help"[^>]*aria-controls="help-panel"/);
 });
 
+test('help: the panel and its ancestors leave pinch zoom and scrolling to the browser', () => {
+  const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+  // Rules for the dialog, html or body must not restrict touch-action (pinch zoom in the help).
+  for (const rule of css.match(/[^{}]+\{[^}]*\}/g)) {
+    const selectors = rule.slice(0, rule.indexOf('{')).split(',').map(x => x.trim());
+    const touchAction = /touch-action:\s*([^;}]+)/.exec(rule)?.[1].trim();
+    if (!touchAction || touchAction === 'auto') continue;
+    for (const sel of selectors) assert.ok(!/^(#help-panel|html|body|:root)\b/.test(sel) || /#walk|#scene|touch-stick/.test(sel), `${sel} { touch-action: ${touchAction} }`);
+  }
+});
+
 test('credits: the phone toggle expands and folds the full attribution', () => {
   const classes = new Set(), attrs = { 'aria-expanded': 'false' }, listeners = [];
   const footer = { classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) } };

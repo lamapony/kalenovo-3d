@@ -32,7 +32,7 @@ kbd { font: inherit; font-weight: 650; margin-right: 5px; }
 .walk-help .secondary { font-size: 11px; }
 body.locked .walk-help { display: none; }
 #help { min-width: 36px; font-weight: 650; }
-#help-panel { width: min(440px, calc(100% - 32px)); max-height: calc(100svh - 48px); padding: 0; border: 0; border-radius: 6px; background: #f1f5f2; color: #243c3e; box-shadow: 0 8px 32px #10201f40; overscroll-behavior: contain; touch-action: pan-y; }
+#help-panel { width: min(440px, calc(100% - 32px)); max-height: calc(100svh - 48px); padding: 0; border: 0; border-radius: 6px; background: #f1f5f2; color: #243c3e; box-shadow: 0 8px 32px #10201f40; overscroll-behavior: contain; }
 #help-panel::backdrop { background: #10201f4d; }
 .help-body { padding: 18px 22px 20px; }
 .help-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
