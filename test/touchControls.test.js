@@ -208,3 +208,33 @@ test('binding: page pinch and moves are blocked during a game touch, not over th
   dom.fire(dom.win, 'pointerup', { pointerType: 'touch', pointerId: 4 });
   assert.equal(dom.fire(dom.doc, 'touchmove', { target: panel }).defaultPrevented, false);
 });
+
+test('binding: while paused (help panel open) fingers are dropped, the stick and look are inert, the panel scrolls', () => {
+  const dom = fakeDom({ coarse: true });
+  let open = false;
+  const looks = [];
+  const touch = createTouchControls(dom.canvas, { onLook: (dx, dy) => looks.push([dx, dy]), paused: () => open, doc: dom.doc, win: dom.win });
+  dom.fire(dom.canvas, 'pointerdown', { pointerType: 'touch', pointerId: 1, clientX: 82, clientY: 752 });
+  dom.fire(dom.win, 'pointermove', { pointerType: 'touch', pointerId: 1, clientX: 82, clientY: 652 });
+  dom.fire(dom.canvas, 'pointerdown', { pointerType: 'touch', pointerId: 2, clientX: 300, clientY: 400 });
+  assert.equal(touch.drive().magnitude, 1);
+  open = true;
+  assert.equal(touch.drive().magnitude, 0);
+  assert.equal(dom.stickClasses.has('active'), false);
+  dom.fire(dom.win, 'pointermove', { pointerType: 'touch', pointerId: 2, clientX: 320, clientY: 400 });
+  assert.equal(looks.length, 0);
+  assert.equal(dom.fire(dom.doc, 'touchmove', { target: {} }).defaultPrevented, false);
+  // A new finger on the canvas does nothing while paused.
+  dom.fire(dom.canvas, 'pointerdown', { pointerType: 'touch', pointerId: 3, clientX: 82, clientY: 752 });
+  dom.fire(dom.win, 'pointermove', { pointerType: 'touch', pointerId: 3, clientX: 82, clientY: 652 });
+  assert.equal(touch.drive().magnitude, 0);
+  // Closed: the fingers still down stay dropped until a fresh touch.
+  open = false;
+  dom.fire(dom.win, 'pointermove', { pointerType: 'touch', pointerId: 1, clientX: 82, clientY: 640 });
+  dom.fire(dom.win, 'pointermove', { pointerType: 'touch', pointerId: 2, clientX: 340, clientY: 400 });
+  assert.equal(touch.drive().magnitude, 0);
+  assert.equal(looks.length, 0);
+  dom.fire(dom.canvas, 'pointerdown', { pointerType: 'touch', pointerId: 5, clientX: 82, clientY: 752 });
+  dom.fire(dom.win, 'pointermove', { pointerType: 'touch', pointerId: 5, clientX: 82, clientY: 652 });
+  assert.equal(touch.drive().magnitude, 1);
+});

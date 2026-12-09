@@ -75,7 +75,9 @@ export function createTouchTracker({ zone = STICK.zone, snap = STICK.snap, radiu
 // A finger is never left behind: lifts and cancels are heard on the window (a finger released
 // over a button or outside the canvas), and a cancel, a lost capture, a hidden or left page or
 // a window blur drop every finger, so nothing keeps walking on its own.
-export function createTouchControls(canvas, { onLook, doc = globalThis.document, win = globalThis.window, startButton = doc?.querySelector?.('#enter') } = {}) {
+// paused() (the help panel is open) makes the stick and look inert: fingers down are dropped and
+// a finger still held after it closes does not walk again; a fresh touch is needed.
+export function createTouchControls(canvas, { onLook, paused, doc = globalThis.document, win = globalThis.window, startButton = doc?.querySelector?.('#enter') } = {}) {
   const tracker = createTouchTracker();
   let enabled = false, el = null, knob = null, startPointer = null;
   const local = event => {
@@ -108,6 +110,13 @@ export function createTouchControls(canvas, { onLook, doc = globalThis.document,
     knob.style.transform = `translate(${v.knobX}px, ${v.knobY}px)`;
   }
   function releaseAll() { tracker.clear(); render(); }
+  const held = () => tracker.origin() !== null || tracker.looking();
+  // False while paused, dropping any finger still tracked.
+  function live() {
+    if (!paused?.()) return true;
+    if (held()) releaseAll();
+    return false;
+  }
   if (win.matchMedia?.('(pointer: coarse)').matches) enable();
   startButton?.addEventListener?.('pointerdown', event => {
     startPointer = event.pointerType;
@@ -116,6 +125,7 @@ export function createTouchControls(canvas, { onLook, doc = globalThis.document,
   canvas.addEventListener('pointerdown', event => {
     if (event.pointerType !== 'touch') return;
     enable();
+    if (!live()) return;
     const p = local(event);
     if (!tracker.origin()) home = base(p.rect);
     const role = tracker.down(event.pointerId, p.x, p.y, { width: p.width, base: home });
@@ -125,7 +135,7 @@ export function createTouchControls(canvas, { onLook, doc = globalThis.document,
     start(); render();
   });
   win.addEventListener('pointermove', event => {
-    if (event.pointerType !== 'touch') return;
+    if (event.pointerType !== 'touch' || !live()) return;
     const p = local(event), moved = tracker.move(event.pointerId, p.x, p.y);
     if (moved?.role === 'look') onLook?.(moved.dx * STICK.lookScale, moved.dy * STICK.lookScale);
     else if (moved) render();
@@ -140,11 +150,12 @@ export function createTouchControls(canvas, { onLook, doc = globalThis.document,
   // walk area and page moves while a game finger is down (the help panel, outside the walk
   // area, still scrolls and zooms).
   const walkArea = canvas.parentElement;
-  const inGame = event => tracker.origin() !== null || tracker.looking() || Boolean(walkArea?.contains?.(event.target));
+  const gameFinger = () => live() && held();
+  const inGame = event => gameFinger() || Boolean(walkArea?.contains?.(event.target));
   const block = event => { if (inGame(event)) event.preventDefault(); };
   doc.addEventListener('gesturestart', block, { passive: false });
   doc.addEventListener('gesturechange', block, { passive: false });
-  doc.addEventListener('touchmove', event => { if (tracker.origin() !== null || tracker.looking()) event.preventDefault(); }, { passive: false });
+  doc.addEventListener('touchmove', event => { if (gameFinger()) event.preventDefault(); }, { passive: false });
   return {
     get enabled() { return enabled; },
     start,
@@ -155,6 +166,6 @@ export function createTouchControls(canvas, { onLook, doc = globalThis.document,
       startPointer = null;
       return type ? type === 'touch' : enabled;
     },
-    drive: () => stickDrive(tracker.vector()),
+    drive: () => stickDrive(live() ? tracker.vector() : stickVector(0, 0)),
   };
 }

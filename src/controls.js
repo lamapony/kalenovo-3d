@@ -24,7 +24,7 @@ export function createWalkControls(camera, canvas, meta, ground, buildings, { on
   }
   function look(dx,dy){ yaw-=dx*.0022; pitch=THREE.MathUtils.clamp(pitch-dy*.0022,-Math.PI/2+.04,Math.PI/2-.04); applyLook(); }
   // Touch: stick and drag to look (touchControls.js); the mouse handlers below skip touch.
-  const touch=createTouchControls(canvas,{onLook:look,doc,win});
+  const touch=createTouchControls(canvas,{onLook:look,paused:helpOpen,doc,win});
   canvas.addEventListener('pointerdown',event=>{
     if(event.button!==0 || event.pointerType==='touch') return;
     canvas.focus();
@@ -70,7 +70,7 @@ export function createWalkControls(camera, canvas, meta, ground, buildings, { on
       }
     },
     update(dt){
-      if(helpOpen()) keys.clear(); // keys held when the help panel opened
+      if(helpOpen()) keys.clear(); // keys held when the help panel opened (touch pauses itself)
       let forward=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'));
       let side=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
       let length=Math.hypot(forward,side), speed=(keys.has('ShiftLeft')||keys.has('ShiftRight'))?8:3.4;

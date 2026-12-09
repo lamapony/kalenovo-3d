@@ -82,7 +82,7 @@ export function createDogControls(camera, canvas, { player, meta, ground, rects 
 
   if (canvas && doc && win) {
     // Touch: stick and drag to look (touchControls.js); the mouse handlers below skip touch.
-    touch = createTouchControls(canvas, { onLook: look, doc, win });
+    touch = createTouchControls(canvas, { onLook: look, paused: helpOpen, doc, win });
     canvas.addEventListener('pointerdown', event => {
       if (event.button !== 0 || event.pointerType === 'touch') return;
       canvas.focus();
@@ -131,7 +131,7 @@ export function createDogControls(camera, canvas, { player, meta, ground, rects 
       } catch { hint(HINT_DRAG); }
     },
     update(dt) {
-      if (helpOpen()) keys.clear(); // keys held when the help panel opened
+      if (helpOpen()) keys.clear(); // keys held when the help panel opened (touch pauses itself)
       let forward = Number(keys.has('KeyW') || keys.has('ArrowUp')) - Number(keys.has('KeyS') || keys.has('ArrowDown'));
       let side = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));
       let run = keys.has('ShiftLeft') || keys.has('ShiftRight'), calm = walk;

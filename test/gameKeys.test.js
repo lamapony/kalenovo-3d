@@ -89,6 +89,50 @@ for (const [name, make] of [['walker', walker], ['dog', dog]]) {
 }
 
 for (const [name, make] of [['walker', walker], ['dog', dog]]) {
+  const finger = (dom, type, id, x, y) => dom.fire(type === 'pointerdown' ? dom.canvas : dom.win, type, { pointerType: 'touch', pointerId: id, clientX: x, clientY: y });
+  const run = (it, n) => { for (let i = 0; i < n; i++) it.controls.update(1 / 30); };
+
+  test(`${name}: a held touch stick stops when the help panel opens and does not resume after it closes`, () => {
+    const dom = fakeDom(), it = make(dom);
+    finger(dom, 'pointerdown', 1, 100, 500);
+    finger(dom, 'pointermove', 1, 100, 400); // full forward
+    run(it, 30);
+    assert.ok(it.moved() > .5, `moved ${it.moved()}`);
+    dom.dialog.open = true;
+    run(it, 40); // the walker stops at once, a galloping dog within a second
+    const held = it.moved();
+    finger(dom, 'pointermove', 1, 100, 380); // the finger is still down behind the panel
+    run(it, 30);
+    assert.ok(it.moved() - held < 1e-6, `walked behind the panel ${it.moved() - held}`);
+    dom.dialog.open = false;
+    finger(dom, 'pointermove', 1, 100, 390);
+    run(it, 30);
+    assert.ok(it.moved() - held < 1e-6, `resumed ${it.moved() - held}`);
+    // A fresh touch walks again.
+    finger(dom, 'pointerup', 1, 100, 390);
+    finger(dom, 'pointerdown', 2, 100, 500);
+    finger(dom, 'pointermove', 2, 100, 400);
+    run(it, 30);
+    assert.ok(it.moved() - held > 1, `fresh touch moved ${it.moved() - held}`);
+  });
+
+  test(`${name}: touch look is inert while the help panel is open`, () => {
+    const dom = fakeDom(), it = make(dom);
+    finger(dom, 'pointerdown', 4, 600, 300);
+    finger(dom, 'pointermove', 4, 620, 300);
+    run(it, 1);
+    const turned = it.camera.quaternion.clone();
+    dom.dialog.open = true;
+    finger(dom, 'pointermove', 4, 700, 260);
+    run(it, 1);
+    dom.dialog.open = false;
+    finger(dom, 'pointermove', 4, 780, 220);
+    run(it, 1);
+    assert.ok(turned.angleTo(it.camera.quaternion) < 1e-6, `turned ${turned.angleTo(it.camera.quaternion)}`);
+  });
+}
+
+for (const [name, make] of [['walker', walker], ['dog', dog]]) {
   test(`${name}: a finger on «Начать прогулку» starts touch mode without pointer lock (touch laptop, iPad with trackpad)`, async () => {
     const dom = fakeDom(), it = make(dom); // fine primary pointer: no touch mode yet
     dom.fire(dom.enter, 'pointerdown', { pointerType: 'touch' });
