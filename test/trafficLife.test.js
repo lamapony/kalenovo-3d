@@ -42,12 +42,11 @@ test('life=1 (walker): four vehicles at density 1 (six at 2), the first ahead of
   assert.ok(dist > 35 && dist < 95 && ((first.x - view.x) * view.fx + (first.z - view.z) * view.fz) / dist > Math.cos(.8));
   const typeMesh = new Map();
   assertDrawnCoverage(life, typeMesh);
-  assert.ok(life.group.children.filter(o => o.isInstancedMesh).every(m => m.castShadow && m.receiveShadow));
+  assert.ok(life.group.children.filter(o => o.isInstancedMesh).every(m => !m.castShadow && m.receiveShadow && m.children[0]?.isInstancedMesh && m.children[0].castShadow));
 
   const dense = createLife({ params: { ...base, lifeDensity: 2, sound: 0 }, meta, osm, ground: flat });
   assert.equal(dense.stats().actors, 6);
   assertDrawnCoverage(dense, new Map());
-
   const none = createLife({ params: { ...base, lifeDensity: 0 }, meta, osm, ground: flat });
   assert.deepEqual(none.stats(), { enabled: true, meshes: 0, actors: 0 });
   assert.equal(none.blockers(spawn.x, spawn.z), false);

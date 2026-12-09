@@ -12,7 +12,7 @@ const rotY = (v, a) => { const c = cos(a), s = sin(a); return vec3(v.x.mul(c).ad
 const is = (part, id) => step(id - .5, part).sub(step(id + .5, part));
 const v4 = a => vec4(...a);
 
-export function quadrupedPositionNode(rig) {
+export function quadrupedPositionNode(rig, clock = time) {
   const amp = key => ['walk', 'trot', 'gallop'].map(g => rig.amps[g][key]);
   return Fn(() => {
     const part = attribute('part', 'float'), pivot = attribute('pivot', 'vec3'), pivot2 = attribute('pivot2', 'vec3');
@@ -35,11 +35,11 @@ export function quadrupedPositionNode(rig) {
     // Head, jaw, ears, tail.
     const a0 = phase.mul(TAU), idle = float(1).sub(amount);
     const headPitch = act.x.mul(.38).sub(act.z.mul(.7)).sub(sin(a0.mul(2)).mul(.035).mul(amount)).sub(gallop.mul(.12))
-      .add(sin(time.mul(.35).add(seed.mul(7))).mul(.04).mul(idle));
-    const twitch = step(.985, sin(time.mul(.9).add(seed.mul(13)))).mul(.25);
+      .add(sin(clock.mul(.35).add(seed.mul(7))).mul(.04).mul(idle));
+    const twitch = step(.985, sin(clock.mul(.9).add(seed.mul(13)))).mul(.25);
     const earBack = gallop.mul(.5).add(amount.mul(.06)).sub(act.x.mul(.12)).add(twitch);
     const wag = act.w;
-    const tailSway = sin(time.mul(mix(float(2.2), float(7), wag)).add(seed.mul(5))).mul(mix(float(.05), float(.2), wag)).mul(float(1).sub(gallop.mul(.6)));
+    const tailSway = sin(clock.mul(mix(float(2.2), float(7), wag)).add(seed.mul(5))).mul(mix(float(.05), float(.2), wag)).mul(float(1).sub(gallop.mul(.6)));
     const tailLift = gallop.mul(.3).add(sin(a0.mul(2)).mul(.04).mul(amount));
 
     const isHead = is(part, PART.head), isJaw = is(part, PART.jaw), isEarL = is(part, PART.earL), isEarR = is(part, PART.earR);
@@ -52,7 +52,7 @@ export function quadrupedPositionNode(rig) {
     // Joint chain: own rotation about pivot, then the parent's about pivot2.
     const p0 = positionGeometry.toVar();
     // Breathing and the bark pulse widen the chest.
-    const chest = is(part, PART.body).mul(step(p0.z, 0)).mul(sin(time.mul(2.3).add(seed)).mul(.02).mul(idle.mul(.7).add(.3)).add(act.y.mul(.05)));
+    const chest = is(part, PART.body).mul(step(p0.z, 0)).mul(sin(clock.mul(2.3).add(seed)).mul(.02).mul(idle.mul(.7).add(.3)).add(act.y.mul(.05)));
     p0.x.assign(p0.x.mul(chest.add(1)));
     const n0 = normalGeometry.toVar();
     const local = rotX(rotZ(p0.sub(pivot), ownZ), ownX).add(pivot);
