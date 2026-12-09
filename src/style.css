@@ -18,14 +18,27 @@ kbd { font: inherit; font-weight: 650; margin-right: 5px; }
 #status[hidden], #marker[hidden] { display: none; }
 #marker { position: absolute; left: 0; top: 0; padding: 6px 9px; border-radius: 3px; background: #edf0e6ed; color: #4f493d; font-size: 11px; white-space: nowrap; pointer-events: none; }
 #marker span { color: #615d50; }
-.walk-help { position: absolute; bottom: 55px; left: 24px; right: 24px; text-align: center; pointer-events: none; }
+.walk-help { position: absolute; bottom: 64px; left: 24px; right: 24px; text-align: center; pointer-events: none; }
 #enter { pointer-events: auto; padding: 12px 22px; font-size: 13px; margin-bottom: 10px; background: #2e4844; color: #f5f7f2; }
 #enter:hover { background: #1d3632; }
-.walk-help p { margin: 4px 0; font-size: 12px; line-height: 1.6; text-shadow: 0 1px 3px #f2f5f1; }
+.hint-panel { display: block; width: fit-content; max-width: 100%; margin: 0 auto; padding: 7px 14px; border-radius: 4px; background: #e5ece8ed; }
+.walk-help p { margin: 2px 0; font-size: 12px; line-height: 1.6; }
 .walk-help span { font-weight: 600; }
 .walk-help b { padding: 0 8px; font-weight: 400; }
 .walk-help .secondary { font-size: 11px; }
-body.locked #enter { display: none; }
+body.locked .walk-help { display: none; }
+#help { min-width: 36px; font-weight: 650; }
+#help-panel { width: min(440px, calc(100% - 32px)); max-height: calc(100svh - 48px); padding: 0; border: 0; border-radius: 6px; background: #f1f5f2; color: #243c3e; box-shadow: 0 8px 32px #10201f40; overscroll-behavior: contain; touch-action: pan-y; }
+#help-panel::backdrop { background: #10201f4d; }
+.help-body { padding: 18px 22px 20px; }
+.help-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#help-panel h2 { margin: 0; font-size: 17px; font-weight: 600; }
+#help-panel h3 { margin: 16px 0 6px; font-size: 12px; font-weight: 600; color: #496965; text-transform: uppercase; letter-spacing: .4px; }
+#help-panel dl { display: grid; grid-template-columns: max-content 1fr; gap: 5px 14px; margin: 0; font-size: 13px; line-height: 1.45; }
+#help-panel dt { font-weight: 650; }
+#help-panel dd { margin: 0; }
+.help-dog[hidden] { display: none; }
+.help-close { padding: 4px 11px; font-size: 20px; line-height: 1; }
 footer { position: absolute; bottom: 0; width: 100%; padding: 11px 24px; background: #e4ebe6ed; color: #3c5151; text-align: center; font-size: 10px; line-height: 1.5; }
 .debug-overlay { position: absolute; top: 76px; left: 34px; margin: 0; padding: 6px 9px; border-radius: 3px; background: #10201fcc; color: #e8f0ec; font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; pointer-events: none; white-space: pre; }
 @media (max-width: 760px) { .hud { top: 20px; left: 20px; } h1 { font-size: 18px; } .actions { top: 82px; left: 20px; right: auto; } .hud p { font-size: 11px; } footer { padding: 8px 16px; font-size: 9px; } .walk-help { bottom: 75px; left: 16px; right: 16px; } .walk-help p { font-size: 11px; } .walk-help b { padding: 0 3px; } }
