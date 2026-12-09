@@ -146,7 +146,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   // Obstacles for the vehicles: the active controller and the idle dog first, then people and animals.
   const playerObstacle = { x: 0, z: 0, r: 0 }, idleDog = { x: 0, z: 0, r: DOG_RADIUS }, obstacles = [];
   let dogIdle = false;
-  const actorPlayer = { x: 0, z: 0, r: 0 }, actorCtx = { cars: [], player: actorPlayer, visible: null };
+  const actorPlayer = { x: 0, z: 0, r: 0 }, actorCtx = { cars: [], player: actorPlayer, visible: null, blockers: [] };
   // Horn: per car, seconds standing for the player (or the idle dog) and the time of its last honk.
   const horn = traffic && params.sound !== 0 && params.lifeFreeze == null ? createHorn({ enabled: true }) : null;
   const honks = new WeakMap();
@@ -163,6 +163,9 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     if (actors) {
       actorCtx.cars = traffic.vehicles; actorCtx.visible = ctx.visible;
       actorCtx.player = at ? actorPlayer : null;
+      // The idle dog: actors keep out of it as they keep out of the active controller.
+      actorCtx.blockers.length = 0;
+      if (dogIdle) actorCtx.blockers.push(idleDog);
       actors.update(dt, actorCtx);
     }
   }

@@ -6,6 +6,8 @@ import { createLife } from '../src/life/index.js';
 import { osm, meta, rects, fences } from './actorsWorld.js';
 import { SHADOW_LAYER } from '../src/village/shadowMerge.js';
 import { ACTOR_DRAW_DISTANCE, VEHICLE_DRAW_DISTANCE, SHADOW_DISTANCE } from '../src/life/cull.js';
+import { parseParams } from '../src/params.js';
+import { streetView } from '../src/views.js';
 
 const houses = { rects, fenceColliders: fences };
 const base = { life: 1, lifeDensity: 1, lifeSeed: 1, lifeFreeze: null };
@@ -254,4 +256,55 @@ test('an actor staying in view while the camera backs past draw distance is neve
   camera.updateMatrixWorld();
   life.update(1 / 30, camera);
   assert.equal(isDrawnAt(peopleMesh, farX, farZ), false, 'once out of view past draw distance, the actor is no longer drawn');
+});
+
+test('view=street with player=dog: no person, cow or village dog walks through the idle dog standing on its path', () => {
+  const params = { ...parseParams('?life=1&player=dog&view=street&lifeDensity=1&lifeSeed=1&sound=0'), lifeFreeze: null };
+  const preset = streetView(osm.features, meta);
+  // Mirror main.js: a named ?view= preset keeps the walker controller, the dog stands idle.
+  const walkControls = { reset() {}, update() {} };
+  const camera = new THREE.PerspectiveCamera(64, 16 / 9, .2, 16000);
+  camera.position.set(preset.x, preset.height, preset.z);
+  camera.rotation.set(preset.pitch * Math.PI / 180, preset.yaw, 0, 'YXZ');
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  const DOG_R = .3, STEPS = 12 * 60;
+  const run = dogAt => {
+    const life = make(params);
+    life.player.place(dogAt.x, dogAt.z, 0);
+    const track = [];
+    for (let i = 0; i < STEPS; i++) {
+      life.update(1 / 60, camera, walkControls);
+      track.push(life.actors.actors.map(a => ({ id: a.id, kind: a.kind, x: a.x, z: a.z, r: a.r })));
+    }
+    return { life, track };
+  };
+  // Without the dog in the way (it stands 2 km off): pick a walking actor and a point of its path
+  // 3..6 s in, away from the walker camera.
+  const free = run({ x: preset.x + 2000, z: preset.z });
+  let path = null;
+  for (let k = 3 * 60; k < 6 * 60 && !path; k += 10) {
+    for (const a of free.track[k]) {
+      const a0 = free.track[k - 60].find(b => b.id === a.id);
+      if (Math.hypot(a.x - a0.x, a.z - a0.z) > .8 && Math.hypot(a.x - camera.position.x, a.z - camera.position.z) > 20) { path = { id: a.id, kind: a.kind, x: a.x, z: a.z }; break; }
+    }
+  }
+  assert.ok(path, 'an actor walks a path away from the camera');
+  // The idle dog stands on that point: every actor keeps out of it, the chosen one does not freeze.
+  const { life, track } = run(path);
+  assert.equal(Math.hypot(life.player.state.x - path.x, life.player.state.z - path.z) < 1e-6, true, 'the dog stays where it was put');
+  let closest = Infinity;
+  for (const frame of track) {
+    for (const a of frame) {
+      const d = Math.hypot(a.x - path.x, a.z - path.z);
+      assert.ok(d >= a.r + DOG_R - 1e-6, `${a.kind} ${a.id} walked into the idle dog (${d.toFixed(3)} m)`);
+      if (a.id === path.id) closest = Math.min(closest, d);
+    }
+  }
+  assert.ok(closest < 3, `the ${path.kind} came to the dog (${closest.toFixed(2)} m)`);
+  const me = track.map(f => f.find(a => a.id === path.id));
+  let walked = 0;
+  for (let i = 1; i < me.length; i++) walked += Math.hypot(me[i].x - me[i - 1].x, me[i].z - me[i - 1].z);
+  assert.ok(walked > 4, `the ${path.kind} goes round or turns back instead of freezing (${walked.toFixed(1)} m)`);
+  life.dispose();
 });
