@@ -94,6 +94,7 @@ export function createTouchControls(canvas, { onLook, paused, doc = globalThis.d
     knob = doc.createElement('div');
     knob.className = 'touch-stick-knob';
     el.append(knob);
+    el.addEventListener('contextmenu', noMenu);
     canvas.parentElement.append(el);
   }
   function start() { doc.body.classList.add('playing'); }
@@ -111,6 +112,10 @@ export function createTouchControls(canvas, { onLook, paused, doc = globalThis.d
   }
   function releaseAll() { tracker.clear(); render(); }
   const held = () => tracker.origin() !== null || tracker.looking();
+  // A long press (Android Chrome) opens no context menu over the game; a mouse right click and
+  // the page outside the canvas and the stick keep theirs.
+  function noMenu(event) { if (event.pointerType === 'touch' || held()) event.preventDefault(); }
+  canvas.addEventListener('contextmenu', noMenu);
   // False while paused, dropping any finger still tracked.
   function live() {
     if (!paused?.()) return true;

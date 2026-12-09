@@ -17,7 +17,7 @@ function fakeDom() {
   const classes = new Set(), body = { classes, classList: { add: c => classes.add(c), toggle() {} } };
   const doc = target({ body, visibilityState: 'visible', pointerLockElement: null,
     querySelector: s => (s === '#help-panel' ? dialog : s === '#look-hint' ? hint : s === '#enter' ? enter : null),
-    createElement: () => ({ style: {}, classList: { toggle() {} }, setAttribute() {}, append() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }) }) });
+    createElement: () => ({ addEventListener() {}, style: {}, classList: { toggle() {} }, setAttribute() {}, append() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }) }) });
   class HTMLButtonElement {}
   const win = target({ HTMLButtonElement, matchMedia: () => ({ matches: false }) });
   const canvas = target({ locks: 0, focus() {}, setPointerCapture() {}, requestPointerLock() { this.locks++; },

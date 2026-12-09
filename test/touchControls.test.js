@@ -86,7 +86,7 @@ function target(extra = {}) {
 }
 function fakeDom({ coarse, captureThrows = false }) {
   const classes = new Set(), appended = [], stickClasses = new Set();
-  const element = () => ({ style: {}, classList: { toggle: (c, on) => (on ? stickClasses.add(c) : stickClasses.delete(c)) }, setAttribute() {}, append(c) { this.child = c; },
+  const element = () => ({ ...target(), style: {}, classList: { toggle: (c, on) => (on ? stickClasses.add(c) : stickClasses.delete(c)) }, setAttribute() {}, append(c) { this.child = c; },
     getBoundingClientRect: () => ({ left: 30, top: 700, width: 104, height: 104 }) });
   const walk = { append: el => appended.push(el), contains: node => node === canvas || node === walk };
   const canvas = target({
@@ -237,4 +237,21 @@ test('binding: while paused (help panel open) fingers are dropped, the stick and
   dom.fire(dom.canvas, 'pointerdown', { pointerType: 'touch', pointerId: 5, clientX: 82, clientY: 752 });
   dom.fire(dom.win, 'pointermove', { pointerType: 'touch', pointerId: 5, clientX: 82, clientY: 652 });
   assert.equal(touch.drive().magnitude, 1);
+});
+
+test('binding: a long press opens no context menu on the canvas or the stick, a mouse right click does', () => {
+  const dom = fakeDom({ coarse: true });
+  createTouchControls(dom.canvas, { doc: dom.doc, win: dom.win });
+  const stick = dom.appended[0];
+  assert.equal(dom.fire(dom.canvas, 'contextmenu', { pointerType: 'touch' }).defaultPrevented, true);
+  assert.equal(dom.fire(stick, 'contextmenu', { pointerType: 'touch', target: stick }).defaultPrevented, true);
+  assert.equal(dom.fire(dom.canvas, 'contextmenu', { pointerType: 'mouse', button: 2 }).defaultPrevented, false);
+  // Browsers that send a plain mouse event for a long press: a game finger is down.
+  dom.fire(dom.canvas, 'pointerdown', { pointerType: 'touch', pointerId: 1, clientX: 82, clientY: 752 });
+  assert.equal(dom.fire(dom.canvas, 'contextmenu', {}).defaultPrevented, true);
+  dom.fire(dom.win, 'pointerup', { pointerType: 'touch', pointerId: 1 });
+  assert.equal(dom.fire(dom.canvas, 'contextmenu', {}).defaultPrevented, false);
+  // Nothing is blocked page-wide: links in the credits and the help text keep their menu.
+  assert.equal(dom.doc.listeners.contextmenu, undefined);
+  assert.equal(dom.win.listeners.contextmenu, undefined);
 });
