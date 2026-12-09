@@ -24,6 +24,7 @@ Browser walk through the real village of Kalenovo (Калёново), Ivolginsky
 - Generic procedural village from `src/village/*`: `plan.js` pure plots/fences layout (tested), `house.js`, `builder.js` tiled merged meshes with near/detail/far LOD, `materials.js`, `poles.js`, `smoke.js`), `src/fences.js`, `src/paths.js` (two-layer road ribbons: banks then tracks; shape from pure `src/ribbon.js`), `src/forest.js`, `src/grass.js`, `src/textures.js`, `src/controls.js` (house + fence collision), `src/geo.js`.
 - LODs are updated once per frame from the view camera in `main.js` (`autoUpdate = false`), never by shadow cameras.
 - `public/textures/<set>/` village textures (`public/textures/CREDITS.md`), `public/textures/terrain/` ground textures (own CREDITS.md).
+- `public/og.png` link preview (1200x630, a `?nohud=1` render of the default start view, WebGPU, quality high; Open Graph/Twitter tags in `index.html`, checked by `test/linkPreview.test.js`).
 - `public/data/`: `meta.json`, `dem-info.json`, `heightmap-513.f32`, `heightmap-far-7500m-257.f32`, `osm.geojson`, `buildings-gba.geojson`. Provenance in `DATA-SOURCES.md`; regenerate DEM with `tools/make_dem.py`.
 - `.claude/skills/` (vendored from github.com/CloudAI-X/threejs-skills): MIT three.js skills (CloudAI-X), read the WebGPU/TSL sections before renderer work.
 
