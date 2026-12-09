@@ -58,8 +58,8 @@ export function vergeAt(e, s, side, off, out = {}) {
 
 // graph: lane graph; rects: house rects; fences: fence segments [{a, b}]; ground(x, z): the drawn
 // surface; counts: actorCounts(); view: {x, z, fx, fz} start view; visible(x, z) before the first
-// camera (default viewCone(view)); limit: half size of the walkable square.
-export function createActors({ graph, rects = [], fences = [], ground = () => 0, seed = 1, counts = { people: 0, dogs: 0, herds: [] }, view = null, visible = null, limit = 1e4, config = ACTORS } = {}) {
+// camera (default viewCone(view)); cars: initial vehicles to keep clear of at spawn; limit: half size of the walkable square.
+export function createActors({ graph, rects = [], fences = [], ground = () => 0, seed = 1, counts = { people: 0, dogs: 0, herds: [] }, view = null, visible = null, cars: initialCars = [], limit = 1e4, config = ACTORS } = {}) {
   const C = { ...ACTORS, ...config };
   const H = C.step;
   const edges = graph?.edges ?? [], nodes = graph?.nodes ?? [];
@@ -69,7 +69,28 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
   const startVisible = visible ?? (view ? viewCone(view) : () => false);
   const blockedPoint = (x, z, m) => houses.blocked(x, z, m);
   const tmp = {}, tmp2 = {}, near = [];
-  let steps = 0, acc = 0;
+  let steps = 0, acc = 0, cars = initialCars, player = null;
+
+  const CAR_MARGIN = .15;
+  function carBlocked(x, z, r) {
+    const m = r + CAR_MARGIN;
+    for (const v of cars) if (inFootprint(x, z, v.pilot.state, m, v.type.footprint)) return true;
+    return false;
+  }
+  // A moving car near (x, z) or arriving soon.
+  function carDanger(x, z, nearM, eta) {
+    for (const v of cars) {
+      const s = v.pilot.state, sp = Math.abs(s.speed);
+      if (sp < .4) continue;
+      const dx = x - s.x, dz = z - s.z, d = Math.hypot(dx, dz);
+      if (d < nearM) return true;
+      const fx = Math.sin(s.heading) * Math.sign(s.speed), fz = Math.cos(s.heading) * Math.sign(s.speed);
+      const along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
+      if (along > 0 && side < 8 && along / sp < eta) return true;
+    }
+    return false;
+  }
+  const spawnCarBlocked = (x, z, K) => carBlocked(x, z, K.r) || (roads.depth(x, z) > -.3 && carDanger(x, z, K.carNear, K.carEta));
 
   // Spawn candidates: verge points 2.5 m beyond the road edge, outside houses and on the road side
   // of every fence.
@@ -96,8 +117,10 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
     a.route = { edge: c.edge, s: c.s, dir: a.rnd() < .5 ? 1 : -1, side: c.side, off: 0 };
     a.route.off = edges[c.edge].width / 2 + a.verge;
     const p = vergeAt(edges[c.edge], c.s, c.side, a.route.off, tmp);
-    // Keep the candidate point when the verge point is not reachable from it.
-    const ok = !houses.blocked(p.x, p.z, K.r + .1) && !fenceIndex.blockedMove(c.x, c.z, p.x, p.z, K.r);
+    // Keep the candidate point when the verge point is not reachable from it or sits on a car.
+    const carHit = spawnCarBlocked(p.x, p.z, K);
+    const ok = !houses.blocked(p.x, p.z, K.r + .1) && !fenceIndex.blockedMove(c.x, c.z, p.x, p.z, K.r) && !carHit;
+    if (carHit) { a.verge = 2.5; a.route.off = edges[c.edge].width / 2 + a.verge; }
     place(a, ok ? p.x : c.x, ok ? p.z : c.z, routeHeading(a));
     a.link = null;
   }
@@ -146,8 +169,9 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
   }
 
   // ------------------------------------------------------------ placement ----
-  function freeCandidate(filter) {
-    const ok = candidates.filter(c => filter(c) && actors.every(b => b.route === null || (b.x - c.x) ** 2 + (b.z - c.z) ** 2 > C.spacing ** 2));
+  function freeCandidate(filter, K) {
+    const ok = candidates.filter(c => filter(c) && (!K || !spawnCarBlocked(c.x, c.z, K))
+      && actors.every(b => b.route === null || (b.x - c.x) ** 2 + (b.z - c.z) ** 2 > C.spacing ** 2));
     return ok.length ? ok[Math.floor(random() * ok.length) % ok.length] : null;
   }
   const inCone = (c, d0, d1, cos = .82) => {
@@ -158,13 +182,18 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
   const ring = (c, d0, d1) => { const d = view ? Math.hypot(c.x - view.x, c.z - view.z) : 100; return d >= d0 && d <= d1; };
 
   function spawnHerd(leader, members) {
-    const L = leader;
+    const L = leader, fx = Math.sin(L.heading), fz = Math.cos(L.heading);
+    const okSpot = (f, x, z) => !houses.blocked(x, z, f.r + .1) && !fenceIndex.blockedMove(L.x, L.z, x, z, f.r)
+      && !spawnCarBlocked(x, z, f.K) && Math.abs(x) < limit && Math.abs(z) < limit;
     for (const f of members) {
       f.offset = { back: range(f.rnd, [2.5, 7]), side: range(f.rnd, [-3, 3]) };
-      const fx = Math.sin(L.heading), fz = Math.cos(L.heading);
-      const x = L.x - fx * f.offset.back + fz * f.offset.side, z = L.z - fz * f.offset.back - fx * f.offset.side;
-      const ok = !houses.blocked(x, z, f.r + .1) && !fenceIndex.blockedMove(L.x, L.z, x, z, f.r) && Math.abs(x) < limit && Math.abs(z) < limit;
-      place(f, ok ? x : L.x, ok ? z : L.z, L.heading);
+      let x = L.x - fx * f.offset.back + fz * f.offset.side, z = L.z - fz * f.offset.back - fx * f.offset.side;
+      if (!okSpot(f, x, z)) {
+        const mx = L.x - fx * f.offset.back - fz * f.offset.side, mz = L.z - fz * f.offset.back + fx * f.offset.side;
+        if (okSpot(f, mx, mz)) { f.offset.side = -f.offset.side; x = mx; z = mz; }
+        else { x = L.x; z = L.z; }
+      }
+      place(f, x, z, L.heading);
       f.route = L.route; f.state = 'walk';
     }
   }
@@ -173,12 +202,12 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
     const nShow = Math.ceil(counts.people * .45);
     for (let i = 0; i < counts.people; i++) {
       const a = makeActor(PEOPLE_ORDER[i % PEOPLE_ORDER.length]);
-      const c = (i < nShow && freeCandidate(c => inCone(c, 12, 110))) || freeCandidate(c => ring(c, 25, 200)) || freeCandidate(() => true);
+      const c = (i < nShow && freeCandidate(c => inCone(c, 12, 110), a.K)) || freeCandidate(c => ring(c, 25, 200), a.K) || freeCandidate(() => true, a.K);
       if (c) initRoute(a, c, a.K);
     }
     counts.herds.forEach((size, h) => {
       const leader = makeActor('cow', { herd: h, leader: true });
-      const c = (h === 0 && freeCandidate(c => inCone(c, 35, 120))) || freeCandidate(c => ring(c, 60, 220) && !startVisible(c.x, c.z)) || freeCandidate(() => true);
+      const c = (h === 0 && freeCandidate(c => inCone(c, 35, 120), leader.K)) || freeCandidate(c => ring(c, 60, 220) && !startVisible(c.x, c.z), leader.K) || freeCandidate(() => true, leader.K);
       if (c) initRoute(leader, c, leader.K);
       leader.members = [];
       for (let k = 1; k < size; k++) leader.members.push(makeActor('cow', { herd: h, leader: false, lead: leader }));
@@ -186,7 +215,7 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
     });
     for (let i = 0; i < counts.dogs; i++) {
       const a = makeActor('dog');
-      const c = (i === 0 && freeCandidate(c => inCone(c, 15, 90))) || freeCandidate(c => ring(c, 30, 200)) || freeCandidate(() => true);
+      const c = (i === 0 && freeCandidate(c => inCone(c, 15, 90), a.K)) || freeCandidate(c => ring(c, 30, 200), a.K) || freeCandidate(() => true, a.K);
       if (c) initRoute(a, c, a.K);
     }
   }
@@ -194,7 +223,6 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
   for (let i = actors.length - 1; i >= 0; i--) if (!actors[i].route) actors.splice(i, 1);
 
   // --------------------------------------------------------------- driving ----
-  let cars = [], player = null;
   // Dynamic blocker of the current mover: car footprints (grown by its radius + 0.15 m) and the
   // player. A point is blocked when it lies deeper inside them than where the move started, so an
   // actor a car came close to can still step away but never closer.
@@ -202,7 +230,7 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
   function dynamicDepth(x, z) {
     let depth = 0;
     for (const v of cars) {
-      const s = v.pilot.state, f = v.type.footprint, m = moverR + .15;
+      const s = v.pilot.state, f = v.type.footprint, m = moverR + CAR_MARGIN;
       if (!inFootprint(x, z, s, m, f)) continue;
       const dx = x - s.x, dz = z - s.z, fx = Math.sin(s.heading), fz = Math.cos(s.heading);
       depth = Math.max(depth, Math.min(f.halfLength + m - Math.abs(dx * fx + dz * fz), f.halfWidth + m - Math.abs(dx * fz - dz * fx)));
@@ -211,19 +239,6 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
     return depth;
   }
   const dynamicBlocked = (x, z) => dynamicDepth(x, z) > moverDepth + 1e-6;
-  // A moving car near (x, z) or arriving soon.
-  function carDanger(x, z, nearM, eta) {
-    for (const v of cars) {
-      const s = v.pilot.state, sp = Math.abs(s.speed);
-      if (sp < .4) continue;
-      const dx = x - s.x, dz = z - s.z, d = Math.hypot(dx, dz);
-      if (d < nearM) return true;
-      const fx = Math.sin(s.heading) * Math.sign(s.speed), fz = Math.cos(s.heading) * Math.sign(s.speed);
-      const along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
-      if (along > 0 && side < 8 && along / sp < eta) return true;
-    }
-    return false;
-  }
 
   function endGap(e, nodeId) {
     const n = nodes[nodeId];
@@ -490,7 +505,7 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
       if (a.kind === 'cow' && !a.leader) continue;
       const group = a.members ? [a, ...a.members] : [a];
       if (!group.every(far)) continue;
-      const c = freeCandidate(ringOk);
+      const c = freeCandidate(ringOk, a.K);
       if (!c) continue;
       a.rnd = randomGenerator(mixSeed(seed, 0xbeef + a.id * 131 + steps));
       initRoute(a, c, a.K);

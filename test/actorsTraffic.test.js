@@ -97,3 +97,44 @@ test('passing a person on the verge closer than 3 m: about 10 km/h, without stop
   assert.ok(near.min > 2, 'it must not stop');
   assert.ok(far.passing > 24 / 3.6, `far: ${(far.passing * 3.6).toFixed(1)} km/h`);
 });
+
+test('initial placement and respawns keep every herd member, person and dog clear of car footprints (seed 45, density 2)', () => {
+  // Seed 45 (cow follower) and seed 46 (cow leader) at density 2 previously spawned inside a car at t = 0.
+  for (const seed of [45, 46]) {
+    const visible = viewCone(view);
+    const traffic = createTraffic({ graph, seed, max: fleetSize(2), view });
+    const actors = createActors({ graph, rects, fences, seed, counts: actorCounts(2), view, cars: traffic.vehicles, limit: meta.halfSizeM - 12 });
+    const checkAll = label => {
+      for (const a of actors.actors) for (const v of traffic.vehicles) {
+        if (Math.abs(a.x - v.pilot.state.x) > 8 || Math.abs(a.z - v.pilot.state.z) > 8) continue;
+        const d = rectDistance(a.x, a.z, v);
+        assert.ok(d > a.r, `seed ${seed} (${label}): ${a.kind} ${a.id} overlaps car ${v.id} (dist ${d.toFixed(3)} <= r ${a.r})`);
+      }
+    };
+    checkAll('t=0');
+    const player = { x: spawn.x, z: spawn.z, r: .35 };
+    for (let i = 0; i < 60 / H; i++) {
+      traffic.update(H, [...actors.obstacles], { player, visible });
+      actors.update(H, { cars: traffic.vehicles, player, visible });
+      checkAll(`t=${(i * H).toFixed(2)}`);
+    }
+  }
+
+  // Respawns: park cars directly on road lanes near spawn candidates and move the player to trigger herd, people and dog respawns.
+  const traffic = createTraffic({ graph, seed: 45, max: fleetSize(2), view });
+  const actors = createActors({ graph, rects, fences, seed: 45, counts: actorCounts(2), view, cars: traffic.vehicles, limit: meta.halfSizeM - 12 });
+  let herdRespawns = 0, otherRespawns = 0;
+  for (let step = 0; step < 300; step++) {
+    const px = spawn.x + Math.sin(step * .25) * 400, pz = spawn.z + Math.cos(step * .19) * 300;
+    actors.step({ cars: traffic.vehicles, player: { x: px, z: pz, r: .35 }, visible: () => false });
+    for (const a of actors.actors) {
+      if (a.jumped) { if (a.kind === 'cow') herdRespawns++; else otherRespawns++; }
+      for (const v of traffic.vehicles) {
+        if (Math.abs(a.x - v.pilot.state.x) > 8 || Math.abs(a.z - v.pilot.state.z) > 8) continue;
+        const d = rectDistance(a.x, a.z, v);
+        assert.ok(d > a.r, `respawn step ${step}: ${a.kind} ${a.id} overlaps car ${v.id} (dist ${d.toFixed(3)} <= r ${a.r})`);
+      }
+    }
+  }
+  assert.ok(herdRespawns > 0 && otherRespawns > 0, `expected respawns (herds ${herdRespawns}, others ${otherRespawns})`);
+});

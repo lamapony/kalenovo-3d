@@ -199,3 +199,15 @@ test('rig time uniform stays constant under lifeFreeze regardless of wall time a
     globalTime.value = prevWall;
   }
 });
+
+test('createLife places actors clear of initial vehicles (seed 45, density 2)', () => {
+  const life = make({ lifeSeed: 45, lifeDensity: 2, sound: 0 });
+  for (const a of life.actors.actors) {
+    for (const v of life.traffic.vehicles) {
+      const s = v.pilot.state, f = v.type.footprint, dx = a.x - s.x, dz = a.z - s.z;
+      const fx = Math.sin(s.heading), fz = Math.cos(s.heading);
+      const d = Math.hypot(Math.max(0, Math.abs(dx * fx + dz * fz) - f.halfLength), Math.max(0, Math.abs(dx * fz - dz * fx) - f.halfWidth));
+      assert.ok(d > a.r, `${a.kind} ${a.id} overlaps car ${v.id} at t=0 (${d.toFixed(3)} <= ${a.r})`);
+    }
+  }
+});
