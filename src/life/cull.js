@@ -7,16 +7,17 @@
 // buffer and far cascades cull it when no instance of the kind is near.
 
 // Draw distances sit just beyond the despawn radii (actors 270 m, vehicles 350 m; both leave only
-// outside the view), so nothing vanishes in view while the camera stands; a figure walked away
-// from goes at 280 m (about 5 px tall). Shadows: within 120 m (a person there is about 12 px
-// tall at the default FOV; at 80 m the long winter shadows of figures beyond were missed).
+// outside the view). Anything inside `visible` (the camera frustum) stays drawn past `draw` too,
+// matching despawn so an alive figure or car never pops out while still in frame. Shadows stay
+// strictly within 120 m (a person there is about 12 px tall at the default FOV).
 export const ACTOR_DRAW_DISTANCE = 280;
 export const VEHICLE_DRAW_DISTANCE = 360;
 export const SHADOW_DISTANCE = 120;
 
-// states: instance states with x, z (scale 0: never drawn); eye: {x, z}; out: reused result.
+// states: instance states with x, z (scale 0: never drawn); eye: {x, z}; visible(x, z): optional
+// frustum predicate matching despawn; out: reused result.
 // Returns out with list (drawn states: casters first, each band in input order) and casters.
-export function cullInstances(states, eye, { draw = ACTOR_DRAW_DISTANCE, shadow = SHADOW_DISTANCE } = {}, out = { list: [], casters: 0 }) {
+export function cullInstances(states, eye, { draw = ACTOR_DRAW_DISTANCE, shadow = SHADOW_DISTANCE, visible = null } = {}, out = { list: [], casters: 0 }) {
   const list = out.list;
   list.length = 0;
   const d2 = draw * draw, s2 = Math.min(shadow, draw) ** 2;
@@ -25,7 +26,7 @@ export function cullInstances(states, eye, { draw = ACTOR_DRAW_DISTANCE, shadow 
   for (const s of states) {
     if ((s.scale ?? 1) <= 0) continue;
     const d = distance2(s, eye);
-    if (d > s2 && d <= d2) list.push(s);
+    if (d > s2 && (d <= d2 || (visible && visible(s.x, s.z)))) list.push(s);
   }
   return out;
 }

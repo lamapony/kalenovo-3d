@@ -211,3 +211,47 @@ test('createLife places actors clear of initial vehicles (seed 45, density 2)', 
     }
   }
 });
+
+test('an actor staying in view while the camera backs past draw distance is never alive and invisible in frame', () => {
+  const life = make({ lifeDensity: 1, sound: 0 });
+  const target = life.actors.actors.find(a => a.kind !== 'cow' && a.kind !== 'dog');
+  const peopleMesh = life.group.children.find(m => m.geometry.getAttribute('pplXform'));
+  const camera = new THREE.PerspectiveCamera(64, 16 / 9, .2, 16000);
+  const isDrawnAt = (mesh, x, z) => {
+    if (!mesh.visible) return false;
+    const xf = mesh.geometry.getAttribute('pplXform');
+    for (let i = 0; i < mesh.count; i++) if (Math.hypot(xf.getX(i) - x, xf.getZ(i) - z) < 1) return true;
+    return false;
+  };
+  const isCasterAt = (mesh, x, z) => {
+    const caster = mesh.children[0];
+    if (!caster?.visible) return false;
+    const xf = mesh.geometry.getAttribute('pplXform');
+    for (let i = 0; i < caster.count; i++) if (Math.hypot(xf.getX(i) - x, xf.getZ(i) - z) < 1) return true;
+    return false;
+  };
+
+  // Back the camera smoothly from 25 m to 420 m while keeping the target actor centred in frame.
+  let seenBeyondDraw = false;
+  for (let dist = 25; dist <= 420; dist += 15) {
+    camera.position.set(target.x, 2, target.z + dist);
+    camera.lookAt(target.x, 1, target.z);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    for (let k = 0; k < 4; k++) life.update(1 / 30, camera);
+    const d = Math.hypot(target.x - camera.position.x, target.z - camera.position.z);
+    if (d > ACTOR_DRAW_DISTANCE) {
+      seenBeyondDraw = true;
+      assert.equal(isDrawnAt(peopleMesh, target.x, target.z), true, `actor at ${d.toFixed(0)} m in view must still be drawn`);
+      assert.equal(isCasterAt(peopleMesh, target.x, target.z), false, 'distant actor must not cast shadows');
+    }
+  }
+  assert.ok(seenBeyondDraw, 'camera backed beyond ACTOR_DRAW_DISTANCE while keeping the actor in frame');
+
+  // Turn the camera away while far: the out-of-view actor is culled and respawns closer out of view.
+  const farX = target.x, farZ = target.z;
+  camera.lookAt(camera.position.x, 1, camera.position.z + 100);
+  camera.updateMatrixWorld();
+  life.update(1 / 30, camera);
+  assert.equal(isDrawnAt(peopleMesh, farX, farZ), false, 'once out of view past draw distance, the actor is no longer drawn');
+});

@@ -68,10 +68,14 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     vehicles = traffic.types.map(type => createVehicleMesh({ type, capacity: max, ...look }));
     for (const m of vehicles) group.add(m.mesh);
   }
-  // Eye of the distance culling: the camera once known, the start spawn before.
+  // Eye and visibility of distance culling: the camera once known, the start spawn before.
+  const frustum = new THREE.Frustum(), viewProj = new THREE.Matrix4(), sphere = new THREE.Sphere(new THREE.Vector3(), 3.5);
+  const height = surface ?? ground;
+  const visible = (x, z) => { sphere.center.set(x, height(x, z) + 1, z); return frustum.intersectsSphere(sphere); };
+  const ctx = { player: { x: 0, z: 0 }, visible: null };
   const eye = { x: meta?.defaultSpawn?.x ?? 0, z: meta?.defaultSpawn?.z ?? 0 }, culled = { list: [], casters: 0 };
   const draw = (mesh, states, distance) => {
-    cullInstances(states, eye, { draw: distance, shadow: SHADOW_DISTANCE }, culled);
+    cullInstances(states, eye, { draw: distance, shadow: SHADOW_DISTANCE, visible: ctx.visible }, culled);
     mesh.update(culled.list, culled.casters);
   };
   function drawVehicles() { for (const m of vehicles) draw(m, traffic.instancesOf(m.type), VEHICLE_DRAW_DISTANCE); }
@@ -141,10 +145,6 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   // Obstacles for the vehicles: the player first, then people and animals.
   const playerObstacle = { x: 0, z: 0, r: 0 }, obstacles = [];
   const actorPlayer = { x: 0, z: 0, r: 0 }, actorCtx = { cars: [], player: actorPlayer, visible: null };
-  const frustum = new THREE.Frustum(), viewProj = new THREE.Matrix4(), sphere = new THREE.Sphere(new THREE.Vector3(), 3.5);
-  const height = surface ?? ground;
-  const visible = (x, z) => { sphere.center.set(x, height(x, z) + 1, z); return frustum.intersectsSphere(sphere); };
-  const ctx = { player: { x: 0, z: 0 }, visible: null };
   // Horn: per car, seconds standing for the player and the time of its last honk.
   const horn = traffic && params.sound !== 0 && params.lifeFreeze == null ? createHorn({ enabled: true }) : null;
   const honks = new WeakMap();

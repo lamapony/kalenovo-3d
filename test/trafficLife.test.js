@@ -7,7 +7,6 @@ import { MAIN_STREET } from '../src/life/graph/laneGraph.js';
 import { startAhead } from '../src/life/traffic/lanePilot.js';
 import { createTraffic } from '../src/life/traffic/traffic.js';
 import { createLife } from '../src/life/index.js';
-import { VEHICLE_DRAW_DISTANCE } from '../src/life/cull.js';
 import { parseParams } from '../src/params.js';
 import { birdView, streetView } from '../src/views.js';
 import { parseHeightmap } from '../src/heightfield.js';
@@ -118,7 +117,7 @@ test('vehicle towards the dog: stops in front of it on the lane and waits', () =
   assert.equal(t.blocked(dog.x, dog.z, .3), false);
 });
 
-function assertDrawnCoverage(life, typeMesh, eye = spawn) {
+function assertDrawnCoverage(life, typeMesh) {
   const meshes = life.group.children.filter(o => o.isInstancedMesh);
   const drawn = [];
   for (const m of meshes) {
@@ -133,8 +132,8 @@ function assertDrawnCoverage(life, typeMesh, eye = spawn) {
       drawn.push({ mesh: m, x, z, used: false });
     }
   }
-  const active = life.traffic.vehicles.filter(v => Math.hypot(v.pilot.state.x - eye.x, v.pilot.state.z - eye.z) <= VEHICLE_DRAW_DISTANCE);
-  assert.equal(drawn.length, active.length, 'drawn instances equal active cars within draw distance');
+  const active = life.traffic.vehicles;
+  assert.equal(drawn.length, active.length, 'drawn instances equal active cars');
   const activeByType = new Map();
   for (const v of active) {
     const t = v.type.name;
@@ -175,7 +174,7 @@ test('small fleet (1 and 2 cars): every active car stays visibly represented acr
     for (let i = 0; i < 4000; i++) {
       life.update(.25, camera);
       assert.ok(life.traffic.vehicles.length <= max);
-      assertDrawnCoverage(life, typeMesh, camera.position);
+      assertDrawnCoverage(life, typeMesh);
       for (const v of life.traffic.vehicles) { seenIds.add(v.id); seenTypes.add(v.type.name); }
     }
     assert.ok(seenIds.size >= max + 3, `fleet ${max}: expected multiple replacements, saw ${seenIds.size} cars`);

@@ -34,3 +34,13 @@ test('cull: defaults keep vehicles further than actors and shadows nearest', () 
   const r = cullInstances([at(0, ACTOR_DRAW_DISTANCE + 1), at(0, SHADOW_DISTANCE - 1)], { x: 0, z: 0 });
   assert.deepEqual([r.list.length, r.casters], [1, 1]);
 });
+
+test('cull: visible instances beyond draw distance stay drawn without casting shadows, and drop once out of view', () => {
+  const inFront = (x, z) => z < 0;
+  const states = [at(0, -50), at(0, -350), at(0, 350), at(0, -400, 0)];
+  const r = cullInstances(states, { x: 0, z: 0 }, { draw: 280, shadow: 120, visible: inFront });
+  assert.equal(r.casters, 1, 'only the near one casts a shadow');
+  assert.deepEqual(r.list, [states[0], states[1]], 'visible distant actor stays drawn, out-of-view distant actor is culled, scale 0 stays hidden');
+  const behind = cullInstances(states, { x: 0, z: 0 }, { draw: 280, shadow: 120, visible: () => false });
+  assert.deepEqual(behind.list, [states[0]]);
+});
