@@ -12,6 +12,7 @@ import { createWalkControls } from './controls.js';
 import { createPost } from './post.js';
 import { createStats } from './debug.js';
 import { createLife } from './life/index.js';
+import { releaseOnUnload } from './life/lifecycle.js';
 import { parseParams } from './params.js';
 import { birdView, refCamera, streetView } from './views.js';
 import { loadTerrainTextures } from './terrainMaterial.js';
@@ -29,7 +30,7 @@ const enter = document.querySelector('#enter');
 const lightsButton = document.querySelector('#lights');
 const params = parseParams(window.location.search);
 const season = setSeason(params.season);
-let renderer;
+let renderer, life, disposeLife = () => life?.dispose();
 if (params.nohud) document.body.classList.add('nohud');
 
 // Static subtree: world matrices are computed once, then the per-render scene update skips it
@@ -97,15 +98,17 @@ async function start() {
   const family = createFamilyMarker(houses.family);
   const atmosphere = createAtmosphere(scene, camera, { quality: params.quality, tod: params.tod, environment, ground });
   // ?life=1&player=dog: the dog stands on the drawn roads and the curbs (the same curb lines as
-  // buildings.js), not on the bare terrain under them.
-  const surface = params.life === 1 && params.player === 'dog'
+  // buildings.js), not on the bare terrain under them; so do the life vehicles (also with the walker).
+  const surface = params.life === 1 && (params.player === 'dog' || params.lifeDensity > 0)
     ? paths.walkSurface({ curbs: sidewalkRuns(street.lines, walkway, { roadHalf: MAIN_STREET_WIDTH / 2, corner }).curbs }).height : null;
-  const life = createLife({ scene, camera, meta, ground, surface, osm, houses, street, params, atmosphere, renderer });
+  life = createLife({ scene, camera, meta, ground, surface, osm, houses, street, params, atmosphere, renderer });
   scene.add(life.group);
-  // ?lifeDebug=lanes: lane graph debug view, its own chunk loaded only with the switch.
-  if (params.lifeDebug === 'lanes') {
-    const [{ buildLaneGraph, roadWays }, { createLaneDebug }] = await Promise.all([import('./life/graph/laneGraph.js'), import('./life/graph/debug.js')]);
-    scene.add(createLaneDebug({ graph: buildLaneGraph(roadWays(osm.features, meta), { halfSize: meta.halfSizeM }), ground }));
+  // Disposes on a real unload only; a back/forward cached page keeps its live layer.
+  disposeLife = releaseOnUnload(life, window);
+  // ?lifeDebug=lanes: debug view of the lane graph createLife built, its own chunk loaded only with the switch.
+  if (params.lifeDebug === 'lanes' && life.graph) {
+    const { createLaneDebug } = await import('./life/graph/debug.js');
+    scene.add(createLaneDebug({ graph: life.graph, ground }));
   }
   renderer.toneMappingExposure = atmosphere.exposure;
   // ?cam= wins over ?view=; both are inspection cameras for screenshots.
@@ -157,6 +160,7 @@ async function start() {
   renderer.onDeviceLost = info => {
     defaultDeviceLost(info);
     renderer.setAnimationLoop(null);
+    disposeLife();
     status.hidden = false; status.textContent = 'Графика приостановлена. Обновите страницу, чтобы вернуться к прогулке.';
   };
   const label = document.querySelector('#marker'), projected = new THREE.Vector3();
@@ -168,7 +172,7 @@ async function start() {
     camera.updateMatrixWorld();
     for (const lod of lods) lod.update(camera);
     houses.update();
-    life.update(dt, camera);
+    life.update(dt, camera, controls);
     post.render();
     stats.frame(now);
     const distance = family.anchor ? camera.position.distanceTo(family.anchor) : Infinity;
@@ -185,7 +189,7 @@ async function start() {
 }
 
 start().catch(error => {
-  console.error(error); renderer?.dispose();
+  console.error(error); disposeLife(); renderer?.dispose();
   status.hidden = false;
   status.textContent = 'Не удалось открыть пейзаж. Нужен браузер с WebGPU или WebGL2 и файлы public/data; обновите страницу.';
   enter.disabled = false; enter.textContent = 'Попробовать снова';
