@@ -33,7 +33,7 @@ export const NALICHNIK_TYPE_NAMES = Object.keys(NALICHNIK_TYPES);
 // Type of a carved наличник: the passport type, else from the observed crown shape, else a
 // deterministic pick among the common pediment types. Plain / no trim returns null.
 export function nalichnikType(nal, id = '') {
-  if (!nal || nal.style === 'none' || nal.style === 'plain') return null;
+  if (!nal || nal.style === 'none' || nal.style === 'plain' || nal.style === 'lace') return null;
   if (nal.type && NALICHNIK_TYPES[nal.type]) return nal.type;
   if (nal.shape === 'kokoshnik') return 'east-027';
   if (nal.shape === 'trapezoid') return 'east-007';

@@ -151,13 +151,13 @@ function pavingMaterial() {
   const uu = u.add(row.mul(.1)), cell = vec2(floor(uu.div(.2)), row);
   const fu = fract(uu.div(.2)), fv = fract(v.div(.1));
   const joint = smoothstep(0, .05, fu).mul(smoothstep(1, .95, fu)).mul(smoothstep(0, .1, fv)).mul(smoothstep(1, .9, fv));
-  // Worn and dusty: the beige bricks are a dull ochre close to the red in brightness, in fewer
+  // Worn and dusty: the beige bricks are a dull ochre close to the red in brightness, in loose
   // patches, so the drive reads as even worn brick (the ref at street distance), not camouflage.
-  const beige = step(.66, mx_cell_noise_float(vec3(floor(u.div(.6)), floor(v.div(.4)), 9.1)).mul(.7).add(mx_cell_noise_float(vec3(cell, 4.2)).mul(.3)));
+  const beige = step(.60, mx_cell_noise_float(vec3(floor(u.div(.6)), floor(v.div(.4)), 9.1)).mul(.7).add(mx_cell_noise_float(vec3(cell, 4.2)).mul(.3)));
   const tone = mx_cell_noise_float(vec3(cell, 5.5)).mul(.12).add(.94);
   const dirt = mx_noise_float(positionWorld.xz.mul(.8)).mul(.08).add(1);
-  const brick = mix(vec3(.37, .2, .115), vec3(.42, .33, .13), beige).mul(tone).mul(dirt);
-  m.colorNode = mix(vec3(.3, .23, .13), brick, joint);
+  const brick = mix(vec3(.30, .20, .145), vec3(.41, .35, .21), beige).mul(tone).mul(dirt);
+  m.colorNode = mix(vec3(.28, .23, .15), brick, joint);
   m.name = 'brick pavers';
   return m;
 }
@@ -172,6 +172,27 @@ export function createKitMaterials() {
   pm.colorNode = snowCap(vertexColor(), { threshold: .8 });
   pm.name = 'painted steel';
   mats.paintedMetal = pm;
+  // Vertical profiled metal siding (профлист С8/С10 on shop walls, east/022-024 S): narrow
+  // vertical trapezoid ribs every 14 cm with crisp valley shading and matte painted metal finish.
+  const vs = new THREE.MeshStandardNodeMaterial({ roughness: .54, metalness: .14 });
+  const vsu = uv().x, vsv = uv().y, vsP = .14, vsf = fract(vsu.div(vsP));
+  const vsFar = smoothstep(20, 75, positionWorld.sub(cameraPosition).length());
+  const vsRise = smoothstep(.0, .09, vsf).mul(float(1).sub(smoothstep(.12, .2, vsf)));
+  const vsFall = smoothstep(.52, .6, vsf).mul(float(1).sub(smoothstep(.63, .72, vsf)));
+  const vsDu = vsRise.sub(vsFall).mul(.95).mul(float(1).sub(vsFar.mul(.75)));
+  const vsValley = smoothstep(.0, .14, vsf).mul(smoothstep(.75, .56, vsf)).mul(.11).add(.89);
+  const vsGrain = mx_noise_float(vec2(vsu.mul(.6), vsv.mul(.9))).mul(.05).add(.975);
+  vs.normalNode = slopeNormal(vsDu, float(0));
+  vs.colorNode = vertexColor().mul(mix(vsValley, float(1), vsFar.mul(.5))).mul(vsGrain);
+  vs.name = 'vertical profiled siding';
+  mats.verticalSiding = vs;
+  // Translucent-look glossy cellular polycarbonate for arched shop entrance canopies (east/022 S).
+  const cp = new THREE.MeshStandardNodeMaterial({ roughness: .28, metalness: .08, side: THREE.DoubleSide });
+  const cpCell = smoothstep(.0, .18, fract(uv().x.div(.07))).mul(.1).add(.9);
+  const cpVar = mx_noise_float(positionWorld.mul(1.8)).mul(.06).add(.97);
+  cp.colorNode = snowCap(vertexColor().mul(cpCell).mul(cpVar), { threshold: .82 });
+  cp.name = 'canopy polycarbonate';
+  mats.canopyPoly = cp;
   mats.euroFence = euroFenceMaterial();
   mats.paving = pavingMaterial();
   // Roller shutter slats: horizontal ribs every 4 cm.

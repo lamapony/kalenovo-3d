@@ -3,7 +3,7 @@ import { fetchData } from './prefetch.js';
 import { loadProgress } from './loadProgress.js';
 import { createTerrain } from './terrain.js';
 import { createPaths } from './paths.js';
-import { createBuildings, mainStreetLayout, villagePlan } from './buildings.js';
+import { createBuildings, mainStreetLayout, laneLayout, villagePlan } from './buildings.js';
 import { groundShapes, maskBounds, rasterizeMask, walkwayStrips } from './village/kit/groundMask.js';
 import { landCover, LAND_RES } from './village/kit/landCover.js';
 import { createForest } from './forest.js';
@@ -84,21 +84,22 @@ async function start() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(params.fov ?? 64, 1, .2, 16000);
   const street = mainStreetLayout(osm.features, meta, gba.features);
+  const lane = laneLayout(meta);
   const shapes = groundShapes(street.main.plots, street.lines, { pavingMesh: season.summer, vergePatches: season.summer });
   // Walkway behind the curb of the rounded corner at the junction (east/002 S).
   const corner = passportDoc.junctionMouth?.corner?.map(([lat, lon]) => toLocal(lon, lat, meta));
   if (season.summer && corner?.length > 1) shapes.push(...walkwayStrips(corner));
   const groundMask = rasterizeMask(shapes, maskBounds(shapes));
   // Fields, hay strips and tracks around the street (second mask, coarser).
-  const plan = villagePlan(osm.features, gba.features, meta, street);
-  const land = landCover(street.main.plots, street.lines, { plan, halfSize: meta.halfSizeM });
+  const plan = villagePlan(osm.features, gba.features, meta, street, 83, lane);
+  const land = landCover(street.main.plots, street.lines, { plan, halfSize: meta.halfSizeM, extraShapes: lane.groundTracks });
   const landMask = rasterizeMask(land.shapes, maskBounds(land.shapes), LAND_RES);
   const canopy = createCanopyGrid(meta); // filled by createForest before the first frame
   const terrain = createTerrain(meta, dem, nearHeights, farHeights, { textures, lightDirection: keyLightDirection(params.tod), groundMask, landMask, canopy }); scene.add(terrain.mesh);
   const ground = terrain.getGroundHeight;
   const walkway = passportDoc.sidewalkEnds?.map(([lat, lon]) => toLocal(lon, lat, meta));
   const paths = createPaths(osm.features, meta, ground, { textures, walkway, groundMask }); scene.add(paths.group);
-  const houses = createBuildings(osm.features, gba.features, meta, ground, { street, plan, land }); scene.add(houses.group);
+  const houses = createBuildings(osm.features, gba.features, meta, ground, { street, plan, land, lane }); scene.add(houses.group);
   const forest = createForest(osm.features, meta, ground, paths.exclusions, houses.rects, { plots: houses.plots, trees: houses.gardenBirches, fieldTrees: houses.fieldTrees, groundMask, canopy });
   scene.add(forest);
   const family = createFamilyMarker(houses.family);

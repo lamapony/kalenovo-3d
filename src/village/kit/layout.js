@@ -12,7 +12,7 @@ import { randomGenerator } from '../../geo.js';
 export const PALISADE_TYPES = new Set(['picket', 'lattice', 'mesh', 'metal-rail', 'concrete', 'poles']);
 export const SOLID_TYPES = new Set(['plank', 'profiled', 'stripe']);
 export const OUTBUILDING_SIZE = { shed: [3, 3.4], garage: [3.6, 6], barn: [6, 7], banya: [3.4, 3.8], greenhouse: [3, 6] };
-export const GATE_WIDTH = { double: 3.2, swing: 2.8, sliding: 4 };
+export const GATE_WIDTH = { double: 3.2, swing: 2.8, sliding: 4, wicket: 1 };
 export const WICKET_WIDTH = 1;
 const MAX_YARD = 14, BACK_DEPTH = 20, NO_HOUSE_DEPTH = 4, ROAD_CLEAR = 6.2, MAX_OBSERVED_BARN = 20;
 // Street fences in front of a facade: at most this tall when solid (lowered to FACADE_FENCE_LOW).
@@ -113,6 +113,7 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
       // plotExtentM { left, right }: the ref shows where the plot boundary is (its own fence,
       // garage or gate run on past the midpoint); the neighbour gets the rest of the gap.
       const own = (i, towardHigher) => i.p.plotExtentM?.[(i.sign > 0) === towardHigher ? 'right' : 'left'];
+      const openSide = (i, towardHigher) => i.p.sideStreet === ((i.sign > 0) === towardHigher ? 'right' : 'left');
       const eb = own(b, false), ea = own(a, true);
       if (laneToward(a, true) || laneToward(b, false)) {
         // An open side lane between the two plots (east/022 S: the side street between the blue
@@ -120,6 +121,14 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
         const la = laneToward(a, true) ? a.p.sideLane.widthM : 0, lb = laneToward(b, false) ? b.p.sideLane.widthM : 0;
         a.hi = ea ?? Math.max(.3, Math.min(MAX_YARD, gap - la - lb - (eb ?? 0)));
         b.lo = eb ?? Math.max(.3, Math.min(MAX_YARD, gap - la - lb - a.hi));
+        continue;
+      }
+      if (openSide(a, true) || openSide(b, false)) {
+        // Open side street between two plots (east/022 S east of the shop): keep each plot's
+        // own extent and leave the gap unfenced.
+        if (ea !== undefined) a.hi = Math.min(ea, Math.max(.3, gap - (eb ?? 0)));
+        if (eb !== undefined) b.lo = Math.min(eb, Math.max(.3, gap - (ea ?? 0)));
+        a.openPos = true; b.openNeg = true;
         continue;
       }
       if (gap > 2 * MAX_YARD) {
@@ -166,7 +175,11 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
       if (Math.hypot(x1 - x0, z1 - z0) < .4) return;
       const own = type === fence?.type && color === fence?.color;
       runs.push({
-        x0, z0, x1, z1, type, color, color2, height, role, gates: [], pattern: type === fence?.type ? fence?.pattern : undefined, pillars: role === 'yard' ? fence?.pillarColor : undefined,
+        x0, z0, x1, z1, type, color, color2, height, role, gates: [], pattern: type === fence?.type ? fence?.pattern : undefined,
+        pillars: role === 'yard' ? fence?.pillarColor : undefined,
+        pillarStyle: role === 'yard' ? fence?.pillarStyle : undefined,
+        ornamental: type === 'metal-rail' ? !!fence?.ornamental : undefined,
+        ...(role === 'yard' && fence?.yardCapColor ? { capColor: fence.yardCapColor } : {}),
         ...(own ? { picketTop: fence.picketTop, diamonds: fence.diamonds, braces: fence.braces, postColor: fence.postColor, capColor: fence.capColor, gapM: fence.picketGapM } : {}),
       });
     };
@@ -292,12 +305,14 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
           ...[0, 1, 2].map(i => { const a = i * 2.094 + tr() * .7; return ['appleTree', Math.cos(a) * S * .25, Math.sin(a) * S * .2, S * .38, S * .55]; }),
           ...[0, 1, 2, 3, 4, 5].map(i => { const a = i * 1.047 + .5 + tr() * .5, s = S * (.34 + tr() * .05); return ['appleTree', Math.cos(a) * S * .72, Math.sin(a) * S * .48, s, skirt - 1.75 * s]; })]
         : t.kind === 'birch' ? [['birch', 0, 0, t.scale]] : t.kind === 'spruce' ? [['spruce', 0, 0, t.scale]] : t.kind === 'apple' ? [['appleTree', 0, 0, t.scale]]
+        // A standalone shrub is a compact front-garden bush (east/015 N house 45).
+        : t.kind === 'shrub' ? [['shrub', 0, 0, t.scale, undefined, true]]
         : [['appleTree', 0, 0, t.scale * .72],
           ...[0, 1, 2].map(i => { const a = i * 2.1 + tr() * .8; return ['appleTree', Math.cos(a) * R * .8, Math.sin(a) * R * .5, t.scale * (.5 + tr() * .12)]; }),
           ...[0, 1, 2, 3].map(i => { const a = i * 1.57 + tr() * .9; return ['shrub', Math.cos(a) * R, Math.sin(a) * R * .55, t.scale * (.75 + tr() * .2)]; })];
-      for (const [kind, dx, dz, s, up] of parts) {
-        const x = t.offsetM[0] + dx, z = tz + dz, w = 1.2 * s, lift = up ?? t.liftM;
-        const item = { kind, x, z, w, d: w, scale: s, seed: Math.floor(tr() * 1e6), ...(lift ? { lift } : {}), ...(t.crownWidth ? { crownWidth: t.crownWidth } : {}) };
+      for (const [kind, dx, dz, s, up, bush] of parts) {
+        const x = t.offsetM[0] + dx, z = tz + dz, w = (bush ? .8 : 1.2) * s, lift = up ?? t.liftM;
+        const item = { kind, x, z, w, d: w, scale: s, seed: Math.floor(tr() * 1e6), ...(bush ? { bush: true } : {}), ...(lift ? { lift } : {}), ...(t.crownWidth ? { crownWidth: t.crownWidth } : {}) };
         plot.yard.push(localRect(frame, x - w / 2, x + w / 2, z - w / 2, z + w / 2, { kind, id: `${p.id}-tree${k}-${plot.yard.length}`, local: item }));
       }
     }
@@ -309,12 +324,28 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
       const zStart = h ? zFacade - .3 : 0;
       const prevOnNeg = it.sign > 0 ? it.prev : it.next;
       // fence.sideFence: the ref shows that side fence from the street fence line back, in its own
-      // colour (west/023 S: pale planks along a sand gate bay set back between two houses).
+      // colour/type (west/023 S pale planks; east/022-024 S black ornamental metal fence on the shop).
       const sf = fence?.sideFence;
       const sideRun = (x, b, own) => {
+        const type = own ? (sf.type ?? 'plank') : 'plank';
         const o = own ? { color: sf.color, height: sf.heightM, pattern: 'vertical' } : b;
-        run(x, own ? Math.max(zFront, zFacade) : zStart, x, zBack, 'plank', o.color, null, o.height, 'side');
-        const r2 = runs[runs.length - 1]; if (r2) r2.pattern = o.pattern;
+        const zTop = own ? Math.max(zFront, zFacade) : zStart;
+        const zEnd = own && sf.lengthM ? zTop - sf.lengthM : zBack;
+        let segs = [[zTop, zEnd]];
+        if (own && h?.canopies?.length) {
+          for (const c of h.canopies) {
+            if (c.side !== sf.side) continue;
+            const zc = sf.side === 'left' ? c.atM : -c.atM, hw = (c.widthM ?? 3) / 2;
+            const stepNeg = c.steps === 'both' || c.steps === (sf.side === 'left' ? 'left' : 'right') ? 1.25 : .25;
+            const stepPos = c.steps === 'both' || c.steps === (sf.side === 'left' ? 'right' : 'left') ? 1.25 : .25;
+            const cHi = zc + hw + stepPos, cLo = zc - hw - stepNeg;
+            segs = segs.flatMap(([hi, lo]) => (cLo >= hi || cHi <= lo) ? [[hi, lo]] : [[hi, cHi], [cLo, lo]].filter(([u, v]) => u - v > .4));
+          }
+        }
+        for (const [hi, lo] of segs) {
+          run(x, hi, x, lo, type, o.color, null, o.height, 'side');
+          const r2 = runs[runs.length - 1]; if (r2) r2.pattern = o.pattern;
+        }
       };
       sideRun(s1, board(), sf?.side === 'right');
       if (!prevOnNeg || sf?.side === 'left') sideRun(s0, board(), sf?.side === 'left');
@@ -323,7 +354,7 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
     // World segments.
     for (const r of runs) {
       const a = frame.world(r.x0, r.z0), b = frame.world(r.x1, r.z1), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const f = { a, b, t0: 0, t1: len, pattern: r.pattern, type: r.type, color: r.color, color2: r.color2, height: r.height, role: r.role, gates: r.gates, owner: p.id, pillars: r.pillars, picketTop: r.picketTop, diamonds: r.diamonds, braces: r.braces, postColor: r.postColor, capColor: r.capColor, gapM: r.gapM, lowSpans: r.lowSpans };
+      const f = { a, b, t0: 0, t1: len, pattern: r.pattern, type: r.type, color: r.color, color2: r.color2, height: r.height, role: r.role, gates: r.gates, owner: p.id, pillars: r.pillars, pillarStyle: r.pillarStyle, ornamental: r.ornamental, picketTop: r.picketTop, diamonds: r.diamonds, braces: r.braces, postColor: r.postColor, capColor: r.capColor, gapM: r.gapM, lowSpans: r.lowSpans };
       plot.fences.push(f);
       let spans = [[0, len]];
       for (const g of r.gates) {
@@ -360,11 +391,26 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
     const row = items.filter(i => i.p.side === side && i.plot).sort((a, b) => a.c.line - b.c.line || a.c.s - b.c.s);
     for (let k = 1; k < row.length; k++) {
       const a = row[k - 1], b = row[k];
-      if (a.c.line !== b.c.line || laneToward(a, true) || laneToward(b, false)) continue;
+      if (a.c.line !== b.c.line) continue;
       const p0 = a.endPos, p1 = b.endNeg, len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
       // Along-street gap only: plots that meet but whose street lines differ in depth get no
       // diagonal filler (their side fences already close the gap).
       const signed = (p1[0] - p0[0]) * a.c.dir[0] + (p1[1] - p0[1]) * a.c.dir[1], along = Math.abs(signed);
+      // Open side street or passport sideLane: leave unfenced, reserve the corridor, and record it for the ground mask.
+      if (a.openPos || b.openNeg || laneToward(a, true) || laneToward(b, false)) {
+        if (along > 3) {
+          const mid = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2];
+          const [bx, bz] = a.frame.world(0, -1);
+          const sx = bx - a.frame.x, sz = bz - a.frame.z;
+          const near = nearestOnLines(mid[0], mid[1], lines).point ?? mid;
+          const start = [near[0] + sx * 4.2, near[1] + sz * 4.2];
+          const end = [near[0] + sx * 56, near[1] + sz * 56];
+          const owner = b.p.sideStreet ? b.plot : a.p.sideStreet ? a.plot : b.p.sideLane ? b.plot : a.plot;
+          owner.sideStreetCorridor = { start, end, width: Math.min(18, Math.max(8, along - 4)), apronWidth: along };
+          reserved.push({ x: (start[0] + end[0]) / 2, z: (start[1] + end[1]) / 2, w: along, d: 52, angle: a.frame.angle });
+        }
+        continue;
+      }
       // Plots that overlap along the street (a house set back inside the neighbour's observed
       // frontage, east/003 N n-2506 behind the n-2505 fence) get no filler running backwards.
       if (signed < 0) continue;
@@ -407,7 +453,9 @@ export function carPlacements(p, runs, zLine) {
   const gate = runs.flatMap(r => r.gates).find(g => g.type !== 'wicket' && g.lx !== undefined);
   return (p.cars || []).map((c, k) => {
     const [w, l] = CAR_SIZE[c.kind] ?? CAR_SIZE.car;
-    return { kind: c.kind, color: c.color, yawDeg: c.yawDeg ?? 0, w, l, lx: (gate ? gate.lx : 0) + k * (w + .8), lz: zLine + .5 + l / 2 };
+    const baseZ = c.offsetM && gate && gate.lz !== undefined ? gate.lz : zLine;
+    const [ox, oz] = c.offsetM ?? [0, .5];
+    return { kind: c.kind, color: c.color, yawDeg: c.yawDeg ?? 0, w, l, lx: (gate ? gate.lx : 0) + ox + k * (w + .8), lz: baseZ + oz + l / 2 };
   });
 }
 
@@ -430,7 +478,7 @@ export function vergePlacements(p, zLine) {
 // Gate (and wicket first) on a run, from its x0 end (or run.gateStart).
 function placeGates(run, gate) {
   const L = Math.hypot(run.x1 - run.x0, run.z1 - run.z0);
-  const pat = { pattern: gate.pattern, patternColor: gate.patternColor, material: gate.material ?? 'metal', ...(gate.top ? { top: gate.top } : {}), ...(gate.heightM ? { heightM: gate.heightM } : {}), ...(gate.railBreak === false ? { railBreak: false } : {}) };
+  const pat = { pattern: gate.pattern, patternColor: gate.patternColor, postColor: gate.postColor, material: gate.material ?? 'metal', ...(gate.top ? { top: gate.top } : {}), ...(gate.heightM ? { heightM: gate.heightM } : {}), ...(gate.railBreak === false ? { railBreak: false } : {}) };
   const wants = [];
   // gate.wicketSide ('left' | 'right' in the street view = house-local -x / +x): the ref shows
   // the wicket on that side of the gate (east/007 N); default: wicket first from the run start.
@@ -438,16 +486,20 @@ function placeGates(run, gate) {
   const wicketAfter = gate.wicketSide !== undefined && (gate.wicketSide === 'right') === (dir > 0);
   // gate.wicketColor: the ref shows the wicket in other boards than the gate (west/033 N brown plank door).
   const wc = gate.wicketColor ?? gate.color;
-  if (gate.wicket && !wicketAfter) wants.push({ type: 'wicket', width: WICKET_WIDTH, color: wc, roofed: false, ...pat });
-  // gate.widthM: the ref shows a wider (or narrower) gate than the type default (east/015 N 4.4 m double).
-  wants.push({ type: gate.type, width: gate.widthM ?? GATE_WIDTH[gate.type] ?? 3, color: gate.color, roofed: gate.roofed, ...pat });
-  if (gate.wicket && wicketAfter) wants.push({ type: 'wicket', width: WICKET_WIDTH, color: wc, roofed: false, ...pat });
+  if (gate.type === 'wicket') {
+    wants.push({ type: 'wicket', width: gate.widthM ?? WICKET_WIDTH, color: gate.color, roofed: gate.roofed, ...pat });
+  } else {
+    if (gate.wicket && !wicketAfter) wants.push({ type: 'wicket', width: WICKET_WIDTH, color: wc, roofed: false, ...pat });
+    // gate.widthM: the ref shows a wider (or narrower) gate than the type default (east/015 N 4.4 m double).
+    wants.push({ type: gate.type, width: gate.widthM ?? GATE_WIDTH[gate.type] ?? 3, color: gate.color, roofed: gate.roofed, ...pat });
+    if (gate.wicket && wicketAfter) wants.push({ type: 'wicket', width: WICKET_WIDTH, color: wc, roofed: false, ...pat });
+  }
   let t = run.gateStart ?? .35;
   for (const g of wants) {
     if (t + g.width + .2 > L) { g.width = Math.max(0, L - t - .25); if (g.width < .9) break; }
     const u = (t + g.width / 2) / L;
     run.gates.push({ ...g, t: t + g.width / 2, lx: run.x0 + (run.x1 - run.x0) * u, lz: run.z0 + (run.z1 - run.z0) * u });
-    t += g.width + .35;
+    t += g.width + (gate.pattern === 'vertical' ? .14 : .35);
   }
 }
 
@@ -485,7 +537,7 @@ export function applyExtraRuns(runs, extras, { s0, s1, zLine }) {
     const [x0, x1] = right || !x.gate ? [a, b] : [b, a];
     runs.push({
       x0, z0: z, x1, z1: z, type: x.type, color: x.color, color2: x.color2 ?? null, height: x.heightM ?? 1.5, role: 'extra', gates: [],
-      picketTop: x.picketTop, diamonds: x.diamonds, braces: x.braces, postColor: x.postColor, capColor: x.capColor, extraGate: x.gate,
+      picketTop: x.picketTop, gapM: x.picketGapM, diamonds: x.diamonds, braces: x.braces, postColor: x.postColor, capColor: x.capColor, extraGate: x.gate,
       // x.pattern: the ref shows this run in its own boards (east/033 N horizontal planks either side of the gate).
       ...(x.pattern ? { pattern: x.pattern } : {}),
     });

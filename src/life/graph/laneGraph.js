@@ -22,8 +22,10 @@ export const laneOffsetFor = width => LANE_OFFSETS[width] ?? Math.round(width * 
 const surfaceClass = way => way.cls ?? (way.name === MAIN_STREET ? 'asphalt' : 'dirt');
 
 // wayLines per feature, so each road line keeps its OSM id (`id`). Waterways and footways are dropped.
+// The Школьная–Таёжная dirt lane (properties.lane, drawn from data/shkolnaya-tayozhnaya-lane.json)
+// stays out: a narrow observed track, not one of the OSM roads the traffic was tuned on.
 export function roadWays(features, meta) {
-  return features.flatMap(f => (f.properties?.layer === 'road' ? wayLines([f], meta) : [])
+  return features.flatMap(f => (f.properties?.layer === 'road' && !f.properties.lane ? wayLines([f], meta) : [])
     .map(line => ({ ...line, id: f.properties.osm_id ?? null })));
 }
 

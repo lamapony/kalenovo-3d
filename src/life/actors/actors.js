@@ -352,7 +352,8 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
       if (n) {
         const e = edges[n.edge], ax = axisAt(e, n.s, tmp), side = Math.sign((a.x - ax.x) * ax.tz - (a.z - ax.z) * ax.tx) || 1;
         const p = vergeAt(e, n.s, side, e.width / 2 + 2.5, tmp);
-        a.clearing = { x: p.x, z: p.z, time: 12 };
+        a.clearing = { x: p.x, z: p.z, time: 12, edge: n.edge, s: n.s, side };
+        a.stuck = 0;
         a.yieldAfter = null;
         a.state = 'walk'; a.partner = null;
         const L = a.lead ?? (a.leader ? a : null);
@@ -363,6 +364,12 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
     const c = a.clearing, speed = a.kind === 'cow' ? .8 : a.kind === 'dog' ? 1.6 : Math.max(a.cruise, 1);
     const moved = locomote(a, c.x, c.z, speed);
     a.speed = moved / H;
+    // The near verge is cut off (the waiting car itself, a fence): step off to the far side instead.
+    if (a.stuck > C.stuck && !c.flipped) {
+      const e = edges[c.edge], p = vergeAt(e, c.s, -c.side, e.width / 2 + 2.5, tmp);
+      Object.assign(c, { x: p.x, z: p.z, time: 12, flipped: true });
+      a.stuck = 0;
+    }
     if ((c.time -= H) <= 0 || Math.hypot(c.x - a.x, c.z - a.z) < .8 || roads.depth(a.x, a.z) < -1.5) {
       a.clearing = null;
       if (a.route && !a.link) {

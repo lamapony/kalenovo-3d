@@ -7,12 +7,13 @@ import { catenary } from './powerLines.js';
 
 export function buildPoles(B, lines, plan, ground, { spacing = 42 } = {}) {
   const random = randomGenerator(7311), poles = [];
-  const plots = plan.plots, rects = plan.rects;
+  const plots = plan.plots, rects = plan.rects, reserved = plan.reserved || [];
   const free = (x, z) => !rects.some(r => Math.abs(r.x - x) < 16 && Math.abs(r.z - z) < 16 && inRect(x, z, r, 1)) &&
-    !plots.some(p => Math.abs(p.rect.x - x) < 40 && Math.abs(p.rect.z - z) < 40 && inRect(x, z, p.rect, .4));
+    !plots.some(p => Math.abs(p.rect.x - x) < 40 && Math.abs(p.rect.z - z) < 40 && inRect(x, z, p.rect, .4)) &&
+    !reserved.some(r => Math.abs(r.x - x) < 80 && Math.abs(r.z - z) < 80 && inRect(x, z, r, 1.5));
   const nearHouses = (x, z) => plots.some(p => Math.abs(p.house.x - x) < 70 && Math.abs(p.house.z - z) < 70);
   for (const line of lines) {
-    if (line.kind !== 'road' || line.foot || line.name === 'улица Толстихина') continue;
+    if (line.kind !== 'road' || line.foot || line.name === 'улица Толстихина' || line.lane) continue;
     const side = random() < .5 ? -1 : 1, off = line.width / 2 + 2.6;
     let run = [], carry = random() * spacing;
     const flush = () => { if (run.length > 1) poles.push(run); run = []; };
