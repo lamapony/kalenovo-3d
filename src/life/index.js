@@ -59,8 +59,11 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   const simTime = uniform(0);
   const look = { albedo: coatAlbedoScale(atmosphere?.look), snowFill: snowFillFactor(atmosphere?.sun?.elevation) };
   const freeze = params.lifeFreeze ?? null;
+  // lifeDensity > 0 brings the live layer; vehicles only for a fleet of at least one car
+  // (fleetSize rounds densities under 0.125 to none), the actors either way.
+  const live = Boolean(enabled && graph?.edges.length && (params.lifeDensity ?? 1) > 0);
   const max = fleetSize(params.lifeDensity);
-  if (enabled && graph?.edges.length && max > 0) {
+  if (live && max > 0) {
     const spawn = meta.defaultSpawn;
     const view = spawn ? { x: spawn.x, z: spawn.z, fx: -Math.sin(START_YAW), fz: -Math.cos(START_YAW) } : null;
     // Cars and actors step together (freeze is handled here, so both hold at the same time).
@@ -82,14 +85,14 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   function drawVehicles() { for (const m of vehicles) draw(m, traffic.instancesOf(m.type), VEHICLE_DRAW_DISTANCE); }
   if (vehicles) drawVehicles();
   // Actors need the house and fence colliders (main.js passes houses); without them, cars only.
-  if (traffic && houses?.rects) {
+  if (live && houses?.rects) {
     const spawn = meta.defaultSpawn;
     const view = spawn ? { x: spawn.x, z: spawn.z, fx: -Math.sin(START_YAW), fz: -Math.cos(START_YAW) } : null;
     const webgl = Boolean(params.forceWebGL || renderer?.backend?.isWebGLBackend === true);
     const counts = actorCounts(params.lifeDensity, { webgl, low: params.quality === 'low' });
     actors = createActors({
       graph, rects: houses?.rects ?? [], fences: houses?.fenceColliders ?? [], ground: surface ?? ground, seed: params.lifeSeed ?? 1,
-      counts, view, cars: traffic.vehicles, limit: (meta.halfSizeM ?? 1e4) - 12,
+      counts, view, cars: traffic?.vehicles ?? [], limit: (meta.halfSizeM ?? 1e4) - 12,
     });
     if (counts.people) { people = createPeopleMesh({ capacity: counts.people, clock: simTime, ...look }); group.add(people.mesh); }
     if (counts.cows) {
@@ -159,9 +162,9 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     if (at) obstacles.push(playerObstacle);
     if (dogIdle) obstacles.push(idleDog);
     if (actors) for (const o of actors.obstacles) obstacles.push(o);
-    traffic.update(dt, obstacles, at ? ctx : {});
+    traffic?.update(dt, obstacles, at ? ctx : {});
     if (actors) {
-      actorCtx.cars = traffic.vehicles; actorCtx.visible = ctx.visible;
+      actorCtx.cars = traffic?.vehicles ?? []; actorCtx.visible = ctx.visible;
       actorCtx.player = at ? actorPlayer : null;
       // The idle dog: actors keep out of it as they keep out of the active controller.
       actorCtx.blockers.length = 0;
@@ -187,7 +190,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       if (disposed) return;
       const dogActive = Boolean(player && activeControls?.player === player);
       if (dogs) dogs.update([player.instance(states[0], !(dogActive && activeControls.camera?.eye))]);
-      if (traffic) {
+      if (traffic || actors) {
         // The car stops for the active controller: the dog when controlled, else the walker (camera);
         // and for the idle dog (player=dog with a ?view= preset keeps the walker), also while its model
         // loads, so a lifeFreeze run does not depend on the load time.
@@ -212,7 +215,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
           simClock = freeze; simTime.value = freeze;
           frozen = true;
         }
-        drawVehicles();
+        if (vehicles) drawVehicles();
         if (actors) drawActors();
         if (horn) {
           clock += dt;

@@ -8,6 +8,7 @@ import { SHADOW_LAYER } from '../src/village/shadowMerge.js';
 import { ACTOR_DRAW_DISTANCE, VEHICLE_DRAW_DISTANCE, SHADOW_DISTANCE } from '../src/life/cull.js';
 import { parseParams } from '../src/params.js';
 import { streetView } from '../src/views.js';
+import { actorCounts } from '../src/life/actors/kinds.js';
 
 const houses = { rects, fenceColliders: fences };
 const base = { life: 1, lifeDensity: 1, lifeSeed: 1, lifeFreeze: null };
@@ -307,4 +308,54 @@ test('view=street with player=dog: no person, cow or village dog walks through t
   for (let i = 1; i < me.length; i++) walked += Math.hypot(me[i].x - me[i - 1].x, me[i].z - me[i - 1].z);
   assert.ok(walked > 4, `the ${path.kind} goes round or turns back instead of freezing (${walked.toFixed(1)} m)`);
   life.dispose();
+});
+
+test('lifeDensity 0.1: no cars, yet the actors of actorCounts walk, block, draw, freeze and dispose; lifeDensity 0: nothing', () => {
+  // actorCounts(0.1) rounds to one person, no cows (0.4 rounds to 0, so no minimum herd) and no dog.
+  const counts = actorCounts(.1);
+  assert.deepEqual([counts.people, counts.cows, counts.dogs], [1, 0, 0]);
+  const life = make({ lifeDensity: .1, player: 'dog', sound: 0 });
+  assert.equal(life.traffic, null);
+  const s0 = life.stats();
+  assert.deepEqual([s0.cars, s0.people, s0.cows, s0.dogs], [0, 1, 0, 0]);
+  assert.equal(s0.actors, 1 + 1, 'the player dog and the person');
+  const names = life.group.children.map(m => m.name);
+  assert.ok(names.includes('life people') && !names.some(n => n.startsWith('life vehicles')), names.join(', '));
+  const person = life.actors.actors[0], start = { x: person.x, z: person.z };
+  assert.equal(life.blockers(person.x, person.z), true, 'the person blocks the player');
+  // The walker looks down the start view: the person walks and is drawn.
+  const camera = new THREE.PerspectiveCamera(64, 16 / 9, .2, 16000), spawn = meta.defaultSpawn;
+  camera.position.set(spawn.x, 1.6, spawn.z);
+  camera.lookAt(spawn.x - Math.sin(1.75), 1.6, spawn.z - Math.cos(1.75));
+  camera.updateMatrixWorld();
+  const walker = { reset() {}, update() {} };
+  for (let i = 0; i < 4 * 60; i++) life.update(1 / 60, camera, walker);
+  assert.ok(life.actors.time > 3.9, 'the actors run without a fleet');
+  assert.ok(Math.hypot(person.x - start.x, person.z - start.z) > 1, 'the person walked');
+  const people = life.group.children.find(m => m.name === 'life people');
+  assert.ok(people.visible && people.count === 1);
+  assert.equal(life.blockers(person.x, person.z), true);
+  // lifeFreeze holds the actors (and their rig clock) at the freeze time.
+  const f1 = make({ lifeDensity: .1, lifeFreeze: 4 }), f2 = make({ lifeDensity: .1, lifeFreeze: 4 });
+  f1.update(1 / 60, camera, walker); f2.update(1 / 60, camera, walker);
+  const snap = l => [l.actors.time, ...l.actors.actors.flatMap(a => [a.x, a.z])];
+  assert.ok(Math.abs(f1.actors.time - 4) < .05);
+  assert.deepEqual(snap(f1), snap(f2));
+  const held = snap(f1);
+  for (let i = 0; i < 60; i++) f1.update(1 / 60, camera, walker);
+  assert.deepEqual(snap(f1), held);
+  // WebGL2 halving keeps the one person (0.7 rounds to 1).
+  assert.equal(make({ lifeDensity: .1, forceWebGL: true }).stats().people, actorCounts(.1, { webgl: true }).people);
+  life.dispose();
+  assert.equal(life.group.children.length, 0);
+  assert.equal(life.blockers(person.x, person.z), false);
+  assert.deepEqual(life.stats(), { enabled: true, meshes: 0, actors: 0, cars: 0, people: 0, cows: 0, dogs: 0 });
+  assert.doesNotThrow(() => life.update(1 / 60, camera, walker));
+  // lifeDensity 0: no layer at all, the player dog alone.
+  const none = make({ lifeDensity: 0, player: 'dog' });
+  assert.equal(none.actors, null);
+  assert.equal(none.traffic, null);
+  assert.deepEqual(none.group.children.map(m => m.name), ['life dogs']);
+  none.update(1 / 60, camera, walker);
+  assert.equal(none.blockers(spawn.x, spawn.z), false);
 });
