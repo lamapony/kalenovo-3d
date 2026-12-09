@@ -256,6 +256,20 @@ test('idle dog beside the lane from the start: the car drives by it to the walke
   stoppedAhead(v, camera.position, .35);
 });
 
+test('lifeFreeze with the dog model still loading: the frozen car stands before the idle dog', () => {
+  const params = parseParams('?life=1&player=dog&view=street&lifeDensity=1&lifeSeed=2&lifeFreeze=15&sound=0');
+  const life = createLife({ params, meta, osm, ground: flat, loadDogModel: () => new Promise(() => {}) });
+  const v = life.traffic.vehicles[0];
+  const pDog = v.pilot.pointAt(25);
+  life.player.place(pDog.x, pDog.z, 0);
+  const camera = new THREE.PerspectiveCamera(64, 16 / 9, .2, 16000);
+  camera.position.set(spawn.x, 1.6, spawn.z - 150);
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  for (let i = 0; i < 3; i++) life.update(1 / 60, camera, { reset() {}, update() {} });
+  stoppedAhead(v, life.player.state, .3);
+});
+
 test('a car standing for the idle dog honks (sound on, after a user gesture)', () => {
   const prevWindow = globalThis.window, prevAudio = globalThis.AudioContext;
   const win = new EventTarget();

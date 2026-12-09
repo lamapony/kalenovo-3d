@@ -22,7 +22,7 @@ import { createHorn, hornPlan } from './sound/horn.js';
 // main.js) with ?life=1 or ?lifeDebug=lanes, exposed as life.graph (null without osm).
 // ?life=1 with lifeDensity > 0: a fleet of vehicles drives it (traffic/; 4 at density 1, 6 at 2),
 // standing on the same surface as the dog; they follow each other, yield at junctions, stop for the
-// active controller (the dog when controlled, else the walker's camera) and for a drawn idle dog,
+// active controller (the dog when controlled, else the walker's camera) and for the idle dog,
 // appear and leave only outside the camera frustum, and blockers(x, z) keeps the player out of their
 // footprints. lifeSeed picks starts, routes and types,
 // lifeFreeze (s) holds the fleet at that simulated time. With sound on (and no freeze), a car
@@ -96,11 +96,12 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       if (dogs) dogs.update([player.instance(states[0], !(dogActive && activeControls.camera?.eye))]);
       if (traffic) {
         // The car stops for the active controller: the dog when controlled, else the walker (camera);
-        // and for the idle dog while it is drawn (player=dog with a ?view= preset keeps the walker).
+        // and for the idle dog (player=dog with a ?view= preset keeps the walker), also while its model
+        // loads, so a lifeFreeze run does not depend on the load time.
         const at = dogActive ? player.state : camera?.position;
         obstacles.length = 0;
         if (at) obstacles.push(Object.assign(active, { x: at.x, z: at.z, r: dogActive ? DOG_RADIUS : WALKER_RADIUS }));
-        if (player && !dogActive && !dogs.pending) obstacles.push(Object.assign(idleDog, { x: player.state.x, z: player.state.z }));
+        if (player && !dogActive) obstacles.push(Object.assign(idleDog, { x: player.state.x, z: player.state.z }));
         if (at) Object.assign(ctx.player, { x: at.x, z: at.z });
         // main.js has updated the camera's matrices for this frame.
         if (camera) {
