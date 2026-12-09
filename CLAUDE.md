@@ -31,7 +31,7 @@ Browser walk through the real village of Kalenovo (Калёново), Ivolginsky
 
 ## Commands
 - `npm run dev`, `npm run build`, `npm test`, `npm run lint`.
-- URL switches: `?webgl=1`, `?quality=low|high`, `?debug=1`, `?cam=x,z,yawDeg,pitchDeg,height` (inspection view), `?cam=ll:lat,lon,N|S,pitch,height` (street imagery framing: looks perpendicular to улица Толстихина), `?fov=deg` (vertical FOV), `?season=summer` (August, no snow; default first snow), `?tod=`, `?view=street|bird`, `?nohud=1`, `?tm=agx`.
+- URL switches: `?webgl=1`, `?quality=low|high` (default high; low on narrow touch screens, `defaultQuality` in params.js: coarse pointer and min(screen width, height) <= 820), `?debug=1`, `?cam=x,z,yawDeg,pitchDeg,height` (inspection view), `?cam=ll:lat,lon,N|S,pitch,height` (street imagery framing: looks perpendicular to улица Толстихина), `?fov=deg` (vertical FOV), `?season=summer` (August, no snow; default first snow), `?tod=`, `?view=street|bird`, `?nohud=1`, `?tm=agx`.
 - Life switches: `?life=1`, `?player=dog|walker`, `?lifeDensity=` (0..2: 0 no vehicles and no actors, 1 four cars, 14 people, 4 cows, 3 dogs, 2 six, 24, 8, 4), `?lifeSeed=` (vehicle starts, routes, types, paints; actor places, kinds' looks), `?lifeFreeze=<s>` (vehicles and actors run to that time on the first frame, then hold; for screenshots), `?sound=0|1` (car horn), `?dogModel=procedural` (procedural player dog instead of the Blender glb), `?lifeDebug=lanes` (lane graph debug view, works without `?life=1`: forward lanes orange, backward blue, chevrons every 15 m, connectors green, nodes junction yellow / portal magenta / dead end red).
 
 ## Rules

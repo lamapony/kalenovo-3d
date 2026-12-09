@@ -28,7 +28,9 @@ const canvas = document.querySelector('#scene');
 const status = document.querySelector('#status');
 const enter = document.querySelector('#enter');
 const lightsButton = document.querySelector('#lights');
-const params = parseParams(window.location.search);
+const params = parseParams(window.location.search, {
+  coarse: window.matchMedia?.('(pointer: coarse)').matches ?? false, screenMin: Math.min(window.screen.width, window.screen.height),
+});
 const season = setSeason(params.season);
 let renderer, life, disposeLife = () => life?.dispose();
 if (params.nohud) document.body.classList.add('nohud');

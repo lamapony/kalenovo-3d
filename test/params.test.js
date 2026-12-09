@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseParams } from '../src/params.js';
+import { defaultQuality, parseParams } from '../src/params.js';
 
 test('defaults: WebGPU preferred, high quality, no debug', () => {
   assert.deepEqual(parseParams(''), { forceWebGL: false, quality: 'high', debug: false, camera: null, tod: 'afternoon', view: null, nohud: false, toneMapping: 'aces', season: 'winter', fov: null, life: 0, player: 'walker', lifeDensity: 1, lifeSeed: 1, lifeFreeze: null, sound: 1, lifeDebug: null });
@@ -73,4 +73,18 @@ test('lane graph debug view switch', () => {
   assert.equal(parseParams('?lifeDebug=').lifeDebug, null);
   assert.equal(parseParams('?lifeDebug').lifeDebug, null);
   assert.equal(parseParams('?lifeDebug=LANES').lifeDebug, null);
+});
+
+test('quality: narrow touch screens default to low, ?quality still wins', () => {
+  const phone = { coarse: true, screenMin: 390 };
+  assert.equal(defaultQuality(phone), 'low');
+  assert.equal(defaultQuality({ coarse: true, screenMin: 820 }), 'low');
+  assert.equal(defaultQuality({ coarse: true, screenMin: 1024 }), 'high');
+  assert.equal(defaultQuality({ coarse: false, screenMin: 390 }), 'high');
+  assert.equal(defaultQuality(), 'high');
+  assert.equal(parseParams('', phone).quality, 'low');
+  assert.equal(parseParams('?quality=high', phone).quality, 'high');
+  assert.equal(parseParams('?quality=low', { coarse: false, screenMin: 1440 }).quality, 'low');
+  assert.equal(parseParams('?quality=ultra', phone).quality, 'low');
+  assert.equal(parseParams('', { coarse: false, screenMin: 900 }).quality, 'high');
 });

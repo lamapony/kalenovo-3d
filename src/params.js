@@ -1,4 +1,5 @@
-// URL switches: ?webgl=1 forces the WebGL2 backend, ?quality=low|high,
+// URL switches: ?webgl=1 forces the WebGL2 backend, ?quality=low|high (default high, low on
+// narrow touch screens),
 // ?debug=1 shows the stats overlay, ?tod=afternoon|sunset|night picks the
 // time of day, ?view=street|bird a named screenshot camera, ?nohud=1 hides
 // every overlay, ?tm=agx swaps ACES for AgX tone mapping,
@@ -39,10 +40,17 @@ function parseCamera(raw) {
     : null;
 }
 
-export function parseParams(search = '') {
+// Default quality when ?quality is not given: low on narrow touch screens (coarse primary
+// pointer and the shorter screen side at most 820 CSS px, i.e. phones and small tablets).
+export function defaultQuality({ coarse = false, screenMin = Infinity } = {}) {
+  return coarse && screenMin <= 820 ? 'low' : 'high';
+}
+
+// env: { coarse, screenMin } from the browser (main.js), so this stays pure.
+export function parseParams(search = '', env = {}) {
   const query = new URLSearchParams(search);
   const flag = name => ['1', 'true', 'yes', ''].includes(query.get(name) ?? 'no');
-  const quality = query.get('quality') === 'low' ? 'low' : 'high';
+  const quality = ['low', 'high'].includes(query.get('quality')) ? query.get('quality') : defaultQuality(env);
   const camera = parseCamera(query.get('cam') || '');
   const tod = TODS.includes(query.get('tod')) ? query.get('tod') : 'afternoon';
   const view = VIEWS.includes(query.get('view')) ? query.get('view') : null;
