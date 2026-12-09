@@ -15,6 +15,7 @@ import { createStats } from './debug.js';
 import { createLife } from './life/index.js';
 import { releaseOnUnload } from './life/lifecycle.js';
 import { parseParams } from './params.js';
+import { helpGate } from './help.js';
 import { birdView, refCamera, streetView } from './views.js';
 import { loadTerrainTextures } from './terrainMaterial.js';
 import { keyLightDirection, prepareEnvironment } from './atmosphere.js';
@@ -152,7 +153,8 @@ async function start() {
     lightsButton.querySelector('span').textContent = `Тёплый свет: ${lightsOn ? 'вкл.' : 'выкл.'}`;
   }
   lightsButton.addEventListener('click', toggleLights);
-  document.addEventListener('keydown', event => { if (event.code === 'KeyL' && !event.repeat) toggleLights(); });
+  const helpOpen = helpGate();
+  document.addEventListener('keydown', event => { if (event.code === 'KeyL' && !event.repeat && !helpOpen()) toggleLights(); });
   document.querySelector('#reset').addEventListener('click', controls.reset);
   enter.addEventListener('click', () => controls.lock());
   const resize = () => {

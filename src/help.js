@@ -20,6 +20,13 @@ export function bindHelp({ doc = globalThis.document, dog = false } = {}) {
   return { open, close };
 }
 
+// Game keys stay off while the help panel is open, so it can scroll by arrows and Space:
+// returns a check for the walker, the dog and main.js (L).
+export function helpGate({ doc = globalThis.document } = {}) {
+  const dialog = doc?.querySelector?.('#help-panel');
+  return () => Boolean(dialog?.open);
+}
+
 // Phone footer: one short credits line and «Данные и лицензии», which shows the full
 // attribution text (always shown on wider screens by CSS).
 export function bindCredits({ doc = globalThis.document } = {}) {

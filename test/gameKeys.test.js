@@ -1,0 +1,97 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three/webgpu';
+import { createWalkControls } from '../src/controls.js';
+import { createLife } from '../src/life/index.js';
+import { helpGate } from '../src/help.js';
+
+const meta = { halfSizeM: 1000, defaultSpawn: { x: 0, z: 0 } };
+const flat = () => 0;
+
+// Minimal DOM: document, window, canvas and the help <dialog>, each keeping its listeners.
+function fakeDom() {
+  const target = extra => { const listeners = {}; return { listeners, addEventListener: (t, f) => { (listeners[t] ??= []).push(f); }, ...extra }; };
+  const dialog = { open: false };
+  const hint = { textContent: '' };
+  const enter = target({});
+  const body = { classList: { add() {}, toggle() {} } };
+  const doc = target({ body, visibilityState: 'visible', pointerLockElement: null,
+    querySelector: s => (s === '#help-panel' ? dialog : s === '#look-hint' ? hint : s === '#enter' ? enter : null),
+    createElement: () => ({ style: {}, classList: { toggle() {} }, setAttribute() {}, append() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }) }) });
+  class HTMLButtonElement {}
+  const win = target({ HTMLButtonElement, matchMedia: () => ({ matches: false }) });
+  const canvas = target({ locks: 0, focus() {}, setPointerCapture() {}, requestPointerLock() { this.locks++; },
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }), parentElement: { append() {}, contains: () => false } });
+  const fire = (on, type, e = {}) => {
+    const event = { defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, repeat: false, target: canvas, ...e };
+    for (const f of on.listeners[type] ?? []) f(event);
+    return event;
+  };
+  const key = (code, type = 'keydown') => fire(doc, type, { code });
+  return { doc, win, canvas, dialog, enter, fire, key };
+}
+
+const walker = dom => {
+  const camera = new THREE.PerspectiveCamera();
+  const controls = createWalkControls(camera, dom.canvas, meta, flat, [], { doc: dom.doc, win: dom.win });
+  return { camera, controls, moved: () => Math.hypot(camera.position.x, camera.position.z) };
+};
+const dog = dom => {
+  const life = createLife({ params: { life: 1, player: 'dog' }, meta, ground: flat, loadDogModel: () => null });
+  const camera = new THREE.PerspectiveCamera();
+  const controls = life.createControls(camera, dom.canvas, { doc: dom.doc, win: dom.win });
+  const start = { ...controls.player.state };
+  return { camera, controls, moved: () => Math.hypot(controls.player.state.x - start.x, controls.player.state.z - start.z) };
+};
+
+for (const [name, make] of [['walker', walker], ['dog', dog]]) {
+  test(`${name}: game keys do nothing while the help panel is open, arrows and Space scroll it`, () => {
+    const dom = fakeDom(), it = make(dom);
+    dom.dialog.open = true;
+    for (const code of ['KeyW', 'ArrowUp', 'ShiftLeft']) dom.key(code);
+    for (let i = 0; i < 30; i++) it.controls.update(1 / 30);
+    assert.ok(it.moved() < 1e-6, `moved ${it.moved()}`);
+    for (const code of ['ArrowDown', 'ArrowUp', 'Space']) assert.equal(dom.key(code).defaultPrevented, false, code);
+    // Closed again: the same keys walk and arrows do not scroll the page.
+    dom.dialog.open = false;
+    assert.equal(dom.key('ArrowUp').defaultPrevented, true);
+    for (let i = 0; i < 30; i++) it.controls.update(1 / 30);
+    assert.ok(it.moved() > .5, `moved ${it.moved()}`);
+  });
+
+  test(`${name}: keys held when the help panel opens are released`, () => {
+    const dom = fakeDom(), it = make(dom);
+    dom.key('KeyW');
+    it.controls.update(1 / 30);
+    dom.dialog.open = true;
+    for (let i = 0; i < 5; i++) it.controls.update(1 / 30); // the walker stops at once, the dog slows down
+    const held = it.moved();
+    for (let i = 0; i < 30; i++) it.controls.update(1 / 30);
+    dom.dialog.open = false;
+    for (let i = 0; i < 30; i++) it.controls.update(1 / 30);
+    assert.ok(it.moved() - held < .6, `kept walking ${it.moved() - held}`);
+  });
+
+  test(`${name}: R does not return to the start while the help panel is open`, () => {
+    const dom = fakeDom(), it = make(dom);
+    dom.key('KeyW');
+    for (let i = 0; i < 30; i++) it.controls.update(1 / 30);
+    dom.key('KeyW', 'keyup');
+    for (let i = 0; i < 30; i++) it.controls.update(1 / 30);
+    const away = it.moved();
+    dom.dialog.open = true;
+    dom.key('KeyR');
+    assert.ok(Math.abs(it.moved() - away) < 1e-6);
+    dom.dialog.open = false;
+    dom.key('KeyR');
+    assert.ok(it.moved() < away);
+  });
+}
+
+test('helpGate follows the help panel and is false without one', () => {
+  const dom = fakeDom(), open = helpGate({ doc: dom.doc });
+  assert.equal(open(), false);
+  dom.dialog.open = true;
+  assert.equal(open(), true);
+  assert.equal(helpGate({ doc: { querySelector: () => null } })(), false);
+});

@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu';
-import { inBuilding } from './buildings.js';
+import { inRect as inBuilding } from './village/plan.js'; // same test as buildings.js inBuilding
 import { createFenceIndex, stepMovement } from './playerMove.js';
 import { createTouchControls } from './touchControls.js';
+import { helpGate } from './help.js';
 
-export function createWalkControls(camera, canvas, meta, ground, buildings, { onReset, inspect, fences = [], radius = .35, houseMargin = .45, dynamicBlockers } = {}) {
-  const keys=new Set(), euler=new THREE.Euler(0,0,0,'YXZ');
+export function createWalkControls(camera, canvas, meta, ground, buildings, { onReset, inspect, fences = [], radius = .35, houseMargin = .45, dynamicBlockers, doc = globalThis.document, win = globalThis.window } = {}) {
+  const keys=new Set(), euler=new THREE.Euler(0,0,0,'YXZ'), helpOpen=helpGate({doc});
   const spawn=meta.defaultSpawn, limit=meta.halfSizeM-12;
   let dragging=false, pointerId=null, yaw=0, pitch=0, eye=1.6; // walker eye height (m)
   function applyLook(){ euler.set(pitch,yaw,0); camera.quaternion.setFromEuler(euler); }
@@ -23,35 +24,36 @@ export function createWalkControls(camera, canvas, meta, ground, buildings, { on
   }
   function look(dx,dy){ yaw-=dx*.0022; pitch=THREE.MathUtils.clamp(pitch-dy*.0022,-Math.PI/2+.04,Math.PI/2-.04); applyLook(); }
   // Touch: stick and drag to look (touchControls.js); the mouse handlers below skip touch.
-  const touch=createTouchControls(canvas,{onLook:look});
+  const touch=createTouchControls(canvas,{onLook:look,doc,win});
   canvas.addEventListener('pointerdown',event=>{
     if(event.button!==0 || event.pointerType==='touch') return;
     canvas.focus();
-    if(document.pointerLockElement===canvas) return;
+    if(doc.pointerLockElement===canvas) return;
     dragging=true; pointerId=event.pointerId; canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener('pointerup',()=>{dragging=false;pointerId=null;});
   canvas.addEventListener('pointercancel',()=>{dragging=false;pointerId=null;});
   canvas.addEventListener('lostpointercapture',()=>{dragging=false;pointerId=null;});
-  document.addEventListener('pointermove',event=>{
-    if(document.pointerLockElement===canvas || (dragging && event.pointerId===pointerId)) look(event.movementX,event.movementY);
+  doc.addEventListener('pointermove',event=>{
+    if(doc.pointerLockElement===canvas || (dragging && event.pointerId===pointerId)) look(event.movementX,event.movementY);
   });
-  document.addEventListener('pointerlockerror',()=>{
-    document.querySelector('#look-hint').textContent='Удерживайте мышь и тяните, чтобы осмотреться';
+  doc.addEventListener('pointerlockerror',()=>{
+    doc.querySelector('#look-hint').textContent='Удерживайте мышь и тяните, чтобы осмотреться';
   });
-  document.addEventListener('pointerlockchange',()=>{
-    dragging=false; keys.clear(); document.body.classList.toggle('locked',document.pointerLockElement===canvas);
-    document.querySelector('#look-hint').textContent=document.pointerLockElement===canvas ? 'Esc освобождает курсор' : 'Можно зажать и тянуть мышью · Esc освобождает курсор';
+  doc.addEventListener('pointerlockchange',()=>{
+    dragging=false; keys.clear(); doc.body.classList.toggle('locked',doc.pointerLockElement===canvas);
+    doc.querySelector('#look-hint').textContent=doc.pointerLockElement===canvas ? 'Esc освобождает курсор' : 'Можно зажать и тянуть мышью · Esc освобождает курсор';
   });
-  document.addEventListener('keydown',event=>{
-    if(event.target instanceof HTMLButtonElement && ['Enter','Space'].includes(event.code)) return;
+  doc.addEventListener('keydown',event=>{
+    if(helpOpen()) return; // the help panel keeps arrows and Space for scrolling
+    if(event.target instanceof win.HTMLButtonElement && ['Enter','Space'].includes(event.code)) return;
     if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(event.code)) event.preventDefault();
     keys.add(event.code);
     if(event.code==='KeyR' && !event.repeat) reset();
   });
-  document.addEventListener('keyup',event=>keys.delete(event.code));
-  window.addEventListener('blur',()=>{keys.clear();dragging=false;});
-  document.addEventListener('visibilitychange',()=>keys.clear());
+  doc.addEventListener('keyup',event=>keys.delete(event.code));
+  win.addEventListener('blur',()=>{keys.clear();dragging=false;});
+  doc.addEventListener('visibilitychange',()=>keys.clear());
   const fenceIndex=createFenceIndex(fences);
   const blockedPoint=(x,z,m)=>buildings.some(r=>inBuilding(x,z,r,m));
   reset();
@@ -64,10 +66,11 @@ export function createWalkControls(camera, canvas, meta, ground, buildings, { on
         if(!canvas.requestPointerLock) throw new Error('Pointer lock unavailable');
         await canvas.requestPointerLock();
       } catch {
-        document.querySelector('#look-hint').textContent='Удерживайте мышь и тяните, чтобы осмотреться';
+        doc.querySelector('#look-hint').textContent='Удерживайте мышь и тяните, чтобы осмотреться';
       }
     },
     update(dt){
+      if(helpOpen()) keys.clear(); // keys held when the help panel opened
       let forward=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'));
       let side=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
       let length=Math.hypot(forward,side), speed=(keys.has('ShiftLeft')||keys.has('ShiftRight'))?8:3.4;

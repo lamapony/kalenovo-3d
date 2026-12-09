@@ -6,12 +6,13 @@
 import { ORBIT, targetAboveBack, orbitOffset, createRayIndex, castCameraRay, resolveDistance } from './camera.js';
 import { smoothDamp, damp, inputDirection, followHeight } from './motion.js';
 import { createTouchControls } from '../../touchControls.js';
+import { helpGate } from '../../help.js';
 
 const LOOK = .0022, START_YAW = 1.75, HINT_LOCKED = 'Esc освобождает курсор · B лай · C шаг',
   HINT_FREE = 'Можно зажать и тянуть мышью · B лай · C шаг · колесо приближает', HINT_DRAG = 'Удерживайте мышь и тяните, чтобы осмотреться';
 
 export function createDogControls(camera, canvas, { player, meta, ground, rects = [], fences = [], inspect, onReset, dog, doc = globalThis.document, win = globalThis.window } = {}) {
-  const keys = new Set(), rayIndex = createRayIndex(rects, fences);
+  const keys = new Set(), rayIndex = createRayIndex(rects, fences), helpOpen = helpGate({ doc });
   const backHeight = (dog?.heightM ?? .55), eyeHeight = backHeight * 1.24, headReach = (dog?.lengthM ?? .65) * .62;
   const cam = { yaw: START_YAW, pitch: ORBIT.pitch, wanted: ORBIT.distance, distance: ORBIT.distance, eye: false };
   const target = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
@@ -105,6 +106,7 @@ export function createDogControls(camera, canvas, { player, meta, ground, rects 
       hint(doc.pointerLockElement === canvas ? HINT_LOCKED : HINT_FREE);
     });
     doc.addEventListener('keydown', event => {
+      if (helpOpen()) return; // the help panel keeps arrows and Space for scrolling
       if (event.target instanceof win.HTMLButtonElement && ['Enter', 'Space'].includes(event.code)) return;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(event.code)) event.preventDefault();
       keys.add(event.code);
@@ -129,6 +131,7 @@ export function createDogControls(camera, canvas, { player, meta, ground, rects 
       } catch { hint(HINT_DRAG); }
     },
     update(dt) {
+      if (helpOpen()) keys.clear(); // keys held when the help panel opened
       let forward = Number(keys.has('KeyW') || keys.has('ArrowUp')) - Number(keys.has('KeyS') || keys.has('ArrowDown'));
       let side = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));
       let run = keys.has('ShiftLeft') || keys.has('ShiftRight'), calm = walk;
