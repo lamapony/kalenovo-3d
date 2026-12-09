@@ -39,3 +39,35 @@ test('horn gain falls with distance; no audio without sound or before a gesture'
   horn.dispose();
   assert.deepEqual(Object.keys(listeners), []);
 });
+
+test('horn closes AudioContext on dispose after a gesture and is idempotent', () => {
+  const prevAudio = globalThis.AudioContext;
+  const active = new Map();
+  const target = {
+    addEventListener(e, fn) { if (!active.has(e)) active.set(e, new Set()); active.get(e).add(fn); },
+    removeEventListener(e, fn) { active.get(e)?.delete(fn); if (active.get(e)?.size === 0) active.delete(e); },
+    fire(e) { for (const fn of [...(active.get(e) ?? [])]) fn(); },
+  };
+  let created = 0, closed = 0;
+  globalThis.AudioContext = class FakeAudioContext {
+    constructor() { created++; this.state = 'running'; }
+    close() { closed++; this.state = 'closed'; return Promise.resolve(); }
+  };
+  try {
+    const horn = createHorn({ target });
+    assert.equal(active.size, 2);
+    assert.equal(created, 0);
+    target.fire('pointerdown');
+    assert.equal(created, 1);
+    assert.equal(horn.ready, true);
+    assert.equal(active.size, 0);
+    horn.dispose();
+    assert.equal(closed, 1);
+    assert.equal(horn.ready, false);
+    horn.dispose();
+    assert.equal(closed, 1, 'second dispose does not close again');
+  } finally {
+    if (prevAudio === undefined) delete globalThis.AudioContext;
+    else globalThis.AudioContext = prevAudio;
+  }
+});

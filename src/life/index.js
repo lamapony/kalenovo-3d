@@ -31,7 +31,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   const group = new THREE.Group();
   group.name = 'life';
   group.matrixAutoUpdate = false;
-  let player = null, dogs = null, controls = null, ready = Promise.resolve();
+  let player = null, dogs = null, controls = null, ready = Promise.resolve(), dogTimer = null, disposed = false;
   const graph = (enabled || params.lifeDebug === 'lanes') && osm?.features && meta
     ? buildLaneGraph(roadWays(osm.features, meta), { halfSize: meta.halfSizeM }) : null;
   let traffic = null, vehicles = null; // vehicles: one mesh per type
@@ -54,12 +54,11 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     const loading = loadDogModel(dog);
     if (loading) {
       dogs.setPending(true);
-      let timer;
-      const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), MODEL_TIMEOUT_MS); });
+      const timeout = new Promise((_, reject) => { dogTimer = setTimeout(() => reject(new Error('timeout')), MODEL_TIMEOUT_MS); });
       ready = Promise.race([loading, timeout])
-        .then(data => dogs.setModel(data))
-        .catch(error => console.warn(`life: player dog model unusable (${error?.message ?? error}), using the procedural dog`))
-        .finally(() => { dogs.setPending(false); clearTimeout(timer); });
+        .then(data => { if (!disposed) dogs.setModel(data); })
+        .catch(error => { if (!disposed) console.warn(`life: player dog model unusable (${error?.message ?? error}), using the procedural dog`); })
+        .finally(() => { if (!disposed) dogs.setPending(false); clearTimeout(dogTimer); dogTimer = null; });
     }
     player = createDogPlayer({ meta, ground: surface ?? ground, rects: houses?.rects ?? [], fences: houses?.fenceColliders ?? [], dynamicBlockers: blockers, dog });
     player.dog = dog;
@@ -67,7 +66,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     if (spawn) player.place(spawn.x, spawn.z, 1.75);
     dogs.update([player.instance(states[0])]);
   }
-  function blockers(x, z) { return traffic ? traffic.blocked(x, z, BLOCK_MARGIN) : false; }
+  function blockers(x, z) { return !disposed && traffic ? traffic.blocked(x, z, BLOCK_MARGIN) : false; }
   // Obstacles for the vehicles: the player now; people and animals join this list later.
   const obstacles = [{ x: 0, z: 0, r: 0 }];
   const frustum = new THREE.Frustum(), viewProj = new THREE.Matrix4(), sphere = new THREE.Sphere(new THREE.Vector3(), 3.5);
@@ -91,6 +90,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       return controls;
     } : null,
     update(dt, camera, activeControls = controls) {
+      if (disposed) return;
       const dogActive = Boolean(player && activeControls?.player === player);
       if (dogs) dogs.update([player.instance(states[0], !(dogActive && activeControls.camera?.eye))]);
       if (traffic) {
@@ -122,9 +122,18 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     blockers,
     // Settles once the player dog model is final (glb or procedural fallback).
     get ready() { return ready; },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      clearTimeout(dogTimer); dogTimer = null;
+      horn?.dispose();
+      for (const m of vehicles ?? []) { group.remove(m.mesh); m.dispose(); }
+      if (dogs) { group.remove(dogs.mesh); dogs.dispose(); }
+      group.parent?.remove(group);
+    },
     stats() {
-      const cars = traffic ? traffic.vehicles.length : 0;
-      return { enabled, meshes: (dogs ? 1 : 0) + (vehicles?.length ?? 0), actors: (player ? 1 : 0) + cars };
+      const cars = !disposed && traffic ? traffic.vehicles.length : 0;
+      return { enabled, meshes: disposed ? 0 : (dogs ? 1 : 0) + (vehicles?.length ?? 0), actors: disposed ? 0 : (player ? 1 : 0) + cars };
     },
   };
 }

@@ -251,3 +251,99 @@ test('switching the active controller at runtime switches which player stops the
   assert.ok(Math.hypot(v.pilot.state.x - p2.x, v.pilot.state.z - p2.z) > 15, 'car left the inactive walker camera behind');
   stoppedAhead(v, life.player.state, .3);
 });
+
+test('life.dispose removes listeners, closes horn AudioContext, disposes geometries/materials, removes meshes, and is idempotent', async () => {
+  const prevWindow = globalThis.window, prevAudio = globalThis.AudioContext;
+  const listeners = new Map();
+  let addedCount = 0;
+  const fakeWindow = {
+    addEventListener(e, fn) {
+      addedCount++;
+      if (!listeners.has(e)) listeners.set(e, new Set());
+      listeners.get(e).add(fn);
+    },
+    removeEventListener(e, fn) {
+      listeners.get(e)?.delete(fn);
+      if (listeners.get(e)?.size === 0) listeners.delete(e);
+    },
+    fire(e) { for (const fn of [...(listeners.get(e) ?? [])]) fn(); },
+  };
+  const contexts = [];
+  class FakeAudioContext {
+    constructor() { this.state = 'running'; this.closed = 0; contexts.push(this); }
+    close() { this.closed++; this.state = 'closed'; return Promise.resolve(); }
+  }
+  const spyDisposes = root => {
+    const geos = new Map(), mats = new Map();
+    root.traverse(o => {
+      if (!o.isMesh) return;
+      if (o.geometry && !geos.has(o.geometry)) {
+        const orig = o.geometry.dispose.bind(o.geometry);
+        geos.set(o.geometry, 0);
+        o.geometry.dispose = () => { geos.set(o.geometry, geos.get(o.geometry) + 1); orig(); };
+      }
+      for (const mat of [].concat(o.material ?? [])) {
+        if (!mat || mats.has(mat)) continue;
+        const orig = mat.dispose.bind(mat);
+        mats.set(mat, 0);
+        mat.dispose = () => { mats.set(mat, mats.get(mat) + 1); orig(); };
+      }
+    });
+    return { geos, mats };
+  };
+
+  globalThis.window = fakeWindow;
+  globalThis.AudioContext = FakeAudioContext;
+  try {
+    // 1. Dispose after a user gesture created the AudioContext (dog + vehicles in a scene).
+    const scene = new THREE.Scene();
+    let resolveDog;
+    const pendingDog = new Promise(r => { resolveDog = r; });
+    const life = createLife({ params: { ...base, player: 'dog', sound: 1 }, meta, osm, ground: flat, loadDogModel: () => pendingDog });
+    scene.add(life.group);
+    assert.ok(addedCount > 0, 'listeners were registered');
+    assert.ok(life.group.children.length >= 4);
+    const { geos, mats } = spyDisposes(life.group);
+    assert.ok(geos.size >= 4 && mats.size >= 4);
+
+    fakeWindow.fire('pointerdown');
+    assert.equal(contexts.length, 1);
+
+    life.dispose();
+    assert.equal(listeners.size, 0, 'every added listener removed');
+    assert.equal(contexts[0].closed, 1, 'audio context closed');
+    for (const count of geos.values()) assert.equal(count, 1, 'each geometry disposed once');
+    for (const count of mats.values()) assert.equal(count, 1, 'each material disposed once');
+    assert.equal(life.group.children.length, 0, 'all meshes removed from life group');
+    assert.equal(scene.children.includes(life.group), false, 'life group removed from scene');
+    assert.deepEqual(life.stats(), { enabled: true, meshes: 0, actors: 0 });
+
+    // Calling dispose twice (and update/blockers afterwards) is safe and idempotent.
+    assert.doesNotThrow(() => life.dispose());
+    assert.equal(contexts[0].closed, 1);
+    for (const count of geos.values()) assert.equal(count, 1);
+    for (const count of mats.values()) assert.equal(count, 1);
+    assert.doesNotThrow(() => life.update(1 / 60, null));
+    assert.equal(life.blockers(spawn.x, spawn.z), false);
+
+    // Late dog model settlement after dispose does not throw or re-add meshes.
+    resolveDog(null);
+    await life.ready;
+    assert.equal(life.group.children.length, 0);
+
+    // 2. Dispose before any gesture: listeners removed, no AudioContext created.
+    const beforeGesture = createLife({ params: { ...base, sound: 1 }, meta, osm, ground: flat });
+    assert.ok(listeners.size > 0);
+    beforeGesture.dispose();
+    assert.equal(listeners.size, 0);
+    assert.equal(contexts.length, 1);
+    assert.doesNotThrow(() => beforeGesture.dispose());
+
+    // 3. Disabled life layer: dispose is safe and idempotent.
+    const off = createLife({ params: { life: 0 }, meta, osm });
+    assert.doesNotThrow(() => { off.dispose(); off.dispose(); });
+  } finally {
+    if (prevWindow === undefined) delete globalThis.window; else globalThis.window = prevWindow;
+    if (prevAudio === undefined) delete globalThis.AudioContext; else globalThis.AudioContext = prevAudio;
+  }
+});
