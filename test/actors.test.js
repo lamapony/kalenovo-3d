@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { createPointHash, createRectIndex, createRoadIndex } from '../src/life/actors/space.js';
 import { actorCounts, KINDS, PEOPLE_ORDER } from '../src/life/actors/kinds.js';
 import { createActors, lerpPose, ACTORS } from '../src/life/actors/actors.js';
+import { personInstance } from '../src/life/people/instances.js';
+import { animalInstance } from '../src/life/animals/instances.js';
 import { inRect } from '../src/village/plan.js';
 import { createFenceIndex } from '../src/playerMove.js';
 import { randomGenerator } from '../src/geo.js';
@@ -130,4 +132,32 @@ test('spawn and despawn only out of view, far from the player', () => {
     }
   }
   assert.ok(jumps > 0, 'nobody respawned in 5 minutes');
+});
+
+test('all fields packed for people and animals stay finite across many steps, and a trotting village dog raises trot above 0', () => {
+  const A = createActors({ graph, rects, fences, seed: 1, counts: actorCounts(2), view, limit });
+  const ctx = { player: { x: spawn.x, z: spawn.z, r: .3 } };
+  const pose = {}, personState = {}, animalState = {};
+  let maxDogTrot = 0, trottingSteps = 0;
+  for (let i = 0; i < 120 / ACTORS.step; i++) {
+    A.step(ctx);
+    for (const a of A.actors) {
+      lerpPose(a, .5, pose);
+      const packed = a.kind === 'cow' || a.kind === 'dog'
+        ? animalInstance(a, pose, animalState, a.kind === 'dog' ? .2 : 0)
+        : personInstance(a, pose, personState);
+      for (const [k, v] of Object.entries(packed)) {
+        assert.ok(typeof v === 'number' && Number.isFinite(v), `${a.kind} ${a.id} field ${k} = ${v} at step ${i}`);
+      }
+      if (a.kind === 'dog') {
+        assert.ok(packed.trot >= 0 && packed.trot <= 1, `dog trot out of range: ${packed.trot}`);
+        if (a.state === 'trot') {
+          trottingSteps++;
+          maxDogTrot = Math.max(maxDogTrot, packed.trot);
+        }
+      }
+    }
+  }
+  assert.ok(trottingSteps > 0, 'expected village dogs to trot');
+  assert.ok(maxDogTrot > .3, `expected trotting dog trot > 0.3, got ${maxDogTrot}`);
 });
