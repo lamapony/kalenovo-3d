@@ -14,7 +14,7 @@ const RADIUS = PERSON_HEIGHT * .62;
 
 // albedo: direct-light scale (the dog's coatAlbedoScale of the scene look); snowFill: 0..1 winter
 // snow-bounce fill (the dog's snowFillFactor).
-export function createPeopleMesh({ capacity = 24, albedo = 1, snowFill = 0 } = {}) {
+export function createPeopleMesh({ capacity = 24, albedo = 1, snowFill = 0, clock } = {}) {
   const data = buildPersonGeometry();
   const array = createPeopleInstanceArray(capacity);
   const instanceBuffer = new THREE.InstancedInterleavedBuffer(array, PEOPLE_INSTANCE_STRIDE).setUsage(THREE.DynamicDrawUsage);
@@ -38,7 +38,7 @@ export function createPeopleMesh({ capacity = 24, albedo = 1, snowFill = 0 } = {
     const bounce = float(1).sub(max(normalWorld.y, 0).mul(.35));
     material.emissiveNode = baseColor.mul(vec3(...SNOW_FILL.map(v => v * snowFill))).mul(bounce);
   }
-  material.positionNode = personPositionNode();
+  material.positionNode = personPositionNode(clock);
   material.name = 'life people (rig)';
 
   const life = createLifeInstances({ geometry, material, capacity, name: 'life people', radius: RADIUS, lift: PERSON_HEIGHT / 2, array, instanceBuffer, write: writePeopleInstance });

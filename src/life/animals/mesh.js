@@ -23,7 +23,7 @@ function pick(list, index) {
 // data: packed quadruped geometry (dog/model.js layout); rig: its quadrupedRig; coats: [[base, patch]]
 // for 'markers' (cow paint markers) or [[dark, light]] for 'luma' (remap of real colours between
 // luma[0] and luma[1]); radius: bounding radius of one animal; lift: centre height above its feet.
-export function createAnimalMesh({ name, data, rig, coats, coatMode = 'markers', luma = [0, 1], capacity = 4, radius = 1.5, lift = .6, albedo = 1, snowFill = 0 } = {}) {
+export function createAnimalMesh({ name, data, rig, coats, coatMode = 'markers', luma = [0, 1], capacity = 4, radius = 1.5, lift = .6, albedo = 1, snowFill = 0, clock } = {}) {
   const array = createAnimalInstanceArray(capacity);
   const instanceBuffer = new THREE.InstancedInterleavedBuffer(array, ANIMAL_INSTANCE_STRIDE).setUsage(THREE.DynamicDrawUsage);
   const geometry = new THREE.BufferGeometry();
@@ -45,7 +45,7 @@ export function createAnimalMesh({ name, data, rig, coats, coatMode = 'markers',
     const bounce = float(1).sub(max(normalWorld.y, 0).mul(.35));
     material.emissiveNode = baseColor.mul(vec3(...SNOW_FILL.map(v => v * snowFill))).mul(bounce);
   }
-  material.positionNode = quadrupedPositionNode(rig);
+  material.positionNode = quadrupedPositionNode(rig, clock);
   material.name = `${name} (rig)`;
 
   const life = createLifeInstances({ geometry, material, capacity, name, radius, lift, array, instanceBuffer, write: writeAnimalInstance });

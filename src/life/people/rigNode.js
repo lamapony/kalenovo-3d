@@ -11,7 +11,7 @@ const rotZ = (v, a) => { const c = cos(a), s = sin(a); return vec3(v.x.mul(c).su
 const rotY = (v, a) => { const c = cos(a), s = sin(a); return vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s))); };
 const is = (v, id) => step(id - .5, v).sub(step(id + .5, v));
 
-export function personPositionNode() {
+export function personPositionNode(clock = time) {
   return Fn(() => {
     const part = attribute('part', 'float');
     const xf = attribute('pplXform', 'vec4'), gait = attribute('pplGait', 'vec4'), coat = attribute('pplCoat', 'vec4');
@@ -28,8 +28,8 @@ export function personPositionNode() {
 
     // Head and headwear: scale (children) and a slow look around while standing, nods while talking.
     const headGroup = is(part, PART.head).add(step(PART.scarf - .5, part).mul(step(part, PART.hat + .5)));
-    const look = sin(time.mul(.23).add(seed.mul(20))).mul(.45).mul(idle).add(sin(time.mul(1.1).add(seed.mul(7))).mul(.12).mul(talk)).mul(headGroup);
-    const nod = sin(time.mul(2.6).add(seed.mul(3))).mul(.06).mul(talk).mul(headGroup);
+    const look = sin(clock.mul(.23).add(seed.mul(20))).mul(.45).mul(idle).add(sin(clock.mul(1.1).add(seed.mul(7))).mul(.12).mul(talk)).mul(headGroup);
+    const nod = sin(clock.mul(2.6).add(seed.mul(3))).mul(.06).mul(talk).mul(headGroup);
     const headScale = mix(float(1), body.z, headGroup);
     const p1 = rotX(rotY(p0.sub(neck), look), nod).mul(headScale).add(neck);
     const n1 = rotX(rotY(normalGeometry, look), nod);
@@ -44,7 +44,7 @@ export function personPositionNode() {
     const isLeg = step(PART.thighL - .5, part).mul(step(part, PART.shinR + .5)), isShin = is(part, PART.shinL).add(is(part, PART.shinR));
     const thigh = sw.mul(legAmp).mul(side).negate().mul(isLeg);
     const knee = max(cw.mul(side), 0).mul(kneeAmp).add(amount.mul(.05)).mul(isShin);
-    const gesture = sin(time.mul(2.1).add(seed.mul(11))).mul(.18).mul(talk).mul(left);
+    const gesture = sin(clock.mul(2.1).add(seed.mul(11))).mul(.18).mul(talk).mul(left);
     const arm = sw.mul(armAmp).mul(side).sub(run.mul(.55)).sub(gesture).mul(isArm), out = side.mul(.07).add(run.mul(side).mul(.05)).mul(isArm);
     const shoulder = vec3(side.mul(JOINTS.shoulder[0]), JOINTS.shoulder[1], 0);
     const kneeJ = vec3(side.mul(JOINTS.knee[0]), JOINTS.knee[1], 0), hipJ = vec3(side.mul(JOINTS.hipJoint[0]), JOINTS.hipJoint[1], 0);
@@ -58,13 +58,13 @@ export function personPositionNode() {
     const upper = float(1).sub(isLeg);
     const lean = body.x.add(amount.mul(.04)).add(run.mul(.2)).mul(upper);
     const bob = abs(cw).mul(mix(float(.02), float(.05), run)).mul(amount).mul(upper);
-    const breath = sin(time.mul(1.7).add(seed.mul(9))).mul(.012).mul(idle).mul(is(part, PART.torso)).add(1);
+    const breath = sin(clock.mul(1.7).add(seed.mul(9))).mul(.012).mul(idle).mul(is(part, PART.torso)).add(1);
     const p4 = rotX(p3.sub(hip), lean).add(hip).toVar();
     p4.x.assign(p4.x.mul(breath)); p4.z.assign(p4.z.mul(breath));
     p4.y.addAssign(bob);
 
     // Whole body: tipsy sway about the feet, scale, yaw, place.
-    const sway = sin(time.mul(1.3).add(seed.mul(10))).add(sin(time.mul(2.9).add(seed)).mul(.4)).mul(hat.w);
+    const sway = sin(clock.mul(1.3).add(seed.mul(10))).add(sin(clock.mul(2.9).add(seed)).mul(.4)).mul(hat.w);
     const p5 = rotY(rotZ(p4, sway).mul(gait.w), xf.w).add(xf.xyz);
     normalLocal.assign(rotY(rotZ(rotX(n3, lean), sway), xf.w));
     return p5;

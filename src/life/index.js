@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { uniform } from 'three/tsl';
 import dogDoc from '../../data/player-dog.json' with { type: 'json' };
 import { quadrupedRig } from './rig.js';
 import { validateDog, snowFillFactor, coatAlbedoScale } from './dog/params.js';
@@ -54,6 +55,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     ? buildLaneGraph(roadWays(osm.features, meta), { halfSize: meta.halfSizeM }) : null;
   let traffic = null, vehicles = null; // vehicles: one mesh per type
   let actors = null, people = null, cows = null, villageDogs = null;
+  const simTime = uniform(0);
   const look = { albedo: coatAlbedoScale(atmosphere?.look), snowFill: snowFillFactor(atmosphere?.sun?.elevation) };
   const freeze = params.lifeFreeze ?? null;
   const max = fleetSize(params.lifeDensity);
@@ -84,15 +86,15 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       graph, rects: houses?.rects ?? [], fences: houses?.fenceColliders ?? [], ground: surface ?? ground, seed: params.lifeSeed ?? 1,
       counts, view, limit: (meta.halfSizeM ?? 1e4) - 12,
     });
-    if (counts.people) { people = createPeopleMesh({ capacity: counts.people, ...look }); group.add(people.mesh); }
+    if (counts.people) { people = createPeopleMesh({ capacity: counts.people, clock: simTime, ...look }); group.add(people.mesh); }
     if (counts.cows) {
-      cows = createAnimalMesh({ name: 'life cows', data: buildCowGeometry(), rig: cowRig(), coats: COW_COATS, capacity: counts.cows, radius: 1.6, lift: .7, ...look });
+      cows = createAnimalMesh({ name: 'life cows', data: buildCowGeometry(), rig: cowRig(), coats: COW_COATS, capacity: counts.cows, radius: 1.6, lift: .7, clock: simTime, ...look });
       group.add(cows.mesh);
     }
     if (counts.dogs) {
       // Village dogs: the procedural dog (not the player's glb), coats remapped per instance.
       const { dog } = validateDog(dogDoc), rig = quadrupedRig({ height: dog.heightM, length: dog.lengthM }), data = buildDogGeometry(dog, rig);
-      villageDogs = createAnimalMesh({ name: 'life village dogs', data, rig, coats: DOG_PAINTS, coatMode: 'luma', luma: lumaRange(data.color), capacity: counts.dogs, radius: .9, lift: .3, ...look });
+      villageDogs = createAnimalMesh({ name: 'life village dogs', data, rig, coats: DOG_PAINTS, coatMode: 'luma', luma: lumaRange(data.color), capacity: counts.dogs, radius: .9, lift: .3, clock: simTime, ...look });
       group.add(villageDogs.mesh);
     }
   }
@@ -146,9 +148,11 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   // Horn: per car, seconds standing for the player and the time of its last honk.
   const horn = traffic && params.sound !== 0 && params.lifeFreeze == null ? createHorn({ enabled: true }) : null;
   const honks = new WeakMap();
-  let clock = 0, frozen = false;
+  let clock = 0, simClock = 0, frozen = false;
   // One step of cars and actors together; obstacles: the player (when known) and the actors.
   function advance(dt, at) {
+    simClock += Math.max(0, dt);
+    simTime.value = simClock;
     obstacles.length = 0;
     if (at) obstacles.push(playerObstacle);
     if (actors) for (const o of actors.obstacles) obstacles.push(o);
@@ -195,6 +199,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
         else if (!frozen) {
           // Run to the freeze time with this frame's context, then hold.
           for (let i = Math.round(freeze / FREEZE_STEP); i > 0; i--) advance(FREEZE_STEP, at);
+          simClock = freeze; simTime.value = freeze;
           frozen = true;
         }
         drawVehicles();

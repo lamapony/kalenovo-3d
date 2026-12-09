@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
+import { stack, setCurrentStack, time as globalTime } from 'three/tsl';
 import { createLife } from '../src/life/index.js';
 import { osm, meta, rects, fences } from './actorsWorld.js';
 import { SHADOW_LAYER } from '../src/village/shadowMerge.js';
@@ -147,4 +148,54 @@ test('life.dispose disposes people, cows, village dogs, vehicles and their shado
   for (const count of geos.values()) assert.equal(count, 1);
   for (const count of mats.values()) assert.equal(count, 1);
   for (const m of twins) assert.equal(meshDisposes.get(m), 1);
+});
+
+function positionUniforms(material) {
+  const fn = material?.positionNode?.shaderNode?.jsFunc;
+  if (!fn) return [];
+  const s = stack(), seen = new Set(), out = new Set();
+  setCurrentStack(s);
+  let root;
+  try { root = fn(); } finally { setCurrentStack(null); }
+  const walk = n => {
+    if (!n || typeof n !== 'object' || seen.has(n)) return;
+    seen.add(n);
+    if (n.isUniformNode) out.add(n);
+    for (const v of Object.values(n)) if (Array.isArray(v)) v.forEach(walk); else walk(v);
+  };
+  walk(root); walk(s);
+  return [...out];
+}
+
+test('rig time uniform stays constant under lifeFreeze regardless of wall time and advances with the sim without freeze', () => {
+  const prevWall = globalTime.value;
+  try {
+    const frozen = make({ lifeFreeze: 4, sound: 0 });
+    const frozenClocks = frozen.group.children.map(m => positionUniforms(m.material)).filter(u => u.length > 0);
+    assert.equal(frozenClocks.length, 3, 'people, cows and village dogs each read a rig clock');
+    for (const list of frozenClocks) {
+      assert.equal(list.length, 1);
+      assert.notEqual(list[0], globalTime, 'rig must not read the global wall-clock TSL time');
+      assert.equal(list[0].value, 0);
+    }
+    frozen.update(1 / 60, null);
+    for (const [u] of frozenClocks) assert.ok(Math.abs(u.value - 4) < 1e-6);
+    globalTime.value = prevWall + 123.45;
+    for (let i = 0; i < 30; i++) frozen.update(.5, null);
+    for (const [u] of frozenClocks) assert.ok(Math.abs(u.value - 4) < 1e-6, 'frozen rig clock stays constant');
+
+    const live = make({ lifeFreeze: null, sound: 0 });
+    const liveClocks = live.group.children.map(m => positionUniforms(m.material)).filter(u => u.length > 0);
+    assert.equal(liveClocks.length, 3);
+    for (const [u] of liveClocks) {
+      assert.notEqual(u, globalTime);
+      assert.equal(u.value, 0);
+    }
+    globalTime.value = prevWall + 250;
+    for (const [u] of liveClocks) assert.equal(u.value, 0, 'wall time alone does not advance the rig clock');
+    for (let i = 0; i < 120; i++) live.update(1 / 60, null);
+    for (const [u] of liveClocks) assert.ok(Math.abs(u.value - live.actors.time) < .05 && u.value > 1.9);
+  } finally {
+    globalTime.value = prevWall;
+  }
 });
