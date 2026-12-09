@@ -60,7 +60,7 @@ export function createWalkControls(camera, canvas, meta, ground, buildings, { on
   return {
     reset,
     async lock(){
-      if(touch.enabled){ touch.start(); return; }
+      if(touch.startsTouch()){ touch.start(); return; }
       canvas.focus();
       try {
         if(!canvas.requestPointerLock) throw new Error('Pointer lock unavailable');

@@ -123,7 +123,7 @@ export function createDogControls(camera, canvas, { player, meta, ground, rects 
   return {
     reset, player, camera: cam,
     async lock() {
-      if (touch?.enabled) { touch.start(); return; }
+      if (touch?.startsTouch()) { touch.start(); return; }
       canvas.focus();
       try {
         if (!canvas.requestPointerLock) throw new Error('Pointer lock unavailable');

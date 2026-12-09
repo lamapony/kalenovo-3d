@@ -14,7 +14,7 @@ function fakeDom() {
   const dialog = { open: false };
   const hint = { textContent: '' };
   const enter = target({});
-  const body = { classList: { add() {}, toggle() {} } };
+  const classes = new Set(), body = { classes, classList: { add: c => classes.add(c), toggle() {} } };
   const doc = target({ body, visibilityState: 'visible', pointerLockElement: null,
     querySelector: s => (s === '#help-panel' ? dialog : s === '#look-hint' ? hint : s === '#enter' ? enter : null),
     createElement: () => ({ style: {}, classList: { toggle() {} }, setAttribute() {}, append() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }) }) });
@@ -85,6 +85,33 @@ for (const [name, make] of [['walker', walker], ['dog', dog]]) {
     dom.dialog.open = false;
     dom.key('KeyR');
     assert.ok(it.moved() < away);
+  });
+}
+
+for (const [name, make] of [['walker', walker], ['dog', dog]]) {
+  test(`${name}: a finger on «Начать прогулку» starts touch mode without pointer lock (touch laptop, iPad with trackpad)`, async () => {
+    const dom = fakeDom(), it = make(dom); // fine primary pointer: no touch mode yet
+    dom.fire(dom.enter, 'pointerdown', { pointerType: 'touch' });
+    await it.controls.lock();
+    assert.equal(dom.canvas.locks, 0);
+    assert.ok(dom.doc.body.classes.has('touch') && dom.doc.body.classes.has('playing'));
+  });
+
+  test(`${name}: a mouse click on «Начать прогулку» still locks the pointer, also after touch mode`, async () => {
+    const dom = fakeDom(), it = make(dom);
+    dom.fire(dom.enter, 'pointerdown', { pointerType: 'mouse' });
+    await it.controls.lock();
+    assert.equal(dom.canvas.locks, 1);
+    assert.equal(dom.doc.body.classes.has('playing'), false);
+    dom.fire(dom.enter, 'pointerdown', { pointerType: 'touch' });
+    await it.controls.lock();
+    assert.equal(dom.canvas.locks, 1);
+    dom.fire(dom.enter, 'pointerdown', { pointerType: 'mouse' });
+    await it.controls.lock();
+    assert.equal(dom.canvas.locks, 2);
+    // Keyboard start (no press): keeps the touch mode the device is in.
+    await it.controls.lock();
+    assert.equal(dom.canvas.locks, 2);
   });
 }
 
