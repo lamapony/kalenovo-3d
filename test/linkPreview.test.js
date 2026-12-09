@@ -29,3 +29,15 @@ test('link preview: public/og.png is a 1200x630 PNG under 600 KB', () => {
   assert.equal(png.readUInt32BE(20), 630);
   assert.ok(statSync(file).size < 600 * 1024);
 });
+
+test('home screen icon: index.html links a 180x180 opaque PNG under 20 KB', () => {
+  assert.match(html, /<link rel="apple-touch-icon" href="\/apple-touch-icon\.png" \/>/);
+  const file = new URL('../public/apple-touch-icon.png', import.meta.url);
+  const png = readFileSync(file);
+  assert.equal(png.subarray(1, 4).toString('ascii'), 'PNG');
+  assert.equal(png.readUInt32BE(16), 180);
+  assert.equal(png.readUInt32BE(20), 180);
+  // Colour type 2 (RGB, no alpha): iOS would fill transparent corners with black.
+  assert.equal(png[25], 2);
+  assert.ok(statSync(file).size < 20 * 1024);
+});
