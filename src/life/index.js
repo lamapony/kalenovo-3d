@@ -33,11 +33,12 @@ import { cullInstances, ACTOR_DRAW_DISTANCE, VEHICLE_DRAW_DISTANCE, SHADOW_DISTA
 // main.js) with ?life=1 or ?lifeDebug=lanes, exposed as life.graph (null without osm).
 // ?life=1 with lifeDensity > 0: a fleet of vehicles drives it (traffic/; 4 at density 1, 6 at 2),
 // standing on the same surface as the dog; they follow each other, yield at junctions, stop for the
-// active controller (the dog when controlled, else the walker's camera) and for the idle dog,
-// appear and leave only outside the camera frustum, and blockers(x, z) keeps the player out of their
-// footprints. lifeSeed picks starts, routes and types,
+// active controller (the dog when controlled, else the walker's camera), appear and leave only outside
+// the camera frustum, and blockers(x, z) keeps the player out of their footprints. The dog is drawn
+// only while it is the active controller; idle (player=dog with a ?view= preset) it is hidden and
+// blocks nothing. lifeSeed picks starts, routes and types,
 // lifeFreeze (s) holds the fleet at that simulated time. With sound on (and no freeze), a car
-// standing for the player (or the idle dog) or for an animal honks (sound/horn.js; audio starts only after a user gesture).
+// standing for the player or for an animal honks (sound/horn.js; audio starts only after a user gesture).
 // ?life=1 with lifeDensity > 0 also brings people and animals (actors/; 14 people, a herd of 4 cows
 // and 3 village dogs at density 1, 24, 8 and 4 at 2, halved on WebGL2 and again on low quality) on
 // the verges, with the same house and fence collisions as the player. They are point obstacles of
@@ -146,21 +147,20 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   function blockers(x, z) {
     return !disposed && ((traffic ? traffic.blocked(x, z, BLOCK_MARGIN) : false) || (actors ? actors.blocked(x, z, BLOCK_MARGIN) : false));
   }
-  // Obstacles for the vehicles: the active controller and the idle dog first, then people and animals.
+  // Obstacles for the vehicles: the active controller first, then people and animals.
   const playerObstacle = { x: 0, z: 0, r: 0 }, idleDog = { x: 0, z: 0, r: DOG_RADIUS }, obstacles = [];
   let dogIdle = false;
   const actorPlayer = { x: 0, z: 0, r: 0 }, actorCtx = { cars: [], player: actorPlayer, visible: null, blockers: [] };
-  // Horn: per car, seconds standing for the player (or the idle dog) and the time of its last honk.
+  // Horn: per car, seconds standing for the player and the time of its last honk.
   const horn = traffic && params.sound !== 0 && params.lifeFreeze == null ? createHorn({ enabled: true }) : null;
   const honks = new WeakMap();
   let clock = 0, simClock = 0, frozen = false;
-  // One step of cars and actors together; obstacles: the player (when known), the idle dog and the actors.
+  // One step of cars and actors together; obstacles: the player (when known) and the actors.
   function advance(dt, at) {
     simClock += Math.max(0, dt);
     simTime.value = simClock;
     obstacles.length = 0;
     if (at) obstacles.push(playerObstacle);
-    if (dogIdle) obstacles.push(idleDog);
     if (actors) for (const o of actors.obstacles) obstacles.push(o);
     traffic?.update(dt, obstacles, at ? ctx : {});
     if (actors) {
@@ -189,11 +189,10 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     update(dt, camera, activeControls = controls) {
       if (disposed) return;
       const dogActive = Boolean(player && activeControls?.player === player);
-      if (dogs) dogs.update([player.instance(states[0], !(dogActive && activeControls.camera?.eye))]);
+      // Drawn only while controlled and not in its eye view; the idle dog is hidden (and no car obstacle).
+      if (dogs) dogs.update([player.instance(states[0], dogActive && !activeControls.camera?.eye)]);
       if (traffic || actors) {
-        // The car stops for the active controller: the dog when controlled, else the walker (camera);
-        // and for the idle dog (player=dog with a ?view= preset keeps the walker), also while its model
-        // loads, so a lifeFreeze run does not depend on the load time.
+        // The car stops for the active controller: the dog when controlled, else the walker (camera).
         const at = dogActive ? player.state : camera?.position;
         dogIdle = Boolean(player && !dogActive);
         if (dogIdle) Object.assign(idleDog, { x: player.state.x, z: player.state.z });
@@ -224,7 +223,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
             honks.set(v, h);
             // Honk at the player or an animal in the way (people get a quiet wait).
             const who = s.blockedBy;
-            h.stopped = s.blocked && Math.abs(s.speed) < .05 && (who === playerObstacle || who === idleDog || who?.honk) ? h.stopped + dt : 0;
+            h.stopped = s.blocked && Math.abs(s.speed) < .05 && (who === playerObstacle || who?.honk) ? h.stopped + dt : 0;
             const beeps = hornPlan(h.stopped, clock, h.last, 2 + (v.id % 2));
             if (!beeps) continue;
             h.last = clock;

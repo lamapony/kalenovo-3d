@@ -194,53 +194,99 @@ function stoppedAhead(v, target, radius) {
   assert.ok(along > halfL + radius + 1.8 && along < halfL + radius + 2.2, `stopped ${along.toFixed(2)} m short of target`);
 }
 
-// A point `side` metres to the right of the lane point p (outside the car's corridor for side >= 3).
-const aside = (p, side) => ({ x: p.x + Math.cos(p.heading) * side, z: p.z - Math.sin(p.heading) * side });
+// The player dog as drawn: visible instances of the dog mesh with a scale above 0.
+function dogDrawn(life) {
+  return life.group.children.some(m => {
+    const tilt = m.isInstancedMesh && m.geometry.getAttribute('lifeTilt');
+    if (!tilt || !m.visible) return false;
+    for (let i = 0; i < m.count; i++) if (tilt.getZ(i) > 0) return true;
+    return false;
+  });
+}
 
-test('view=street and view=bird with player=dog: car stops for the idle dog in its lane and for the active walker, not for the dog beside the road', () => {
+// The view presets as main.js resolves them, and a walker camera standing there.
+function presetViews() {
   const dem = read('dem-info.json');
   const rawFar = fs.readFileSync(new URL(`../public/data/${dem.far.file}`, import.meta.url));
   const far = parseHeightmap(rawFar.buffer.slice(rawFar.byteOffset, rawFar.byteOffset + rawFar.byteLength), dem.far.gridSize);
-  const presets = { street: streetView(osm.features, meta), bird: birdView(far, dem.far) };
+  return { street: streetView(osm.features, meta), bird: birdView(far, dem.far) };
+}
+function presetCamera(preset) {
+  const camera = new THREE.PerspectiveCamera(64, 16 / 9, .2, 16000);
+  camera.position.set(preset.x, preset.height, preset.z);
+  camera.rotation.order = 'YXZ';
+  camera.rotation.set(THREE.MathUtils.degToRad(preset.pitch), THREE.MathUtils.degToRad(preset.yaw), 0);
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  return camera;
+}
 
-  for (const name of ['street', 'bird']) {
-    const params = parseParams(`?life=1&player=dog&view=${name}&lifeDensity=0.25&lifeSeed=1&sound=0`);
-    const preset = presets[params.view];
-    assert.ok(preset, `${name} preset resolved`);
-    const life = createLife({ params, meta, osm, ground: flat, loadDogModel: noModel });
-    // Mirror main.js: named ?view= presets keep the walker controller, leaving the dog idle.
-    const useDog = Boolean(life.createControls && (params.camera || !preset));
-    assert.equal(useDog, false, `${name} preset gives control to the walker`);
-    const walkControls = { reset() {}, update() {} };
+// A fake WebAudio context counting the oscillators the horn starts (one per beep).
+function withFakeAudio(run) {
+  const prevWindow = globalThis.window, prevAudio = globalThis.AudioContext;
+  const win = new EventTarget(), heard = { oscillators: 0 };
+  const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {} });
+  const node = extra => ({ connect: n => n, disconnect() {}, ...extra });
+  class FakeAudioContext {
+    state = 'running'; currentTime = 0; destination = node();
+    createGain() { return node({ gain: param() }); }
+    createBiquadFilter() { return node({ type: '', frequency: param(), Q: param() }); }
+    createOscillator() { heard.oscillators++; return node({ type: '', frequency: param(), start() {}, stop() {} }); }
+    close() { this.state = 'closed'; }
+  }
+  globalThis.window = win;
+  globalThis.AudioContext = FakeAudioContext;
+  try { return run(win, heard); } finally {
+    if (prevWindow === undefined) delete globalThis.window; else globalThis.window = prevWindow;
+    if (prevAudio === undefined) delete globalThis.AudioContext; else globalThis.AudioContext = prevAudio;
+  }
+}
 
-    const v = life.traffic.vehicles[0];
-    const pDog = v.pilot.pointAt(25), pWalker = v.pilot.pointAt(55);
-    life.player.place(pDog.x, pDog.z, 0);
-    const camera = new THREE.PerspectiveCamera(64, 16 / 9, .2, 16000);
-    camera.position.set(pWalker.x, preset.height, pWalker.z);
-    camera.updateProjectionMatrix();
-    camera.updateMatrixWorld();
-
-    // The idle dog stands in the lane: the car stops in front of it and keeps waiting.
-    for (let i = 0; i < 25 * 60; i++) life.update(1 / 60, camera, walkControls);
-    stoppedAhead(v, life.player.state, .3);
-
-    // The dog steps beside the road: the car drives past it and stops before the walker camera.
-    const off = aside(pDog, 4);
-    life.player.place(off.x, off.z, 0);
-    for (let i = 0; i < 25 * 60; i++) life.update(1 / 60, camera, walkControls);
-    assert.ok(Math.hypot(v.pilot.state.x - pDog.x, v.pilot.state.z - pDog.z) > 15, `${name}: car passed the dog beside the road`);
-    stoppedAhead(v, camera.position, .35);
+test('player=dog with view=street|bird at the real start: the idle dog is hidden and no car jams at the spawn (density 1 and 2, seeds 1..3, 5 min)', () => {
+  const presets = presetViews();
+  const walkControls = { reset() {}, update() {} };
+  for (const name of ['street', 'bird']) for (const density of [1, 2]) for (const seed of [1, 2, 3]) {
+    const label = `${name} density ${density} seed ${seed}`;
+    withFakeAudio((win, heard) => {
+      const params = parseParams(`?life=1&player=dog&view=${name}&lifeDensity=${density}&lifeSeed=${seed}&sound=1`);
+      const life = createLife({ params, meta, osm, ground: flat, loadDogModel: noModel });
+      // main.js: a named ?view= preset keeps the walker; the dog stays at the real start point.
+      assert.equal(Boolean(life.createControls && (params.camera || !presets[params.view])), false);
+      assert.ok(Math.hypot(life.player.state.x - spawn.x, life.player.state.z - spawn.z) < .01, `${label}: dog at the start`);
+      const camera = presetCamera(presets[params.view]);
+      win.dispatchEvent(new Event('pointerdown'));
+      const standing = new Map(), passed = new Set();
+      let longest = 0, honkNearSpawn = 0;
+      for (let i = 0; i < 300 * 10; i++) {
+        const before = heard.oscillators;
+        life.update(.1, camera, walkControls);
+        assert.equal(dogDrawn(life), false, `${label}: idle dog drawn at ${i / 10} s`);
+        for (const v of life.traffic.vehicles) {
+          const s = v.pilot.state, near = Math.hypot(s.x - spawn.x, s.z - spawn.z);
+          const t = Math.abs(s.speed) < .05 ? (standing.get(v) ?? 0) + .1 : 0;
+          standing.set(v, t);
+          if (near < 30) longest = Math.max(longest, t);
+          if (near < 4) passed.add(v.id);
+          // A car honks after 3 s standing: never at the empty start point.
+          if (heard.oscillators > before && near < 15 && t >= 3) honkNearSpawn++;
+        }
+      }
+      assert.ok(longest < 60, `${label}: a car stood ${longest.toFixed(1)} s near the spawn`);
+      assert.ok(passed.size >= 1, `${label}: no car drove over the start point`);
+      assert.equal(honkNearSpawn, 0, `${label}: a car honked at the start point`);
+      if (name === 'bird') assert.equal(heard.oscillators, 0, `${label}: horn with the walker high above`);
+      life.dispose();
+    });
   }
 });
 
-test('idle dog beside the lane from the start: the car drives by it to the walker', () => {
+test('view=street with player=dog: the car drives through the hidden idle dog and stops for the active walker', () => {
   const params = parseParams('?life=1&player=dog&view=street&lifeDensity=0.25&lifeSeed=1&sound=0');
   const life = createLife({ params, meta, osm, ground: flat, loadDogModel: noModel });
   const walkControls = { reset() {}, update() {} };
   const v = life.traffic.vehicles[0];
-  const pDog = v.pilot.pointAt(25), pWalker = v.pilot.pointAt(55), off = aside(pDog, 3);
-  life.player.place(off.x, off.z, 0);
+  const pDog = v.pilot.pointAt(25), pWalker = v.pilot.pointAt(55);
+  life.player.place(pDog.x, pDog.z, 0);
   const camera = new THREE.PerspectiveCamera(64, 16 / 9, .2, 16000);
   camera.position.set(pWalker.x, 1.6, pWalker.z);
   camera.updateProjectionMatrix();
@@ -251,62 +297,64 @@ test('idle dog beside the lane from the start: the car drives by it to the walke
     const s = v.pilot.state;
     if (Math.hypot(s.x - pDog.x, s.z - pDog.z) < 8) minSpeedNearDog = Math.min(minSpeedNearDog, s.speed);
   }
-  assert.ok(minSpeedNearDog > 2, `kept driving past the dog (min ${minSpeedNearDog.toFixed(2)} m/s)`);
+  assert.equal(dogDrawn(life), false);
+  assert.ok(minSpeedNearDog > 2, `kept driving through the idle dog's spot (min ${minSpeedNearDog.toFixed(2)} m/s)`);
   stoppedAhead(v, camera.position, .35);
 });
 
-test('lifeFreeze with the dog model still loading: the frozen car stands before the idle dog', () => {
-  const params = parseParams('?life=1&player=dog&view=street&lifeDensity=1&lifeSeed=2&lifeFreeze=15&sound=0');
-  const life = createLife({ params, meta, osm, ground: flat, loadDogModel: () => new Promise(() => {}) });
-  const v = life.traffic.vehicles[0];
-  const pDog = v.pilot.pointAt(25);
-  life.player.place(pDog.x, pDog.z, 0);
+test('lifeFreeze with the dog model still loading: the frozen fleet is the walker-only fleet, and dispose ends the model wait quietly', async () => {
+  // Timers held by hand: the ones still pending at the end fire at once (past the model timeout).
+  const realSet = globalThis.setTimeout, realClear = globalThis.clearTimeout, timers = new Map();
+  let nextTimer = 0;
+  globalThis.setTimeout = fn => { timers.set(++nextTimer, fn); return nextTimer; };
+  globalThis.clearTimeout = id => { timers.delete(id); };
+  const warn = console.warn, warnings = [];
+  console.warn = (...a) => warnings.push(a.join(' '));
+  const freeze = '&lifeDensity=1&lifeSeed=2&lifeFreeze=15&sound=0';
   const camera = new THREE.PerspectiveCamera(64, 16 / 9, .2, 16000);
   camera.position.set(spawn.x, 1.6, spawn.z - 150);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
-  for (let i = 0; i < 3; i++) life.update(1 / 60, camera, { reset() {}, update() {} });
-  stoppedAhead(v, life.player.state, .3);
-});
-
-test('a car standing for the idle dog honks (sound on, after a user gesture)', () => {
-  const prevWindow = globalThis.window, prevAudio = globalThis.AudioContext;
-  const win = new EventTarget();
-  let oscillators = 0;
-  const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {} });
-  const node = extra => ({ connect: n => n, disconnect() {}, ...extra });
-  class FakeAudioContext {
-    state = 'running'; currentTime = 0; destination = node();
-    createGain() { return node({ gain: param() }); }
-    createBiquadFilter() { return node({ type: '', frequency: param(), Q: param() }); }
-    createOscillator() { oscillators++; return node({ type: '', frequency: param(), start() {}, stop() {} }); }
-    close() { this.state = 'closed'; }
-  }
-  globalThis.window = win;
-  globalThis.AudioContext = FakeAudioContext;
+  const lives = [];
+  const run = (query, loadDogModel) => {
+    const life = createLife({ params: parseParams(query + freeze), meta, osm, ground: flat, loadDogModel });
+    lives.push(life);
+    for (let i = 0; i < 3; i++) life.update(1 / 60, camera, { reset() {}, update() {} });
+    return { life, cars: life.traffic.vehicles.map(v => ({ x: v.pilot.state.x, z: v.pilot.state.z })) };
+  };
   try {
-    const params = parseParams('?life=1&player=dog&view=street&lifeDensity=0.25&lifeSeed=1&sound=1');
-    const life = createLife({ params, meta, osm, ground: flat, loadDogModel: noModel });
-    const walkControls = { reset() {}, update() {} };
-    const v = life.traffic.vehicles[0];
-    const pDog = v.pilot.pointAt(25), pWalker = v.pilot.pointAt(55);
-    life.player.place(pDog.x, pDog.z, 0);
-    const camera = new THREE.PerspectiveCamera(64, 16 / 9, .2, 16000);
-    camera.position.set(pWalker.x, 1.6, pWalker.z);
-    camera.updateProjectionMatrix();
-    camera.updateMatrixWorld();
-    win.dispatchEvent(new Event('pointerdown'));
-    for (let i = 0; i < 15 * 60; i++) life.update(1 / 60, camera, walkControls);
-    stoppedAhead(v, life.player.state, .3);
-    assert.ok(oscillators > 0, 'the waiting car honked at the dog');
-    life.dispose();
+    const loading = run('?life=1&player=dog&view=street', () => new Promise(() => {}));
+    const walker = run('?life=1&view=street', noModel);
+    assert.equal(dogDrawn(loading.life), false);
+    assert.deepEqual(loading.cars, walker.cars);
   } finally {
-    if (prevWindow === undefined) delete globalThis.window; else globalThis.window = prevWindow;
-    if (prevAudio === undefined) delete globalThis.AudioContext; else globalThis.AudioContext = prevAudio;
+    for (const life of lives) life.dispose();
+    globalThis.setTimeout = realSet; globalThis.clearTimeout = realClear;
+    // Past the model timeout: a disposed life never reports a timeout.
+    for (const fn of timers.values()) fn();
+    await new Promise(resolve => setImmediate(resolve));
+    console.warn = warn;
   }
+  assert.deepEqual(warnings, []);
 });
 
-test('switching the active controller at runtime switches which player stops the car', () => {
+test('dog controlled at the real start (no view preset): the dog is drawn and the first car stops for it', () => {
+  // A seed whose first car starts on the lane towards the start point.
+  const graph = createLife({ params: { ...base, lifeDensity: 0 }, meta, osm }).graph;
+  let seed = 1;
+  while (startAhead(graph, view, seed, { name: MAIN_STREET }).away) seed++;
+  const params = parseParams(`?life=1&player=dog&lifeDensity=1&lifeSeed=${seed}&sound=0`);
+  const life = createLife({ params, meta, osm, ground: flat, loadDogModel: noModel });
+  const camera = new THREE.PerspectiveCamera(64, 16 / 9, .2, 16000);
+  const dogControls = life.createControls(camera, null, { doc: null, win: null });
+  const v = life.traffic.vehicles[0];
+  for (let i = 0; i < 40 * 60; i++) life.update(1 / 60, camera, dogControls);
+  assert.equal(dogDrawn(life), true);
+  stoppedAhead(v, life.player.state, .3);
+  life.dispose();
+});
+
+test('switching the active controller at runtime switches which player is drawn and stops the car', () => {
   const params = parseParams('?life=1&player=dog&lifeDensity=0.25&lifeSeed=1&sound=0');
   const life = createLife({ params, meta, osm, ground: flat, loadDogModel: noModel });
   const camera = new THREE.PerspectiveCamera(64, 16 / 9, .2, 16000);
@@ -320,24 +368,22 @@ test('switching the active controller at runtime switches which player stops the
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
 
-  // Dog controlled: stops before the dog at p1.
+  // Dog controlled: drawn, the car stops before it at p1.
   for (let i = 0; i < 25 * 60; i++) life.update(1 / 60, camera, dogControls);
+  assert.equal(dogDrawn(life), true);
   stoppedAhead(v, life.player.state, .3);
 
-  // Switch to walker at runtime: the now-idle dog still stands in the lane, so the car keeps waiting.
-  for (let i = 0; i < 5 * 60; i++) life.update(1 / 60, camera, walkControls);
-  stoppedAhead(v, life.player.state, .3);
-  // The idle dog steps beside the road: the car drives past and stops before the walker at p2.
-  const off = aside(p1, 4);
-  life.player.place(off.x, off.z, 0);
+  // Switch to the walker at runtime: the dog is hidden, the car drives through its spot to the walker at p2.
   for (let i = 0; i < 25 * 60; i++) life.update(1 / 60, camera, walkControls);
-  assert.ok(Math.hypot(v.pilot.state.x - p1.x, v.pilot.state.z - p1.z) > 15, 'car left the idle dog behind');
+  assert.equal(dogDrawn(life), false);
+  assert.ok(Math.hypot(v.pilot.state.x - p1.x, v.pilot.state.z - p1.z) > 15, 'car left the hidden dog behind');
   stoppedAhead(v, camera.position, .35);
 
-  // Switch back to dog at runtime (dog 30 m ahead, walker camera still right in front): drives past camera to dog.
+  // Switch back to the dog (30 m ahead, walker camera right in front): drawn again, the car drives past the camera to it.
   const p3 = v.pilot.pointAt(30);
   life.player.place(p3.x, p3.z, 0);
   for (let i = 0; i < 25 * 60; i++) life.update(1 / 60, camera, dogControls);
+  assert.equal(dogDrawn(life), true);
   assert.ok(Math.hypot(v.pilot.state.x - p2.x, v.pilot.state.z - p2.z) > 15, 'car left the inactive walker camera behind');
   stoppedAhead(v, life.player.state, .3);
 });
@@ -384,12 +430,13 @@ test('life.dispose removes listeners, closes horn AudioContext, disposes geometr
 
   globalThis.window = fakeWindow;
   globalThis.AudioContext = FakeAudioContext;
+  let life = null;
   try {
     // 1. Dispose after a user gesture created the AudioContext (dog + vehicles in a scene).
     const scene = new THREE.Scene();
     let resolveDog;
     const pendingDog = new Promise(r => { resolveDog = r; });
-    const life = createLife({ params: { ...base, player: 'dog', sound: 1 }, meta, osm, ground: flat, loadDogModel: () => pendingDog });
+    life = createLife({ params: { ...base, player: 'dog', sound: 1 }, meta, osm, ground: flat, loadDogModel: () => pendingDog });
     scene.add(life.group);
     assert.ok(addedCount > 0, 'listeners were registered');
     assert.ok(life.group.children.length >= 4);
@@ -433,6 +480,8 @@ test('life.dispose removes listeners, closes horn AudioContext, disposes geometr
     const off = createLife({ params: { life: 0 }, meta, osm });
     assert.doesNotThrow(() => { off.dispose(); off.dispose(); });
   } finally {
+    // The dog model wait (10 s timer) ends with dispose, also when an assertion failed.
+    life?.dispose();
     if (prevWindow === undefined) delete globalThis.window; else globalThis.window = prevWindow;
     if (prevAudio === undefined) delete globalThis.AudioContext; else globalThis.AudioContext = prevAudio;
   }
