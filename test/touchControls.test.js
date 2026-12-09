@@ -166,7 +166,7 @@ test('binding: a hidden page, page hide, blur, a cancel or a lost capture stop a
     visibilitychange: dom => { dom.doc.visibilityState = 'hidden'; dom.fire(dom.doc, 'visibilitychange'); },
     pagehide: dom => dom.fire(dom.win, 'pagehide'),
     blur: dom => dom.fire(dom.win, 'blur'),
-    pointercancel: dom => dom.fire(dom.win, 'pointercancel', { pointerType: 'touch', pointerId: 7 }),
+    pointercancel: dom => dom.fire(dom.win, 'pointercancel', { pointerType: 'touch', pointerId: 1 }),
     lostpointercapture: dom => dom.fire(dom.canvas, 'lostpointercapture', { pointerType: 'touch', pointerId: 1 }),
   };
   for (const [name, stop] of Object.entries(stops)) {
@@ -254,4 +254,32 @@ test('binding: a long press opens no context menu on the canvas or the stick, a 
   // Nothing is blocked page-wide: links in the credits and the help text keep their menu.
   assert.equal(dom.doc.listeners.contextmenu, undefined);
   assert.equal(dom.win.listeners.contextmenu, undefined);
+});
+
+test('binding: a cancel ends only the cancelled finger', () => {
+  const dom = fakeDom({ coarse: true });
+  const looks = [];
+  const touch = createTouchControls(dom.canvas, { onLook: (dx, dy) => looks.push([dx, dy]), doc: dom.doc, win: dom.win });
+  dom.fire(dom.canvas, 'pointerdown', { pointerType: 'touch', pointerId: 1, clientX: 82, clientY: 752 });
+  dom.fire(dom.win, 'pointermove', { pointerType: 'touch', pointerId: 1, clientX: 82, clientY: 652 });
+  dom.fire(dom.canvas, 'pointerdown', { pointerType: 'touch', pointerId: 2, clientX: 300, clientY: 400 });
+  // An unknown finger or a mouse cancel changes nothing.
+  dom.fire(dom.win, 'pointercancel', { pointerType: 'touch', pointerId: 9 });
+  dom.fire(dom.win, 'pointercancel', { pointerType: 'mouse', pointerId: 1 });
+  assert.equal(touch.drive().magnitude, 1);
+  // The look finger is cancelled: the stick keeps walking, that finger no longer looks.
+  dom.fire(dom.win, 'pointercancel', { pointerType: 'touch', pointerId: 2 });
+  assert.equal(touch.drive().magnitude, 1);
+  assert.ok(dom.stickClasses.has('active'));
+  dom.fire(dom.win, 'pointermove', { pointerType: 'touch', pointerId: 2, clientX: 320, clientY: 400 });
+  assert.equal(looks.length, 0);
+  // A new look finger works beside the held stick; then the stick finger is cancelled.
+  dom.fire(dom.canvas, 'pointerdown', { pointerType: 'touch', pointerId: 3, clientX: 300, clientY: 400 });
+  dom.fire(dom.win, 'pointermove', { pointerType: 'touch', pointerId: 3, clientX: 310, clientY: 400 });
+  assert.deepEqual(looks, [[10 * STICK.lookScale, 0]]);
+  dom.fire(dom.win, 'pointercancel', { pointerType: 'touch', pointerId: 1 });
+  assert.equal(touch.drive().magnitude, 0);
+  assert.equal(dom.stickClasses.has('active'), false);
+  dom.fire(dom.win, 'pointermove', { pointerType: 'touch', pointerId: 3, clientX: 315, clientY: 400 });
+  assert.equal(looks.length, 2);
 });

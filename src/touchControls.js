@@ -73,8 +73,8 @@ export function createTouchTracker({ zone = STICK.zone, snap = STICK.snap, radiu
 // deltas in mouse-pixel units (scaled by STICK.lookScale). start() marks the walk as begun
 // (body.playing hides the start button and hint); any stick or look touch also starts it.
 // A finger is never left behind: lifts and cancels are heard on the window (a finger released
-// over a button or outside the canvas), and a cancel, a lost capture, a hidden or left page or
-// a window blur drop every finger, so nothing keeps walking on its own.
+// over a button or outside the canvas), a cancel or a lost capture ends that finger, and a hidden
+// or left page or a window blur drop every finger, so nothing keeps walking on its own.
 // paused() (the help panel is open) makes the stick and look inert: fingers down are dropped and
 // a finger still held after it closes does not walk again; a fresh touch is needed.
 export function createTouchControls(canvas, { onLook, paused, doc = globalThis.document, win = globalThis.window, startButton = doc?.querySelector?.('#enter') } = {}) {
@@ -145,9 +145,11 @@ export function createTouchControls(canvas, { onLook, paused, doc = globalThis.d
     if (moved?.role === 'look') onLook?.(moved.dx * STICK.lookScale, moved.dy * STICK.lookScale);
     else if (moved) render();
   });
-  win.addEventListener('pointerup', event => { if (event.pointerType === 'touch' && tracker.up(event.pointerId)) render(); });
-  win.addEventListener('pointercancel', event => { if (event.pointerType === 'touch') releaseAll(); });
-  canvas.addEventListener('lostpointercapture', event => { if (event.pointerType === 'touch' && tracker.up(event.pointerId)) render(); });
+  // A lift, a cancel (sent for each finger a system gesture takes) or a lost capture ends that finger.
+  const lift = event => { if (event.pointerType === 'touch' && tracker.up(event.pointerId)) render(); };
+  win.addEventListener('pointerup', lift);
+  win.addEventListener('pointercancel', lift);
+  canvas.addEventListener('lostpointercapture', lift);
   win.addEventListener('blur', releaseAll);
   win.addEventListener('pagehide', releaseAll);
   doc.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'hidden') releaseAll(); });
