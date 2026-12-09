@@ -3,8 +3,9 @@
 // three.js) so they run under node:test. Returned objects match the ?cam=
 // inspection camera: { x, z, yaw, pitch (degrees), height above ground (m) }.
 // Yaw follows src/controls.js: the camera looks along (-sin yaw, -cos yaw).
-import { toLocal } from './geo.js';
+import { segmentDistanceSq, toLocal } from './geo.js';
 import { streetLines, nearestOnLines } from './village/passports.js';
+import { wayWidth } from './village/plan.js';
 
 const DEG = 180 / Math.PI;
 export const STREET_NAME = 'улица Толстихина';
@@ -14,29 +15,48 @@ export function yawTowards(from, to) {
   return Math.atan2(-(to[0] - from[0]), -(to[1] - from[1])) * DEG;
 }
 
-// Eye level on the named street where it crosses x = anchorX, looking east
-// along it towards the first vertex at least `ahead` metres down the road.
-export function streetView(features, meta, { name = STREET_NAME, anchorX = STREET_ANCHOR_X, ahead = 300, height = 1.6, pitch = -1.5 } = {}) {
-  const lines = features
-    .filter(f => f.properties?.name === name && f.geometry?.type === 'LineString')
-    .map(f => f.geometry.coordinates.map(c => toLocal(c[0], c[1], meta)));
+// Clearance of a ground point from houses (rects {x, z, w, d, angle}) and fence segments {a, b}:
+// 0 inside a house, else the distance to the nearest house wall or fence.
+export function clearance(x, z, { rects = [], fences = [] } = {}) {
+  let best = Infinity;
+  for (const r of rects) {
+    const c = Math.cos(r.angle), s = Math.sin(r.angle), dx = x - r.x, dz = z - r.z;
+    const u = Math.abs(dx * c + dz * s) - r.w / 2, v = Math.abs(-dx * s + dz * c) - r.d / 2;
+    best = Math.min(best, u < 0 && v < 0 ? 0 : Math.hypot(Math.max(u, 0), Math.max(v, 0)));
+  }
+  for (const f of fences) best = Math.min(best, Math.sqrt(segmentDistanceSq(x, z, f.a, f.b)));
+  return best;
+}
+
+// Eye level beside the named street where it crosses x = anchorX, looking east along it towards
+// the first vertex at least `ahead` metres down the road. The camera stands on the verge, half the
+// street's drawn width (plan.js wayWidth) plus `margin` off its axis, so passing cars neither stop
+// nor honk for it; of the two verges it takes the one farther from houses and fences.
+export function streetView(features, meta, { name = STREET_NAME, anchorX = STREET_ANCHOR_X, ahead = 300, height = 1.6, pitch = -1.5, margin = 1.5, rects = [], fences = [] } = {}) {
+  const ways = features.filter(f => f.properties?.name === name && f.geometry?.type === 'LineString');
+  const lines = ways.map(f => f.geometry.coordinates.map(c => toLocal(c[0], c[1], meta)));
   let best = null;
-  for (const line of lines) {
+  for (const [w, line] of lines.entries()) {
     for (let i = 0; i < line.length - 1; i++) {
       const a = line[i], b = line[i + 1];
       if ((a[0] - anchorX) * (b[0] - anchorX) > 0) continue; // segment does not cross x = anchorX
       const t = (anchorX - a[0]) / (b[0] - a[0] || 1);
       const point = [anchorX, a[1] + t * (b[1] - a[1])];
       // Prefer the crossing closest to the scene centre if the street crosses twice.
-      if (!best || Math.abs(point[1]) < Math.abs(best.point[1])) best = { line, i, point };
+      if (!best || Math.abs(point[1]) < Math.abs(best.point[1])) best = { line, i, point, props: ways[w].properties };
     }
   }
   if (!best) return null;
-  const { line, i, point } = best;
+  const { line, i, point, props } = best;
   const step = line[i + 1][0] > line[i][0] ? 1 : -1; // walk towards larger x (east)
   let k = step > 0 ? i + 1 : i, target = line[k];
   while (Math.hypot(target[0] - point[0], target[1] - point[1]) < ahead && line[k + step]) { k += step; target = line[k]; }
-  return { x: point[0], z: point[1], yaw: yawTowards(point, target), pitch, height, target };
+  // Sideways along the segment normal; the right-hand verge (looking east) wins ties.
+  const a = line[i], b = line[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  const nx = -(b[1] - a[1]) / len * step, nz = (b[0] - a[0]) / len * step, off = wayWidth(props) / 2 + margin;
+  const sides = [1, -1].map(sign => [point[0] + sign * nx * off, point[1] + sign * nz * off]);
+  const [x, z] = clearance(...sides[1], { rects, fences }) > clearance(...sides[0], { rects, fences }) ? sides[1] : sides[0];
+  return { x, z, yaw: yawTowards(point, target), pitch, height, target, axis: point };
 }
 
 // High above the village centre (scene origin = the OSM place node), pulled

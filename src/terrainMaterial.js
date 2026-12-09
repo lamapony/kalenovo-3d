@@ -22,10 +22,15 @@ const SETS = {
   mud: { file: 'muddy_tracks', tile: 2.25, mean: [.0808, .0296, .0117], summerOnly: true, disp: true },
 };
 
-export async function loadTerrainTextures(baseUrl, { anisotropy = 8 } = {}) {
+// onProgress(loaded, total): texture count, for the loading bar.
+export async function loadTerrainTextures(baseUrl, { anisotropy = 8, onProgress } = {}) {
   const loader = new THREE.TextureLoader();
+  const sets = Object.values(SETS).filter(set => !set.summerOnly || season.summer);
+  const count = sets.reduce((n, set) => n + (set.disp ? 3 : 2), 0);
+  let loaded = 0;
   const load = async (file, srgb) => {
     const tex = await loader.loadAsync(`${baseUrl}textures/terrain/${file}`);
+    onProgress?.(++loaded, count);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     tex.anisotropy = anisotropy;

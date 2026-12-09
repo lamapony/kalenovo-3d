@@ -93,8 +93,8 @@ export function dvorShapes(plan) {
 
 // plan + halfSize: the generic village (plan.js) gets garden strips behind its plots too
 // (gardenStrips), clear of the main-street strips.
-export function landCover(plots, lines, { seed = 4242, plan = null, halfSize = Infinity } = {}) {
-  const shapes = [], fences = [], stacks = [], trees = [], lanes = [], strips = [];
+export function landCover(plots, lines, { seed = 4242, plan = null, halfSize = Infinity, extraShapes = [] } = {}) {
+  const shapes = [...extraShapes], fences = [], stacks = [], trees = [], lanes = [], strips = [];
   const rows = { N: [], S: [] };
   for (const plot of plots) {
     if (plot.filler || !plot.frame || !plot.passport?.house || plot.zBack === undefined) continue;

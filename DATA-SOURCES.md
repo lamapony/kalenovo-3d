@@ -41,7 +41,10 @@ near tile, the far ring and the ground sampler.
 ## Map features: OpenStreetMap
 
 `osm.geojson` (roads, waterways, woods, a few buildings). © OpenStreetMap
-contributors, licensed under the Open Database License (ODbL).
+contributors, licensed under the Open Database License (ODbL). One additional
+unnamed `highway: "service"` LineString (`lane: true`, `source: "lane-layout"`)
+was added locally for the unmapped N–S dirt lane between Таёжная and Школьная
+(lon 107.12256, lat 51.76041–51.75920, ~135 m).
 
 ## Building footprints: GlobalBuildingAtlas
 
@@ -115,6 +118,18 @@ and beside the passport houses (vegetable beds, banyas, sheds, woodpiles,
 greenhouses, outhouses, garden trees, fences between and behind plots) and the
 trodden ground, gravel drives and tilled soil are seeded generic content
 (`src/village/kit/yard.js`, `groundMask.js`): illustrative, not observed.
+
+## Школьная–Таёжная lane (unnamed dirt lane)
+
+`data/shkolnaya-tayozhnaya-lane.json` (pure layout in `src/village/lane.js`,
+builder in `src/village/laneBuild.js`): derived parameters for the unnamed N–S
+dirt lane connecting Таёжная (`way/327960009`) and Школьная (`way/327960005`)
+at lon 107.12256 (~135 m, ±10 m E–W uncertainty) and the objects visible near
+its northern ~60 m mouth and southern vista (palisades, houses, outbuildings,
+spruce, yield sign, poles, concrete pit cover, sand pile). No imagery is stored
+or redistributed in the repository, no house-number plates are encoded, and the
+southern ~85 m without close coverage is kept to palisades and generic set-back
+yards.
 
 CC0 needs no attribution; the footer credits Poly Haven and ambientCG anyway.
 The main-street kit adds no texture files: roofing (wave slate, profiled sheet,

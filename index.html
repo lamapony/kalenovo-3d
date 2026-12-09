@@ -6,7 +6,21 @@
     <meta name="theme-color" content="#d6dfdf" />
     <meta name="description" content="Тихая прогулка по Калёново в первый снег. A small winter walk through Kalenovo, Buryatia." />
     <title>Калёново · Первый снег</title>
-    <link rel="icon" href="data:," />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://kalenovo-3d.vercel.app/" />
+    <meta property="og:title" content="Калёново · Первый снег" />
+    <meta property="og:description" content="Тихая прогулка по Калёново в первый снег. A small winter walk through Kalenovo, Buryatia." />
+    <meta property="og:image" content="https://kalenovo-3d.vercel.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Трёхмерная прогулка по зимнему Калёново" />
+    <meta property="og:locale" content="ru_RU" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Калёново · Первый снег" />
+    <meta name="twitter:description" content="Тихая прогулка по Калёново в первый снег. A small winter walk through Kalenovo, Buryatia." />
+    <meta name="twitter:image" content="https://kalenovo-3d.vercel.app/og.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   </head>
   <body>
     <main id="walk" aria-label="Трёхмерная прогулка по зимнему Калёново">
@@ -18,16 +32,51 @@
       <div class="actions">
         <button id="lights" type="button" aria-pressed="true"><kbd>L</kbd> <span>Тёплый свет: вкл.</span></button>
         <button id="reset" type="button"><kbd>R</kbd> К началу</button>
+        <button id="help" type="button" aria-haspopup="dialog" aria-controls="help-panel" aria-expanded="false" aria-label="Как гулять">?</button>
       </div>
-      <div id="status" role="status">Собираем зимний пейзаж…</div>
+      <div id="status" role="status"><span class="status-text">Собираем зимний пейзаж…</span><span class="progress" role="progressbar" aria-label="Загрузка" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="progress-fill"></span></span><span class="progress-step" aria-hidden="true">Загрузка…</span></div>
       <div id="marker" hidden>Толстихина, 45</div>
       <div class="walk-help" id="controls">
         <button id="enter" type="button" disabled>Загрузка…</button>
-        <p><span>WASD / ↑↓←→</span> идти <b>·</b> <span>Shift</span> быстрее <b>·</b> <span>Мышь</span> осмотреться</p>
-        <p class="secondary" id="look-hint">Можно зажать и тянуть мышью · Esc освобождает курсор</p>
+        <div class="hint-panel">
+          <p class="touch-hint"><span>Джойстик слева</span> идти <b>·</b> <span>Тяните справа</span> осмотреться</p>
+          <p class="mouse-hint"><span>WASD / ↑↓←→</span> идти <b>·</b> <span>Shift</span> быстрее <b>·</b> <span>Мышь</span> осмотреться</p>
+          <p class="secondary mouse-hint" id="look-hint">Можно зажать и тянуть мышью · Esc освобождает курсор</p>
+        </div>
       </div>
-      <footer>Map data © OpenStreetMap contributors (ODbL) · Elevation: Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved · Footprints: <a href="https://github.com/zhu-xlab/GlobalBuildingAtlas">GlobalBuildingAtlas</a> (TUM, <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>) · HDRI, ground and village textures: Poly Haven and ambientCG (CC0)</footer>
+      <footer><span class="credits-short">© OpenStreetMap contributors · Copernicus DEM</span><button id="credits-toggle" type="button" aria-expanded="false" aria-controls="credits">Данные и лицензии</button><span id="credits">Map data © OpenStreetMap contributors (ODbL) · Elevation: Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved · Footprints: <a href="https://github.com/zhu-xlab/GlobalBuildingAtlas">GlobalBuildingAtlas</a> (TUM, <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>) · HDRI, ground and village textures: Poly Haven and ambientCG (CC0)</span></footer>
     </main>
+    <dialog id="help-panel" aria-labelledby="help-title">
+      <div class="help-body">
+        <div class="help-head">
+          <h2 id="help-title">Как гулять</h2>
+          <button class="help-close" type="button" aria-label="Закрыть" autofocus>×</button>
+        </div>
+        <h3>Клавиатура и мышь</h3>
+        <dl>
+          <dt>WASD / ↑↓←→</dt><dd>идти</dd>
+          <dt>Shift</dt><dd>быстрее</dd>
+          <dt>Мышь</dt><dd>осмотреться (после «Начать прогулку»; или зажать и тянуть)</dd>
+          <dt>Esc</dt><dd>освободить курсор</dd>
+          <dt>R</dt><dd>к началу</dd>
+          <dt>L</dt><dd>тёплый свет в окнах</dd>
+        </dl>
+        <div class="help-dog">
+          <h3>Собака</h3>
+          <dl>
+            <dt>Shift</dt><dd>галоп</dd>
+            <dt>C</dt><dd>шагом или рысью</dd>
+            <dt>B</dt><dd>лай</dd>
+            <dt>Колесо мыши</dt><dd>камера ближе или дальше</dd>
+          </dl>
+        </div>
+        <h3>Телефон и планшет</h3>
+        <dl>
+          <dt>Джойстик слева</dt><dd>идти, у самого края бегом</dd>
+          <dt>Тянуть справа</dt><dd>осмотреться</dd>
+        </dl>
+      </div>
+    </dialog>
     <script type="module" src="/src/entry.js"></script>
   </body>
 </html>

@@ -138,6 +138,16 @@ export function groundShapes(plots, lines, { roadHalf = MAIN_STREET_WIDTH / 2, p
       else if (y.kind === 'barn' || y.kind === 'banya' || y.kind === 'shed' || y.kind === 'woodpile' || y.kind === 'outhouse' || y.kind === 'greenhouse')
         out.push({ x: y.x, z: y.z, w: y.w + 2.4, d: y.d + 2.4, angle: y.angle, ch: CH.dirt, v: .6, f: 1 });
     }
+    if (plot.sideStreetCorridor) {
+      // Open side street turning off Толстихина (east/022 S east of the shop): wide dry packed-earth
+      // junction apron narrowing to a dirt track running back between the plots.
+      const { start, end, width, apronWidth } = plot.sideStreetCorridor;
+      const dx = end[0] - start[0], dz = end[1] - start[1], len = Math.hypot(dx, dz) || 1;
+      const ux = dx / len, uz = dz / len;
+      const apronEnd = [start[0] + ux * 18, start[1] + uz * 18];
+      out.push(shape(strip(start, apronEnd, Math.max(width, apronWidth * .85)), 'dirt', .95, 2.2));
+      out.push(shape(strip(start, end, width * .62), 'dirt', .9, 2.0));
+    }
     for (const o of plot.outbuildings || []) out.push({ x: o.x, z: o.z, w: o.w + 2.6, d: o.d + 2.6, angle: o.angle, ch: CH.dirt, v: .65, f: 1.1 });
   }
   return out;

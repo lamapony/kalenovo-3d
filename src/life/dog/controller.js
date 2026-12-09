@@ -5,18 +5,20 @@
 // there is no room behind it.
 import { ORBIT, targetAboveBack, orbitOffset, createRayIndex, castCameraRay, resolveDistance } from './camera.js';
 import { smoothDamp, damp, inputDirection, followHeight } from './motion.js';
+import { createTouchControls } from '../../touchControls.js';
+import { helpGate } from '../../help.js';
 
 const LOOK = .0022, START_YAW = 1.75, HINT_LOCKED = 'Esc освобождает курсор · B лай · C шаг',
   HINT_FREE = 'Можно зажать и тянуть мышью · B лай · C шаг · колесо приближает', HINT_DRAG = 'Удерживайте мышь и тяните, чтобы осмотреться';
 
 export function createDogControls(camera, canvas, { player, meta, ground, rects = [], fences = [], inspect, onReset, dog, doc = globalThis.document, win = globalThis.window } = {}) {
-  const keys = new Set(), rayIndex = createRayIndex(rects, fences);
+  const keys = new Set(), rayIndex = createRayIndex(rects, fences), helpOpen = helpGate({ doc });
   const backHeight = (dog?.heightM ?? .55), eyeHeight = backHeight * 1.24, headReach = (dog?.lengthM ?? .65) * .62;
   const cam = { yaw: START_YAW, pitch: ORBIT.pitch, wanted: ORBIT.distance, distance: ORBIT.distance, eye: false };
   const target = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
   // Camera floor over the walk surface, eased over its steps like the dog's body.
   const floor = { y: NaN, v: 0 };
-  let dragging = false, pointerId = null, walk = false, barkQueued = false;
+  let dragging = false, pointerId = null, walk = false, barkQueued = false, touch = null;
   const hint = text => { const el = doc?.querySelector?.('#look-hint'); if (el) el.textContent = text; };
 
   function snapTarget() {
@@ -79,8 +81,10 @@ export function createDogControls(camera, canvas, { player, meta, ground, rects 
   }
 
   if (canvas && doc && win) {
+    // Touch: stick and drag to look (touchControls.js); the mouse handlers below skip touch.
+    touch = createTouchControls(canvas, { onLook: look, paused: helpOpen, doc, win });
     canvas.addEventListener('pointerdown', event => {
-      if (event.button !== 0) return;
+      if (event.button !== 0 || event.pointerType === 'touch') return;
       canvas.focus();
       if (doc.pointerLockElement === canvas) return;
       dragging = true; pointerId = event.pointerId; canvas.setPointerCapture(event.pointerId);
@@ -102,6 +106,7 @@ export function createDogControls(camera, canvas, { player, meta, ground, rects 
       hint(doc.pointerLockElement === canvas ? HINT_LOCKED : HINT_FREE);
     });
     doc.addEventListener('keydown', event => {
+      if (helpOpen()) return; // the help panel keeps arrows and Space for scrolling
       if (event.target instanceof win.HTMLButtonElement && ['Enter', 'Space'].includes(event.code)) return;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(event.code)) event.preventDefault();
       keys.add(event.code);
@@ -118,6 +123,7 @@ export function createDogControls(camera, canvas, { player, meta, ground, rects 
   return {
     reset, player, camera: cam,
     async lock() {
+      if (touch?.startsTouch()) { touch.start(); return; }
       canvas.focus();
       try {
         if (!canvas.requestPointerLock) throw new Error('Pointer lock unavailable');
@@ -125,9 +131,16 @@ export function createDogControls(camera, canvas, { player, meta, ground, rects 
       } catch { hint(HINT_DRAG); }
     },
     update(dt) {
-      const forward = Number(keys.has('KeyW') || keys.has('ArrowUp')) - Number(keys.has('KeyS') || keys.has('ArrowDown'));
-      const side = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));
-      player.step(dt, { dir: inputDirection(forward, side, cam.yaw), run: keys.has('ShiftLeft') || keys.has('ShiftRight'), walk, bark: barkQueued });
+      if (helpOpen()) keys.clear(); // keys held when the help panel opened (touch pauses itself)
+      let forward = Number(keys.has('KeyW') || keys.has('ArrowUp')) - Number(keys.has('KeyS') || keys.has('ArrowDown'));
+      let side = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));
+      let run = keys.has('ShiftLeft') || keys.has('ShiftRight'), calm = walk;
+      if (!forward && !side && touch?.enabled) {
+        // Analog stick: small deflection walks, full deflection gallops.
+        const stick = touch.drive();
+        if (stick.magnitude) { forward = stick.forward; side = stick.side; run = stick.sprint; calm = walk || stick.gentle; }
+      }
+      player.step(dt, { dir: inputDirection(forward, side, cam.yaw), run, walk: calm, bark: barkQueued });
       barkQueued = false;
       placeCamera(dt);
     },

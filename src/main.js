@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { fetchData } from './prefetch.js';
+import { loadProgress } from './loadProgress.js';
 import { createTerrain } from './terrain.js';
 import { createPaths } from './paths.js';
-import { createBuildings, mainStreetLayout, villagePlan } from './buildings.js';
+import { createBuildings, mainStreetLayout, laneLayout, villagePlan } from './buildings.js';
 import { groundShapes, maskBounds, rasterizeMask, walkwayStrips } from './village/kit/groundMask.js';
 import { landCover, LAND_RES } from './village/kit/landCover.js';
 import { createForest } from './forest.js';
@@ -14,6 +15,7 @@ import { createStats } from './debug.js';
 import { createLife } from './life/index.js';
 import { releaseOnUnload } from './life/lifecycle.js';
 import { parseParams } from './params.js';
+import { helpGate } from './help.js';
 import { birdView, refCamera, streetView } from './views.js';
 import { loadTerrainTextures } from './terrainMaterial.js';
 import { keyLightDirection, prepareEnvironment } from './atmosphere.js';
@@ -28,7 +30,9 @@ const canvas = document.querySelector('#scene');
 const status = document.querySelector('#status');
 const enter = document.querySelector('#enter');
 const lightsButton = document.querySelector('#lights');
-const params = parseParams(window.location.search);
+const params = parseParams(window.location.search, {
+  coarse: window.matchMedia?.('(pointer: coarse)').matches ?? false, screenMin: Math.min(window.screen.width, window.screen.height),
+});
 const season = setSeason(params.season);
 let renderer, life, disposeLife = () => life?.dispose();
 if (params.nohud) document.body.classList.add('nohud');
@@ -67,10 +71,12 @@ async function start() {
     fetchData('meta.json'), fetchData('dem-info.json'),
     fetchData('heightmap-513.f32', 'binary'), fetchData('heightmap-far-7500m-257.f32', 'binary'),
     fetchData('osm.geojson'), fetchData('buildings-gba.geojson'),
-    loadTerrainTextures(base),
+    loadTerrainTextures(base, { onProgress: (n, total) => loadProgress.part('textures', n / total) }),
     // CC0 HDRI (public/env/CREDITS.md), float data so the sun can be clamped out.
-    new HDRLoader().setDataType(THREE.FloatType).loadAsync(`${base}env/stierberg_sunrise_1k.hdr`).then(prepareEnvironment),
+    new HDRLoader().setDataType(THREE.FloatType).loadAsync(`${base}env/stierberg_sunrise_1k.hdr`, event => loadProgress.bytes('hdri', event.loaded, event.total))
+      .then(texture => { loadProgress.done('hdri'); return prepareEnvironment(texture); }),
   ]);
+  loadProgress.done('textures');
   // улица Толстихина follows the road the street imagery was captured on (src/village/street.js).
   osm.features = alignStreet(osm.features, meta, passportDoc.centreline);
   // The road from the south meets it where the east/001 capture stood (asphalt mouth).
@@ -78,21 +84,22 @@ async function start() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(params.fov ?? 64, 1, .2, 16000);
   const street = mainStreetLayout(osm.features, meta, gba.features);
+  const lane = laneLayout(meta);
   const shapes = groundShapes(street.main.plots, street.lines, { pavingMesh: season.summer, vergePatches: season.summer });
   // Walkway behind the curb of the rounded corner at the junction (east/002 S).
   const corner = passportDoc.junctionMouth?.corner?.map(([lat, lon]) => toLocal(lon, lat, meta));
   if (season.summer && corner?.length > 1) shapes.push(...walkwayStrips(corner));
   const groundMask = rasterizeMask(shapes, maskBounds(shapes));
   // Fields, hay strips and tracks around the street (second mask, coarser).
-  const plan = villagePlan(osm.features, gba.features, meta, street);
-  const land = landCover(street.main.plots, street.lines, { plan, halfSize: meta.halfSizeM });
+  const plan = villagePlan(osm.features, gba.features, meta, street, 83, lane);
+  const land = landCover(street.main.plots, street.lines, { plan, halfSize: meta.halfSizeM, extraShapes: lane.groundTracks });
   const landMask = rasterizeMask(land.shapes, maskBounds(land.shapes), LAND_RES);
   const canopy = createCanopyGrid(meta); // filled by createForest before the first frame
   const terrain = createTerrain(meta, dem, nearHeights, farHeights, { textures, lightDirection: keyLightDirection(params.tod), groundMask, landMask, canopy }); scene.add(terrain.mesh);
   const ground = terrain.getGroundHeight;
   const walkway = passportDoc.sidewalkEnds?.map(([lat, lon]) => toLocal(lon, lat, meta));
   const paths = createPaths(osm.features, meta, ground, { textures, walkway, groundMask }); scene.add(paths.group);
-  const houses = createBuildings(osm.features, gba.features, meta, ground, { street, plan, land }); scene.add(houses.group);
+  const houses = createBuildings(osm.features, gba.features, meta, ground, { street, plan, land, lane }); scene.add(houses.group);
   const forest = createForest(osm.features, meta, ground, paths.exclusions, houses.rects, { plots: houses.plots, trees: houses.gardenBirches, fieldTrees: houses.fieldTrees, groundMask, canopy });
   scene.add(forest);
   const family = createFamilyMarker(houses.family);
@@ -112,7 +119,7 @@ async function start() {
   }
   renderer.toneMappingExposure = atmosphere.exposure;
   // ?cam= wins over ?view=; both are inspection cameras for screenshots.
-  const preset = params.view === 'street' ? streetView(osm.features, meta)
+  const preset = params.view === 'street' ? streetView(osm.features, meta, { rects: houses.rects, fences: houses.fenceColliders })
     : params.view === 'bird' && terrain.farElevations ? birdView(terrain.farElevations, dem.far) : null;
   const inspect = params.camera?.lat !== undefined ? refCamera(osm.features, meta, params.camera) : params.camera;
   // ?life=1&player=dog: third-person dog, also at a ?cam= point; named ?view= presets keep the walker.
@@ -147,7 +154,8 @@ async function start() {
     lightsButton.querySelector('span').textContent = `Тёплый свет: ${lightsOn ? 'вкл.' : 'выкл.'}`;
   }
   lightsButton.addEventListener('click', toggleLights);
-  document.addEventListener('keydown', event => { if (event.code === 'KeyL' && !event.repeat) toggleLights(); });
+  const helpOpen = helpGate();
+  document.addEventListener('keydown', event => { if (event.code === 'KeyL' && !event.repeat && !helpOpen()) toggleLights(); });
   document.querySelector('#reset').addEventListener('click', controls.reset);
   enter.addEventListener('click', () => controls.lock());
   const resize = () => {
@@ -182,7 +190,9 @@ async function start() {
     if (show) label.style.transform = `translate(${(projected.x * .5 + .5) * canvas.clientWidth}px,${(-projected.y * .5 + .5) * canvas.clientHeight}px) translate(-50%,-100%)`;
   }
   // Compile every pipeline before the first visible frame to avoid a hitch.
+  loadProgress.stage('compile');
   await renderer.compileAsync(scene, camera).catch(() => {});
+  loadProgress.stage('done');
   renderer.setAnimationLoop(frame);
   status.hidden = true; enter.disabled = false; enter.textContent = 'Начать прогулку';
   console.info(`Kalenovo: ${backend}, ${params.quality} quality (${post.enabled.join(', ')}), ${params.tod}; sun ${atmosphere.sun.elevation.toFixed(1)}° high, azimuth ${atmosphere.sun.azimuth.toFixed(0)}°; ${houses.rects.length} deduplicated houses, ${paths.exclusions.length} path segments.`);

@@ -27,7 +27,10 @@ import { buildVerge } from './village/kit/verge.js';
 import { clearFences, FIELD_FENCE_COLOR } from './village/kit/landCover.js';
 import { buildStacks } from './village/kit/yardBuild.js';
 import { mergeParts, shadowMergeKey, SHADOW_LAYER } from './village/shadowMerge.js';
+import { loadLane, layoutLane } from './village/lane.js';
+import { buildLane } from './village/laneBuild.js';
 import passportDoc from '../data/main-street-houses.json';
+import laneDoc from '../data/shkolnaya-tayozhnaya-lane.json';
 
 export { fitRectangle };
 // Kept for controls.js / forest.js: point-in-rotated-rectangle test with margin.
@@ -89,14 +92,19 @@ export function mainStreetLayout(osm, meta, gba = []) {
   return { passports, lines, main: layoutMainStreet(passports, meta, lines, { footprints: collectFootprints(osm, gba, meta) }) };
 }
 
-// Generic village plan (pure), clear of the main-street passport plots; computed before the
-// terrain too, so the land-cover mask can lay garden strips behind its plots.
-export function villagePlan(osm, gba, meta, street, seed = 83) {
+export function laneLayout(meta) {
+  return layoutLane(loadLane(laneDoc), meta);
+}
+
+// Generic village plan (pure), clear of the main-street passport plots and observed lane area;
+// computed before the terrain too, so the land-cover mask can lay garden strips behind its plots.
+export function villagePlan(osm, gba, meta, street, seed = 83, lane = laneLayout(meta)) {
   const { passports, main } = street;
   const skipGba = new Set(passports.map(p => p.footprintIndex).filter(i => i !== null));
   return planVillage({
     footprints: collectFootprints(osm, gba, meta), lines: wayLines(osm, meta), halfSize: meta.halfSizeM, seed,
-    reserved: main.reserved, skipGba, reservedFences: main.colliders,
+    reserved: [...main.reserved, ...(lane?.reserved ?? [])], skipGba,
+    reservedFences: [...main.colliders, ...(lane?.colliders ?? [])],
   });
 }
 
@@ -104,8 +112,9 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
   const t0 = performance.now();
   const lines = wayLines(osm, meta);
   const street = options.street ?? mainStreetLayout(osm, meta);
+  const lane = options.lane ?? laneLayout(meta);
   const { main, lines: mainLines } = street;
-  const plan = options.plan ?? villagePlan(osm, gba, meta, street, options.seed ?? 83);
+  const plan = options.plan ?? villagePlan(osm, gba, meta, street, options.seed ?? 83, lane);
   const { mats, lights } = createVillageMaterials();
   const kit = createKitMaterials();
   Object.assign(mats, kit.mats);
@@ -168,11 +177,16 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
     poleBuild.count += street.count; poleBuild.wires = poleBuild.wires.concat(street.wires);
   }
 
+  // Школьная–Таёжная lane (data/shkolnaya-tayozhnaya-lane.json): observed objects only.
+  const laneBuild = buildLane(B, ground, lane);
+  poleBuild.count += laneBuild.poles;
+  poleBuild.wires = poleBuild.wires.concat(laneBuild.wires);
+
   // Land cover around the street (landCover.js): pole fences on the strip boundaries, hay
   // stacks, field trees; kept clear of every house, outbuilding and yard item.
   let fieldTrees = [], fieldFences = 0, stacks = 0;
   if (options.land) {
-    const blocked = rectIndex([...plan.rects, ...mainRects], 1.5);
+    const blocked = rectIndex([...plan.rects, ...mainRects, ...lane.rects, ...lane.reserved], 1.5);
     const segs = clearFences(options.land.fences, blocked);
     const fieldPlots = segs.map((s, i) => ({ seed: 0x7f4a7c15 ^ i, frame: { x: s.a[0], z: s.a[1] }, fences: [{ ...s, type: 'poles', color: FIELD_FENCE_COLOR, height: 1.25, role: 'field', gates: [] }] }));
     fieldFences = buildKitFences(B, ground, fieldPlots).pieces;
@@ -292,17 +306,19 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
   const mainHouses = main.plots.filter(p => p.house).length;
   group.name = `Village: ${plan.plots.length} generic + ${mainHouses} passport houses`;
   const stats = {
-    houses: plan.plots.length, passportHouses: mainHouses, passportPlots: main.plots.length, rects: plan.rects.length + mainRects.length,
-    pickets: fences.pickets, kitFencePieces: kitFences.pieces, fieldFences, stacks, cars, vergeItems, poles, sidewalkPieces, chimneys: chimneys.length, triangles, drawCalls, ms: Math.round(performance.now() - t0),
+    houses: plan.plots.length, passportHouses: mainHouses, passportPlots: main.plots.length,
+    laneHouses: laneBuild.houses, laneOutbuildings: laneBuild.outbuildings,
+    rects: plan.rects.length + mainRects.length + lane.rects.length,
+    pickets: fences.pickets, kitFencePieces: kitFences.pieces + laneBuild.fencePieces, fieldFences, stacks, cars, vergeItems: vergeItems + laneBuild.verge, poles, sidewalkPieces, chimneys: chimneys.length, triangles, drawCalls, ms: Math.round(performance.now() - t0),
   };
   console.info('Kalenovo village', stats);
   return {
     group,
-    rects: [...plan.rects, ...mainRects],
-    plots: [...plan.plots, ...main.plots],
-    fenceColliders: [...fenceColliders(plan.plots), ...main.colliders],
+    rects: [...plan.rects, ...mainRects, ...lane.rects],
+    plots: [...plan.plots, ...main.plots, ...lane.plots],
+    fenceColliders: [...fenceColliders(plan.plots), ...main.colliders, ...lane.colliders],
     family,
-    gardenBirches: yards.birches,
+    gardenBirches: [...yards.birches, ...lane.trees],
     fieldTrees,
     stats,
     smoke,

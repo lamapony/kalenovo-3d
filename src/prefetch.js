@@ -1,13 +1,43 @@
 // Data downloads, started by the small entry chunk (src/entry.js) before the app chunks
 // (three.js, terrain, village) are fetched and parsed; main.js picks up the same promises.
+// Bytes read are reported to the loading bar (loadProgress.js).
+import { loadProgress } from './loadProgress.js';
+
 const pending = new Map();
+
+// Reads the body in chunks so the loading bar moves; total from Content-Length when it is the
+// plain body size (a compressed transfer reports the encoded size, so it is ignored then).
+async function readBody(response, key) {
+  const encoded = response.headers.get('content-encoding');
+  const total = encoded && encoded !== 'identity' ? 0 : Number(response.headers.get('content-length')) || 0;
+  if (!response.body?.getReader) {
+    const buffer = await response.arrayBuffer();
+    loadProgress.bytes(key, buffer.byteLength, total);
+    return buffer;
+  }
+  const reader = response.body.getReader(), chunks = [];
+  let length = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value); length += value.byteLength;
+    loadProgress.bytes(key, length, total);
+  }
+  const bytes = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return bytes.buffer;
+}
 
 export function fetchData(file, type = 'json') {
   const key = `${type}:${file}`;
   if (!pending.has(key)) {
-    const request = fetch(`${import.meta.env.BASE_URL}data/${file}`).then(response => {
+    const progressKey = `data:${file}`;
+    const request = fetch(`${import.meta.env.BASE_URL}data/${file}`).then(async response => {
       if (!response.ok) throw new Error(`Could not load ${file} (${response.status}).`);
-      return type === 'binary' ? response.arrayBuffer() : response.json();
+      const buffer = await readBody(response, progressKey);
+      loadProgress.done(progressKey);
+      return type === 'binary' ? buffer : JSON.parse(new TextDecoder().decode(buffer));
     });
     request.catch(() => {}); // reported where main.js awaits it
     pending.set(key, request);
@@ -15,8 +45,19 @@ export function fetchData(file, type = 'json') {
   return pending.get(key);
 }
 
+// [file, type, approximate bytes (only the weight of each file on the loading bar)]
 export const DATA_FILES = [
-  ['meta.json'], ['dem-info.json'],
-  ['heightmap-513.f32', 'binary'], ['heightmap-far-7500m-257.f32', 'binary'],
-  ['osm.geojson'], ['buildings-gba.geojson'],
+  ['meta.json', 'json', 600], ['dem-info.json', 'json', 800],
+  ['heightmap-513.f32', 'binary', 1.05e6], ['heightmap-far-7500m-257.f32', 'binary', 264e3],
+  ['osm.geojson', 'json', 51e3], ['buildings-gba.geojson', 'json', 140e3],
 ];
+
+// Other downloads before the first frame, approximate bytes as loading bar weights: the app
+// code (three.js and the village chunks), the ground textures (summer adds three sets) and the
+// sky HDRI. Registered up front so the bar does not run ahead of tasks that start later.
+export function registerLoadTasks(progress, { summer = false } = {}) {
+  for (const [file, , bytes] of DATA_FILES) progress.add(`data:${file}`, bytes);
+  progress.add('app', 1.6e6);
+  progress.add('textures', summer ? 8.0e6 : 5.8e6);
+  progress.add('hdri', 1.34e6);
+}

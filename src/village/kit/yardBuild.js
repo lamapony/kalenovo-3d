@@ -114,7 +114,7 @@ function tree(B, ground, r, random, shrub, crowns = null) {
   // lift: a crown raised (or sunk, < 0) this far with no trunk of its own (the top or the low
   // skirt of an old street tree).
   const lift = shrub ? 0 : r.local.lift ?? 0;
-  const s = r.local.scale ?? 1, y0 = ground(r.x, r.z) - .05 + lift, rot = random() * Math.PI * 2;
+  const s = r.local.scale ?? 1, bush = !!r.local.bush, y0 = ground(r.x, r.z) - .05 + lift, rot = random() * Math.PI * 2;
   if (lift) {
     if (season.summer && crowns) crowns.push({ x: r.x, y: y0, z: r.z, scale: s, angle: rot, garden: true, shrub: false });
     return;
@@ -122,20 +122,20 @@ function tree(B, ground, r, random, shrub, crowns = null) {
   const M = new THREE.Matrix4().makeRotationY(rot).setPosition(r.x, y0, r.z);
   const bark = B.get('logs', r.x, r.z);
   bark.setMatrix(M); bark.setColor(lin(shrub ? '#4e4036' : '#5a4a3e'));
-  const trunkH = shrub ? .3 : 1.1 * s, lean = (random() - .5) * .3;
+  const trunkH = shrub ? (bush ? .18 : .3) : 1.1 * s, lean = bush ? 0 : (random() - .5) * .3;
   if (!shrub) bark.cylinder(.09 * s, .06 * s, 0, trunkH, 0, 0, 6, { cap: false });
   // Main limbs (visible in winter, hidden in the crown in summer).
-  const limbs = shrub ? 5 : 4;
+  const limbs = shrub ? 5 : 4, limbScale = bush ? .6 : 1;
   for (let i = 0; i < limbs; i++) {
-    const a = i / limbs * Math.PI * 2 + random(), len = (shrub ? 1.1 : 1.5) * s, up = shrub ? 1.2 : .9;
+    const a = i / limbs * Math.PI * 2 + random(), len = (shrub ? 1.1 : 1.5) * s * limbScale, up = shrub ? 1.2 : .9;
     const dir = new THREE.Vector3(Math.cos(a) * .7 + lean, up, Math.sin(a) * .7).normalize();
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
     bark.setMatrix(new THREE.Matrix4().multiplyMatrices(M, new THREE.Matrix4().compose(new THREE.Vector3(0, trunkH * .9, 0), q, new THREE.Vector3(1, 1, 1))));
-    bark.cylinder(.045 * s, .015 * s, 0, len, 0, 0, 4, { cap: false });
+    bark.cylinder(.045 * s * limbScale, .015 * s * limbScale, 0, len, 0, 0, 4, { cap: false });
   }
   if (!season.summer) return;
   // Summer crown: leaf cards in forest.js (its leaf material), placed over these limbs.
-  if (crowns) { crowns.push({ x: r.x + lean * Math.cos(rot), y: y0, z: r.z - lean * Math.sin(rot), scale: s, angle: random() * Math.PI * 2, garden: true, shrub }); return; }
+  if (crowns) { crowns.push({ x: r.x + lean * Math.cos(rot), y: y0, z: r.z - lean * Math.sin(rot), scale: s, angle: random() * Math.PI * 2, garden: true, shrub, bush }); return; }
   const f = B.get('concrete', r.x, r.z, 'near');
   const green = shrub ? lin('#3d5a2a') : lin(random() < .5 ? '#4a6a2c' : '#3f6230');
   const n = shrub ? 4 : 6, B0 = crownBlobs();
@@ -233,15 +233,16 @@ export function buildPavedDrives(B, ground, drives) {
       // Counter-clockwise from above: +u then +v is clockwise in xz (y up), so go u0v1 -> u1v1 -> u1v0 -> u0v0.
       slab.quad([P(u0, v1, .03), P(u1, v1, .03), P(u1, v0, .03), P(u0, v0, .03)], [[u0, v1], [u1, v1], [u1, v0], [u0, v0]]);
     }
-    // Kerbstones: 1 m long, 10 cm wide, 8 cm above the pavers, on the outer (street) part.
-    const kerb = B.get('concrete', dr.x, dr.z).setColor([.72, .72, .7]);
-    const stone = (u, v, rot) => {
+    // Flush concrete kerbstones: low edging along the outer sides and a flat kerb beam across the road end.
+    const kerb = B.get('concrete', dr.x, dr.z).setColor([.62, .6, .56]);
+    const stone = (u, v, rot, width = .12, topLift = .045) => {
       const [x, z] = W(u, v);
-      kerb.setMatrix(mul(T(x, ground(x, z) - .04, z), new THREE.Matrix4().makeRotationY(-(dr.angle + rot))));
-      kerb.box(.98, .15, .1, 0, .075, 0);
+      kerb.setMatrix(mul(T(x, ground(x, z) - .06, z), new THREE.Matrix4().makeRotationY(-(dr.angle + rot))));
+      const h = .06 + topLift;
+      kerb.box(.98, h, width, 0, h / 2, 0);
     };
     const uGate = -hl + dr.inner;
-    for (const side of [-1, 1]) for (let u = uGate + .5; u < hl - .05; u += 1) stone(u, side * (hw + .05), 0);
-    if (dr.kerbEnd) for (let v = -hw - .1 + .5; v < hw + .1; v += 1) stone(hl + .05, Math.min(v, hw + .1 - .5), Math.PI / 2);
+    for (const side of [-1, 1]) for (let u = uGate + .5; u < hl - .05; u += 1) stone(u, side * (hw + .06), 0, .1, .035);
+    if (dr.kerbEnd) for (let v = -hw - .12 + .5; v < hw + .12; v += 1) stone(hl + .08, Math.min(v, hw + .12 - .5), Math.PI / 2, .18, .05);
   }
 }

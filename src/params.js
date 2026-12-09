@@ -1,11 +1,13 @@
-// URL switches: ?webgl=1 forces the WebGL2 backend, ?quality=low|high,
+// URL switches: ?webgl=1 forces the WebGL2 backend, ?quality=low|high (default high, low on
+// narrow touch screens),
 // ?debug=1 shows the stats overlay, ?tod=afternoon|sunset|night picks the
 // time of day, ?view=street|bird a named screenshot camera, ?nohud=1 hides
 // every overlay, ?tm=agx swaps ACES for AgX tone mapping,
 // ?season=summer swaps the first snow for a hazy August day (no snow on roofs,
 // no falling snow, grass and dry dirt roads; default stays first snow),
 // ?fov=deg sets the vertical camera field of view (default 64),
-// ?lifeDebug=lanes draws the lane graph of the live layer (works without ?life=1; other values off).
+// ?life=0 turns the live layer off (on by default everywhere),
+// ?lifeDebug=lanes draws the lane graph of the live layer (works with ?life=0 too; other values off).
 // Inspection camera: ?cam=x,z,yawDeg,pitchDeg,heightAboveGround in local metres, or
 // ?cam=ll:lat,lon,yaw,pitch,height in degrees, where yaw may be N or S to look
 // perpendicular to улица Толстихина at its north or south side (street imagery framing);
@@ -39,10 +41,17 @@ function parseCamera(raw) {
     : null;
 }
 
-export function parseParams(search = '') {
+// Default quality when ?quality is not given: low on narrow touch screens (coarse primary
+// pointer and the shorter screen side at most 820 CSS px, i.e. phones and small tablets).
+export function defaultQuality({ coarse = false, screenMin = Infinity } = {}) {
+  return coarse && screenMin <= 820 ? 'low' : 'high';
+}
+
+// env: { coarse, screenMin } from the browser (main.js), so this stays pure.
+export function parseParams(search = '', env = {}) {
   const query = new URLSearchParams(search);
   const flag = name => ['1', 'true', 'yes', ''].includes(query.get(name) ?? 'no');
-  const quality = query.get('quality') === 'low' ? 'low' : 'high';
+  const quality = ['low', 'high'].includes(query.get('quality')) ? query.get('quality') : defaultQuality(env);
   const camera = parseCamera(query.get('cam') || '');
   const tod = TODS.includes(query.get('tod')) ? query.get('tod') : 'afternoon';
   const view = VIEWS.includes(query.get('view')) ? query.get('view') : null;
@@ -56,7 +65,8 @@ export function parseParams(search = '') {
     const raw = query.get(name);
     return raw !== null && raw.trim() !== '' && Number.isFinite(Number(raw)) ? Number(raw) : null;
   };
-  const life = binary('life', 0);
+  // The live layer is on by default on every device; ?life=0 (or false, no, off) turns it off.
+  const life = ['0', 'false', 'no', 'off'].includes((query.get('life') ?? '').toLowerCase()) ? 0 : 1;
   const player = ['walker', 'dog'].includes(query.get('player')) ? query.get('player') : 'walker';
   const density = number('lifeDensity'), seed = number('lifeSeed'), freeze = number('lifeFreeze');
   const lifeDensity = density === null ? 1 : Math.max(0, Math.min(2, density));

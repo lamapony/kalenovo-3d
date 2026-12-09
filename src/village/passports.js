@@ -20,7 +20,7 @@ export const ENUMS = {
   ridge: ['parallel', 'perpendicular'],
   roofMaterial: ['slate', 'profiled', 'metal-tile', 'seam', 'soft-tile', 'corrugated', 'rusty-corrugated'],
   gableFinish: ['planks', 'siding', 'log'],
-  nalichnik: ['none', 'plain', 'carved', 'carved-crown'],
+  nalichnik: ['none', 'plain', 'carved', 'carved-crown', 'lace'],
   shutters: ['none', 'wooden', 'roller'],
   porchSide: ['front', 'left', 'right'],
   fence: ['picket', 'plank', 'profiled', 'stripe', 'lattice', 'mesh', 'metal-rail', 'concrete', 'none'],
@@ -30,14 +30,14 @@ export const ENUMS = {
   fencePattern: ['vertical', 'horizontal'],
   gateSide: ['left', 'right'],
   crownShape: ['kokoshnik', 'pediment', 'trapezoid'],
-  gate: ['swing', 'double', 'sliding'],
+  gate: ['swing', 'double', 'sliding', 'wicket'],
   outbuilding: ['shed', 'garage', 'banya', 'barn', 'greenhouse'],
   floors: [1, 1.5, 2],
   // Round 4 kit fields (all optional).
   chimneyType: ['brick', 'metal-pipe'],
   verandaSide: ['left', 'right'],
   picketTop: ['pointed', 'flat', 'rounded', 'fan'],
-  gatePattern: ['vertical', 'chevron', 'x', 'diamond', 'frame', 'rails', 'scroll'],
+  gatePattern: ['vertical', 'chevron', 'x', 'diamond', 'frame', 'rails', 'scroll', 'chevron-diamond', 'frame-diamond'],
   gateTop: ['flat', 'arch'],
   outbuildingMaterial: ['boards', 'metal', 'siding', 'log'],
   vergeItem: ['slab', 'stone', 'board', 'heap'],
@@ -45,6 +45,8 @@ export const ENUMS = {
   nalichnikType: ['east-003', 'east-004', 'east-005', 'east-007', 'east-012', 'east-016', 'east-027', 'east-030', 'west-024'],
   shutterPanels: ['raised', 'outlined', 'inset', 'plain'],
   gateMaterial: ['metal', 'wood'],
+  dormerKind: ['gable', 'skylight', 'inset'],
+  pillarStyle: ['brick', 'round-gate'],
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -160,6 +162,15 @@ export function validatePassport(p) {
           if (!(b.toM > b.fromM)) err('wall.band.toM must be above fromM');
           if (h.wall.material === 'log' || h.wall.material === 'planks') err('wall.band only on box walls');
         });
+        // wall.vertical: vertical profiled/corrugated metal siding (east/024 S shop) or vertical wooden boards (east/037 N, east/039 N).
+        opt(h.wall?.vertical, v => {
+          if (typeof v !== 'boolean') err('wall.vertical must be boolean');
+          else if (v && h.wall.material !== 'siding' && h.wall.material !== 'planks') err('wall.vertical only on siding or planks walls');
+        });
+        // wall.cornerColor: contrasting painted boxed corner boards (east/037 N blue corner board on green planks).
+        opt(h.wall?.cornerColor, v => hex(v, 'wall.cornerColor'));
+        // wall.sideColor: differently clad or painted side walls (east/039 N dark green west wall on olive-green n-1799).
+        opt(h.wall?.sideColor, v => hex(v, 'wall.sideColor'));
       }
       const r = h.roof;
       if (!r || typeof r !== 'object') err('house.roof required');
@@ -174,9 +185,18 @@ export function validatePassport(p) {
         opt(r.gableColor, v => hex(v, 'roof.gableColor'));
         opt(r.gableBoards, v => oneOf(v, ENUMS.gableBoards, 'roof.gableBoards'));
         opt(r.trimColor, v => hex(v, 'roof.trimColor'));
+        // roof.endColor: contrasting hip-end slope colour (east/039 N rusty hip end on pale corrugated roof).
+        opt(r.endColor, v => hex(v, 'roof.endColor'));
+        opt(r.upperPitchDeg, v => num(v, 'roof.upperPitchDeg', 10, 50));
         opt(r.dormers, v => {
           if (!Array.isArray(v)) return err('roof.dormers must be an array');
-          for (const dm of v) { oneOf(dm.side, ['left', 'right'], 'dormer.side'); opt(dm.at, a => num(a, 'dormer.at', 0, 1)); }
+          for (const dm of v) {
+            oneOf(dm.side, ['left', 'right'], 'dormer.side');
+            opt(dm.at, a => num(a, 'dormer.at', 0, 1));
+            opt(dm.kind, k => oneOf(k, ENUMS.dormerKind, 'dormer.kind'));
+            opt(dm.widthM, w2 => num(w2, 'dormer.widthM', .4, 3));
+            opt(dm.heightM, h2 => num(h2, 'dormer.heightM', .5, 2.5));
+          }
         });
         for (const k of ['gableArch', 'frieze', 'hipUpper', 'bareGable']) opt(r[k], v => { if (typeof v !== 'boolean') err(`roof.${k} must be boolean`); });
       }
@@ -186,7 +206,8 @@ export function validatePassport(p) {
         num(w?.side, 'windows.side', 0, 12);
         hex(w?.frameColor, 'windows.frameColor');
         opt(w?.heightM, v => num(v, 'windows.heightM', .5, 2.6));
-        opt(w?.widthM, v => num(v, 'windows.widthM', .4, 2));
+        opt(w?.widthM, v => num(v, 'windows.widthM', .4, 2.8));
+        opt(w?.panes, v => { if (!(Number.isInteger(v) && v >= 1 && v <= 4)) err('windows.panes must be 1..4'); });
         // streetSpanM [x0, x1]: house-local span of the street windows when the ref shows them in one
         // part of a long front only (east/043 N n-1706: two windows in the east half, logs to the west).
         opt(w?.streetSpanM, v => {
@@ -197,6 +218,14 @@ export function validatePassport(p) {
         });
         // empty: the ref shows bare openings with no glass or casement (east/042 S derelict hut).
         opt(w?.empty, v => { if (typeof v !== 'boolean') err('windows.empty must be boolean'); });
+        opt(w?.upper, u => {
+          if (!u || typeof u !== 'object') return err('windows.upper must be an object');
+          opt(u.widthM, v => num(v, 'windows.upper.widthM', .5, 4));
+          opt(u.heightM, v => num(v, 'windows.upper.heightM', .5, 2.2));
+          opt(u.xM, v => num(v, 'windows.upper.xM', -6, 6));
+          opt(u.topGapM, v => num(v, 'windows.upper.topGapM', .05, 2));
+          opt(u.panes, v => { if (!(Number.isInteger(v) && v >= 1 && v <= 4)) err('windows.upper.panes must be 1..4'); });
+        });
         opt(w?.nalichnik, n => { oneOf(n.style, ENUMS.nalichnik, 'nalichnik.style'); hex(n.color, 'nalichnik.color'); opt(n.crownColor, v => hex(v, 'nalichnik.crownColor')); opt(n.crownShape, v => oneOf(v, ENUMS.crownShape, 'nalichnik.crownShape')); opt(n.type, v => oneOf(v, ENUMS.nalichnikType, 'nalichnik.type')); opt(n.insertColor, v => hex(v, 'nalichnik.insertColor')); });
         opt(w?.shutters, s => {
           oneOf(s.type, ENUMS.shutters, 'shutters.type'); hex(s.color, 'shutters.color');
@@ -207,6 +236,8 @@ export function validatePassport(p) {
       for (const k of ['chimney', 'veranda']) if (!(sat && h[k] === null) && typeof h[k] !== 'boolean') err(`house.${k} must be boolean`);
       opt(h.chimneyType, v => oneOf(v, ENUMS.chimneyType, 'house.chimneyType'));
       opt(h.chimneyCount, v => { if (!(Number.isInteger(v) && v >= 1 && v <= 3)) err('house.chimneyCount must be 1..3'); });
+      opt(h.chimneyColor, v => hex(v, 'house.chimneyColor'));
+      opt(h.chimneyAt, v => num(v, 'house.chimneyAt', .05, .95));
       opt(h.verandaSide, v => oneOf(v, ENUMS.verandaSide, 'house.verandaSide'));
       opt(h.porch, v => { oneOf(v.side, ENUMS.porchSide, 'porch.side'); if (typeof v.roofed !== 'boolean') err('porch.roofed must be boolean'); });
       if (!(sat && h.basementM === null)) num(h.basementM, 'house.basementM', 0, 2);
@@ -216,7 +247,27 @@ export function validatePassport(p) {
         oneOf(a.side, ENUMS.annexSide, 'annex.side');
         opt(a.widthM, v => num(v, 'annex.widthM', 1, 12)); opt(a.depthM, v => num(v, 'annex.depthM', 1, 15));
         opt(a.color, v => hex(v, 'annex.color'));
+        opt(a.roofColor, v => hex(v, 'annex.roofColor'));
+        opt(a.heightM, v => num(v, 'annex.heightM', 1.5, 4));
+        opt(a.horizontal, v => { if (typeof v !== 'boolean') err('annex.horizontal must be boolean'); });
+        opt(a.glazingColor, v => hex(v, 'annex.glazingColor'));
         if (typeof a.glazed !== 'boolean') err('annex.glazed must be boolean');
+      });
+      // Commercial arched entrance canopies with porch steps and railings (east/022-024 S shop).
+      opt(h.canopies, list => {
+        if (!Array.isArray(list)) return err('house.canopies must be an array');
+        for (const c of list) {
+          if (!c || typeof c !== 'object') { err('canopy must be an object'); continue; }
+          oneOf(c.side, ENUMS.porchSide, 'canopy.side');
+          num(c.atM, 'canopy.atM', -15, 15);
+          opt(c.widthM, v => num(v, 'canopy.widthM', 1.2, 6));
+          opt(c.depthM, v => num(v, 'canopy.depthM', .8, 3.5));
+          hex(c.color, 'canopy.color');
+          opt(c.frameColor, v => hex(v, 'canopy.frameColor'));
+          opt(c.stepColor, v => hex(v, 'canopy.stepColor'));
+          opt(c.steps, v => oneOf(v, ['front', 'left', 'right', 'both'], 'canopy.steps'));
+          opt(c.sign, v => { if (typeof v !== 'boolean') err('canopy.sign must be boolean'); });
+        }
       });
       // Satellite dish on the street wall (west/009 N n-1361: red dish at the green corner).
       opt(h.dish, v => { hex(v.color, 'dish.color'); oneOf(v.side, ENUMS.annexSide.slice(0, 2), 'dish.side'); });
@@ -233,6 +284,8 @@ export function validatePassport(p) {
     num(f.lengthM, 'fence.lengthM', 0, 80);
     opt(f.yardType, v => oneOf(v, ENUMS.fence, 'fence.yardType'));
     opt(f.yardColor, v => hex(v, 'fence.yardColor'));
+    // Capped / flush painted plank yard line behind a different front garden (east/011 N n-2343).
+    opt(f.yardCapColor, v => hex(v, 'fence.yardCapColor'));
     // The yard line behind a low garden fence is this tall in the ref (west/016 S 2.2 m green planks).
     opt(f.yardHeightM, v => num(v, 'fence.yardHeightM', .5, 3.5));
     opt(f.pattern, v => oneOf(v, ENUMS.fencePattern, 'fence.pattern'));
@@ -246,14 +299,18 @@ export function validatePassport(p) {
     opt(f.overrunM, v => num(v, 'fence.overrunM', 0, 3));
     opt(f.drive, v => oneOf(v, ['gravel', 'paving'], 'fence.drive'));
     opt(f.apronM, v => num(v, 'fence.apronM', 0, 20));
-    // Plot side fence seen in the ref (west/023 S gate bay): starts at the street fence line.
+    // Plot side fence seen in the ref (west/023 S gate bay; east/022-024 S shop east fence): starts at the street fence line.
     opt(f.sideFence, v => {
       if (!v || typeof v !== 'object') return err('fence.sideFence must be an object');
       oneOf(v.side, ['left', 'right'], 'fence.sideFence.side');
       hex(v.color, 'fence.sideFence.color');
       num(v.heightM, 'fence.sideFence.heightM', .8, 3);
+      opt(v.type, t => oneOf(t, ENUMS.fence, 'fence.sideFence.type'));
+      opt(v.lengthM, l => num(l, 'fence.sideFence.lengthM', 1, 40));
     });
+    opt(f.ornamental, v => { if (typeof v !== 'boolean') err('fence.ornamental must be boolean'); });
     opt(f.pillarColor, v => hex(v, 'fence.pillarColor'));
+    opt(f.pillarStyle, v => oneOf(v, ENUMS.pillarStyle, 'fence.pillarStyle'));
     const gateCheck = g => {
       oneOf(g.type, ENUMS.gate, 'gate.type');
       hex(g.color, 'gate.color');
@@ -266,7 +323,7 @@ export function validatePassport(p) {
       // railBreak false: the ref shows the street railing running on in front of this gate (east/044 S).
       opt(g.railBreak, v => { if (typeof v !== 'boolean') err('gate.railBreak must be boolean'); });
       // Gate width seen in the ref when it differs from the type default (GATE_WIDTH).
-      opt(g.widthM, v => num(v, 'gate.widthM', 1.5, 6));
+      opt(g.widthM, v => num(v, 'gate.widthM', g.type === 'wicket' ? .7 : 1.5, 6));
       // Wicket in other boards than the gate (west/033 N: brown plank door beside a green gate).
       opt(g.wicketColor, v => { hex(v, 'gate.wicketColor'); if (!g.wicket) err('gate.wicketColor needs a wicket'); });
       // Top edge of a metal gate (east/003 N n-2505: one segmental arch over the double gate, a
@@ -276,6 +333,8 @@ export function validatePassport(p) {
       opt(g.heightM, v => num(v, 'gate.heightM', 1.2, 3));
       opt(g.top, v => { oneOf(v, ENUMS.gateTop, 'gate.top'); if (v === 'arch' && (g.material ?? 'metal') !== 'metal') err('gate.top arch needs a metal gate'); });
       if (g.pattern === 'scroll' && g.top !== 'arch') err('gate.pattern scroll needs gate.top arch');
+      // Contrasting painted wooden gate posts and leaf perimeter frame (east/011 N teal posts around pale chevron gate).
+      opt(g.postColor, v => hex(v, 'gate.postColor'));
     };
     opt(f.gate, gateCheck);
     opt(f.picketTop, v => oneOf(v, ENUMS.picketTop, 'fence.picketTop'));
@@ -305,6 +364,7 @@ export function validatePassport(p) {
         // stands in the gap; a 'none' extra of that length clears the line there).
         opt(x.insetM, v => num(v, 'fence.extra.insetM', 0, 30));
         opt(x.picketTop, v => oneOf(v, ENUMS.picketTop, 'fence.extra.picketTop'));
+        opt(x.picketGapM, v => num(v, 'fence.extra.picketGapM', .01, .3));
         opt(x.capColor, v => hex(v, 'fence.extra.capColor'));
         opt(x.pattern, v => oneOf(v, ENUMS.fencePattern, 'fence.extra.pattern'));
         // keepLine: the ref shows this run standing in front of (offsetM) the street line, which
@@ -330,20 +390,28 @@ export function validatePassport(p) {
     num(l.widthM, 'sideLane.widthM', 2, 30); num(l.depthM, 'sideLane.depthM', 2, 80);
     if (p.plotExtentM?.[l.side] === undefined) err('sideLane needs plotExtentM on the same side');
   });
+  // Open side street beside this plot (east/022 S east of the shop): keeps both sides clear of filler fences.
+  opt(p.sideStreet, v => oneOf(v, ['left', 'right'], 'sideStreet'));
   opt(p.cars, cars => {
     if (!Array.isArray(cars)) return err('cars must be an array');
-    for (const c of cars) { oneOf(c.kind, ['car', 'truck'], 'car.kind'); hex(c.color, 'car.color'); opt(c.yawDeg, v => num(v, 'car.yawDeg', -60, 60)); }
+    for (const c of cars) {
+      oneOf(c.kind, ['car', 'truck'], 'car.kind'); hex(c.color, 'car.color'); opt(c.yawDeg, v => num(v, 'car.yawDeg', -60, 60));
+      opt(c.offsetM, v => {
+        if (!Array.isArray(v) || v.length !== 2 || !v.every(Number.isFinite)) err('car.offsetM must be [along, out]');
+        else { num(v[0], 'car.offsetM[0]', -12, 12); num(v[1], 'car.offsetM[1]', -2, 12); }
+      });
+    }
   });
   // Large garden trees seen in the ref in front of (often hiding) the house: [along, back] from
   // the passport point (along: + to the right in the street view; back: behind the fence line).
   opt(p.trees, trees => {
     if (!Array.isArray(trees)) return err('trees must be an array');
     for (const t of trees) {
-      oneOf(t.kind, ['leafy', 'birch', 'spruce', 'apple'], 'tree.kind');
+      oneOf(t.kind, ['leafy', 'birch', 'spruce', 'apple', 'shrub'], 'tree.kind');
       if (!Array.isArray(t.offsetM) || t.offsetM.length !== 2 || !t.offsetM.every(Number.isFinite)) err('tree.offsetM must be [along, back]');
-      // Young spruces (east/038 S, ~5 m) go down to .35 of the ~12 m east/033 spruce.
+      // Young spruces (east/038 S, ~5 m) and garden shrubs (east/015 N house 45) go down to .35.
       // Old leafy street trees (east/020 S, one ~13 m crown by the road) go up to 7.
-      num(t.scale, 'tree.scale', t.kind === 'spruce' ? .35 : .5, t.kind === 'leafy' ? 7 : 3.5);
+      num(t.scale, 'tree.scale', t.kind === 'spruce' || t.kind === 'shrub' ? .35 : .5, t.kind === 'leafy' ? 7 : 3.5);
       // liftM (spruce): the ref shows the lower branches gone up to this height above the ground.
       opt(t.liftM, v => { if (t.kind !== 'spruce') err('tree.liftM is for spruces'); num(v, 'tree.liftM', 0, 4); });
       // crownWidth (spruce): the ref shows a narrower (or wider) crown than the default cone (east/033 N).
@@ -385,7 +453,7 @@ export function validatePassport(p) {
     opt(o.doorTrim, v => hex(v, 'outbuilding.doorTrim'));
     // doorWidthM: the ref shows a narrower double door than the kind default (east/035 N log shed).
     opt(o.doorWidthM, v => num(v, 'outbuilding.doorWidthM', .6, 4));
-    opt(o.heightM, v => num(v, 'outbuilding.heightM', 1.6, 5));
+    opt(o.heightM, v => num(v, 'outbuilding.heightM', 1.1, 5));
     opt(o.roofFlip, v => { if (typeof v !== 'boolean') err('outbuilding.roofFlip must be boolean'); });
     // pitchDeg: the ref shows a steeper (or flatter) roof than the kind default (west/033 N log shed lean-to).
     opt(o.pitchDeg, v => num(v, 'outbuilding.pitchDeg', 5, 45));

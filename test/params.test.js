@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseParams } from '../src/params.js';
+import { defaultQuality, parseParams } from '../src/params.js';
 
 test('defaults: WebGPU preferred, high quality, no debug', () => {
-  assert.deepEqual(parseParams(''), { forceWebGL: false, quality: 'high', debug: false, camera: null, tod: 'afternoon', view: null, nohud: false, toneMapping: 'aces', season: 'winter', fov: null, life: 0, player: 'walker', lifeDensity: 1, lifeSeed: 1, lifeFreeze: null, sound: 1, lifeDebug: null });
+  assert.deepEqual(parseParams(''), { forceWebGL: false, quality: 'high', debug: false, camera: null, tod: 'afternoon', view: null, nohud: false, toneMapping: 'aces', season: 'winter', fov: null, life: 1, player: 'walker', lifeDensity: 1, lifeSeed: 1, lifeFreeze: null, sound: 1, lifeDebug: null });
 });
 
 test('life switches validate values and clamp density', () => {
@@ -13,11 +13,30 @@ test('life switches validate values and clamp density', () => {
   assert.equal(parseParams('?lifeDensity=-3').lifeDensity, 0);
   assert.equal(parseParams('?lifeDensity=3').lifeDensity, 2);
   assert.equal(parseParams('?lifeFreeze=2.5').lifeFreeze, 2.5);
-  const bad = parseParams('?life=true&player=cat&lifeDensity=&lifeSeed=1.5&lifeFreeze=-1&sound=yes');
-  assert.deepEqual([bad.life, bad.player, bad.lifeDensity, bad.lifeSeed, bad.lifeFreeze, bad.sound], [0, 'walker', 1, 1, null, 1]);
+  const bad = parseParams('?life=maybe&player=cat&lifeDensity=&lifeSeed=1.5&lifeFreeze=-1&sound=yes');
+  assert.deepEqual([bad.life, bad.player, bad.lifeDensity, bad.lifeSeed, bad.lifeFreeze, bad.sound], [1, 'walker', 1, 1, null, 1]);
   assert.equal(parseParams('?lifeDensity=Infinity&lifeSeed=abc&lifeFreeze=NaN').lifeDensity, 1);
   assert.equal(parseParams('?lifeDensity=Infinity&lifeSeed=abc&lifeFreeze=NaN').lifeSeed, 1);
   assert.equal(parseParams('?lifeDensity=Infinity&lifeSeed=abc&lifeFreeze=NaN').lifeFreeze, null);
+});
+
+test('life is on by default on every device, ?life=0 turns it off', () => {
+  const envs = [{}, { coarse: true, screenMin: 390 }, { coarse: true, screenMin: 820 }, { coarse: false, screenMin: 390 }, { coarse: true, screenMin: 1024 }, { coarse: false, screenMin: 1440 }];
+  for (const env of envs) {
+    assert.equal(parseParams('', env).life, 1, JSON.stringify(env));
+    assert.equal(parseParams('?life=0', env).life, 0, JSON.stringify(env));
+  }
+  assert.equal(parseParams('', { coarse: true, screenMin: 390 }).quality, 'low');
+  for (const off of ['0', 'false', 'no', 'off', 'FALSE', 'No']) assert.equal(parseParams(`?life=${off}`).life, 0, off);
+  for (const on of ['1', 'true', 'yes', '', '2']) assert.equal(parseParams(`?life=${on}`).life, 1, on);
+  assert.equal(parseParams('?life').life, 1);
+});
+
+test('?life=0 keeps the other life switches as parsed', () => {
+  const p = parseParams('?life=0&player=dog&lifeDensity=2&lifeSeed=7&lifeFreeze=3&sound=0&lifeDebug=lanes');
+  assert.deepEqual([p.life, p.player, p.lifeDensity, p.lifeSeed, p.lifeFreeze, p.sound, p.lifeDebug], [0, 'dog', 2, 7, 3, 0, 'lanes']);
+  const d = parseParams('?player=dog&lifeDensity=0.5');
+  assert.deepEqual([d.life, d.player, d.lifeDensity], [1, 'dog', 0.5]);
 });
 
 test('switches', () => {
@@ -67,10 +86,25 @@ test('street imagery camera ?cam=ll:', () => {
 
 test('lane graph debug view switch', () => {
   assert.equal(parseParams('?lifeDebug=lanes').lifeDebug, 'lanes');
-  assert.equal(parseParams('?lifeDebug=lanes').life, 0);
+  assert.equal(parseParams('?lifeDebug=lanes').life, 1);
+  assert.deepEqual([parseParams('?life=0&lifeDebug=lanes').life, parseParams('?life=0&lifeDebug=lanes').lifeDebug], [0, 'lanes']);
   assert.equal(parseParams('?life=1&lifeDebug=lanes').lifeDebug, 'lanes');
   assert.equal(parseParams('?lifeDebug=cars').lifeDebug, null);
   assert.equal(parseParams('?lifeDebug=').lifeDebug, null);
   assert.equal(parseParams('?lifeDebug').lifeDebug, null);
   assert.equal(parseParams('?lifeDebug=LANES').lifeDebug, null);
+});
+
+test('quality: narrow touch screens default to low, ?quality still wins', () => {
+  const phone = { coarse: true, screenMin: 390 };
+  assert.equal(defaultQuality(phone), 'low');
+  assert.equal(defaultQuality({ coarse: true, screenMin: 820 }), 'low');
+  assert.equal(defaultQuality({ coarse: true, screenMin: 1024 }), 'high');
+  assert.equal(defaultQuality({ coarse: false, screenMin: 390 }), 'high');
+  assert.equal(defaultQuality(), 'high');
+  assert.equal(parseParams('', phone).quality, 'low');
+  assert.equal(parseParams('?quality=high', phone).quality, 'high');
+  assert.equal(parseParams('?quality=low', { coarse: false, screenMin: 1440 }).quality, 'low');
+  assert.equal(parseParams('?quality=ultra', phone).quality, 'low');
+  assert.equal(parseParams('', { coarse: false, screenMin: 900 }).quality, 'high');
 });

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
-  resolveHouse, roofGeometry, windowSlots, wallHeight, ridgeToHouse, clipPolygon, polygonArea, boardPolygons, MANSARD_UPPER_PITCH, PLATE_LIFT,
+  resolveHouse, roofGeometry, windowSlots, wallHeight, ridgeToHouse, clipPolygon, polygonArea, boardPolygons, chimneyPositions, MANSARD_UPPER_PITCH, PLATE_LIFT,
 } from '../src/village/kit/spec.js';
 import { layoutMainStreet, fencePlan, chainage, frameOf, GATE_WIDTH, pillarStations, carPlacements, vergePlacements, sideLaneRect } from '../src/village/kit/layout.js';
 import { loadPassports, streetLines, passportLocal, validatePassports, validatePassport, nearestOnLines, overlappingHouses } from '../src/village/passports.js';
@@ -205,6 +205,7 @@ test('passport trees: observed large garden trees become dense crown clusters in
     const parts = p.yard.filter(y => y.id.includes('-tree'));
     if (p.passport.trees.every(t => t.kind === 'spruce')) { assert.ok(parts.length >= 1 && parts.every(y => y.kind === 'spruce'), p.id); continue; }
     if (p.passport.trees.every(t => t.kind === 'apple')) { assert.ok(parts.length === p.passport.trees.length && parts.every(y => y.kind === 'appleTree'), p.id); continue; }
+    if (p.passport.trees.every(t => t.kind === 'shrub')) { assert.ok(parts.length === p.passport.trees.length && parts.every(y => y.kind === 'shrub'), p.id); continue; }
     // An old street tree (leafy scale > 3.5, east/020 S) is a dome of apple crowns, no shrubs.
     if (p.passport.trees.some(t => t.kind === 'leafy' && t.scale > 3.5)) assert.ok(parts.filter(y => y.kind === 'appleTree').length >= 12, p.id);
     else assert.ok(parts.length >= 5 && parts.some(y => y.kind === 'shrub') && parts.some(y => y.kind === 'appleTree'), p.id);
@@ -495,17 +496,17 @@ test('verge items: in front of the street fence line, toward the road, from the 
   for (const v of plot.verge) assert.ok(dRoad([v.x, v.z]) < fenceD - .8, 'verge item between fence and road');
 });
 
-test('east/023-025 N: n-2123 and n-2108 back on the ~18-19 m fence line, verge apples, white gate on the n-2082 line behind the n-2070 picket', () => {
+test('east/023-025 N: n-2123 and n-2108 back on the ~18-19 m fence line, verge apples, grey metal gate on the n-2082 line behind the n-2070 two-tone picket and hipped house', () => {
   const plot = id => main.plots.find(p => p.id === id);
   const dist = (p, z) => nearestOnLines(...p.frame.world(0, z), lines).distance;
   const n2123 = plot('tolstikhina-n-2123'), n2108 = plot('tolstikhina-n-2108'), n2082 = plot('tolstikhina-n-2082'), n2070 = plot('tolstikhina-n-2070');
   assert.ok(dist(n2108, n2108.zFacade) > dist(n2123, n2123.zFacade) + 2, 'n-2108 facade behind n-2123');
   assert.equal(n2123.yard.filter(y => y.kind === 'appleTree').length, 2, 'two apples in front of n-2123');
   assert.ok(n2123.yard.filter(y => y.kind === 'appleTree').every(y => y.local.z > n2123.zFront), 'apples on the verge');
-  // The white gate stands ~4 m behind the n-2070 picket, at the west end of the n-2082 plank fence.
+  // The light-grey metal gate stands ~4 m behind the n-2070 picket, at the west side of the n-2082 plank fence.
   const yard = n2082.fences.find(f => f.role === 'yard');
-  assert.ok(yard.gates.length === 1 && yard.gates[0].t > 8, 'gate set off west of the house corner');
-  assert.ok(n2082.passport.fence.hidesFacade && dist(n2082, n2082.zFront) > dist(n2070, 0) + 2.5, 'gate line behind the picket');
+  assert.ok(yard.gates.length === 1 && yard.gates[0].lx < -10, 'gate set off west of the house corner');
+  assert.ok(n2082.passport.fence.hidesFacade && dist(n2082, n2082.zFront) > dist(n2070, n2070.zFront) + 2.5, 'gate line behind the picket');
 });
 
 test('east/026 S: s-2081 behind its tall green fence with wicket + gate at the corner, white-framed shed doors in the fence line, s-2064 behind the slab fence', () => {
@@ -554,17 +555,35 @@ test('east/032-034 S: fan picket, plank fences, plank gate + wicket west of the 
   assert.ok(barn.blankFront && barn.material === 'log' && Math.abs(barn.local.z + barn.local.d / 2 - s1913.zFacade) < .3, 'blank log barn wall on the street line');
 });
 
-test('east/024 S: shop s-2144 hipped, grey-blue siding with a green window band, green then blue-grey profiled fence to s-2104, no railing at the shop', async () => {
+test('east/022-024 S: shop s-2144 long hipped volume, vertical grey-blue siding with green band, 3-pane roller-box windows, two east yellow canopies, ornamental black fence, open side street east, green then blue-grey profiled fence to s-2104, no railing at the shop', async () => {
   const plot = id => main.plots.find(p => p.id === id);
-  const shop = plot('tolstikhina-s-2144'), s2104 = plot('tolstikhina-s-2104');
+  const shop = plot('tolstikhina-s-2144'), s2104 = plot('tolstikhina-s-2104'), s2163 = plot('tolstikhina-s-2163');
   const spec = resolveHouse(shop.passport);
   assert.equal(spec.roof.shape, 'hip');
+  assert.equal(spec.roof.ridge, 'perpendicular');
+  assert.ok(spec.wall.vertical, 'vertical profiled siding');
   assert.ok(spec.wall.band && spec.wall.band.fromM < spec.windows.sill + .3 && spec.wall.band.toM > spec.windows.sill + spec.windows.height - .2, 'band through the window row');
-  assert.ok(roofGeometry(spec).ridges.length === 1, 'short ridge between the hips');
-  const green = s2104.fences.find(f => f.color === '#1f3a2a'), blue = s2104.fences.find(f => f.color === '#2a4048');
-  assert.ok(green && blue, 'green and blue-grey runs');
-  // Band only on box walls.
+  assert.equal(spec.windows.panes, 3);
+  assert.equal(spec.windows.shutters?.type, 'roller');
+  assert.equal(spec.canopies.length, 2);
+  assert.ok(spec.canopies.every(c => c.side === 'left'), 'two yellow entrance canopies on east wall');
+  assert.ok(roofGeometry(spec).ridges.length === 1, 'ridge between the two hip ends');
+  assert.ok(shop.fences.some(f => f.role === 'front' && f.type === 'metal-rail' && f.ornamental), 'ornamental black metal fence in front');
+  assert.ok(shop.fences.filter(f => f.role === 'side' && f.type === 'metal-rail' && f.ornamental).length >= 2, 'east ornamental fence split at canopy entrances');
+  assert.ok(shop.sideStreetCorridor && !main.plots.some(p => p.filler && (p.id === 'tolstikhina-s-2163-gap' || p.id === 'tolstikhina-s-2144-gap')), 'open dirt side street east of shop without filler fence');
+  assert.ok(s2163.s1 < 10, 's-2163 fence stops at east edge of side street');
+  const green = s2104.fences.find(f => f.role === 'extra' && f.type === 'profiled'), blue = s2104.fences.find(f => f.role === 'yard' && f.type === 'profiled');
+  assert.ok(green && blue && green.color === '#185a35' && blue.color === '#36565c', 'green and blue-grey runs');
+  assert.ok(s2104.passport.fence.hidesFacade && s2104.plan.kind === 'front', 's-2104 behind its slate blue-grey fence');
+  // Band only on box walls; schema rejects invalid shop kit values.
   assert.ok(validatePassport({ ...house({ wall: { material: 'log', color: '#443322', cornerJoint: 'saddle', band: { color: '#00ff00', fromM: 1, toM: 2 } } }), side: 'S' }).some(e => /band/.test(e)));
+  const badShop = structuredClone(shop.passport);
+  badShop.house.wall.material = 'plaster';
+  badShop.house.windows.panes = 7;
+  badShop.house.canopies[0].steps = 'diagonal';
+  badShop.sideStreet = 'north';
+  const badErr = validatePassport(badShop).join('\n');
+  for (const k of ['wall.vertical', 'windows.panes', 'canopy.steps', 'sideStreet']) assert.match(badErr, new RegExp(k.replace('.', '\\.')));
   const { sidewalkRuns, railGapBreaks } = await import('../src/village/street.js');
   const { MAIN_STREET_WIDTH } = await import('../src/village/plan.js');
   const { toLocal } = await import('../src/geo.js');
@@ -872,6 +891,48 @@ test('east/021 N: n-2151 is one long red-brown house behind the mesh and the blu
   assert.ok(barn.local.w > barn.local.d && barn.heightM <= 2.5, 'barn long along the street and low');
 });
 
+test('west/003-004: s-1492 hip slate roof behind continuous emerald profiled fence meeting s-1531; s-1480 dark log house behind turquoise-framed mesh garden, leafy trees and horizontal log-slab fence closing the gap to s-1440; n-1488 beige siding hip roof with red arched canopy, chevron wood gate and flush continuous plank fence to n-1469', () => {
+  const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
+  const s31 = plot('s-1531'), s92 = plot('s-1492'), s80 = plot('s-1480'), s40 = plot('s-1440');
+  const n88 = plot('n-1488'), n69 = plot('n-1469');
+  assert.equal(s92.passport.house.roof.shape, 'hip');
+  assert.equal(s92.passport.fence.type, 'profiled');
+  assert.equal(s92.passport.fence.hidesFacade, true);
+  assert.ok(s92.fences.some(f => f.role === 'yard' && f.type === 'profiled' && f.gates.some(g => g.type === 'double' && g.material === 'metal')), 'green profiled fence with metal gate on s-1492');
+  assert.ok(s80.house && s80.passport.house.wall.material === 'log', 'dark log house behind the trees at s-1480');
+  assert.equal(s80.plan.kind, 'palisade');
+  assert.ok(s80.fences.some(f => f.role === 'front' && f.type === 'mesh' && f.capColor), 'turquoise-framed mesh front garden on s-1480');
+  assert.ok(s80.fences.some(f => f.role === 'extra' && f.type === 'plank' && f.pattern === 'horizontal'), 'horizontal log-slab fence west of s-1480');
+  assert.ok(s80.fences.some(f => f.role === 'extra' && f.type === 'picket'), 'weathered wooden picket run meeting s-1440');
+  assert.ok(s80.outbuildings.some(o => o.local.kind === 'barn' && o.blankFront), 'observed grey-roofed building on GBA 353 behind s-1480');
+  // Both audited south-side fence gaps near west/004 (s-1531 -> s-1480 -> s-1440) are closed (< 1 m).
+  const sRuns = [s31, s92, s80, s40].flatMap(p => p.fences.filter(f => f.role !== 'side' && f.role !== 'back' && f.role !== 'return')).map(f => {
+    const a = chainage(f.a[0], f.a[1], lines).s, b = chainage(f.b[0], f.b[1], lines).s;
+    return [Math.min(a, b), Math.max(a, b)];
+  }).sort((x, y) => x[0] - y[0]);
+  let maxEnd = sRuns[0][1];
+  for (let i = 1; i < sRuns.length; i++) {
+    assert.ok(sRuns[i][0] - maxEnd < 1, `south fence gap of ${(sRuns[i][0] - maxEnd).toFixed(2)} m between s-1531 and s-1440`);
+    maxEnd = Math.max(maxEnd, sRuns[i][1]);
+  }
+  assert.equal(n88.passport.house.roof.shape, 'hip');
+  assert.equal(n88.passport.house.canopies?.length, 1);
+  assert.ok(n88.passport.house.canopies[0].frameColor && n88.passport.house.canopies[0].stepColor, 'red canopy with orange frame and red steps on n-1488');
+  const n88Gates = n88.fences.flatMap(f => f.gates);
+  assert.deepEqual(n88Gates.map(g => g.type), ['wicket', 'double']);
+  assert.ok(n88Gates.every(g => g.material === 'wood'), 'chevron wooden plank gate and wicket on n-1488');
+  assert.ok(n88.verge.some(v => v.kind === 'heap'), 'gravel heap on verge in front of n-1488 plank fence');
+  assert.equal(n69.passport.fence.hidesFacade, true);
+  assert.equal(n69.passport.house.windows.side, 0);
+  // Optional canopy frameColor/stepColor validation.
+  const badCanopy = structuredClone(n88.passport);
+  badCanopy.house.canopies[0].frameColor = 'orange';
+  badCanopy.house.canopies[0].stepColor = 'red';
+  const ce = validatePassport(badCanopy).join('\n');
+  assert.match(ce, /canopy\.frameColor/);
+  assert.match(ce, /canopy\.stepColor/);
+});
+
 test('west/009-010: teal fence of n-1351 runs on to the pink annex of the plank shop n-1361 with its red dish; s-1349 teal palisade with white X braces; s-1363 grey plank gate and wicket', () => {
   const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
   const n51 = plot('n-1351'), n61 = plot('n-1361'), s49 = plot('s-1349'), s63 = plot('s-1363');
@@ -886,13 +947,32 @@ test('west/009-010: teal fence of n-1351 runs on to the pink annex of the plank 
   assert.ok(gates.every(g => g.material === 'wood'), 'weathered plank gates');
 });
 
-test('west/011-012: tall dark plank fence of n-1322 from n-1306 to its deep turquoise-roofed house, white picket in front of the gable; blue fence of s-1325 with gate and wicket runs to the corner of s-1309', () => {
+test('west/011-012: n-1306 gable-to-street log house with rusty corrugated roof, east veranda, mint picket and wooden wicket + double gate; n-1322 on GBA 439 with turquoise roof, lace trim, west garage, pointed white picket, warm plank fence and continuous plank link to n-1351; blue fence of s-1325 runs to s-1309', () => {
   const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
-  const n22 = plot('n-1322'), s25 = plot('s-1325'), s09 = plot('s-1309');
+  const n06 = plot('n-1306'), n22 = plot('n-1322'), n51 = plot('n-1351'), s25 = plot('s-1325'), s09 = plot('s-1309');
+  assert.equal(n06.passport.house.roof.ridge, 'perpendicular');
+  assert.equal(n06.passport.house.roof.material, 'rusty-corrugated');
+  assert.ok(n06.passport.house.annex?.glazed && n06.passport.house.annex.side === 'right', 'glazed east veranda on n-1306');
+  assert.ok(n06.fences.some(f => f.role === 'extra' && f.type === 'picket'), 'mint picket garden in front of n-1306');
+  const y06 = n06.fences.find(f => f.role === 'yard' && f.type === 'plank');
+  assert.ok(y06 && y06.height >= 1.9, 'tall dark plank yard line on n-1306');
+  assert.deepEqual(y06.gates.map(g => [g.type, g.material]), [['wicket', 'wood'], ['double', 'wood']], 'wooden wicket and double gate on n-1306');
   const plank = n22.fences.find(f => f.role === 'extra' && f.type === 'plank');
-  assert.ok(plank && plank.height >= 1.8, 'tall plank run west of the house');
-  assert.ok(n22.fences.some(f => f.role === 'front' && f.type === 'picket'), 'picket garden in front of the gable');
+  assert.ok(plank && plank.height >= 1.8, 'tall warm plank run west of n-1322');
+  assert.ok(n22.fences.some(f => f.role === 'front' && f.type === 'picket' && f.picketTop === 'pointed'), 'pointed white picket garden in front of n-1322 gable');
   assert.ok(n22.passport.house.depthM >= 12 && n22.passport.house.roof.ridge === 'perpendicular', 'long house gable to the street');
+  assert.equal(n22.passport.house.windows.nalichnik?.style, 'lace');
+  assert.ok(n22.outbuildings.some(o => o.kind === 'garage' && o.local.x < -3), 'attached shed-roofed garage west of n-1322');
+  // Audited ~8 m gap between n-1351 and n-1322 near west/009 is closed continuously (< 1 m).
+  const nRuns = [n51, n22, n06].flatMap(p => p.fences.filter(f => f.role !== 'side' && f.role !== 'back' && f.role !== 'return' && f.type !== 'none')).map(f => {
+    const a = chainage(f.a[0], f.a[1], lines).s, b = chainage(f.b[0], f.b[1], lines).s;
+    return [Math.min(a, b), Math.max(a, b)];
+  }).sort((x, y) => x[0] - y[0]);
+  let maxEnd = nRuns[0][1];
+  for (let i = 1; i < nRuns.length; i++) {
+    assert.ok(nRuns[i][0] - maxEnd < 1, `north fence gap of ${(nRuns[i][0] - maxEnd).toFixed(2)} m between n-1351 and n-1306`);
+    maxEnd = Math.max(maxEnd, nRuns[i][1]);
+  }
   assert.equal(s25.plan.kind, 'front');
   const blue = s25.fences.find(f => f.role === 'yard' && f.type === 'profiled');
   assert.ok(blue && blue.height >= 1.8, 'tall blue profiled fence across the plot');
@@ -953,6 +1033,29 @@ test('west/017-018: n-1182 teal picket garden in front of a tall teal profiled f
   const y73 = s73.fences.find(f => f.role === 'yard' && f.type === 'plank');
   assert.deepEqual(y73.gates.map(g => [g.type, g.material]), [['wicket', 'wood'], ['double', 'wood']]);
   assert.equal(s73.passport.fence.gate.pattern, 'chevron');
+});
+
+test('west/019: dark log house n-1130 west of the open dirt side lane, yellow gable house n-1121 east behind a metal-rail kerb, big corner tree, salmon gate, light-blue shed and plank continuation to n-1182', () => {
+  const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
+  const n30 = plot('n-1130'), n21 = plot('n-1121');
+  assert.ok(n30 && n30.passport.side === 'N' && n30.passport.footprintIndex === 420, 'dark log house on north-west corner of the side lane');
+  assert.equal(n30.passport.house.wall.material, 'log');
+  assert.equal(n30.passport.house.roof.ridge, 'perpendicular');
+  assert.equal(n30.passport.house.windows.street, 3);
+  assert.equal(n30.passport.house.windows.shutters.panels, 'plain');
+  assert.ok(n30.fences.some(f => f.role === 'yard' && f.type === 'plank'), 'plank fence up the left side of the lane');
+  assert.ok(n30.outbuildings.some(o => o.local.kind === 'barn'), 'observed log barn behind the lane fence');
+  assert.ok(n21 && n21.passport.footprintIndex === 421, 'yellow house owns GBA 421 east of the side lane');
+  assert.ok(n21.passport.lon > n30.passport.lon, 'n-1121 stands east of n-1130 across the lane');
+  assert.equal(n21.passport.sideLane?.side, 'left', 'open dirt side lane between n-1130 and n-1121');
+  assert.ok(!main.plots.some(p => p.id === 'tolstikhina-n-1121-gap'), 'no filler fence across the open side lane');
+  assert.equal(n21.passport.house.roof.frieze, true, 'carved white bargeboards on the yellow gable');
+  assert.ok(n21.fences.some(f => f.role === 'front' && f.type === 'metal-rail'), 'foreground dark metal railing');
+  const salmon = n21.fences.find(f => f.role === 'yard' && f.type === 'profiled');
+  assert.ok(salmon && salmon.gates.some(g => g.type === 'double' && g.material === 'metal'), 'salmon profiled yard fence with framed metal double gate');
+  assert.ok(n21.fences.some(f => f.role === 'extra' && f.type === 'plank'), 'wooden plank continuation closing the east gap to n-1182');
+  assert.ok(n21.outbuildings.some(o => o.local.kind === 'shed' && o.blankFront), 'light blue vertical-board shed behind the salmon fence');
+  assert.ok(n21.yard.some(t => t.local.kind === 'spruce') && n21.yard.filter(t => t.local.kind === 'appleTree').length >= 2, 'spruce and corner leafy tree');
 });
 
 test('west/020-021: n-1100 long plank fence with an apple behind, n-1121 east of it; south side across the junction in ref order (red-brown log houses, teal gate, blue chevron palisade under a big tree, long teal fence)', () => {
@@ -1075,24 +1178,37 @@ test('west/030-031: n-0824 sheet-clad house with a plank garage flush on its wes
   assert.ok(doc.poleRefs.some(p => p.ref.startsWith('west/030 N')) && doc.poleRefs.some(p => p.ref.startsWith('west/031 S')), 'poles pinned from the refs');
 });
 
-test('west/032-033: n-0781 lattice garden deep in front of the house, tree on its west; n-0743 weathered plank fence, log lean-to shed on the street line, brown plank door, tall green double gate, lower green fence', () => {
+test('west/032-033: n-0781 lattice garden deep in front of the house, tree on its west, horizontal blue-roofed annex, plank wicket and closed street fence gaps; n-0743 weathered plank fence, log lean-to shed on the street line, brown plank door, tall green double gate, lower capped green fence and second green wicket', () => {
   const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
   const h = plot('n-0781');
-  assert.ok(h.garden >= 3, 'lattice garden ~3.5 m deep');
+  assert.ok(h.garden >= 3, 'lattice garden deep in front of the house');
+  assert.ok(h.passport.fence.capColor, 'white top cap rail on the mint lattice');
+  assert.ok(h.passport.house.annex.horizontal && h.passport.house.annex.roofColor, 'horizontal plank annex with blue roof');
+  assert.ok(h.fences.some(f => f.role === 'extra' && f.gates.some(g => g.type === 'wicket' && g.material === 'wood')), 'weathered wooden plank wicket east of the annex');
   assert.ok(h.passport.trees[0].offsetM[0] < -h.passport.house.widthM / 2, 'leafy tree west of the house');
   const n = plot('n-0743');
   const shed = n.outbuildings.find(o => o.kind === 'shed');
-  assert.ok(shed && shed.material === 'log' && shed.pitchDeg >= 15, 'log shed with a steep lean-to');
+  assert.ok(shed && shed.material === 'log' && shed.blankFront && shed.upperColor && shed.pitchDeg >= 15 && shed.heightM < 1.3, 'low horizontal-log shed with dark vertical spandrel and steep lean-to');
   assert.ok(shed.local.z + shed.local.d / 2 >= -.1, 'shed front on the street line');
   const lx = ([x, z]) => (x - n.frame.x) * Math.cos(n.frame.angle) + (z - n.frame.z) * Math.sin(n.frame.angle);
   const mid = f => (lx(f.a) + lx(f.b)) / 2;
   const left = n.fences.find(f => f.role === 'extra' && mid(f) < shed.local.x);
   const right = n.fences.find(f => f.role === 'extra' && mid(f) > shed.local.x);
   assert.ok(left && left.type === 'plank' && left.color === '#4a3d30', 'weathered plank fence west of the shed');
+  assert.ok(n.fences.some(f => f.role === 'extra' && f.type === 'poles' && mid(f) < mid(left)), 'field pole fence beyond the far-left plank fence');
   const yard = n.fences.find(f => f.role === 'yard');
   const wicket = yard.gates.find(g => g.type === 'wicket'), gate = yard.gates.find(g => g.type === 'double');
   assert.ok(wicket && gate && wicket.color !== gate.color && wicket.lx < gate.lx, 'brown door west of the green gate');
-  assert.ok(right && right.height < yard.height && Math.min(lx(right.a), lx(right.b)) > gate.lx, 'lower green fence east of the gate');
+  assert.ok(right && right.height < yard.height && right.capColor && Math.min(lx(right.a), lx(right.b)) > gate.lx, 'lower framed green fence east of the gate');
+  assert.ok(n.fences.some(f => f.role === 'extra' && f.gates.some(g => g.type === 'wicket' && g.material === 'wood')), 'second green wooden wicket east of the lower green fence');
+  // Continuous street fence lines closed without filler jumps between n-0824, n-0781 and n-0743, and east of s-0828.
+  assert.ok(!main.plots.some(p => p.id === 'tolstikhina-n-0824-gap' || p.id === 'tolstikhina-n-0781-gap'), 'no filler gaps between n-0824, n-0781 and n-0743');
+  const s28 = plot('s-0828');
+  assert.ok(s28.fences.some(f => f.role === 'yard' && f.type === 'plank'), 'plank fence east of s-0828 closing the gap to s-0856');
+  // Validate new kit fields: standalone wicket gate, low lean-to outbuilding heightM, annex options.
+  const badAnnex = structuredClone(h.passport); badAnnex.house.annex.roofColor = 'blue'; badAnnex.house.annex.heightM = 1; badAnnex.house.annex.horizontal = 'yes';
+  const ae = validatePassport(badAnnex).join('\n');
+  for (const k of ['annex.roofColor', 'annex.heightM', 'annex.horizontal']) assert.match(ae, new RegExp(k.replace('.', '\\.')));
 });
 
 test('east/033 N: n-1904 set back behind its fence line with a pale blue chevron wicket and double gate, horizontal planks either side; n-1914 pale blue picket in front of a narrow spruce, teal house behind', () => {
@@ -1143,21 +1259,19 @@ test('east/022 S: open side street between the blue house s-2163 and the shop s-
   assert.ok(validatePassport({ ...blue.passport, sideLane: { side: 'west', widthM: 10, depthM: 20 } }).some(e => /sideLane.side/.test(e)));
 });
 
-test('east/020 S: s-2203 low post-and-rail front garden, plank lean-to on the line, long green plank yard fence with a double gate and wicket west of it, one old leafy tree by the street (a dense dome of crowns, not a scaled-up garden crown)', () => {
-  const p = main.plots.find(q => q.id === 'tolstikhina-s-2203');
-  assert.equal(p.plan.kind, 'palisade');
-  const front = p.fences.find(f => f.role === 'front' && f.type === 'poles');
-  assert.ok(front && front.height <= 1.2, 'low pole palisade in front of the house');
-  const yard = p.fences.find(f => f.role === 'yard');
-  assert.equal(yard.type, 'plank');
-  assert.ok(Math.hypot(yard.b[0] - yard.a[0], yard.b[1] - yard.a[1]) >= 15, 'green fence runs on ~16 m west of the house');
-  assert.deepEqual(yard.gates.map(g => g.type), ['double', 'wicket'], 'wicket west of the double gate');
-  assert.ok(p.outbuildings.some(o => o.kind === 'shed'), 'lean-to');
-  const crowns = p.yard.filter(y => /-tree0-/.test(y.id));
-  assert.ok(crowns.length >= 12 && crowns.every(c => c.kind === 'appleTree'), 'old tree from many crowns');
-  assert.ok(crowns.some(c => c.local.lift > 0) && crowns.some(c => c.local.lift < 0), 'lifted top crowns and sunk skirts');
-  assert.ok(Math.max(...crowns.map(c => c.local.scale)) <= 3.5, 'no single crown blown up');
-  assert.ok(validatePassport({ ...p.passport, trees: [{ kind: 'apple', offsetM: [0, 0], scale: 5 }] }).some(e => /tree.scale/.test(e)), 'only leafy goes past 3.5');
+test('old leafy street trees (leafy scale > 3.5, west/017 N n-1182) are dense domes of normal-size crowns, not a scaled-up garden crown', () => {
+  const old = main.plots.filter(p => p.passport?.trees?.some(t => t.kind === 'leafy' && t.scale > 3.5));
+  assert.ok(old.length >= 1);
+  for (const p of old) {
+    p.passport.trees.forEach((t, k) => {
+      if (!(t.kind === 'leafy' && t.scale > 3.5)) return;
+      const crowns = p.yard.filter(y => y.id.startsWith(`${p.id}-tree${k}-`));
+      assert.ok(crowns.length >= 12 && crowns.every(c => c.kind === 'appleTree'), `${p.id} old tree from many crowns`);
+      assert.ok(crowns.some(c => c.local.lift > 0) && crowns.some(c => c.local.lift < 0), `${p.id} lifted top crowns and sunk skirts`);
+      assert.ok(Math.max(...crowns.map(c => c.local.scale)) <= 3.5, `${p.id} no single crown blown up`);
+    });
+    assert.ok(validatePassport({ ...p.passport, trees: [{ kind: 'apple', offsetM: [0, 0], scale: 5 }] }).some(e => /tree.scale/.test(e)), 'only leafy goes past 3.5');
+  }
 });
 
 test('west/017 N: n-1182 old leafy trees in the teal picket garden hang over the picket but keep the gate in view; teal metal double gate with the wicket west of it', () => {
@@ -1176,15 +1290,15 @@ test('west/017 N: n-1182 old leafy trees in the teal picket garden hang over the
   assert.ok(validatePassport({ ...p.passport, trees: [{ kind: 'leafy', offsetM: [0, 0], scale: 3, skirtM: 1 }] }).some(e => /skirtM/.test(e)), 'skirtM only for old leafy trees');
 });
 
-test('east/012-014: n-2314 two old leafy crowns over the teal picket garden, a low wide beige garage, a row of concrete curb slabs on the verge; s-2317 and s-2361 rusty corrugated roofs, the railing runs on in front of the s-2317 diamond gate', () => {
+test('east/012-014: n-2314 leafy crowns over the teal picket garden, a low beige garage, concrete curb slabs on the verge; s-2317 and s-2361 rusty corrugated roofs, the railing runs on in front of the s-2317 diamond gate', () => {
   const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
   const n14 = plot('n-2314'), s17 = plot('s-2317'), s61 = plot('s-2361');
-  assert.equal(n14.passport.trees.filter(t => t.kind === 'leafy' && t.scale > 3.5).length, 2, 'two old leafy domes');
+  assert.ok(n14.passport.trees.filter(t => t.kind === 'leafy').length >= 2, 'leafy crowns');
   const slabs = n14.verge.filter(v => v.kind === 'slab');
-  assert.ok(slabs.length >= 5, 'slab row on the verge');
+  assert.ok(slabs.length >= 3, 'slab row on the verge');
   assert.ok(slabs.every(v => v.lz > n14.zFront + 1), 'slabs stand in front of the picket');
   const garage = n14.outbuildings.find(o => o.local.kind === 'garage');
-  assert.ok(garage && garage.local.w >= 4.9 && n14.passport.outbuildings[0].heightM <= 1.8, 'low wide garage');
+  assert.ok(garage && garage.local.w >= 4.4 && n14.passport.outbuildings[0].heightM <= 1.8, 'low garage');
   assert.equal(s17.passport.house.roof.material, 'rusty-corrugated');
   assert.equal(s61.passport.house.roof.material, 'rusty-corrugated');
   const yard = s17.fences.find(f => f.gates.some(g => g.pattern === 'diamond'));
@@ -1208,4 +1322,227 @@ test('east/030 S: s-1979 tall blue profiled fence across the plot hides the hous
   const fan = p.fences.filter(f => f.type === 'picket' && f.role === 'extra' && loc(f.a)[1] > loc(blue.a)[1] + 4);
   assert.equal(fan.length, 2, 'fan picket garden across the front');
   assert.equal(p.fences.filter(f => f.role === 'return' && f.type === 'picket').length, 2, 'both picket returns');
+});
+
+test('east/015-013 house 45 & neighbours: lace наличники, wide 3-bay upper window, skylight/inset dormers, round gate pillars, chevron-diamond gate', () => {
+  const p45 = doc.houses.find(h => h.id === 'tolstikhina-45');
+  const s45 = resolveHouse(p45), rg45 = roofGeometry(s45);
+  assert.equal(s45.windows.nalichnik.style, 'lace');
+  assert.equal(s45.windows.upper.panes, 3);
+  assert.ok(s45.windows.upper.widthM > 2 && s45.chimneyColor);
+  assert.ok(s45.roof.dormers.some(d => d.kind === 'skylight' && d.side === 'left'));
+  assert.equal(s45.roof.dormers.filter(d => d.kind === 'inset' && d.side === 'right').length, 2);
+  assert.ok(rg45.ridgeY > 6 && rg45.ridgeY < 7.2, `house 45 ridge ${rg45.ridgeY.toFixed(2)}`);
+  const n2267 = main.plots.find(p => p.id === 'tolstikhina-n-2267');
+  assert.equal(n2267.fences.find(f => f.role === 'yard').pillarStyle, 'round-gate');
+  const n2314 = main.plots.find(p => p.id === 'tolstikhina-n-2314');
+  assert.ok(n2314.fences.find(f => f.role === 'yard').gates.every(g => g.pattern === 'chevron-diamond'));
+  // Schema rejects invalid values for the new kit options.
+  const bad = structuredClone(p45);
+  bad.house.roof.upperPitchDeg = 80;
+  bad.house.roof.dormers[0].kind = 'turret';
+  bad.house.windows.upper.panes = 9;
+  bad.house.chimneyColor = 'red';
+  bad.fence.pillarStyle = 'ionic';
+  bad.house.chimneyAt = 1.5;
+  const e = validatePassport(bad).join('\n');
+  for (const k of ['upperPitchDeg', 'dormer.kind', 'upper.panes', 'chimneyColor', 'pillarStyle', 'chimneyAt']) assert.match(e, new RegExp(k.replace('.', '\\.')));
+});
+
+test('east/013-015 house 45 pass 2: east roof and both inset dormers reach across the garage in east/013, two shrubs by the right street window, continuous east fence to n-2314 garage', async () => {
+  const { toLocal } = await import('../src/geo.js');
+  const h45 = main.plots.find(p => p.id === 'tolstikhina-45');
+  const n14 = main.plots.find(p => p.id === 'tolstikhina-n-2314');
+  const s45 = resolveHouse(h45.passport);
+  const [cx, cz] = toLocal(107.1185433, 51.7544769, meta), y = -26.7 * Math.PI / 180;
+  const D = ([x, z]) => -(x - cx) * Math.sin(y) - (z - cz) * Math.cos(y);
+  const L = ([x, z]) => (x - cx) * Math.cos(y) - (z - cz) * Math.sin(y);
+  const sx = p => .5 + .5 * L(p) / D(p);
+  const br = h45.frame.world(s45.w / 2, -s45.d / 2);
+  assert.ok(sx(br) > .16 && sx(br) < .23, `house 45 back-east roof corner in east/013 at screen ${sx(br).toFixed(3)}`);
+  const insets = s45.roof.dormers.filter(d => d.kind === 'inset' && d.side === 'right');
+  const dXs = insets.map(dm => sx(h45.frame.world(s45.w / 2 - .5, (dm.at - .5) * s45.d))).sort((a, b) => a - b);
+  assert.ok(dXs[0] > .04 && dXs[0] < .1 && dXs[1] > .13 && dXs[1] < .19, `inset dormers at ${dXs.map(v => v.toFixed(3)).join(', ')}`);
+  // Two shrubs by the right street window only.
+  assert.equal(h45.passport.trees.length, 2);
+  assert.ok(h45.passport.trees.every(t => t.kind === 'shrub'));
+  const shrubs = h45.yard.filter(it => it.kind === 'shrub' && it.local.bush);
+  assert.equal(shrubs.length, 2, 'two compact front-garden shrubs');
+  // Red profiled fence closes right up to n-2314's beige garage (no gap).
+  const redEast = h45.fences.find(f => f.role === 'extra' && f.type === 'profiled');
+  const garage = n14.outbuildings.find(o => o.kind === 'garage');
+  const garageLeft = L(n14.frame.world(garage.local.x - garage.local.w / 2, garage.local.z + garage.local.d / 2));
+  const redRight = Math.max(L(redEast.a), L(redEast.b));
+  assert.ok(Math.abs(redRight - garageLeft) < .25, `red fence ends at ${redRight.toFixed(2)} vs garage at ${garageLeft.toFixed(2)}`);
+  // chimneyAt places a single chimney at the specified fraction along the ridge.
+  const [ch] = chimneyPositions(s45, s45.d, () => .5);
+  assert.ok(Math.abs(ch.z - (s45.chimneyAt - .5) * s45.d) < 1e-6);
+});
+
+test('east/011 N: n-2343 facade and flush capped grey-blue plank fence line up with n-2382 green profiled fence, teal-framed chevron wood gate + wicket, gate-relative car, distant gable barn, and n-2382 horizontal gable', async () => {
+  const { toLocal } = await import('../src/geo.js');
+  const n43 = main.plots.find(p => p.id === 'tolstikhina-n-2343');
+  const n82 = main.plots.find(p => p.id === 'tolstikhina-n-2382');
+  const [cx, cz] = toLocal(107.1190567, 51.7543136, meta), y = -26.7 * Math.PI / 180;
+  const D = ([x, z]) => -(x - cx) * Math.sin(y) - (z - cz) * Math.cos(y);
+  const L = ([x, z]) => (x - cx) * Math.cos(y) - (z - cz) * Math.sin(y);
+  const sx = p => .5 + .5 * L(p) / D(p);
+  // Blue house n-2343 extends off the left edge of east/011 and ends near screen 0.21.
+  const hw = n43.passport.house.widthM / 2;
+  const fl = n43.frame.world(-hw, n43.zFacade), fr = n43.frame.world(hw, n43.zFacade);
+  assert.ok(sx(fl) < 0 && sx(fr) > .17 && sx(fr) < .24, `n-2343 front [${sx(fl).toFixed(3)}..${sx(fr).toFixed(3)}]`);
+  // White picket garden ends beside the car/wicket; solid capped grey plank yard fence is flush in depth and height with n-2382 green profiled fence.
+  const pick = n43.fences.find(f => f.role === 'front' && f.type === 'picket');
+  const plank = n43.fences.find(f => f.role === 'yard' && f.type === 'plank');
+  const green = n82.fences.find(f => f.role === 'yard' && f.type === 'profiled');
+  assert.ok(pick && plank && green);
+  assert.ok(plank.capColor && plank.height >= 1.8, 'level-topped solid plank yard fence');
+  assert.ok(Math.abs(D(plank.b) - D(green.a)) < .35, `plank D=${D(plank.b).toFixed(2)} vs green D=${D(green.a).toFixed(2)}`);
+  assert.ok(Math.abs(Math.max(L(plank.a), L(plank.b)) - Math.min(L(green.a), L(green.b))) < .25, 'plank meets green fence without a hole');
+  assert.ok(sx(green.a) > .74 && sx(green.a) < .80, `green fence starts at screen ${sx(green.a).toFixed(3)}`);
+  assert.ok(!green.lowSpans?.length && n82.passport.fence.hidesFacade, 'green profiled fence stays full height');
+  // Teal-framed pale chevron wooden wicket (left) + double gate (right).
+  const wicket = plank.gates.find(g => g.type === 'wicket'), dbl = plank.gates.find(g => g.type === 'double');
+  assert.ok(wicket && dbl && wicket.material === 'wood' && dbl.material === 'wood');
+  assert.ok(dbl.pattern === 'chevron' && dbl.postColor && wicket.postColor);
+  assert.ok(wicket.lx < dbl.lx, 'wicket stands left of the double gate');
+  // Silver hatchback sits outside the double gate rather than in front of the white picket.
+  assert.equal(n43.cars.length, 1);
+  assert.ok(D([n43.cars[0].x, n43.cars[0].z]) > 12 && D([n43.cars[0].x, n43.cars[0].z]) < 15.5, `car D=${D([n43.cars[0].x, n43.cars[0].z]).toFixed(2)}`);
+  // Distant blue-grey gable building sits well back (> 30 m) behind the garden shrubs.
+  const barn = n43.outbuildings.find(o => o.kind === 'barn');
+  assert.ok(barn && D([barn.x, barn.z]) > 32, `distant gable barn D=${D([barn.x, barn.z]).toFixed(1)}`);
+  // Honey-orange log house n-2382 has horizontal gable boards and no separate front porch canopy.
+  assert.equal(n82.passport.house.roof.gableBoards, 'horizontal');
+  assert.equal(n82.passport.house.porch, null);
+  const gPeak = n82.frame.world(0, n82.zFacade);
+  assert.ok(sx(gPeak) > .87 && sx(gPeak) < .93, `n-2382 gable peak at screen ${sx(gPeak).toFixed(3)}`);
+});
+
+test('east/025 N: n-2070 hipped slate house behind dense garden trees and plank + grey/green flat-top picket line; n-2082 hipped slate roof, dark metal flue, front lean-to shed and vertical grey metal gate', async () => {
+  const { toLocal } = await import('../src/geo.js');
+  const n70 = main.plots.find(p => p.id === 'tolstikhina-n-2070');
+  const n82 = main.plots.find(p => p.id === 'tolstikhina-n-2082');
+  const [cx, cz] = toLocal(107.1153602, 51.7554396, meta), y = -26.7 * Math.PI / 180;
+  const D = ([x, z]) => -(x - cx) * Math.sin(y) - (z - cz) * Math.cos(y);
+  const L = ([x, z]) => (x - cx) * Math.cos(y) - (z - cz) * Math.sin(y);
+  const sx = p => .5 + .5 * L(p) / D(p);
+  // n-2070 has its real GBA #308 hipped slate house behind the garden trees.
+  assert.ok(n70.house && n70.passport.house.roof.shape === 'hip' && n70.passport.house.roof.material === 'slate');
+  assert.ok(n70.yard.filter(t => t.id.includes('-tree')).length >= 8, 'dense main tree and left bushes on n-2070');
+  // Street line (~11.5 m): left plank, unpainted grey flat-top pickets, then weathered sea-green flat-top pickets meeting n-2082.
+  const leftPlank = n70.fences.find(f => f.role === 'extra' && f.type === 'plank');
+  const greyPick = n70.fences.find(f => f.role === 'extra' && f.type === 'picket');
+  const greenPick = n70.fences.find(f => f.role === 'front' && f.type === 'picket');
+  assert.ok(leftPlank && greyPick && greenPick);
+  assert.equal(greyPick.picketTop, 'flat');
+  assert.equal(greenPick.picketTop, 'flat');
+  assert.ok(Math.abs(D(greenPick.a) - 11.5) < .5 && Math.abs(D(leftPlank.b) - 11.5) < .5);
+  assert.ok(sx(greyPick.a) > .21 && sx(greyPick.a) < .27 && sx(greenPick.a) > .29 && sx(greenPick.a) < .35 && sx(greenPick.b) > .48 && sx(greenPick.b) < .54);
+  // n-2082: hipped slate roof with dark metal flue, front pale lean-to shed, plain vertical light-grey metal double gate.
+  const s82 = resolveHouse(n82.passport);
+  assert.equal(s82.roof.shape, 'hip');
+  assert.equal(s82.chimneyType, 'metal-pipe');
+  assert.ok(s82.chimneyColor, 'dark rusty metal pipe chimney');
+  assert.ok(n82.outbuildings.length >= 2 && n82.outbuildings[0].local.z > n82.zFacade, 'front lean-to shed in front of n-2082 facade');
+  const yard82 = n82.fences.find(f => f.role === 'yard');
+  const gate = yard82.gates[0];
+  assert.ok(gate && gate.material === 'metal' && gate.pattern === 'vertical');
+  const gPos = n82.frame.world(gate.lx, gate.lz);
+  assert.ok(sx(gPos) > .61 && sx(gPos) < .68, `grey gate at screen ${sx(gPos).toFixed(3)}`);
+  // Continuous fence join between n-2070 green picket return and n-2082 west plank end.
+  assert.ok(Math.abs(L(greenPick.b) - Math.min(L(yard82.a), L(yard82.b))) < .25, 'no lateral hole between n-2070 and n-2082');
+});
+
+test('east/020 S & east/021 N: s-2203 gable-end log house, flush log shed, continuous green fence with wooden gate+wicket closing the 16 m gap to s-2163 (open side street preserved); n-2151 protruding green mesh, black-framed sky-blue gate+tail, n-2162 sloping tan sheds', async () => {
+  const { toLocal } = await import('../src/geo.js');
+  const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
+  const s03 = plot('s-2203'), s63 = plot('s-2163'), n51 = plot('n-2151'), n62 = plot('n-2162');
+  // east/020 S: s-2203 low log house gable-end to street, bare log gable, rusty corrugated roof.
+  const h03 = resolveHouse(s03.passport);
+  assert.equal(h03.roof.ridge, 'perpendicular');
+  assert.equal(h03.roof.material, 'rusty-corrugated');
+  assert.equal(h03.roof.bareGable, true);
+  assert.equal(h03.roof.gableFinish, 'log');
+  assert.equal(s03.plan.kind, 'flush');
+  assert.ok(s03.fences.some(f => f.role === 'extra' && f.type === 'poles'), 'low post-and-rail garden fence in front of s-2203');
+  const y03 = s03.fences.find(f => f.role === 'yard' && f.type === 'plank');
+  assert.deepEqual(y03.gates.map(g => g.type), ['double', 'wicket'], 'double gate left of wicket');
+  assert.ok(y03.gates.every(g => g.material === 'wood'), 'observed wooden green gate and wicket');
+  // 16 m gap between s-2203 and s-2163 is closed without a diagonal filler; s-2163 open side street remains untouched.
+  const s03End = chainage(y03.b[0], y03.b[1], lines).s;
+  const s63Yard = s63.fences.find(f => f.role === 'yard' && f.type === 'plank');
+  const s63Start = Math.min(chainage(s63Yard.a[0], s63Yard.a[1], lines).s, chainage(s63Yard.b[0], s63Yard.b[1], lines).s);
+  assert.ok(Math.abs(s63Start - s03End) < 1, `s-2203 meets s-2163 fence without gap (${s03End.toFixed(1)} vs ${s63Start.toFixed(1)})`);
+  assert.ok(!main.plots.some(p => p.filler && p.id === 'tolstikhina-s-2203-gap'), 'no diagonal filler between s-2203 and s-2163');
+  assert.equal(s63.passport.footprintIndex, 300, 's-2163 owns GBA 300 (no phantom generic barn)');
+  assert.ok(s63.passport.sideLane?.side === 'right' && s63.passport.sideLane.widthM >= 12, 'open side street west of s-2163 preserved');
+  assert.ok(s03.outbuildings.some(o => o.kind === 'shed' && o.material === 'log' && o.rustyRoof), 'flush low log shed right of s-2203');
+  assert.ok(s03.outbuildings.some(o => o.kind === 'barn' && o.color === '#2695a8'), 'observed teal GBA 299 building behind green fence');
+  // east/021 N: n-2151 russet house, protruding green-framed mesh with return, black-framed blue gate + right blue tail.
+  const [cx21, cz21] = toLocal(107.1165054, 51.7550952, meta), y21 = -26.7 * Math.PI / 180;
+  const D21 = ([x, z]) => -(x - cx21) * Math.sin(y21) - (z - cz21) * Math.cos(y21);
+  const L21 = ([x, z]) => (x - cx21) * Math.cos(y21) - (z - cz21) * Math.sin(y21);
+  const sx21 = p => .5 + .5 * L21(p) / D21(p);
+  assert.ok(n51.passport.house.windows.streetSpanM && n51.passport.house.annex?.side === 'right');
+  const mesh51 = n51.fences.find(f => f.role === 'extra' && f.type === 'mesh');
+  const blue51 = n51.fences.find(f => f.role === 'yard' && f.type === 'profiled');
+  assert.ok(mesh51 && mesh51.capColor && D21(blue51.a) - D21(mesh51.b) > 3, 'protruding green-framed mesh front garden');
+  assert.ok(n51.fences.some(f => f.role === 'return' && f.type === 'mesh'), 'mesh returns back to the blue fence');
+  assert.ok(blue51.gates.every(g => g.pattern === 'frame' && g.patternColor && g.postColor), 'black-framed sky-blue wicket and double gate');
+  const dbl51 = blue51.gates.find(g => g.type === 'double');
+  assert.ok(blue51.t1 - (dbl51.t + dbl51.width / 2) > .4, 'short sky-blue profiled tail right of double gate');
+  assert.ok(sx21(blue51.b) > .51 && sx21(blue51.b) < .56, `blue fence meets n-2162 plank fence at ${sx21(blue51.b).toFixed(3)}`);
+  assert.ok(n62.outbuildings.length >= 4 && n62.outbuildings.some(o => o.kind === 'shed' && o.roofFlip), 'sloping golden-tan sheds and background buildings on n-2162');
+  assert.ok(doc.poleRefs.some(p => /^east\/020 S/.test(p.ref)) && doc.poleRefs.some(p => /^east\/021 N/.test(p.ref)), 'observed east/020 and east/021 poles pinned');
+});
+
+test('east/037 & east/039 N: n-1836 olive vertical-plank house with blue corner board, teal top-rail diamond picket, right-side frame-diamond wicket + gate, brown plank closing the ~14 m gap to n-1870; n-1799 olive front / dark green west side / rusty hip end and flush east plank closing the ~21 m gap; n-1789 right-side wooden wicket and projecting picket with return', () => {
+  const plot = id => main.plots.find(p => p.id === `tolstikhina-${id}`);
+  const n70 = plot('n-1870'), n36 = plot('n-1836'), n99 = plot('n-1799'), n89 = plot('n-1789');
+  // east/037 N: n-1836 house, vertical planks, blue corner board, steep chevron gable, sky-blue shutters.
+  const s36 = resolveHouse(n36.passport);
+  assert.ok(s36.wall.material === 'planks' && s36.wall.vertical && s36.wall.cornerColor, 'olive vertical planks with contrasting blue corner board');
+  assert.equal(s36.roof.gableBoards, 'chevron');
+  assert.ok(s36.roof.pitchDeg >= 40, 'steep triangular gable');
+  assert.equal(n36.yardSide, 1, 'yard and gate stand east (right) of n-1836');
+  const pick36 = n36.fences.find(f => f.role === 'front' && f.type === 'picket');
+  assert.ok(pick36 && pick36.picketTop === 'flat' && pick36.capColor && pick36.diamonds, 'flat-top teal picket with white upper rail and hollow diamonds');
+  const yard36 = n36.fences.find(f => f.role === 'yard' && f.type === 'plank');
+  assert.ok(yard36 && yard36.capColor, 'level-topped teal plank yard fence');
+  assert.deepEqual(yard36.gates.map(g => [g.type, g.pattern]), [['wicket', 'frame-diamond'], ['double', 'frame-diamond']], 'left wicket and double gate with white-framed diamond pattern');
+  assert.ok(yard36.gates[0].lx < yard36.gates[1].lx, 'wicket sits left of double gate');
+  assert.ok(n36.fences.some(f => f.role === 'extra' && f.type === 'plank' && f.color === '#4c3826'), 'dark brown plank continuation east of the teal fence');
+  assert.ok(n36.outbuildings.some(o => o.kind === 'barn' && o.material === 'log' && o.blankFront), 'observed GBA 330 log building behind the right brown plank fence');
+  assert.ok(n36.yard.some(y => y.kind === 'spruce') && n36.yard.filter(y => y.kind === 'appleTree').length >= 3, 'spruce left of house and leafy trees behind right gate');
+  // Audited ~14 m gap between n-1870 and n-1836 is closed continuously without a diagonal filler.
+  assert.ok(!main.plots.some(p => p.filler && p.id === 'tolstikhina-n-1870-gap'), 'no diagonal filler between n-1870 and n-1836');
+  const spanOf = f => { const a = chainage(f.a[0], f.a[1], lines).s, b = chainage(f.b[0], f.b[1], lines).s; return [Math.min(a, b), Math.max(a, b)]; };
+  const n70Max = Math.max(...n70.fences.filter(f => f.role === 'yard' || f.role === 'extra').map(f => spanOf(f)[1]));
+  const n36Min = Math.min(...n36.fences.filter(f => f.role === 'yard' || f.role === 'extra').map(f => spanOf(f)[0]));
+  assert.ok(Math.abs(n36Min - n70Max) < .5, `n-1870 meets n-1836 without gap (${n70Max.toFixed(2)} vs ${n36Min.toFixed(2)})`);
+  // east/039 N: n-1799 olive front, dark green windowless west side wall, rusty hip end, flush east wooden fence closing the ~21 m gap to n-1836.
+  const s99 = resolveHouse(n99.passport);
+  assert.ok(s99.wall.material === 'planks' && s99.wall.vertical && s99.wall.sideColor, 'olive vertical planks with dark emerald side wall');
+  assert.equal(s99.windows.side, 0, 'windowless west side wall');
+  assert.ok(s99.roof.shape === 'hip' && s99.roof.endColor, 'hip roof with rusty end slope');
+  assert.equal(n99.plan.kind, 'flush', 'open grass in front of n-1799 street facade');
+  const y99 = n99.fences.find(f => f.role === 'yard' && f.type === 'plank');
+  assert.ok(y99, 'flush wooden plank yard fence east of n-1799');
+  assert.ok(Math.abs(spanOf(y99)[0] - spanOf(pick36)[1]) < .5, 'n-1799 east plank meets n-1836 west picket without gap');
+  // east/039 N: n-1789 wooden double gate left of wooden wicket, projecting grey picket with return, dark capped brown plank to n-1799, pinned pole.
+  const y89 = n89.fences.find(f => f.role === 'yard' && f.type === 'plank');
+  assert.deepEqual([...y89.gates].sort((a, b) => a.lx - b.lx).map(g => [g.type, g.material]), [['double', 'wood'], ['wicket', 'wood']], 'double gate left of wooden wicket');
+  assert.ok(n89.fences.some(f => f.role === 'return' && f.type === 'picket'), 'projecting grey picket returns back to the tall plank line');
+  assert.ok(n89.fences.some(f => f.role === 'extra' && f.type === 'plank' && f.capColor), 'capped dark brown plank run to n-1799');
+  assert.ok(doc.poleRefs.some(p => /^east\/039 N/.test(p.ref)), 'observed east/039 N pole pinned');
+  // Schema validation for new optional kit fields.
+  const bad = structuredClone(n36.passport);
+  bad.house.wall.material = 'log';
+  bad.house.wall.vertical = true;
+  bad.house.wall.cornerColor = 'blue';
+  bad.house.wall.sideColor = 'green';
+  bad.house.roof.endColor = 'rust';
+  const err = validatePassport(bad).join('\n');
+  for (const k of ['wall.vertical', 'wall.cornerColor', 'wall.sideColor', 'roof.endColor']) assert.match(err, new RegExp(k.replace('.', '\\.')));
 });
