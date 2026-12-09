@@ -23,8 +23,6 @@ const spawn = meta.defaultSpawn, START_YAW = 1.75;
 const view = { x: spawn.x, z: spawn.z, fx: -Math.sin(START_YAW), fz: -Math.cos(START_YAW) };
 const base = { life: 1, lifeDensity: 1, lifeSeed: 1, lifeFreeze: null };
 const noModel = () => null;
-const carMesh = life => life.group.children.find(o => o.name === 'life vehicles');
-const carMeshes = life => life.group.children.filter(o => o.name.startsWith('life vehicles'));
 
 test('createLife builds the lane graph only with life=1 or lifeDebug=lanes, and only with osm', () => {
   assert.equal(createLife({ params: { life: 0 }, meta, osm }).graph, null);
@@ -36,23 +34,30 @@ test('createLife builds the lane graph only with life=1 or lifeDebug=lanes, and 
 });
 
 test('life=1 (walker): four vehicles at density 1 (six at 2), the first ahead of the start view; density 0: none', () => {
-  const life = createLife({ params: { ...base }, meta, osm, ground: flat });
-  assert.deepEqual(life.stats(), { enabled: true, meshes: 3, actors: 4 });
-  assert.equal(createLife({ params: { ...base, lifeDensity: 2 }, meta, osm, ground: flat }).stats().actors, 6);
-  const mesh = carMesh(life), meshes = carMeshes(life);
-  // One mesh per type (capacity: the fleet), the first car is the UAZ; counts add up to the fleet.
-  assert.deepEqual(meshes.map(m => m.name), ['life vehicles', 'life vehicles niva', 'life vehicles bukhanka']);
-  assert.ok(meshes.every(m => m.isInstancedMesh && m.castShadow && m.receiveShadow && m.instanceMatrix.count === 4 && m.visible === m.count > 0));
-  assert.equal(meshes.reduce((n, m) => n + m.count, 0), 4);
-  assert.ok(mesh.count >= 1 && mesh.visible);
+  const life = createLife({ params: { ...base, sound: 0 }, meta, osm, ground: flat });
+  assert.equal(life.stats().enabled, true);
+  assert.equal(life.stats().actors, 4);
+  const first = life.traffic.vehicles[0].pilot.state;
+  const dist = Math.hypot(first.x - view.x, first.z - view.z);
+  assert.ok(dist > 35 && dist < 95 && ((first.x - view.x) * view.fx + (first.z - view.z) * view.fz) / dist > Math.cos(.8));
+  const typeMesh = new Map();
+  assertDrawnCoverage(life, typeMesh);
+  assert.ok(life.group.children.filter(o => o.isInstancedMesh).every(m => m.castShadow && m.receiveShadow));
+
+  const dense = createLife({ params: { ...base, lifeDensity: 2, sound: 0 }, meta, osm, ground: flat });
+  assert.equal(dense.stats().actors, 6);
+  assertDrawnCoverage(dense, new Map());
+
   const none = createLife({ params: { ...base, lifeDensity: 0 }, meta, osm, ground: flat });
   assert.deepEqual(none.stats(), { enabled: true, meshes: 0, actors: 0 });
   assert.equal(none.blockers(spawn.x, spawn.z), false);
-  // Runs with the walker's camera as the obstacle.
+  // Runs with the walker's camera as the obstacle and keeps every active car drawn.
   const camera = new THREE.PerspectiveCamera();
   camera.position.set(spawn.x, 1.6, spawn.z);
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
   for (let i = 0; i < 600; i++) life.update(1 / 60, camera);
-  assert.ok(mesh.visible && Number.isFinite(mesh.boundingSphere.center.x));
+  assertDrawnCoverage(life, typeMesh);
 });
 
 test('life=1&player=dog: dog and vehicles, the vehicle footprints block the player', () => {
