@@ -61,18 +61,23 @@ export function createTouchTracker({ zone = STICK.zone, snap = STICK.snap, radiu
       return null;
     },
     clear() { stick = look = null; },
+    looking() { return look !== null; },
     origin() { return stick ? { x: stick.ox, y: stick.oy } : null; },
     vector() { return stick ? stickVector(stick.x - stick.ox, stick.y - stick.oy, { radius, deadZone }) : stickVector(0, 0); },
   };
 }
 
-// DOM binding. Turns on when the primary pointer is coarse or at the first touch on the canvas:
-// adds body.touch and the stick element to the canvas parent. onLook(dx, dy) gets look deltas
-// in mouse-pixel units (scaled by STICK.lookScale). start() marks the walk as begun (body.playing
-// hides the start button and hint); any stick or look touch also starts it.
-export function createTouchControls(canvas, { onLook, doc = globalThis.document, win = globalThis.window } = {}) {
+// DOM binding. Turns on when the primary pointer is coarse, at the first touch on the canvas or
+// at a touch press of the start button (touch laptops and iPads with a trackpad report a fine
+// pointer): adds body.touch and the stick element to the canvas parent. onLook(dx, dy) gets look
+// deltas in mouse-pixel units (scaled by STICK.lookScale). start() marks the walk as begun
+// (body.playing hides the start button and hint); any stick or look touch also starts it.
+// A finger is never left behind: lifts and cancels are heard on the window (a finger released
+// over a button or outside the canvas), and a cancel, a lost capture, a hidden or left page or
+// a window blur drop every finger, so nothing keeps walking on its own.
+export function createTouchControls(canvas, { onLook, doc = globalThis.document, win = globalThis.window, startButton = doc?.querySelector?.('#enter') } = {}) {
   const tracker = createTouchTracker();
-  let enabled = false, el = null, knob = null;
+  let enabled = false, el = null, knob = null, startPointer = null;
   const local = event => {
     const rect = canvas.getBoundingClientRect();
     return { x: event.clientX - rect.left, y: event.clientY - rect.top, width: rect.width, rect };
@@ -102,7 +107,12 @@ export function createTouchControls(canvas, { onLook, doc = globalThis.document,
     el.style.transform = origin && home ? `translate(${origin.x - home.x}px, ${origin.y - home.y}px)` : '';
     knob.style.transform = `translate(${v.knobX}px, ${v.knobY}px)`;
   }
+  function releaseAll() { tracker.clear(); render(); }
   if (win.matchMedia?.('(pointer: coarse)').matches) enable();
+  startButton?.addEventListener?.('pointerdown', event => {
+    startPointer = event.pointerType;
+    if (event.pointerType === 'touch') enable();
+  });
   canvas.addEventListener('pointerdown', event => {
     if (event.pointerType !== 'touch') return;
     enable();
@@ -111,23 +121,40 @@ export function createTouchControls(canvas, { onLook, doc = globalThis.document,
     const role = tracker.down(event.pointerId, p.x, p.y, { width: p.width, base: home });
     if (!role) return;
     event.preventDefault();
-    canvas.setPointerCapture?.(event.pointerId);
+    try { canvas.setPointerCapture?.(event.pointerId); } catch { /* the window listeners still see the lift */ }
     start(); render();
   });
-  canvas.addEventListener('pointermove', event => {
+  win.addEventListener('pointermove', event => {
     if (event.pointerType !== 'touch') return;
     const p = local(event), moved = tracker.move(event.pointerId, p.x, p.y);
     if (moved?.role === 'look') onLook?.(moved.dx * STICK.lookScale, moved.dy * STICK.lookScale);
     else if (moved) render();
   });
-  const up = event => { if (event.pointerType === 'touch' && tracker.up(event.pointerId)) render(); };
-  canvas.addEventListener('pointerup', up);
-  canvas.addEventListener('pointercancel', up);
-  canvas.addEventListener('lostpointercapture', up);
-  win.addEventListener('blur', () => { tracker.clear(); render(); });
+  win.addEventListener('pointerup', event => { if (event.pointerType === 'touch' && tracker.up(event.pointerId)) render(); });
+  win.addEventListener('pointercancel', event => { if (event.pointerType === 'touch') releaseAll(); });
+  canvas.addEventListener('lostpointercapture', event => { if (event.pointerType === 'touch' && tracker.up(event.pointerId)) render(); });
+  win.addEventListener('blur', releaseAll);
+  win.addEventListener('pagehide', releaseAll);
+  doc.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'hidden') releaseAll(); });
+  // iOS Safari pinch-zooms the page despite touch-action: none; stop its gestures over the
+  // walk area and page moves while a game finger is down (the help panel, outside the walk
+  // area, still scrolls and zooms).
+  const walkArea = canvas.parentElement;
+  const inGame = event => tracker.origin() !== null || tracker.looking() || Boolean(walkArea?.contains?.(event.target));
+  const block = event => { if (inGame(event)) event.preventDefault(); };
+  doc.addEventListener('gesturestart', block, { passive: false });
+  doc.addEventListener('gesturechange', block, { passive: false });
+  doc.addEventListener('touchmove', event => { if (tracker.origin() !== null || tracker.looking()) event.preventDefault(); }, { passive: false });
   return {
     get enabled() { return enabled; },
     start,
+    // Whether a walk start goes to touch mode: the pointer that pressed the start button decides
+    // (a mouse click on a touch laptop still locks the pointer); keyboard starts keep the mode.
+    startsTouch() {
+      const type = startPointer;
+      startPointer = null;
+      return type ? type === 'touch' : enabled;
+    },
     drive: () => stickDrive(tracker.vector()),
   };
 }

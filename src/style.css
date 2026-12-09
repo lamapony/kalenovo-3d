@@ -1,7 +1,7 @@
 :root { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #243c3e; background: #d6dfdf; font-synthesis: none; }
 * { box-sizing: border-box; }
 body { margin: 0; }
-#walk { position: relative; width: 100%; height: 100svh; min-height: 400px; overflow: hidden; }
+#walk { position: relative; width: 100%; height: 100svh; min-height: 400px; overflow: hidden; touch-action: none; }
 #scene { display: block; width: 100%; height: 100%; outline: none; cursor: grab; touch-action: none; }
 #scene:active { cursor: grabbing; }
 .hud { position: absolute; top: 30px; left: 34px; pointer-events: none; }
@@ -59,7 +59,7 @@ footer { position: absolute; bottom: 0; width: 100%; padding: 11px 24px; backgro
 /* Touch (touchControls.js): stick bottom left, drag on the right half to look; no page gestures. */
 .walk-help .touch-hint, .touch-stick { display: none; }
 body.touch { overscroll-behavior: none; }
-body.touch #walk { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+body.touch #walk { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 body.touch .walk-help { bottom: calc(190px + env(safe-area-inset-bottom)); }
 body.touch .walk-help .touch-hint { display: block; }
 body.touch .walk-help .mouse-hint { display: none; }

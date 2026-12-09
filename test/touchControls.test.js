@@ -60,8 +60,10 @@ test('tracker: the stick finger and the look finger are independent', () => {
   assert.deepEqual(t.move(2, 302, 395), { role: 'look', dx: -10, dy: 0 });
   // The free side takes the next finger.
   assert.equal(t.down(5, 50, 650, { width }), 'stick');
+  assert.equal(t.looking(), true);
   t.clear();
   assert.equal(t.origin(), null);
+  assert.equal(t.looking(), false);
   assert.equal(t.move(2, 0, 0), null);
 });
 
@@ -77,21 +79,39 @@ test('tracker: on the drawn base the base centre is the origin, elsewhere the to
   assert.equal(t.vector().magnitude, 0);
 });
 
-// Minimal DOM stand-ins for the binding.
-function fakeDom({ coarse }) {
-  const listeners = {}, classes = new Set(), appended = [];
-  const element = () => ({ style: {}, classList: { toggle() {} }, setAttribute() {}, append(c) { this.child = c; },
+// Minimal DOM stand-ins for the binding: canvas, window and document each keep their listeners.
+function target(extra = {}) {
+  const listeners = {};
+  return { listeners, addEventListener: (type, fn) => { (listeners[type] ??= []).push(fn); }, ...extra };
+}
+function fakeDom({ coarse, captureThrows = false }) {
+  const classes = new Set(), appended = [], stickClasses = new Set();
+  const element = () => ({ style: {}, classList: { toggle: (c, on) => (on ? stickClasses.add(c) : stickClasses.delete(c)) }, setAttribute() {}, append(c) { this.child = c; },
     getBoundingClientRect: () => ({ left: 30, top: 700, width: 104, height: 104 }) });
-  const canvas = {
-    addEventListener: (type, fn) => { (listeners[type] ??= []).push(fn); },
+  const walk = { append: el => appended.push(el), contains: node => node === canvas || node === walk };
+  const canvas = target({
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 844 }),
-    setPointerCapture() {},
-    parentElement: { append: el => appended.push(el) },
+    setPointerCapture() { if (captureThrows) throw new Error('InvalidStateError'); },
+    parentElement: walk,
+  });
+  const doc = target({ visibilityState: 'visible', body: { classList: { add: c => classes.add(c) } }, createElement: element });
+  const win = target({ matchMedia: () => ({ matches: coarse }) });
+  const fire = (on, type, e = {}) => {
+    const event = { defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, target: canvas, ...e };
+    for (const fn of on.listeners[type] ?? []) fn(event);
+    return event;
   };
-  const doc = { body: { classList: { add: c => classes.add(c) } }, createElement: element };
-  const win = { matchMedia: () => ({ matches: coarse }), addEventListener() {} };
-  const fire = (type, e) => { for (const fn of listeners[type] ?? []) fn({ preventDefault() {}, ...e }); };
-  return { canvas, doc, win, fire, classes, appended };
+  return { canvas, doc, win, walk, fire, classes, appended, stickClasses };
+}
+
+// Puts a finger on the stick base and pushes it fully forward; returns the binding.
+function walking(dom, id = 1) {
+  const touch = createTouchControls(dom.canvas, { doc: dom.doc, win: dom.win });
+  dom.fire(dom.canvas, 'pointerdown', { pointerType: 'touch', pointerId: id, clientX: 82, clientY: 752 });
+  dom.fire(dom.win, 'pointermove', { pointerType: 'touch', pointerId: id, clientX: 82, clientY: 652 });
+  assert.equal(touch.drive().magnitude, 1);
+  assert.ok(dom.stickClasses.has('active'));
+  return touch;
 }
 
 test('binding: touch fingers drive and look, the mouse is left alone', () => {
@@ -99,23 +119,23 @@ test('binding: touch fingers drive and look, the mouse is left alone', () => {
   const looks = [];
   const touch = createTouchControls(dom.canvas, { onLook: (dx, dy) => looks.push([dx, dy]), doc: dom.doc, win: dom.win });
   assert.equal(touch.enabled, false);
-  dom.fire('pointerdown', { pointerType: 'mouse', pointerId: 9, clientX: 300, clientY: 300 });
-  dom.fire('pointermove', { pointerType: 'mouse', pointerId: 9, clientX: 320, clientY: 300 });
+  dom.fire(dom.canvas, 'pointerdown', { pointerType: 'mouse', pointerId: 9, clientX: 300, clientY: 300 });
+  dom.fire(dom.win, 'pointermove', { pointerType: 'mouse', pointerId: 9, clientX: 320, clientY: 300 });
   assert.equal(touch.enabled, false);
   assert.equal(looks.length, 0);
   assert.equal(dom.appended.length, 0);
   // First touch turns it on; the stick starts on its base (centre 82, 752).
-  dom.fire('pointerdown', { pointerType: 'touch', pointerId: 1, clientX: 82, clientY: 752 });
+  dom.fire(dom.canvas, 'pointerdown', { pointerType: 'touch', pointerId: 1, clientX: 82, clientY: 752 });
   assert.equal(touch.enabled, true);
   assert.ok(dom.classes.has('touch') && dom.classes.has('playing'));
   assert.equal(dom.appended.length, 1);
-  dom.fire('pointermove', { pointerType: 'touch', pointerId: 1, clientX: 82, clientY: 652 });
+  dom.fire(dom.win, 'pointermove', { pointerType: 'touch', pointerId: 1, clientX: 82, clientY: 652 });
   const drive = touch.drive();
   near(drive.forward, 1); assert.equal(drive.sprint, true);
-  dom.fire('pointerdown', { pointerType: 'touch', pointerId: 2, clientX: 300, clientY: 400 });
-  dom.fire('pointermove', { pointerType: 'touch', pointerId: 2, clientX: 310, clientY: 400 });
+  dom.fire(dom.canvas, 'pointerdown', { pointerType: 'touch', pointerId: 2, clientX: 300, clientY: 400 });
+  dom.fire(dom.win, 'pointermove', { pointerType: 'touch', pointerId: 2, clientX: 310, clientY: 400 });
   assert.deepEqual(looks, [[10 * STICK.lookScale, 0]]);
-  dom.fire('pointerup', { pointerType: 'touch', pointerId: 1 });
+  dom.fire(dom.win, 'pointerup', { pointerType: 'touch', pointerId: 1 });
   assert.equal(touch.drive().magnitude, 0);
 });
 
@@ -127,4 +147,64 @@ test('binding: a coarse pointer turns it on before the first touch', () => {
   assert.equal(dom.classes.has('playing'), false);
   touch.start();
   assert.ok(dom.classes.has('playing'));
+});
+
+test('binding: a finger lifted outside the canvas (over a button) ends the stick', () => {
+  const dom = fakeDom({ coarse: true });
+  const touch = walking(dom);
+  dom.fire(dom.win, 'pointerup', { pointerType: 'touch', pointerId: 1, target: {} });
+  assert.equal(touch.drive().magnitude, 0);
+  assert.equal(dom.stickClasses.has('active'), false);
+  // The stick takes the next finger at once.
+  dom.fire(dom.canvas, 'pointerdown', { pointerType: 'touch', pointerId: 2, clientX: 82, clientY: 752 });
+  dom.fire(dom.win, 'pointermove', { pointerType: 'touch', pointerId: 2, clientX: 82, clientY: 652 });
+  assert.equal(touch.drive().magnitude, 1);
+});
+
+test('binding: a hidden page, page hide, blur, a cancel or a lost capture stop a held stick', () => {
+  const stops = {
+    visibilitychange: dom => { dom.doc.visibilityState = 'hidden'; dom.fire(dom.doc, 'visibilitychange'); },
+    pagehide: dom => dom.fire(dom.win, 'pagehide'),
+    blur: dom => dom.fire(dom.win, 'blur'),
+    pointercancel: dom => dom.fire(dom.win, 'pointercancel', { pointerType: 'touch', pointerId: 7 }),
+    lostpointercapture: dom => dom.fire(dom.canvas, 'lostpointercapture', { pointerType: 'touch', pointerId: 1 }),
+  };
+  for (const [name, stop] of Object.entries(stops)) {
+    const dom = fakeDom({ coarse: true });
+    const touch = walking(dom);
+    stop(dom);
+    assert.equal(touch.drive().magnitude, 0, name);
+    assert.equal(dom.stickClasses.has('active'), false, name);
+    dom.fire(dom.canvas, 'pointerdown', { pointerType: 'touch', pointerId: 3, clientX: 82, clientY: 752 });
+    dom.fire(dom.win, 'pointermove', { pointerType: 'touch', pointerId: 3, clientX: 82, clientY: 652 });
+    assert.equal(touch.drive().magnitude, 1, `${name}: a new finger drives again`);
+  }
+  // Coming back to a visible page does not drop a finger that is down.
+  const dom = fakeDom({ coarse: true });
+  const touch = walking(dom);
+  dom.fire(dom.doc, 'visibilitychange');
+  assert.equal(touch.drive().magnitude, 1);
+});
+
+test('binding: a failing pointer capture still drives, and the lift is still heard', () => {
+  const dom = fakeDom({ coarse: true, captureThrows: true });
+  const touch = walking(dom);
+  dom.fire(dom.win, 'pointerup', { pointerType: 'touch', pointerId: 1 });
+  assert.equal(touch.drive().magnitude, 0);
+});
+
+test('binding: page pinch and moves are blocked during a game touch, not over the help panel', () => {
+  const dom = fakeDom({ coarse: true });
+  createTouchControls(dom.canvas, { doc: dom.doc, win: dom.win });
+  const panel = {};
+  assert.equal(dom.fire(dom.doc, 'touchmove', { target: panel }).defaultPrevented, false);
+  assert.equal(dom.fire(dom.doc, 'gesturestart', { target: panel }).defaultPrevented, false);
+  assert.equal(dom.fire(dom.doc, 'gesturestart', { target: dom.canvas }).defaultPrevented, true);
+  assert.equal(dom.fire(dom.doc, 'gesturechange', { target: dom.canvas }).defaultPrevented, true);
+  // A look finger on the right half: page moves stop until it lifts.
+  dom.fire(dom.canvas, 'pointerdown', { pointerType: 'touch', pointerId: 4, clientX: 300, clientY: 300 });
+  assert.equal(dom.fire(dom.doc, 'touchmove').defaultPrevented, true);
+  assert.equal(dom.fire(dom.doc, 'gesturechange', { target: panel }).defaultPrevented, true);
+  dom.fire(dom.win, 'pointerup', { pointerType: 'touch', pointerId: 4 });
+  assert.equal(dom.fire(dom.doc, 'touchmove', { target: panel }).defaultPrevented, false);
 });
