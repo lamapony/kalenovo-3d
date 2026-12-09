@@ -7,6 +7,7 @@ import { PART, VERTEX_STRIDE, VERTEX_OFFSETS, buildDogGeometry } from '../src/li
 import { quadrupedRig } from '../src/life/rig.js';
 import { createLife } from '../src/life/index.js';
 import { INSTANCE_OFFSETS } from '../src/life/dog/instances.js';
+import * as THREE from 'three/webgpu';
 
 const file = new URL('../public/models/player-dog.glb', import.meta.url);
 const bytes = fs.readFileSync(file);
@@ -169,6 +170,8 @@ const meta = { halfSizeM: 1000, defaultSpawn: { x: 3, z: 4 } };
 const scaleOf = mesh => mesh.geometry.getAttribute('lifeTilt').data.array[INSTANCE_OFFSETS.lifeTilt + 2];
 const procedural = buildDogGeometry(dog, rig);
 const vertexCount = mesh => mesh.geometry.getAttribute('position').count;
+// The dog is drawn while it is the active controller (main.js without a ?view= preset).
+const control = life => life.createControls(new THREE.PerspectiveCamera(), null, { doc: null, win: null });
 
 test('createLife swaps in the glb dog: hidden (scale 0) while loading, same mesh and material', async () => {
   const life = createLife({ params: { life: 1, player: 'dog' }, meta, loadDogModel: d => fetchDogModel('/m.glb', d, async () => ({ ok: true, arrayBuffer: async () => bytes })) });
@@ -177,6 +180,7 @@ test('createLife swaps in the glb dog: hidden (scale 0) while loading, same mesh
   assert.equal(scaleOf(mesh), 0, 'pending dog drawn at scale 0');
   assert.equal(vertexCount(mesh), procedural.vertices);
   await life.ready;
+  control(life);
   life.update(1 / 60);
   assert.equal(life.group.children.length, 1);
   assert.equal(mesh.material, material);
@@ -192,6 +196,7 @@ test('createLife falls back to the procedural dog with one warning', async () =>
       messages.length = 0;
       const life = createLife({ params: { life: 1, player: 'dog' }, meta, loadDogModel });
       await life.ready;
+      control(life);
       life.update(1 / 60);
       const mesh = life.group.children[0];
       assert.equal(messages.length, 1, messages.join('\n'));

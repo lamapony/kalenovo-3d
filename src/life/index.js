@@ -22,11 +22,12 @@ import { createHorn, hornPlan } from './sound/horn.js';
 // main.js) with ?life=1 or ?lifeDebug=lanes, exposed as life.graph (null without osm).
 // ?life=1 with lifeDensity > 0: a fleet of vehicles drives it (traffic/; 4 at density 1, 6 at 2),
 // standing on the same surface as the dog; they follow each other, yield at junctions, stop for the
-// active controller (the dog when controlled, else the walker's camera) and for the idle dog,
-// appear and leave only outside the camera frustum, and blockers(x, z) keeps the player out of their
-// footprints. lifeSeed picks starts, routes and types,
+// active controller (the dog when controlled, else the walker's camera), appear and leave only outside
+// the camera frustum, and blockers(x, z) keeps the player out of their footprints. The dog is drawn
+// only while it is the active controller; idle (player=dog with a ?view= preset) it is hidden and
+// blocks nothing. lifeSeed picks starts, routes and types,
 // lifeFreeze (s) holds the fleet at that simulated time. With sound on (and no freeze), a car
-// standing for the player (or the idle dog) honks (sound/horn.js; audio starts only after a user gesture).
+// standing for the player honks (sound/horn.js; audio starts only after a user gesture).
 export function createLife({ params = {}, meta, ground = () => 0, surface = null, osm = null, houses, atmosphere, loadDogModel = defaultDogModel } = {}) {
   const enabled = params.life === 1;
   const group = new THREE.Group();
@@ -68,13 +69,13 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     dogs.update([player.instance(states[0])]);
   }
   function blockers(x, z) { return !disposed && traffic ? traffic.blocked(x, z, BLOCK_MARGIN) : false; }
-  // Point obstacles for the vehicles: the active controller and the idle dog; people and animals join later.
-  const obstacles = [], active = { x: 0, z: 0, r: 0 }, idleDog = { x: 0, z: 0, r: DOG_RADIUS };
+  // Obstacles for the vehicles: the player now; people and animals join this list later.
+  const obstacles = [{ x: 0, z: 0, r: 0 }];
   const frustum = new THREE.Frustum(), viewProj = new THREE.Matrix4(), sphere = new THREE.Sphere(new THREE.Vector3(), 3.5);
   const height = surface ?? ground;
   const visible = (x, z) => { sphere.center.set(x, height(x, z) + 1, z); return frustum.intersectsSphere(sphere); };
   const ctx = { player: { x: 0, z: 0 }, visible: null };
-  // Horn: per car, seconds standing for a point obstacle (the player or the idle dog) and the time of its last honk.
+  // Horn: per car, seconds standing for the player and the time of its last honk.
   const horn = traffic && params.sound !== 0 && params.lifeFreeze == null ? createHorn({ enabled: true }) : null;
   const honks = new WeakMap();
   let clock = 0;
@@ -93,22 +94,19 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     update(dt, camera, activeControls = controls) {
       if (disposed) return;
       const dogActive = Boolean(player && activeControls?.player === player);
-      if (dogs) dogs.update([player.instance(states[0], !(dogActive && activeControls.camera?.eye))]);
+      // Drawn only while controlled and not in its eye view; the idle dog is hidden (and no obstacle).
+      if (dogs) dogs.update([player.instance(states[0], dogActive && !activeControls.camera?.eye)]);
       if (traffic) {
-        // The car stops for the active controller: the dog when controlled, else the walker (camera);
-        // and for the idle dog (player=dog with a ?view= preset keeps the walker), also while its model
-        // loads, so a lifeFreeze run does not depend on the load time.
+        // The car stops for the active controller: the dog when controlled, else the walker (camera).
         const at = dogActive ? player.state : camera?.position;
-        obstacles.length = 0;
-        if (at) obstacles.push(Object.assign(active, { x: at.x, z: at.z, r: dogActive ? DOG_RADIUS : WALKER_RADIUS }));
-        if (player && !dogActive) obstacles.push(Object.assign(idleDog, { x: player.state.x, z: player.state.z }));
+        if (at) Object.assign(obstacles[0], { x: at.x, z: at.z, r: dogActive ? DOG_RADIUS : WALKER_RADIUS });
         if (at) Object.assign(ctx.player, { x: at.x, z: at.z });
         // main.js has updated the camera's matrices for this frame.
         if (camera) {
           frustum.setFromProjectionMatrix(viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
         }
         ctx.visible = camera ? visible : null;
-        traffic.update(dt, obstacles, at ? ctx : {});
+        traffic.update(dt, at ? obstacles : [], at ? ctx : {});
         for (const m of vehicles) m.update(traffic.instancesOf(m.type));
         if (horn) {
           clock += dt;
