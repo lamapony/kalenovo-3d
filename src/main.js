@@ -12,6 +12,7 @@ import { createWalkControls } from './controls.js';
 import { createPost } from './post.js';
 import { createStats } from './debug.js';
 import { createLife } from './life/index.js';
+import { releaseOnUnload } from './life/lifecycle.js';
 import { parseParams } from './params.js';
 import { birdView, refCamera, streetView } from './views.js';
 import { loadTerrainTextures } from './terrainMaterial.js';
@@ -29,8 +30,7 @@ const enter = document.querySelector('#enter');
 const lightsButton = document.querySelector('#lights');
 const params = parseParams(window.location.search);
 const season = setSeason(params.season);
-let renderer, life;
-function disposeLife() { window.removeEventListener('pagehide', disposeLife); life?.dispose(); }
+let renderer, life, disposeLife = () => life?.dispose();
 if (params.nohud) document.body.classList.add('nohud');
 
 // Static subtree: world matrices are computed once, then the per-render scene update skips it
@@ -103,7 +103,8 @@ async function start() {
     ? paths.walkSurface({ curbs: sidewalkRuns(street.lines, walkway, { roadHalf: MAIN_STREET_WIDTH / 2, corner }).curbs }).height : null;
   life = createLife({ scene, camera, meta, ground, surface, osm, houses, street, params, atmosphere, renderer });
   scene.add(life.group);
-  window.addEventListener('pagehide', disposeLife);
+  // Disposes on a real unload only; a back/forward cached page keeps its live layer.
+  disposeLife = releaseOnUnload(life, window);
   // ?lifeDebug=lanes: debug view of the lane graph createLife built, its own chunk loaded only with the switch.
   if (params.lifeDebug === 'lanes' && life.graph) {
     const { createLaneDebug } = await import('./life/graph/debug.js');
