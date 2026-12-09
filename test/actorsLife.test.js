@@ -85,3 +85,54 @@ test('actors and vehicles draw within their distances of the camera, shadows onl
   look(spawn.x, spawn.z);
   assert.equal(people.count, near(persons, ACTOR_DRAW_DISTANCE));
 });
+
+test('life.dispose disposes people, cows, village dogs, vehicles and their shadow twins, and is idempotent', () => {
+  const scene = new THREE.Scene();
+  const life = make({ player: 'dog', sound: 0 });
+  scene.add(life.group);
+  const a = life.actors.actors[0];
+  assert.equal(life.blockers(a.x, a.z), true);
+  const geos = new Map(), mats = new Map(), instancedParents = [], twins = [];
+  life.group.traverse(o => {
+    if (!o.isMesh) return;
+    if (o.parent?.isInstancedMesh) { twins.push(o); instancedParents.push(o.parent); }
+    if (o.geometry && !geos.has(o.geometry)) {
+      const orig = o.geometry.dispose.bind(o.geometry);
+      geos.set(o.geometry, 0);
+      o.geometry.dispose = () => { geos.set(o.geometry, geos.get(o.geometry) + 1); orig(); };
+    }
+    for (const mat of [].concat(o.material ?? [])) {
+      if (!mat || mats.has(mat)) continue;
+      const orig = mat.dispose.bind(mat);
+      mats.set(mat, 0);
+      mat.dispose = () => { mats.set(mat, mats.get(mat) + 1); orig(); };
+    }
+  });
+  const meshDisposes = new Map();
+  for (const m of [...instancedParents, ...twins]) {
+    const orig = m.dispose.bind(m);
+    meshDisposes.set(m, 0);
+    m.dispose = () => { meshDisposes.set(m, meshDisposes.get(m) + 1); orig(); };
+  }
+  assert.equal(twins.length, 6, '3 vehicle types + people + cows + village dogs each have a shadow twin');
+  assert.equal(geos.size, 7, '6 instanced kinds + player dog');
+  assert.equal(mats.size, 7);
+
+  life.dispose();
+  for (const count of geos.values()) assert.equal(count, 1, 'each geometry disposed once');
+  for (const count of mats.values()) assert.equal(count, 1, 'each material disposed once');
+  for (const m of twins) {
+    assert.equal(meshDisposes.get(m), 1, 'shadow twin disposed once');
+    assert.equal(m.parent, null, 'shadow twin detached from parent mesh');
+  }
+  for (const m of instancedParents) assert.equal(meshDisposes.get(m), 1, 'parent instanced mesh disposed once');
+  assert.equal(life.group.children.length, 0);
+  assert.equal(scene.children.includes(life.group), false);
+  assert.equal(life.blockers(a.x, a.z), false);
+  assert.deepEqual(life.stats(), { enabled: true, meshes: 0, actors: 0, cars: 0, people: 0, cows: 0, dogs: 0 });
+
+  assert.doesNotThrow(() => life.dispose());
+  for (const count of geos.values()) assert.equal(count, 1);
+  for (const count of mats.values()) assert.equal(count, 1);
+  for (const m of twins) assert.equal(meshDisposes.get(m), 1);
+});

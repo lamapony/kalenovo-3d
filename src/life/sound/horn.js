@@ -21,9 +21,10 @@ export const hornGain = (d, H = HORN) => (d > H.range ? 0 : H.volume * Math.min(
 // created on the first pointer or key press (browser autoplay rules), so nothing plays before that.
 export function createHorn({ enabled = true, target = globalThis.window } = {}) {
   if (!enabled) return null;
-  let ctx = null;
+  let ctx = null, disposed = false;
   const events = ['pointerdown', 'keydown'];
   const start = () => {
+    if (disposed) return;
     events.forEach(e => target?.removeEventListener(e, start));
     const Ctx = globalThis.AudioContext ?? globalThis.webkitAudioContext;
     if (Ctx) ctx = new Ctx();
@@ -56,6 +57,12 @@ export function createHorn({ enabled = true, target = globalThis.window } = {}) 
       });
       oscs[0].onended = () => { oscs.forEach(o => o.disconnect()); filter.disconnect(); out.disconnect(); };
     },
-    dispose() { events.forEach(e => target?.removeEventListener(e, start)); ctx?.close?.(); ctx = null; },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      events.forEach(e => target?.removeEventListener(e, start));
+      const c = ctx; ctx = null;
+      if (c?.close) Promise.resolve(c.close()).catch(() => {});
+    },
   };
 }

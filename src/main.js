@@ -29,7 +29,8 @@ const enter = document.querySelector('#enter');
 const lightsButton = document.querySelector('#lights');
 const params = parseParams(window.location.search);
 const season = setSeason(params.season);
-let renderer;
+let renderer, life;
+function disposeLife() { window.removeEventListener('pagehide', disposeLife); life?.dispose(); }
 if (params.nohud) document.body.classList.add('nohud');
 
 // Static subtree: world matrices are computed once, then the per-render scene update skips it
@@ -100,8 +101,9 @@ async function start() {
   // buildings.js), not on the bare terrain under them; so do the life vehicles (also with the walker).
   const surface = params.life === 1 && (params.player === 'dog' || params.lifeDensity > 0)
     ? paths.walkSurface({ curbs: sidewalkRuns(street.lines, walkway, { roadHalf: MAIN_STREET_WIDTH / 2, corner }).curbs }).height : null;
-  const life = createLife({ scene, camera, meta, ground, surface, osm, houses, street, params, atmosphere, renderer });
+  life = createLife({ scene, camera, meta, ground, surface, osm, houses, street, params, atmosphere, renderer });
   scene.add(life.group);
+  window.addEventListener('pagehide', disposeLife);
   // ?lifeDebug=lanes: debug view of the lane graph createLife built, its own chunk loaded only with the switch.
   if (params.lifeDebug === 'lanes' && life.graph) {
     const { createLaneDebug } = await import('./life/graph/debug.js');
@@ -157,6 +159,7 @@ async function start() {
   renderer.onDeviceLost = info => {
     defaultDeviceLost(info);
     renderer.setAnimationLoop(null);
+    disposeLife();
     status.hidden = false; status.textContent = 'Графика приостановлена. Обновите страницу, чтобы вернуться к прогулке.';
   };
   const label = document.querySelector('#marker'), projected = new THREE.Vector3();
@@ -168,7 +171,7 @@ async function start() {
     camera.updateMatrixWorld();
     for (const lod of lods) lod.update(camera);
     houses.update();
-    life.update(dt, camera);
+    life.update(dt, camera, controls);
     post.render();
     stats.frame(now);
     const distance = family.anchor ? camera.position.distanceTo(family.anchor) : Infinity;
@@ -185,7 +188,7 @@ async function start() {
 }
 
 start().catch(error => {
-  console.error(error); renderer?.dispose();
+  console.error(error); disposeLife(); renderer?.dispose();
   status.hidden = false;
   status.textContent = 'Не удалось открыть пейзаж. Нужен браузер с WebGPU или WebGL2 и файлы public/data; обновите страницу.';
   enter.disabled = false; enter.textContent = 'Попробовать снова';

@@ -47,5 +47,12 @@ export function createLifeInstances({ geometry, material, capacity, name, radius
       if (c) fit(caster.boundingSphere, states, 0, c);
       if (n) instanceBuffer.needsUpdate = true;
     },
+    dispose() {
+      mesh.remove(caster);
+      caster.dispose();
+      mesh.dispose();
+      geometry.dispose();
+      material.dispose();
+    },
   };
 }

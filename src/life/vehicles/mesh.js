@@ -62,6 +62,5 @@ export function createVehicleMesh({ type = VEHICLE_TYPES[0], capacity = 6, albed
     ...life,
     type: type.name,
     triangles: data.triangles,
-    dispose() { geometry.dispose(); material.dispose(); },
   };
 }

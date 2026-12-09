@@ -45,6 +45,5 @@ export function createPeopleMesh({ capacity = 24, albedo = 1, snowFill = 0 } = {
   return {
     ...life,
     triangles: data.triangles,
-    dispose() { geometry.dispose(); material.dispose(); },
   };
 }

@@ -32,7 +32,7 @@ import { cullInstances, ACTOR_DRAW_DISTANCE, VEHICLE_DRAW_DISTANCE, SHADOW_DISTA
 // main.js) with ?life=1 or ?lifeDebug=lanes, exposed as life.graph (null without osm).
 // ?life=1 with lifeDensity > 0: a fleet of vehicles drives it (traffic/; 4 at density 1, 6 at 2),
 // standing on the same surface as the dog; they follow each other, yield at junctions, stop for the
-// player (the dog, or the walker's camera), appear and leave only outside the camera frustum, and
+// active controller (the dog when controlled, else the walker's camera), appear and leave only outside the camera frustum, and
 // blockers(x, z) keeps the player out of their footprints. lifeSeed picks starts, routes and types,
 // lifeFreeze (s) holds the fleet at that simulated time. With sound on (and no freeze), a car
 // standing for the player or for an animal honks (sound/horn.js; audio starts only after a user gesture).
@@ -49,21 +49,21 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   const group = new THREE.Group();
   group.name = 'life';
   group.matrixAutoUpdate = false;
-  let player = null, dogs = null, controls = null, ready = Promise.resolve();
+  let player = null, dogs = null, controls = null, ready = Promise.resolve(), dogTimer = null, disposed = false;
   const graph = (enabled || params.lifeDebug === 'lanes') && osm?.features && meta
     ? buildLaneGraph(roadWays(osm.features, meta), { halfSize: meta.halfSizeM }) : null;
   let traffic = null, vehicles = null; // vehicles: one mesh per type
   let actors = null, people = null, cows = null, villageDogs = null;
   const look = { albedo: coatAlbedoScale(atmosphere?.look), snowFill: snowFillFactor(atmosphere?.sun?.elevation) };
   const freeze = params.lifeFreeze ?? null;
-  if (enabled && graph?.edges.length && (params.lifeDensity ?? 1) > 0) {
+  const max = fleetSize(params.lifeDensity);
+  if (enabled && graph?.edges.length && max > 0) {
     const spawn = meta.defaultSpawn;
     const view = spawn ? { x: spawn.x, z: spawn.z, fx: -Math.sin(START_YAW), fz: -Math.cos(START_YAW) } : null;
     // Cars and actors step together (freeze is handled here, so both hold at the same time).
-    traffic = createTraffic({ graph, ground: surface ?? ground, seed: params.lifeSeed ?? 1, max: fleetSize(params.lifeDensity), view });
-    // One InstancedMesh per type that can appear (the first car is always the UAZ), capacity the fleet.
-    const max = fleetSize(params.lifeDensity);
-    vehicles = traffic.types.slice(0, max > 1 ? undefined : 1).map(type => createVehicleMesh({ type, capacity: max, ...look }));
+    traffic = createTraffic({ graph, ground: surface ?? ground, seed: params.lifeSeed ?? 1, max, view });
+    // One InstancedMesh per vehicle type the fleet can spawn, capacity the fleet (hidden at count 0).
+    vehicles = traffic.types.map(type => createVehicleMesh({ type, capacity: max, ...look }));
     for (const m of vehicles) group.add(m.mesh);
   }
   // Eye of the distance culling: the camera once known, the start spawn before.
@@ -121,12 +121,11 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     const loading = loadDogModel(dog);
     if (loading) {
       dogs.setPending(true);
-      let timer;
-      const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), MODEL_TIMEOUT_MS); });
+      const timeout = new Promise((_, reject) => { dogTimer = setTimeout(() => reject(new Error('timeout')), MODEL_TIMEOUT_MS); });
       ready = Promise.race([loading, timeout])
-        .then(data => dogs.setModel(data))
-        .catch(error => console.warn(`life: player dog model unusable (${error?.message ?? error}), using the procedural dog`))
-        .finally(() => { dogs.setPending(false); clearTimeout(timer); });
+        .then(data => { if (!disposed) dogs.setModel(data); })
+        .catch(error => { if (!disposed) console.warn(`life: player dog model unusable (${error?.message ?? error}), using the procedural dog`); })
+        .finally(() => { if (!disposed) dogs.setPending(false); clearTimeout(dogTimer); dogTimer = null; });
     }
     player = createDogPlayer({ meta, ground: surface ?? ground, rects: houses?.rects ?? [], fences: houses?.fenceColliders ?? [], dynamicBlockers: blockers, dog });
     player.dog = dog;
@@ -134,9 +133,11 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     if (spawn) player.place(spawn.x, spawn.z, 1.75);
     dogs.update([player.instance(states[0])]);
   }
-  function blockers(x, z) { return (traffic ? traffic.blocked(x, z, BLOCK_MARGIN) : false) || (actors ? actors.blocked(x, z, BLOCK_MARGIN) : false); }
+  function blockers(x, z) {
+    return !disposed && ((traffic ? traffic.blocked(x, z, BLOCK_MARGIN) : false) || (actors ? actors.blocked(x, z, BLOCK_MARGIN) : false));
+  }
   // Obstacles for the vehicles: the player first, then people and animals.
-  const playerObstacle = { x: 0, z: 0, r: 0 }, obstacles = [playerObstacle];
+  const playerObstacle = { x: 0, z: 0, r: 0 }, obstacles = [];
   const actorPlayer = { x: 0, z: 0, r: 0 }, actorCtx = { cars: [], player: actorPlayer, visible: null };
   const frustum = new THREE.Frustum(), viewProj = new THREE.Matrix4(), sphere = new THREE.Sphere(new THREE.Vector3(), 3.5);
   const height = surface ?? ground;
@@ -148,7 +149,8 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   let clock = 0, frozen = false;
   // One step of cars and actors together; obstacles: the player (when known) and the actors.
   function advance(dt, at) {
-    obstacles.length = at ? 1 : 0;
+    obstacles.length = 0;
+    if (at) obstacles.push(playerObstacle);
     if (actors) for (const o of actors.obstacles) obstacles.push(o);
     traffic.update(dt, obstacles, at ? ctx : {});
     if (actors) {
@@ -171,13 +173,18 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       controls = createDogControls(camera, canvas, { ...options, player, meta, ground: surface ?? ground, dog: player.dog });
       return controls;
     } : null,
-    update(dt, camera) {
-      if (dogs) dogs.update([player.instance(states[0], !controls?.camera.eye)]);
+    update(dt, camera, activeControls = controls) {
+      if (disposed) return;
+      const dogActive = Boolean(player && activeControls?.player === player);
+      if (dogs) dogs.update([player.instance(states[0], !(dogActive && activeControls.camera?.eye))]);
       if (traffic) {
-        // The car stops for the player: the dog, else the walker (camera).
-        const at = player ? player.state : camera?.position;
-        if (at) Object.assign(playerObstacle, { x: at.x, z: at.z, r: player ? DOG_RADIUS : WALKER_RADIUS });
-        if (at) { Object.assign(ctx.player, { x: at.x, z: at.z }); Object.assign(actorPlayer, playerObstacle); }
+        // The car stops for the active controller: the dog when controlled, else the walker (camera).
+        const at = dogActive ? player.state : camera?.position;
+        if (at) {
+          Object.assign(playerObstacle, { x: at.x, z: at.z, r: dogActive ? DOG_RADIUS : WALKER_RADIUS });
+          Object.assign(ctx.player, { x: at.x, z: at.z });
+          Object.assign(actorPlayer, playerObstacle);
+        }
         // main.js has updated the camera's matrices for this frame.
         if (camera) {
           eye.x = camera.position.x; eye.z = camera.position.z;
@@ -211,7 +218,18 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     blockers,
     // Settles once the player dog model is final (glb or procedural fallback).
     get ready() { return ready; },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      clearTimeout(dogTimer); dogTimer = null;
+      horn?.dispose();
+      for (const m of vehicles ?? []) { group.remove(m.mesh); m.dispose(); }
+      for (const m of [people, cows, villageDogs]) if (m) { group.remove(m.mesh); m.dispose(); }
+      if (dogs) { group.remove(dogs.mesh); dogs.dispose(); }
+      group.parent?.remove(group);
+    },
     stats() {
+      if (disposed) return actors ? { enabled, meshes: 0, actors: 0, cars: 0, people: 0, cows: 0, dogs: 0 } : { enabled, meshes: 0, actors: 0 };
       const cars = traffic ? traffic.vehicles.length : 0, n = actors?.actors.length ?? 0;
       const meshes = (dogs ? 1 : 0) + (vehicles?.length ?? 0) + [people, cows, villageDogs].filter(Boolean).length;
       const stats = { enabled, meshes, actors: (player ? 1 : 0) + cars + n };

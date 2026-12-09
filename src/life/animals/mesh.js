@@ -52,6 +52,5 @@ export function createAnimalMesh({ name, data, rig, coats, coatMode = 'markers',
   return {
     ...life,
     triangles: data.triangles,
-    dispose() { geometry.dispose(); material.dispose(); },
   };
 }
