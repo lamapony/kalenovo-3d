@@ -22,7 +22,7 @@ import { createHorn, hornPlan } from './sound/horn.js';
 // main.js) with ?life=1 or ?lifeDebug=lanes, exposed as life.graph (null without osm).
 // ?life=1 with lifeDensity > 0: a fleet of vehicles drives it (traffic/; 4 at density 1, 6 at 2),
 // standing on the same surface as the dog; they follow each other, yield at junctions, stop for the
-// player (the dog, or the walker's camera), appear and leave only outside the camera frustum, and
+// active controller (the dog when controlled, else the walker's camera), appear and leave only outside the camera frustum, and
 // blockers(x, z) keeps the player out of their footprints. lifeSeed picks starts, routes and types,
 // lifeFreeze (s) holds the fleet at that simulated time. With sound on (and no freeze), a car
 // standing for the player honks (sound/horn.js; audio starts only after a user gesture).
@@ -90,12 +90,13 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       controls = createDogControls(camera, canvas, { ...options, player, meta, ground: surface ?? ground, dog: player.dog });
       return controls;
     } : null,
-    update(dt, camera) {
-      if (dogs) dogs.update([player.instance(states[0], !controls?.camera.eye)]);
+    update(dt, camera, activeControls = controls) {
+      const dogActive = Boolean(player && activeControls?.player === player);
+      if (dogs) dogs.update([player.instance(states[0], !(dogActive && activeControls.camera?.eye))]);
       if (traffic) {
-        // The car stops for the player: the dog, else the walker (camera).
-        const at = player ? player.state : camera?.position;
-        if (at) Object.assign(obstacles[0], { x: at.x, z: at.z, r: player ? DOG_RADIUS : WALKER_RADIUS });
+        // The car stops for the active controller: the dog when controlled, else the walker (camera).
+        const at = dogActive ? player.state : camera?.position;
+        if (at) Object.assign(obstacles[0], { x: at.x, z: at.z, r: dogActive ? DOG_RADIUS : WALKER_RADIUS });
         if (at) Object.assign(ctx.player, { x: at.x, z: at.z });
         // main.js has updated the camera's matrices for this frame.
         if (camera) {

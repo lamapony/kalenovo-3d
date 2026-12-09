@@ -168,7 +168,7 @@ async function start() {
     camera.updateMatrixWorld();
     for (const lod of lods) lod.update(camera);
     houses.update();
-    life.update(dt, camera);
+    life.update(dt, camera, controls);
     post.render();
     stats.frame(now);
     const distance = family.anchor ? camera.position.distanceTo(family.anchor) : Infinity;
