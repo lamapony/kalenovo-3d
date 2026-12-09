@@ -1,0 +1,133 @@
+// Touch controls shared by the walker (controls.js) and the player dog (life/dog/controller.js):
+// a virtual stick on the left half of the screen (analog, full deflection sprints) and drag to
+// look on the right half, each finger tracked on its own. Look deltas come from the finger's own
+// positions, since movementX is unreliable for touch on iOS Safari. Mouse and pen input never
+// reach this module, so desktop controls stay as they were.
+// The top part (stickVector, stickDrive, createTouchTracker) is pure and node-tested.
+
+export const STICK = { radius: 52, deadZone: .14, sprintAt: .92, gentleBelow: .5, lookScale: 2.2, zone: .5, snap: 1.4 };
+
+// Stick deflection from the finger offset to the stick origin (dx right, dy down, CSS px):
+// knob offset clamped to the radius for drawing; x right and y forward scaled by the
+// magnitude, 0 inside the dead zone, then rising linearly to 1 at the rim.
+export function stickVector(dx, dy, { radius = STICK.radius, deadZone = STICK.deadZone } = {}) {
+  const length = Math.hypot(dx, dy);
+  if (!(length > 0) || !(radius > 0)) return { knobX: 0, knobY: 0, x: 0, y: 0, magnitude: 0 };
+  const clamp = Math.min(1, radius / length), reach = Math.min(1, length / radius);
+  const magnitude = reach <= deadZone ? 0 : (reach - deadZone) / (1 - deadZone);
+  const x = magnitude ? dx / length * magnitude : 0, y = magnitude ? -dy / length * magnitude : 0;
+  return { knobX: dx * clamp, knobY: dy * clamp, x, y, magnitude };
+}
+
+// Movement input from a stick vector: forward/side in -1..1 (length = magnitude), sprint near
+// full deflection, gentle (a calm walk) for small deflections.
+export function stickDrive(vector, { sprintAt = STICK.sprintAt, gentleBelow = STICK.gentleBelow } = {}) {
+  const { x = 0, y = 0, magnitude = 0 } = vector ?? {};
+  return { forward: y, side: x, magnitude, sprint: magnitude >= sprintAt, gentle: magnitude > 0 && magnitude < gentleBelow };
+}
+
+// Multi-touch roles: the first finger down on the left part (x < width * zone) drives the stick,
+// the first on the right part looks; further fingers on a taken side are ignored. A stick finger
+// that lands on the drawn stick base (within base.r * snap) uses the base centre as its origin,
+// elsewhere the stick appears under the finger. Coordinates are relative to the canvas.
+export function createTouchTracker({ zone = STICK.zone, snap = STICK.snap, radius = STICK.radius, deadZone = STICK.deadZone } = {}) {
+  let stick = null, look = null;
+  return {
+    down(id, x, y, { width = Infinity, base = null } = {}) {
+      if (stick?.id === id || look?.id === id) return null;
+      if (x < width * zone) {
+        if (stick) return null;
+        const onBase = base && Math.hypot(x - base.x, y - base.y) <= base.r * snap;
+        stick = { id, ox: onBase ? base.x : x, oy: onBase ? base.y : y, x, y };
+        return 'stick';
+      }
+      if (look) return null;
+      look = { id, x, y };
+      return 'look';
+    },
+    // Returns { role: 'stick' } or { role: 'look', dx, dy } (px since the last move), or null.
+    move(id, x, y) {
+      if (stick?.id === id) { stick.x = x; stick.y = y; return { role: 'stick' }; }
+      if (look?.id === id) {
+        const delta = { role: 'look', dx: x - look.x, dy: y - look.y };
+        look.x = x; look.y = y;
+        return delta;
+      }
+      return null;
+    },
+    up(id) {
+      if (stick?.id === id) { stick = null; return 'stick'; }
+      if (look?.id === id) { look = null; return 'look'; }
+      return null;
+    },
+    clear() { stick = look = null; },
+    origin() { return stick ? { x: stick.ox, y: stick.oy } : null; },
+    vector() { return stick ? stickVector(stick.x - stick.ox, stick.y - stick.oy, { radius, deadZone }) : stickVector(0, 0); },
+  };
+}
+
+// DOM binding. Turns on when the primary pointer is coarse or at the first touch on the canvas:
+// adds body.touch and the stick element to the canvas parent. onLook(dx, dy) gets look deltas
+// in mouse-pixel units (scaled by STICK.lookScale). start() marks the walk as begun (body.playing
+// hides the start button and hint); any stick or look touch also starts it.
+export function createTouchControls(canvas, { onLook, doc = globalThis.document, win = globalThis.window } = {}) {
+  const tracker = createTouchTracker();
+  let enabled = false, el = null, knob = null;
+  const local = event => {
+    const rect = canvas.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top, width: rect.width, rect };
+  };
+  function enable() {
+    if (enabled) return;
+    enabled = true;
+    doc.body.classList.add('touch');
+    el = doc.createElement('div');
+    el.className = 'touch-stick';
+    el.setAttribute('aria-hidden', 'true');
+    knob = doc.createElement('div');
+    knob.className = 'touch-stick-knob';
+    el.append(knob);
+    canvas.parentElement.append(el);
+  }
+  function start() { doc.body.classList.add('playing'); }
+  function base(rect) {
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2 - rect.left, y: r.top + r.height / 2 - rect.top, r: r.width / 2 };
+  }
+  let home = null;
+  function render() {
+    if (!el) return;
+    const origin = tracker.origin(), v = tracker.vector();
+    el.classList.toggle('active', Boolean(origin));
+    el.style.transform = origin && home ? `translate(${origin.x - home.x}px, ${origin.y - home.y}px)` : '';
+    knob.style.transform = `translate(${v.knobX}px, ${v.knobY}px)`;
+  }
+  if (win.matchMedia?.('(pointer: coarse)').matches) enable();
+  canvas.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'touch') return;
+    enable();
+    const p = local(event);
+    if (!tracker.origin()) home = base(p.rect);
+    const role = tracker.down(event.pointerId, p.x, p.y, { width: p.width, base: home });
+    if (!role) return;
+    event.preventDefault();
+    canvas.setPointerCapture?.(event.pointerId);
+    start(); render();
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'touch') return;
+    const p = local(event), moved = tracker.move(event.pointerId, p.x, p.y);
+    if (moved?.role === 'look') onLook?.(moved.dx * STICK.lookScale, moved.dy * STICK.lookScale);
+    else if (moved) render();
+  });
+  const up = event => { if (event.pointerType === 'touch' && tracker.up(event.pointerId)) render(); };
+  canvas.addEventListener('pointerup', up);
+  canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('lostpointercapture', up);
+  win.addEventListener('blur', () => { tracker.clear(); render(); });
+  return {
+    get enabled() { return enabled; },
+    start,
+    drive: () => stickDrive(tracker.vector()),
+  };
+}

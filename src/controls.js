@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { inBuilding } from './buildings.js';
 import { createFenceIndex, stepMovement } from './playerMove.js';
+import { createTouchControls } from './touchControls.js';
 
 export function createWalkControls(camera, canvas, meta, ground, buildings, { onReset, inspect, fences = [], radius = .35, houseMargin = .45, dynamicBlockers } = {}) {
   const keys=new Set(), euler=new THREE.Euler(0,0,0,'YXZ');
@@ -21,8 +22,10 @@ export function createWalkControls(camera, canvas, meta, ground, buildings, { on
     yaw=1.75; pitch=.05; applyLook(); onReset?.();
   }
   function look(dx,dy){ yaw-=dx*.0022; pitch=THREE.MathUtils.clamp(pitch-dy*.0022,-Math.PI/2+.04,Math.PI/2-.04); applyLook(); }
+  // Touch: stick and drag to look (touchControls.js); the mouse handlers below skip touch.
+  const touch=createTouchControls(canvas,{onLook:look});
   canvas.addEventListener('pointerdown',event=>{
-    if(event.button!==0) return;
+    if(event.button!==0 || event.pointerType==='touch') return;
     canvas.focus();
     if(document.pointerLockElement===canvas) return;
     dragging=true; pointerId=event.pointerId; canvas.setPointerCapture(event.pointerId);
@@ -55,6 +58,7 @@ export function createWalkControls(camera, canvas, meta, ground, buildings, { on
   return {
     reset,
     async lock(){
+      if(touch.enabled){ touch.start(); return; }
       canvas.focus();
       try {
         if(!canvas.requestPointerLock) throw new Error('Pointer lock unavailable');
@@ -66,10 +70,15 @@ export function createWalkControls(camera, canvas, meta, ground, buildings, { on
     update(dt){
       let forward=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'));
       let side=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
-      const length=Math.hypot(forward,side);
+      let length=Math.hypot(forward,side), speed=(keys.has('ShiftLeft')||keys.has('ShiftRight'))?8:3.4;
+      if(!length && touch.enabled){
+        // Analog stick: speed follows the deflection, full deflection sprints.
+        const stick=touch.drive();
+        forward=stick.forward; side=stick.side; length=stick.magnitude;
+        speed=stick.sprint ? 8 : 3.4*Math.max(.25,length);
+      }
       if(length){
         forward/=length; side/=length;
-        const speed=(keys.has('ShiftLeft')||keys.has('ShiftRight'))?8:3.4;
         const dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*side)*speed*dt;
         const dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*side)*speed*dt;
         const next=stepMovement(camera.position,dx,dz,{limit,radius,houseMargin,blockedPoint,fenceIndex,dynamicBlocked:dynamicBlockers});

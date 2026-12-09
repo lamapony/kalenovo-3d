@@ -29,6 +29,17 @@ body.locked #enter { display: none; }
 footer { position: absolute; bottom: 0; width: 100%; padding: 11px 24px; background: #e4ebe6ed; color: #3c5151; text-align: center; font-size: 10px; line-height: 1.5; }
 .debug-overlay { position: absolute; top: 76px; left: 34px; margin: 0; padding: 6px 9px; border-radius: 3px; background: #10201fcc; color: #e8f0ec; font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; pointer-events: none; white-space: pre; }
 @media (max-width: 760px) { .hud { top: 20px; left: 20px; } h1 { font-size: 18px; } .actions { top: 82px; left: 20px; right: auto; } .hud p { font-size: 11px; } footer { padding: 8px 16px; font-size: 9px; } .walk-help { bottom: 75px; left: 16px; right: 16px; } .walk-help p { font-size: 11px; } .walk-help b { padding: 0 3px; } }
+/* Touch (touchControls.js): stick bottom left, drag on the right half to look; no page gestures. */
+.walk-help .touch-hint, .touch-stick { display: none; }
+body.touch { overscroll-behavior: none; }
+body.touch #walk { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+body.touch .walk-help { bottom: calc(220px + env(safe-area-inset-bottom)); }
+body.touch .walk-help .touch-hint { display: block; }
+body.touch .walk-help .mouse-hint { display: none; }
+body.touch.playing .walk-help { display: none; }
+body.touch .touch-stick { display: block; position: absolute; left: calc(26px + env(safe-area-inset-left)); bottom: calc(96px + env(safe-area-inset-bottom)); width: 104px; height: 104px; border-radius: 50%; background: #e5ece84d; border: 2px solid #e5ece8b8; box-shadow: 0 1px 6px #243c3e2e; pointer-events: none; touch-action: none; opacity: .85; }
+body.touch .touch-stick.active { opacity: 1; }
+.touch-stick-knob { position: absolute; left: 26px; top: 26px; width: 48px; height: 48px; border-radius: 50%; background: #e5ece8eb; box-shadow: 0 1px 4px #243c3e47; }
 /* ?nohud=1: clean screenshots, only the canvas (attributions stay in DATA-SOURCES.md). */
-body.nohud .hud, body.nohud .actions, body.nohud .walk-help, body.nohud #marker, body.nohud footer, body.nohud .debug-overlay { display: none !important; }
+body.nohud .hud, body.nohud .actions, body.nohud .walk-help, body.nohud #marker, body.nohud footer, body.nohud .debug-overlay, body.nohud .touch-stick { display: none !important; }
 @media (prefers-reduced-motion: reduce) { button { transition: none; } }

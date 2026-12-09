@@ -1,0 +1,130 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { STICK, stickVector, stickDrive, createTouchTracker, createTouchControls } from '../src/touchControls.js';
+
+const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} != ${b}`);
+
+test('stick: inside the dead zone it does not move', () => {
+  const v = stickVector(STICK.radius * STICK.deadZone * .9, 0);
+  assert.equal(v.magnitude, 0);
+  assert.equal(stickDrive(v).forward, 0);
+  assert.equal(stickDrive(v).side, 0);
+  assert.equal(stickVector(0, 0).magnitude, 0);
+});
+
+test('stick: drag up is forward, drag right is to the right, analog in between', () => {
+  const up = stickDrive(stickVector(0, -STICK.radius));
+  near(up.forward, 1); near(up.side, 0);
+  const right = stickDrive(stickVector(STICK.radius, 0));
+  near(right.side, 1); near(right.forward, 0);
+  const back = stickDrive(stickVector(0, STICK.radius * .6));
+  assert.ok(back.forward < 0 && back.forward > -1);
+  const half = stickVector(0, -STICK.radius * (STICK.deadZone + (1 - STICK.deadZone) / 2));
+  near(half.magnitude, .5);
+  const diag = stickVector(30, -30);
+  near(Math.hypot(diag.x, diag.y), diag.magnitude);
+  near(diag.x, diag.y);
+});
+
+test('stick: the knob stays on the rim beyond the radius, full deflection sprints', () => {
+  const v = stickVector(300, -400);
+  near(v.magnitude, 1);
+  near(Math.hypot(v.knobX, v.knobY), STICK.radius);
+  near(v.knobX / v.knobY, 300 / -400);
+  const d = stickDrive(v);
+  assert.equal(d.sprint, true);
+  assert.equal(d.gentle, false);
+  const slow = stickDrive(stickVector(0, -STICK.radius * .3));
+  assert.equal(slow.sprint, false);
+  assert.equal(slow.gentle, true);
+  assert.equal(stickDrive(stickVector(0, 0)).gentle, false);
+});
+
+test('tracker: the stick finger and the look finger are independent', () => {
+  const t = createTouchTracker();
+  const width = 400;
+  assert.equal(t.down(1, 60, 700, { width }), 'stick');
+  assert.equal(t.down(2, 300, 400, { width }), 'look');
+  // A second finger on either side is ignored.
+  assert.equal(t.down(3, 80, 600, { width }), null);
+  assert.equal(t.down(4, 350, 300, { width }), null);
+  assert.equal(t.move(3, 0, 0), null);
+  t.move(1, 60, 700 - STICK.radius);
+  near(t.vector().y, 1);
+  assert.deepEqual(t.move(2, 310, 395), { role: 'look', dx: 10, dy: -5 });
+  assert.deepEqual(t.move(2, 312, 395), { role: 'look', dx: 2, dy: 0 });
+  // Looking does not move the stick, lifting the stick does not end looking.
+  near(t.vector().y, 1);
+  assert.equal(t.up(1), 'stick');
+  assert.equal(t.vector().magnitude, 0);
+  assert.deepEqual(t.move(2, 302, 395), { role: 'look', dx: -10, dy: 0 });
+  // The free side takes the next finger.
+  assert.equal(t.down(5, 50, 650, { width }), 'stick');
+  t.clear();
+  assert.equal(t.origin(), null);
+  assert.equal(t.move(2, 0, 0), null);
+});
+
+test('tracker: on the drawn base the base centre is the origin, elsewhere the touch point', () => {
+  const base = { x: 80, y: 720, r: 50 };
+  const t = createTouchTracker();
+  t.down(1, 100, 730, { width: 400, base });
+  assert.deepEqual(t.origin(), { x: 80, y: 720 });
+  assert.ok(t.vector().magnitude > 0);
+  t.up(1);
+  t.down(2, 120, 300, { width: 400, base });
+  assert.deepEqual(t.origin(), { x: 120, y: 300 });
+  assert.equal(t.vector().magnitude, 0);
+});
+
+// Minimal DOM stand-ins for the binding.
+function fakeDom({ coarse }) {
+  const listeners = {}, classes = new Set(), appended = [];
+  const element = () => ({ style: {}, classList: { toggle() {} }, setAttribute() {}, append(c) { this.child = c; },
+    getBoundingClientRect: () => ({ left: 30, top: 700, width: 104, height: 104 }) });
+  const canvas = {
+    addEventListener: (type, fn) => { (listeners[type] ??= []).push(fn); },
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 844 }),
+    setPointerCapture() {},
+    parentElement: { append: el => appended.push(el) },
+  };
+  const doc = { body: { classList: { add: c => classes.add(c) } }, createElement: element };
+  const win = { matchMedia: () => ({ matches: coarse }), addEventListener() {} };
+  const fire = (type, e) => { for (const fn of listeners[type] ?? []) fn({ preventDefault() {}, ...e }); };
+  return { canvas, doc, win, fire, classes, appended };
+}
+
+test('binding: touch fingers drive and look, the mouse is left alone', () => {
+  const dom = fakeDom({ coarse: false });
+  const looks = [];
+  const touch = createTouchControls(dom.canvas, { onLook: (dx, dy) => looks.push([dx, dy]), doc: dom.doc, win: dom.win });
+  assert.equal(touch.enabled, false);
+  dom.fire('pointerdown', { pointerType: 'mouse', pointerId: 9, clientX: 300, clientY: 300 });
+  dom.fire('pointermove', { pointerType: 'mouse', pointerId: 9, clientX: 320, clientY: 300 });
+  assert.equal(touch.enabled, false);
+  assert.equal(looks.length, 0);
+  assert.equal(dom.appended.length, 0);
+  // First touch turns it on; the stick starts on its base (centre 82, 752).
+  dom.fire('pointerdown', { pointerType: 'touch', pointerId: 1, clientX: 82, clientY: 752 });
+  assert.equal(touch.enabled, true);
+  assert.ok(dom.classes.has('touch') && dom.classes.has('playing'));
+  assert.equal(dom.appended.length, 1);
+  dom.fire('pointermove', { pointerType: 'touch', pointerId: 1, clientX: 82, clientY: 652 });
+  const drive = touch.drive();
+  near(drive.forward, 1); assert.equal(drive.sprint, true);
+  dom.fire('pointerdown', { pointerType: 'touch', pointerId: 2, clientX: 300, clientY: 400 });
+  dom.fire('pointermove', { pointerType: 'touch', pointerId: 2, clientX: 310, clientY: 400 });
+  assert.deepEqual(looks, [[10 * STICK.lookScale, 0]]);
+  dom.fire('pointerup', { pointerType: 'touch', pointerId: 1 });
+  assert.equal(touch.drive().magnitude, 0);
+});
+
+test('binding: a coarse pointer turns it on before the first touch', () => {
+  const dom = fakeDom({ coarse: true });
+  const touch = createTouchControls(dom.canvas, { doc: dom.doc, win: dom.win });
+  assert.equal(touch.enabled, true);
+  assert.ok(dom.classes.has('touch'));
+  assert.equal(dom.classes.has('playing'), false);
+  touch.start();
+  assert.ok(dom.classes.has('playing'));
+});
