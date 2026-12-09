@@ -303,22 +303,40 @@ test('view=street with player=dog: the car drives through the hidden idle dog an
   stoppedAhead(v, camera.position, .35);
 });
 
-test('lifeFreeze with the dog model still loading: the frozen fleet is the walker-only fleet', () => {
+test('lifeFreeze with the dog model still loading: the frozen fleet is the walker-only fleet, and dispose ends the model wait quietly', async () => {
+  // Timers held by hand: the ones still pending at the end fire at once (past the model timeout).
+  const realSet = globalThis.setTimeout, realClear = globalThis.clearTimeout, timers = new Map();
+  let nextTimer = 0;
+  globalThis.setTimeout = fn => { timers.set(++nextTimer, fn); return nextTimer; };
+  globalThis.clearTimeout = id => { timers.delete(id); };
+  const warn = console.warn, warnings = [];
+  console.warn = (...a) => warnings.push(a.join(' '));
   const freeze = '&lifeDensity=1&lifeSeed=2&lifeFreeze=15&sound=0';
   const camera = new THREE.PerspectiveCamera(64, 16 / 9, .2, 16000);
   camera.position.set(spawn.x, 1.6, spawn.z - 150);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
+  const lives = [];
   const run = (query, loadDogModel) => {
     const life = createLife({ params: parseParams(query + freeze), meta, osm, ground: flat, loadDogModel });
+    lives.push(life);
     for (let i = 0; i < 3; i++) life.update(1 / 60, camera, { reset() {}, update() {} });
     return { life, cars: life.traffic.vehicles.map(v => ({ x: v.pilot.state.x, z: v.pilot.state.z })) };
   };
-  const loading = run('?life=1&player=dog&view=street', () => new Promise(() => {}));
-  const walker = run('?life=1&view=street', noModel);
-  assert.equal(dogDrawn(loading.life), false);
-  assert.deepEqual(loading.cars, walker.cars);
-  walker.life.dispose();
+  try {
+    const loading = run('?life=1&player=dog&view=street', () => new Promise(() => {}));
+    const walker = run('?life=1&view=street', noModel);
+    assert.equal(dogDrawn(loading.life), false);
+    assert.deepEqual(loading.cars, walker.cars);
+  } finally {
+    for (const life of lives) life.dispose();
+    globalThis.setTimeout = realSet; globalThis.clearTimeout = realClear;
+    // Past the model timeout: a disposed life never reports a timeout.
+    for (const fn of timers.values()) fn();
+    await new Promise(resolve => setImmediate(resolve));
+    console.warn = warn;
+  }
+  assert.deepEqual(warnings, []);
 });
 
 test('dog controlled at the real start (no view preset): the dog is drawn and the first car stops for it', () => {
@@ -413,12 +431,13 @@ test('life.dispose removes listeners, closes horn AudioContext, disposes geometr
 
   globalThis.window = fakeWindow;
   globalThis.AudioContext = FakeAudioContext;
+  let life = null;
   try {
     // 1. Dispose after a user gesture created the AudioContext (dog + vehicles in a scene).
     const scene = new THREE.Scene();
     let resolveDog;
     const pendingDog = new Promise(r => { resolveDog = r; });
-    const life = createLife({ params: { ...base, player: 'dog', sound: 1 }, meta, osm, ground: flat, loadDogModel: () => pendingDog });
+    life = createLife({ params: { ...base, player: 'dog', sound: 1 }, meta, osm, ground: flat, loadDogModel: () => pendingDog });
     scene.add(life.group);
     assert.ok(addedCount > 0, 'listeners were registered');
     assert.ok(life.group.children.length >= 4);
@@ -462,6 +481,8 @@ test('life.dispose removes listeners, closes horn AudioContext, disposes geometr
     const off = createLife({ params: { life: 0 }, meta, osm });
     assert.doesNotThrow(() => { off.dispose(); off.dispose(); });
   } finally {
+    // The dog model wait (10 s timer) ends with dispose, also when an assertion failed.
+    life?.dispose();
     if (prevWindow === undefined) delete globalThis.window; else globalThis.window = prevWindow;
     if (prevAudio === undefined) delete globalThis.AudioContext; else globalThis.AudioContext = prevAudio;
   }
