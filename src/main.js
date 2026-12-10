@@ -16,7 +16,7 @@ import { createLife } from './life/index.js';
 import { releaseOnUnload } from './life/lifecycle.js';
 import { parseParams } from './params.js';
 import { helpGate } from './help.js';
-import { setIconButton, showStatus } from './ui.js';
+import { RELOAD_LABEL, announce, setIconButton, showStatus } from './ui.js';
 import { birdView, refCamera, streetView } from './views.js';
 import { loadTerrainTextures } from './terrainMaterial.js';
 import { keyLightDirection, prepareEnvironment } from './atmosphere.js';
@@ -194,12 +194,13 @@ async function start() {
   loadProgress.stage('done');
   renderer.setAnimationLoop(frame);
   status.hidden = true; enter.disabled = false;
+  announce(document.querySelector('#announce'), 'Пейзаж готов. Начать прогулку');
   console.info(`Kalenovo: ${backend}, ${params.quality} quality (${post.enabled.join(', ')}), ${params.tod}; sun ${atmosphere.sun.elevation.toFixed(1)}° high, azimuth ${atmosphere.sun.azimuth.toFixed(0)}°; ${houses.rects.length} deduplicated houses, ${paths.exclusions.length} path segments.`);
 }
 
 start().catch(error => {
   console.error(error); disposeLife(); renderer?.dispose();
   showStatus(status, { message: 'Не удалось открыть пейзаж. Нужен браузер с WebGPU или WebGL2 и файлы public/data; обновите страницу.', detail: 'WebGPU · WebGL2' });
-  enter.disabled = false; setIconButton(enter, 'reload', 'Попробовать снова');
+  enter.disabled = false; setIconButton(enter, 'reload', RELOAD_LABEL);
   enter.addEventListener('click', () => window.location.reload(), { once: true });
 });

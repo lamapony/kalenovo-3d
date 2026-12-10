@@ -3,6 +3,8 @@
 // The words stay for assistive technology only: aria-label, title and visually hidden text.
 
 const SVG = 'http://www.w3.org/2000/svg';
+// One label for every reload button (the error status and the play button after a failed start).
+export const RELOAD_LABEL = 'Обновить страницу';
 
 // <svg class="icon"><use href="#i-name"/></svg>; decorative unless a label is given.
 export function iconElement(doc, name, { label = null, className = 'icon' } = {}) {
@@ -35,11 +37,18 @@ export function showStatus(status, { message, icon = 'warn', detail = '', reload
   if (reload) {
     const button = doc.createElement('button');
     button.type = 'button'; button.className = 'icon-button status-reload';
-    setIconButton(button, 'reload', 'Обновить страницу');
+    setIconButton(button, 'reload', RELOAD_LABEL);
     button.addEventListener('click', () => win.location.reload());
     parts.push(button);
   }
   status.replaceChildren(...parts);
   status.classList.add('error');
   status.hidden = false;
+}
+
+// Says a short message once through a polite live region (#announce), e.g. that the walk can start.
+export function announce(region, message) {
+  if (!region) return;
+  region.textContent = '';
+  setTimeout(() => { region.textContent = message; }, 100);
 }
