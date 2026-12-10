@@ -12,11 +12,10 @@ const flat = () => 0;
 function fakeDom() {
   const target = extra => { const listeners = {}; return { listeners, addEventListener: (t, f) => { (listeners[t] ??= []).push(f); }, ...extra }; };
   const dialog = { open: false };
-  const hint = { textContent: '' };
   const enter = target({});
-  const classes = new Set(), body = { classes, classList: { add: c => classes.add(c), toggle() {} } };
+  const classes = new Set(), body = { classes, classList: { add: c => classes.add(c), toggle: (c, on = !classes.has(c)) => (on ? classes.add(c) : classes.delete(c), on) } };
   const doc = target({ body, visibilityState: 'visible', pointerLockElement: null,
-    querySelector: s => (s === '#help-panel' ? dialog : s === '#look-hint' ? hint : s === '#enter' ? enter : null),
+    querySelector: s => (s === '#help-panel' ? dialog : s === '#enter' ? enter : null),
     createElement: () => ({ addEventListener() {}, style: {}, classList: { toggle() {} }, setAttribute() {}, append() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }) }) });
   class HTMLButtonElement {}
   const win = target({ HTMLButtonElement, matchMedia: () => ({ matches: false }) });
@@ -57,6 +56,27 @@ for (const [name, make] of [['walker', walker], ['dog', dog]]) {
     assert.equal(dom.key('ArrowUp').defaultPrevented, true);
     for (let i = 0; i < 30; i++) it.controls.update(1 / 30);
     assert.ok(it.moved() > .5, `moved ${it.moved()}`);
+  });
+
+  test(`${name}: a refused pointer lock shows the press-and-drag hint until a lock succeeds`, async () => {
+    const dom = fakeDom(), it = make(dom);
+    assert.ok(!dom.doc.body.classes.has('nolock'));
+    dom.fire(dom.doc, 'pointerlockerror');
+    assert.ok(dom.doc.body.classes.has('nolock'), 'pointerlockerror');
+    dom.doc.pointerLockElement = dom.canvas;
+    dom.fire(dom.doc, 'pointerlockchange');
+    assert.ok(!dom.doc.body.classes.has('nolock'), 'locked');
+    assert.ok(dom.doc.body.classes.has('locked'));
+    dom.doc.pointerLockElement = null;
+    dom.fire(dom.doc, 'pointerlockchange');
+    // requestPointerLock rejects (or is missing): the same hint, no throw from the play button.
+    dom.canvas.requestPointerLock = () => Promise.reject(new Error('denied'));
+    await it.controls.lock();
+    assert.ok(dom.doc.body.classes.has('nolock'), 'rejected request');
+    dom.doc.body.classes.delete('nolock');
+    dom.canvas.requestPointerLock = undefined;
+    await it.controls.lock();
+    assert.ok(dom.doc.body.classes.has('nolock'), 'no pointer lock API');
   });
 
   test(`${name}: keys held when the help panel opens are released`, () => {

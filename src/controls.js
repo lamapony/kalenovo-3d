@@ -39,7 +39,10 @@ export function createWalkControls(camera, canvas, meta, ground, buildings, { on
   });
   doc.addEventListener('pointerlockchange',()=>{
     dragging=false; keys.clear(); doc.body.classList.toggle('locked',doc.pointerLockElement===canvas);
+    if(doc.pointerLockElement===canvas) doc.body.classList.toggle('nolock',false);
   });
+  // Lock refused (Esc a moment ago, iframe, browser policy): the mouse hint shows a press and drag.
+  doc.addEventListener('pointerlockerror',()=>doc.body.classList.toggle('nolock',true));
   doc.addEventListener('keydown',event=>{
     if(helpOpen()) return; // the help panel keeps arrows and Space for scrolling
     if(event.target instanceof win.HTMLButtonElement && ['Enter','Space'].includes(event.code)) return;
@@ -62,7 +65,8 @@ export function createWalkControls(camera, canvas, meta, ground, buildings, { on
         if(!canvas.requestPointerLock) throw new Error('Pointer lock unavailable');
         await canvas.requestPointerLock();
       } catch {
-        // No pointer lock: dragging with the mouse still looks (the hint shows a mouse drag).
+        // No pointer lock: dragging with the mouse still looks, the hint shows a press and drag.
+        doc.body.classList.toggle('nolock',true);
       }
     },
     update(dt){

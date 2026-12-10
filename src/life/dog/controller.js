@@ -100,7 +100,10 @@ export function createDogControls(camera, canvas, { player, meta, ground, rects 
     });
     doc.addEventListener('pointerlockchange', () => {
       dragging = false; keys.clear(); doc.body.classList.toggle('locked', doc.pointerLockElement === canvas);
+      if (doc.pointerLockElement === canvas) doc.body.classList.toggle('nolock', false);
     });
+    // Lock refused (Esc a moment ago, iframe, browser policy): the mouse hint shows a press and drag.
+    doc.addEventListener('pointerlockerror', () => doc.body.classList.toggle('nolock', true));
     doc.addEventListener('keydown', event => {
       if (helpOpen()) return; // the help panel keeps arrows and Space for scrolling
       if (event.target instanceof win.HTMLButtonElement && ['Enter', 'Space'].includes(event.code)) return;
@@ -124,7 +127,7 @@ export function createDogControls(camera, canvas, { player, meta, ground, rects 
       try {
         if (!canvas.requestPointerLock) throw new Error('Pointer lock unavailable');
         await canvas.requestPointerLock();
-      } catch { /* no pointer lock: dragging with the mouse still orbits */ }
+      } catch { doc.body.classList.toggle('nolock', true); } // dragging with the mouse still orbits
     },
     update(dt) {
       if (helpOpen()) keys.clear(); // keys held when the help panel opened (touch pauses itself)
