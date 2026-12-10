@@ -7,7 +7,7 @@ const meta = attr => html.match(new RegExp(`<meta (?:property|name)="${attr}" co
 
 test('link preview: Open Graph and Twitter tags point to an absolute 1200x630 image', () => {
   assert.equal(meta('og:type'), 'website');
-  assert.equal(meta('og:url'), 'https://kalenovo-3d.vercel.app/');
+  assert.equal(meta('og:url'), 'https://hometown.dmitrii.dk/');
   assert.equal(meta('og:locale'), 'ru_RU');
   assert.equal(meta('twitter:card'), 'summary_large_image');
   const title = html.match(/<title>([^<]*)<\/title>/)[1];
@@ -16,9 +16,15 @@ test('link preview: Open Graph and Twitter tags point to an absolute 1200x630 im
   const description = meta('description');
   assert.equal(meta('og:description'), description);
   assert.equal(meta('twitter:description'), description);
-  for (const key of ['og:image', 'twitter:image']) assert.equal(meta(key), 'https://kalenovo-3d.vercel.app/og.png');
+  for (const key of ['og:image', 'twitter:image']) assert.equal(meta(key), 'https://hometown.dmitrii.dk/og.png');
   assert.equal(meta('og:image:width'), '1200');
   assert.equal(meta('og:image:height'), '630');
+});
+
+test('canonical: one link to the public host, equal to og:url', () => {
+  const links = [...html.matchAll(/<link rel="canonical" href="([^"]*)" \/>/g)].map(m => m[1]);
+  assert.deepEqual(links, ['https://hometown.dmitrii.dk/']);
+  assert.equal(meta('og:url'), links[0]);
 });
 
 test('link preview: public/og.png is a 1200x630 PNG under 600 KB', () => {
