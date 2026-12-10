@@ -8,7 +8,7 @@ import { createJumpState, requestJump, stepJump } from './life/dog/jump.js';
 // Walker jump (Space): the dog's arc (life/dog/jump.js), lower; the eye dips a little on the
 // crouch and the landing. Horizontal moves keep the same collision step in the air.
 const WALKER_JUMP = Object.freeze({ height: .45, air: .5, crouch: .07, land: .18, cooldown: .25, minCarry: 0, airTurn: 1, pitchUp: 0, pitchDown: 0, crouchSquash: .5, landSquash: .8 });
-const EYE_DIP = .12;
+const EYE_DIP = .12, STANDING = Object.freeze({ speed: 0, wantsMove: false });
 
 export function createWalkControls(camera, canvas, meta, ground, buildings, { onReset, onLand, inspect, fences = [], radius = .35, houseMargin = .45, dynamicBlockers, doc = globalThis.document, win = globalThis.window } = {}) {
   const keys=new Set(), euler=new THREE.Euler(0,0,0,'YXZ'), helpOpen=helpGate({doc});
@@ -98,7 +98,7 @@ export function createWalkControls(camera, canvas, meta, ground, buildings, { on
       }
       const g=ground(camera.position.x,camera.position.z);
       if(jumpQueued){ requestJump(jump); jumpQueued=false; }
-      feet=stepJump(jump,dt,Number.isFinite(feet)?feet:g,g,{speed:0,wantsMove:false},WALKER_JUMP);
+      feet=stepJump(jump,dt,Number.isFinite(feet)?feet:g,g,STANDING,WALKER_JUMP);
       if(jump.phase!=='air') feet=g;
       if(jump.landed) onLand?.({fall:jump.fall,x:camera.position.x,z:camera.position.z});
       camera.position.y=Math.max(feet,g)+eye-jump.squash*EYE_DIP;

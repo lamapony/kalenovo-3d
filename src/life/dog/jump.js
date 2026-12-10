@@ -46,7 +46,8 @@ export function stepJump(j, dt, y, surface, { speed = 0, wantsMove = false } = {
   j.landed = false;
   if (!(dt > 0)) return y;
   j.cooldown = Math.max(0, j.cooldown - dt);
-  const { vy: vy0, gravity } = jumpBallistics(J);
+  // jumpBallistics inline (no object per step).
+  const gravity = 8 * J.height / (J.air * J.air), vy0 = gravity * J.air / 2;
   if (j.phase === 'crouch') {
     j.t += dt;
     const u = Math.min(1, j.t / J.crouch);

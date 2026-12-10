@@ -35,7 +35,7 @@ export function createDogPlayer({ meta, ground, rects = [], fences = [], dynamic
     // Jump (jump.js): lift above the surface below, the jump state, the surface height under the dog.
     lift: 0, jump: createJumpState(), surfaceY: 0,
   };
-  const jump = state.jump, landing = { fall: 0, x: 0, z: 0 };
+  const jump = state.jump, landing = { fall: 0, x: 0, z: 0 }, jumpInput = { speed: 0, wantsMove: false };
   function place(x, z, heading) {
     Object.assign(state, { x, z, heading: wrapAngle(heading), speed: 0, gaitSpeed: 0, idle: 0, barkTime: 0 });
     Object.assign(state.gait, { amount: 0, trot: 0, gallop: 0 });
@@ -99,7 +99,8 @@ export function createDogPlayer({ meta, ground, rects = [], fences = [], dynamic
     // The body follows slopes of the walk surface as they are and rides over its steps (ribbon
     // lip, curb, ribbon ends) on a short ramp: a change steeper than SURFACE_SLOPE over the
     // distance walked counts as a step.
-    const y = stepJump(jump, dt, state.y, t.y, { speed: state.speed, wantsMove: Boolean(dir) });
+    jumpInput.speed = state.speed; jumpInput.wantsMove = Boolean(dir);
+    const y = stepJump(jump, dt, state.y, t.y, jumpInput);
     if (jump.phase === 'air' || jump.landed) {
       // Ballistic: the arc from jump.js, never below the surface; lands on the surface height there.
       state.y = y; state.vy = 0;
