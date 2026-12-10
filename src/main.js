@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { fetchData, fetchDogModelBuffer, settleDogModelTask } from './prefetch.js';
 import { loadProgress } from './loadProgress.js';
+import { warmUp } from './warmUp.js';
 import { createTerrain } from './terrain.js';
 import { createPaths } from './paths.js';
 import { createBuildings, mainStreetLayout, laneLayout, villagePlan } from './buildings.js';
@@ -202,7 +203,12 @@ async function start() {
   // Compile every pipeline before the first visible frame to avoid a hitch.
   loadProgress.stage('compile');
   await renderer.compileAsync(scene, camera).catch(() => {});
+  // Warm-up: one full frame (shadow cascades, AO pre-pass, post) while the bar still shows the
+  // compile step. compileAsync does not cover every pipeline (WebGL2 linked them on the first
+  // frame after the button was live: a 1.4-4.6 s freeze) nor the first texture uploads.
+  await warmUp(frame);
   loadProgress.stage('done');
+  previous = performance.now(); // the loop's first dt starts now, not at the warm-up frame
   renderer.setAnimationLoop(frame);
   status.hidden = true; enter.disabled = false;
   announce(document.querySelector('#announce'), 'Пейзаж готов. Начать прогулку');
