@@ -1,4 +1,4 @@
-// CC0 PBR texture sets from public/textures/<name>/{color,normal,rough}.jpg (see CREDITS.md).
+// CC0 PBR texture sets from public/textures/<name>/{color,normal,rough}.webp (see CREDITS.md).
 import * as THREE from 'three/webgpu';
 
 const loader = new THREE.TextureLoader();
@@ -16,9 +16,9 @@ function load(url, srgb) {
 export function textureSet(name) {
   if (!cache.has(name)) {
     cache.set(name, {
-      color: load(`${base}${name}/color.jpg`, true),
-      normal: load(`${base}${name}/normal.jpg`, false),
-      rough: load(`${base}${name}/rough.jpg`, false),
+      color: load(`${base}${name}/color.webp`, true),
+      normal: load(`${base}${name}/normal.webp`, false),
+      rough: load(`${base}${name}/rough.webp`, false),
     });
   }
   return cache.get(name);

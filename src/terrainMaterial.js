@@ -37,8 +37,8 @@ export async function loadTerrainTextures(baseUrl, { anisotropy = 8, onProgress 
     return tex;
   };
   const entries = await Promise.all(Object.entries(SETS).filter(([, set]) => !set.summerOnly || season.summer).map(async ([key, set]) => {
-    const [map, normal, disp] = await Promise.all([load(`${set.file}_diff_1k.jpg`, true), load(`${set.file}_nor_gl_1k.jpg`, false),
-      set.disp ? load(`${set.file}_disp_1k.jpg`, false) : null]);
+    const [map, normal, disp] = await Promise.all([load(`${set.file}_diff_1k.webp`, true), load(`${set.file}_nor_gl_1k.webp`, false),
+      set.disp ? load(`${set.file}_disp_1k.webp`, false) : null]);
     return [key, { map, normal, disp, tile: set.tile, mean: set.mean }];
   }));
   return Object.fromEntries(entries);
