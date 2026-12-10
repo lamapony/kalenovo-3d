@@ -55,14 +55,14 @@ test('load progress: listeners hear every change', () => {
 });
 
 test('load progress: the label is a rounded, clamped percent with no words', () => {
-  assert.equal(progressLabel({ fraction: .244, loaded: 2.5e6, total: 10.25e6, stage: 'download' }), '24 %');
-  assert.equal(progressLabel({ fraction: 0, loaded: 0, total: 0, stage: 'download' }), '0 %');
-  assert.equal(progressLabel({ fraction: .9, stage: 'compile' }), '90 %');
-  assert.equal(progressLabel({ fraction: 1, stage: 'done' }), '100 %');
-  assert.equal(progressLabel({ fraction: 1.4 }), '100 %');
+  assert.equal(progressLabel({ fraction: .244, loaded: 2.5e6, total: 10.25e6, stage: 'download' }), '24\u00a0%');
+  assert.equal(progressLabel({ fraction: 0, loaded: 0, total: 0, stage: 'download' }), '0\u00a0%');
+  assert.equal(progressLabel({ fraction: .9, stage: 'compile' }), '90\u00a0%');
+  assert.equal(progressLabel({ fraction: 1, stage: 'done' }), '100\u00a0%');
+  assert.equal(progressLabel({ fraction: 1.4 }), '100\u00a0%');
   const p = createLoadProgress();
   p.add('a', 100); p.bytes('a', 50);
-  assert.equal(progressLabel(p.snapshot()), '45 %');
+  assert.equal(progressLabel(p.snapshot()), '45\u00a0%');
   for (const fraction of [0, .33, .9, 1]) assert.doesNotMatch(progressLabel({ fraction }), /\p{L}/u);
 });
 

@@ -52,7 +52,7 @@ export function createLoadProgress() {
 
 // The bar's aria-valuetext: a percent, no words (the start screen shows only the bar and an icon).
 export function progressLabel({ fraction }) {
-  return `${Math.round(Math.min(1, Math.max(0, fraction || 0)) * 100)} %`;
+  return `${Math.round(Math.min(1, Math.max(0, fraction || 0)) * 100)}\u00a0%`; // no break before %
 }
 
 // Shared instance: prefetch.js, entry.js and main.js report into it.
