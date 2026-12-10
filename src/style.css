@@ -47,8 +47,9 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 @keyframes turn { to { transform: rotate(360deg); } }
 #marker { position: absolute; left: 0; top: 0; padding: 6px 9px; border-radius: 3px; background: #edf0e6ed; color: #4f493d; font-size: 11px; white-space: nowrap; pointer-events: none; }
 #marker span { color: #615d50; }
-/* Start: one round play button, then key → meaning chips. */
-.walk-help { position: absolute; bottom: 64px; left: 24px; right: 24px; display: flex; flex-direction: column; align-items: center; gap: 12px; pointer-events: none; }
+/* Start: one round play button, then key → meaning chips, bottom right: the dog stands in the
+   middle of the lower screen (0.56..0.88 of the height at any width), so nothing centred covers it. */
+.walk-help { position: absolute; bottom: 64px; right: calc(32px + env(safe-area-inset-right)); max-width: calc(100% - 48px); display: flex; flex-direction: column; align-items: center; gap: 12px; pointer-events: none; }
 #enter { pointer-events: auto; display: grid; place-items: center; width: 72px; height: 72px; padding: 0; border-radius: 50%; background: var(--deep); color: #f5f7f2; box-shadow: 0 4px 18px #10201f40; }
 #enter .icon { width: 30px; height: 30px; margin-left: 3px; }
 #enter:hover { background: #1d3632; }
@@ -93,7 +94,7 @@ footer { position: absolute; bottom: 0; width: 100%; padding: 11px 24px calc(11p
   h1 .season { width: 18px; height: 18px; }
   .actions { top: calc(10px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); gap: 6px; }
   footer { padding: 6px 12px calc(6px + env(safe-area-inset-bottom)); }
-  .walk-help { bottom: 52px; left: 16px; right: 16px; }
+  .walk-help { bottom: 52px; right: calc(16px + env(safe-area-inset-right)); max-width: calc(100% - 32px); }
   .debug-overlay { top: calc(64px + env(safe-area-inset-top)); left: 18px; }
 }
 /* Phones: one short credits line, the «i» button expands the full attribution (an X folds it). */
@@ -114,23 +115,28 @@ body.touch { overscroll-behavior: none; }
 body.touch #walk { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 body.touch .icon-button { width: 44px; height: 44px; }
 body.touch .icon-button > kbd { display: none; }
-body.touch .walk-help { bottom: calc(190px + env(safe-area-inset-bottom)); }
-body.touch .walk-help .touch-hint { display: flex; }
+/* Touch: the play button mirrors the stick (bottom right, level with it, centres 78 px from the
+   edges), the two chips stacked above it; the bark button takes the same spot once walking. */
+body.touch .walk-help { right: calc(34px + env(safe-area-inset-right)); bottom: calc(82px + env(safe-area-inset-bottom)); max-width: none; flex-direction: column-reverse; gap: 10px; }
+body.touch .walk-help .touch-hint { display: flex; flex-direction: column; align-items: stretch; }
+body.touch .touch-hint li + li { border-left: 0; border-top: 1px solid var(--line); }
 body.touch .walk-help .mouse-hint { display: none; }
 body.touch.playing .walk-help { display: none; }
 body.touch .touch-stick { display: block; position: absolute; left: calc(26px + env(safe-area-inset-left)); bottom: calc(66px + env(safe-area-inset-bottom)); width: 104px; height: 104px; border-radius: 50%; background: #e5ece84d; border: 2px solid #e5ece8b8; box-shadow: 0 1px 6px #243c3e2e; pointer-events: none; touch-action: none; opacity: .85; }
 body.touch .touch-stick.active { opacity: 1; }
 .touch-stick-knob { position: absolute; left: 26px; top: 26px; width: 48px; height: 48px; border-radius: 50%; background: #e5ece8eb; box-shadow: 0 1px 4px #243c3e47; }
-/* Short touch screens (iOS Safari with its bars, phones in landscape): the start button and the
-   chips sit beside the stick, clear of the centred loading status. */
-@media (max-height: 700px) {
-  body.touch .walk-help { left: calc(146px + env(safe-area-inset-left)); right: calc(16px + env(safe-area-inset-right)); bottom: calc(66px + env(safe-area-inset-bottom)); }
-}
-/* Landscape phones: button and chips in one row, the stick lower, the one-line credits footer. */
+/* Bark button for the player dog on touch (dog/controller.js, same bark as B): bottom right, level
+   with the stick, in the corner of the look half where a thumb rests; a swipe from anywhere else on
+   the right half still looks. Shown only while walking with the dog on touch (body classes dog from entry.js plus touch and playing). */
+.bark-button { display: none; touch-action: none; -webkit-tap-highlight-color: transparent; }
+body.touch.dog.playing .bark-button { display: grid; position: absolute; right: calc(48px + env(safe-area-inset-right)); bottom: calc(88px + env(safe-area-inset-bottom)); width: 60px; height: 60px; padding: 0; place-items: center; border-radius: 50%; background: #e5ece8d9; color: var(--deep); box-shadow: 0 1px 6px #243c3e2e; }
+.bark-button .icon { width: 28px; height: 28px; }
+/* Landscape phones: a smaller play button, the stick, play and bark lower, the one-line credits footer. */
 @media (max-height: 500px) {
-  body.touch:not(.playing):not(.locked) .walk-help { flex-direction: row; justify-content: center; gap: 10px; bottom: calc(44px + env(safe-area-inset-bottom)); }
   body.touch #enter { width: 60px; height: 60px; }
   body.touch .touch-stick { bottom: calc(40px + env(safe-area-inset-bottom)); }
+  body.touch .walk-help { right: calc(34px + env(safe-area-inset-right)); bottom: calc(62px + env(safe-area-inset-bottom)); }
+  body.touch.dog.playing .bark-button { bottom: calc(62px + env(safe-area-inset-bottom)); }
   body.touch footer { padding: 6px 12px calc(6px + env(safe-area-inset-bottom)); }
   body.touch .credits-short { display: inline; }
   body.touch #credits-toggle { display: inline-grid; width: 44px; height: 44px; margin: -12px -10px -12px 0; vertical-align: middle; background: transparent; }
@@ -143,5 +149,5 @@ body.touch .touch-stick.active { opacity: 1; }
   body.touch footer.open .credits-short { display: none; }
 }
 /* ?nohud=1: clean screenshots, only the canvas (attributions stay in DATA-SOURCES.md). */
-body.nohud .hud, body.nohud .actions, body.nohud .walk-help, body.nohud #marker, body.nohud footer, body.nohud .debug-overlay, body.nohud .touch-stick { display: none !important; }
+body.nohud .hud, body.nohud .actions, body.nohud .walk-help, body.nohud #marker, body.nohud footer, body.nohud .debug-overlay, body.nohud .touch-stick, body.nohud .bark-button { display: none !important; }
 @media (prefers-reduced-motion: reduce) { button, #status .progress-fill { transition: none; } button:active { transform: none; } #status .status-icon { animation: none; } }

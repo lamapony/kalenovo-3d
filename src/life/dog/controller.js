@@ -1,7 +1,7 @@
 // Third-person controls for the player dog: same interface as createWalkControls
 // (reset, lock, update(dt)). Mouse look by pointer lock or drag orbits the camera, WASD moves
-// relative to the camera yaw, Shift gallops, C toggles a calm walk, B barks, R resets, the
-// wheel zooms. The camera keeps clear of fences and houses and drops to the dog's eyes when
+// relative to the camera yaw, Shift gallops, C toggles a calm walk, B (or the phone's bark
+// button) barks, R resets, the wheel zooms. The camera keeps clear of fences and houses and drops to the dog's eyes when
 // there is no room behind it.
 import { ORBIT, targetAboveBack, orbitOffset, createRayIndex, castCameraRay, resolveDistance } from './camera.js';
 import { smoothDamp, damp, inputDirection, followHeight } from './motion.js';
@@ -115,6 +115,19 @@ export function createDogControls(camera, canvas, { player, meta, ground, rects 
       if (event.code === 'KeyC') walk = !walk;
     });
     doc.addEventListener('keyup', event => keys.delete(event.code));
+    // Phone bark button (#bark, shown by style.css for the dog on touch while walking): the same
+    // bark as B, on the press itself (no wait for the lift). It is not part of the canvas, so its
+    // finger never reaches the stick or the look tracker; preventDefault keeps focus and the
+    // emulated mouse events away. A click without a pointer press (Enter or Space on the focused
+    // button, assistive tech: detail 0) barks too; the click after a press does not bark twice.
+    const barkButton = doc.querySelector?.('#bark');
+    barkButton?.addEventListener('pointerdown', event => {
+      if (event.button > 0) return;
+      event.preventDefault();
+      if (!helpOpen()) barkQueued = true;
+    });
+    barkButton?.addEventListener('click', event => { if (event.detail === 0 && !helpOpen()) barkQueued = true; });
+    barkButton?.addEventListener('contextmenu', event => event.preventDefault());
     win.addEventListener('blur', () => { keys.clear(); release(); });
     doc.addEventListener('visibilitychange', () => keys.clear());
   }
