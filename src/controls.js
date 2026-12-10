@@ -37,12 +37,8 @@ export function createWalkControls(camera, canvas, meta, ground, buildings, { on
   doc.addEventListener('pointermove',event=>{
     if(doc.pointerLockElement===canvas || (dragging && event.pointerId===pointerId)) look(event.movementX,event.movementY);
   });
-  doc.addEventListener('pointerlockerror',()=>{
-    doc.querySelector('#look-hint').textContent='Удерживайте мышь и тяните, чтобы осмотреться';
-  });
   doc.addEventListener('pointerlockchange',()=>{
     dragging=false; keys.clear(); doc.body.classList.toggle('locked',doc.pointerLockElement===canvas);
-    doc.querySelector('#look-hint').textContent=doc.pointerLockElement===canvas ? 'Esc освобождает курсор' : 'Можно зажать и тянуть мышью · Esc освобождает курсор';
   });
   doc.addEventListener('keydown',event=>{
     if(helpOpen()) return; // the help panel keeps arrows and Space for scrolling
@@ -66,7 +62,7 @@ export function createWalkControls(camera, canvas, meta, ground, buildings, { on
         if(!canvas.requestPointerLock) throw new Error('Pointer lock unavailable');
         await canvas.requestPointerLock();
       } catch {
-        doc.querySelector('#look-hint').textContent='Удерживайте мышь и тяните, чтобы осмотреться';
+        // No pointer lock: dragging with the mouse still looks (the hint shows a mouse drag).
       }
     },
     update(dt){

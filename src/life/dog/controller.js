@@ -8,8 +8,7 @@ import { smoothDamp, damp, inputDirection, followHeight } from './motion.js';
 import { createTouchControls } from '../../touchControls.js';
 import { helpGate } from '../../help.js';
 
-const LOOK = .0022, START_YAW = 1.75, HINT_LOCKED = 'Esc освобождает курсор · B лай · C шаг',
-  HINT_FREE = 'Можно зажать и тянуть мышью · B лай · C шаг · колесо приближает', HINT_DRAG = 'Удерживайте мышь и тяните, чтобы осмотреться';
+const LOOK = .0022, START_YAW = 1.75;
 
 export function createDogControls(camera, canvas, { player, meta, ground, rects = [], fences = [], inspect, onReset, dog, doc = globalThis.document, win = globalThis.window } = {}) {
   const keys = new Set(), rayIndex = createRayIndex(rects, fences), helpOpen = helpGate({ doc });
@@ -19,7 +18,6 @@ export function createDogControls(camera, canvas, { player, meta, ground, rects 
   // Camera floor over the walk surface, eased over its steps like the dog's body.
   const floor = { y: NaN, v: 0 };
   let dragging = false, pointerId = null, walk = false, barkQueued = false, touch = null;
-  const hint = text => { const el = doc?.querySelector?.('#look-hint'); if (el) el.textContent = text; };
 
   function snapTarget() {
     const s = player.state;
@@ -100,10 +98,8 @@ export function createDogControls(camera, canvas, { player, meta, ground, rects 
     doc.addEventListener('pointermove', event => {
       if (doc.pointerLockElement === canvas || (dragging && event.pointerId === pointerId)) look(event.movementX, event.movementY);
     });
-    doc.addEventListener('pointerlockerror', () => hint(HINT_DRAG));
     doc.addEventListener('pointerlockchange', () => {
       dragging = false; keys.clear(); doc.body.classList.toggle('locked', doc.pointerLockElement === canvas);
-      hint(doc.pointerLockElement === canvas ? HINT_LOCKED : HINT_FREE);
     });
     doc.addEventListener('keydown', event => {
       if (helpOpen()) return; // the help panel keeps arrows and Space for scrolling
@@ -128,7 +124,7 @@ export function createDogControls(camera, canvas, { player, meta, ground, rects 
       try {
         if (!canvas.requestPointerLock) throw new Error('Pointer lock unavailable');
         await canvas.requestPointerLock();
-      } catch { hint(HINT_DRAG); }
+      } catch { /* no pointer lock: dragging with the mouse still orbits */ }
     },
     update(dt) {
       if (helpOpen()) keys.clear(); // keys held when the help panel opened (touch pauses itself)
