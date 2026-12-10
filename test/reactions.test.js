@@ -192,3 +192,15 @@ test('createLife: a bark reaches the actors; under lifeFreeze nothing reacts', (
     life.dispose();
   }
 });
+
+test('village bark sound: lower pitch than the player, quieter with distance, silent past 60 m', async () => {
+  const { VILLAGE_BARK, villageBarkParams } = await import('../src/audio/sounds.js');
+  assert.equal(villageBarkParams(61), null);
+  assert.equal(villageBarkParams(NaN), null);
+  const near = villageBarkParams(3, () => 0), mid = villageBarkParams(12, () => 1);
+  assert.equal(near.gain, VILLAGE_BARK.gain);
+  assert.ok(Math.abs(mid.gain - VILLAGE_BARK.gain / 2) < 1e-12);
+  assert.equal(near.rate, VILLAGE_BARK.rate[0]);
+  assert.equal(mid.rate, VILLAGE_BARK.rate[1]);
+  assert.ok(VILLAGE_BARK.rate[1] < .95, 'below the player bark (0.95..1.05)');
+});

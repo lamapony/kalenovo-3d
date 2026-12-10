@@ -184,7 +184,9 @@ async function start() {
   // Steps follow the active player's ground speed: the dog's body, else the walker's camera.
   const mover = controls.player?.state ?? camera.position, moved = { x: 0, z: 0 };
   // ?debug=1 only: live objects for automated checks (place the dog, read the actors and cars).
-  if (params.debug) Object.defineProperty(window, '__kalenovoLife', { value: Object.freeze({ life, controls, camera }), configurable: false });
+  // setTimeScale(k): slow motion for frame captures (k = 1 normal).
+  let timeScale = 1;
+  if (params.debug) Object.defineProperty(window, '__kalenovoLife', { value: Object.freeze({ life, controls, camera, setTimeScale: k => { timeScale = Math.max(0, Math.min(1, +k || 0)); } }), configurable: false });
   document.querySelector('#reset').addEventListener('click', controls.reset);
   enter.addEventListener('click', () => controls.lock());
   const resize = () => {
@@ -204,7 +206,7 @@ async function start() {
   if (family.anchor) label.textContent = family.label;
   let previous = performance.now();
   function frame(now) {
-    const dt = Math.min((now - previous) / 1000, .05); previous = now;
+    const dt = Math.min((now - previous) / 1000, .05) * timeScale; previous = now;
     moved.x = mover.x; moved.z = mover.z;
     controls.update(dt); atmosphere.update(dt);
     sounds?.update(moveSpeed(moved, mover, dt));
