@@ -38,7 +38,8 @@ import { cullInstances, ACTOR_DRAW_DISTANCE, VEHICLE_DRAW_DISTANCE, SHADOW_DISTA
 // only while it is the active controller; idle (an explicit ?player=dog with a ?view= preset) it is hidden and
 // blocks nothing. lifeSeed picks starts, routes and types,
 // lifeFreeze (s) holds the fleet at that simulated time. With sound on (and no freeze), a car
-// standing for the player or for an animal honks (sound/horn.js; audio starts only after a user gesture).
+// standing for the player or for an animal honks (sound/horn.js on the shared engine `sound`,
+// src/audio/engine.js, passed by main.js; audio starts only after a user gesture).
 // ?life=1 with lifeDensity > 0 also brings people and animals (actors/; 14 people, a herd of 4 cows
 // and 3 village dogs at density 1, 24, 8 and 4 at 2, halved on WebGL2 and again on low quality) on
 // the verges, with the same house and fence collisions as the player. They are point obstacles of
@@ -47,7 +48,7 @@ import { cullInstances, ACTOR_DRAW_DISTANCE, VEHICLE_DRAW_DISTANCE, SHADOW_DISTA
 // Vehicles and actors are drawn by distance from the camera (cull.js): actors within 280 m,
 // vehicles within 360 m, shadows only from those within 120 m (a shadow twin per mesh,
 // instanced.js), so kinds with nothing near no longer cost a draw in every shadow cascade.
-export function createLife({ params = {}, meta, ground = () => 0, surface = null, osm = null, houses, atmosphere, renderer = null, loadDogModel = defaultDogModel } = {}) {
+export function createLife({ params = {}, meta, ground = () => 0, surface = null, osm = null, houses, atmosphere, renderer = null, loadDogModel = defaultDogModel, sound = null } = {}) {
   const enabled = params.life === 1;
   const group = new THREE.Group();
   group.name = 'life';
@@ -151,7 +152,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   const playerObstacle = { x: 0, z: 0, r: 0 }, obstacles = [];
   const actorPlayer = { x: 0, z: 0, r: 0 }, actorCtx = { cars: [], player: actorPlayer, visible: null };
   // Horn: per car, seconds standing for the player and the time of its last honk.
-  const horn = traffic && params.sound !== 0 && params.lifeFreeze == null ? createHorn({ enabled: true }) : null;
+  const horn = traffic && params.sound !== 0 && params.lifeFreeze == null ? createHorn({ engine: sound }) : null;
   const honks = new WeakMap();
   let clock = 0, simClock = 0, frozen = false;
   // One step of cars and actors together; obstacles: the player (when known) and the actors.

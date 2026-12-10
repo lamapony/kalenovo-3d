@@ -14,6 +14,7 @@ import { createPost } from './post.js';
 import { createStats } from './debug.js';
 import { createLife } from './life/index.js';
 import { releaseOnUnload } from './life/lifecycle.js';
+import { createSoundEngine } from './audio/engine.js';
 import { dogModelPreload, dogPlays, parseParams } from './params.js';
 import { helpGate } from './help.js';
 import { RELOAD_LABEL, announce, setIconButton, showStatus } from './ui.js';
@@ -36,6 +37,10 @@ const params = parseParams(window.location.search, {
 });
 const season = setSeason(params.season);
 let renderer, life, disposeLife = () => life?.dispose();
+// One AudioContext for the game (src/audio/engine.js): none at all with ?sound=0 or lifeFreeze
+// (screenshots); its unlock listeners are armed only after the first frame.
+const sound = params.sound !== 0 && params.lifeFreeze == null ? createSoundEngine() : null;
+if (sound) window.addEventListener('pagehide', event => { if (!event.persisted) sound.dispose(); });
 if (params.nohud) document.body.classList.add('nohud');
 
 // Static subtree: world matrices are computed once, then the per-render scene update skips it
@@ -115,7 +120,7 @@ async function start() {
   const dogOnBar = dogModelPreload(params);
   const loadDogModel = params.dogModel === 'procedural' ? () => null
     : dog => Promise.all([fetchDogModelBuffer(dogOnBar ? {} : { progress: null }), import('./life/dog/glb.js')]).then(([buffer, glb]) => glb.glbToDogGeometry(buffer, dog));
-  life = createLife({ scene, camera, meta, ground, surface, osm, houses, street, params, atmosphere, renderer, loadDogModel });
+  life = createLife({ scene, camera, meta, ground, surface, osm, houses, street, params, atmosphere, renderer, sound, loadDogModel });
   scene.add(life.group);
   // Disposes on a real unload only; a back/forward cached page keeps its live layer.
   disposeLife = releaseOnUnload(life, window);
@@ -204,6 +209,7 @@ async function start() {
   await renderer.compileAsync(scene, camera).catch(() => {});
   loadProgress.stage('done');
   renderer.setAnimationLoop(frame);
+  sound?.start();
   status.hidden = true; enter.disabled = false;
   announce(document.querySelector('#announce'), 'Пейзаж готов. Начать прогулку');
   console.info(`Kalenovo: ${backend}, ${params.quality} quality (${post.enabled.join(', ')}), ${params.tod}; sun ${atmosphere.sun.elevation.toFixed(1)}° high, azimuth ${atmosphere.sun.azimuth.toFixed(0)}°; ${houses.rects.length} deduplicated houses, ${paths.exclusions.length} path segments.`);
