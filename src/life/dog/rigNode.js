@@ -11,13 +11,17 @@ const rotZ = (v, a) => { const c = cos(a), s = sin(a); return vec3(v.x.mul(c).su
 const rotY = (v, a) => { const c = cos(a), s = sin(a); return vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s))); };
 const is = (part, id) => step(id - .5, part).sub(step(id + .5, part));
 const v4 = a => vec4(...a);
+// Leg angles of the jump tuck (rad, rig.js convention) and the squash scale at squash 1.
+export const TUCK = Object.freeze({ frontUpper: .95, frontLower: -1.7, hindUpper: .55, hindLower: 1.35 });
+export const SQUASH = Object.freeze({ y: .2, xz: .06 });
 
 export function quadrupedPositionNode(rig, clock = time) {
   const amp = key => ['walk', 'trot', 'gallop'].map(g => rig.amps[g][key]);
   return Fn(() => {
     const part = attribute('part', 'float'), pivot = attribute('pivot', 'vec3'), pivot2 = attribute('pivot2', 'vec3');
     const xf = attribute('lifeXform', 'vec4'), tilt = attribute('lifeTilt', 'vec4');
-    const gait = attribute('lifeGait', 'vec4'), act = attribute('lifeAct', 'vec4');
+    const gait = attribute('lifeGait', 'vec4'), act = attribute('lifeAct', 'vec4'), pose = attribute('lifePose', 'vec4');
+    const tuck = pose.x, squash = pose.y;
     const phase = gait.x, amount = gait.y, trot = gait.z, gallop = gait.w, seed = tilt.w;
     const blend = ([w, t, g]) => mix(mix(float(w), float(t), trot), float(g), gallop);
 
@@ -29,8 +33,11 @@ export function quadrupedPositionNode(rig, clock = time) {
     const offsets = mix(mix(v4(GAIT_OFFSETS.walk), v4(GAIT_OFFSETS.trot), trot), v4(GAIT_OFFSETS.gallop), gallop);
     const a = phase.add(offsets.dot(legMask)).mul(TAU);
     const swing = max(cos(a), 0).mul(amount);
-    const upperAngle = blend(amp('upper')).mul(sin(a)).mul(amount).add(float(1).sub(front).mul(rig.stand.hindUpper));
-    const lowerAngle = mix(float(rig.stand.hindLower).add(blend(amp('lowerHind')).mul(swing)), blend(amp('lowerFront')).mul(swing).negate(), front);
+    const gaitUpper = blend(amp('upper')).mul(sin(a)).mul(amount).add(float(1).sub(front).mul(rig.stand.hindUpper));
+    const gaitLower = mix(float(rig.stand.hindLower).add(blend(amp('lowerHind')).mul(swing)), blend(amp('lowerFront')).mul(swing).negate(), front);
+    // Jump (dog/jump.js): legs tucked, forelegs folded up, hind legs drawn in under the belly.
+    const upperAngle = mix(gaitUpper, mix(float(TUCK.hindUpper), float(TUCK.frontUpper), front), tuck);
+    const lowerAngle = mix(gaitLower, mix(float(TUCK.hindLower), float(TUCK.frontLower), front), tuck);
 
     // Head, jaw, ears, tail.
     const a0 = phase.mul(TAU), idle = float(1).sub(amount);
@@ -66,7 +73,10 @@ export function quadrupedPositionNode(rig, clock = time) {
     const flex = blend(amp('flex')).mul(amount).mul(gallop).mul(sin(a0.add(.6)));
     p1.y.addAssign(flex.mul(max(float(1).sub(zz.mul(zz)), 0)).add(bob));
     const centre = vec3(0, rig.bodyY, 0);
-    const p2 = rotX(p1.sub(centre), gaitPitch).add(centre);
+    const p2 = rotX(p1.sub(centre), gaitPitch).add(centre).toVar();
+    // Crouch and landing squash: shorter about the paws (y = 0), a little wider.
+    p2.y.assign(p2.y.mul(float(1).sub(squash.mul(SQUASH.y))));
+    p2.x.assign(p2.x.mul(squash.mul(SQUASH.xz).add(1)));
     const p3 = rotY(rotZ(rotX(p2, tilt.x), tilt.y), xf.w).mul(tilt.z).add(xf.xyz);
     normalLocal.assign(rotY(rotZ(rotX(rotX(n1, gaitPitch), tilt.x), tilt.y), xf.w));
     return p3;

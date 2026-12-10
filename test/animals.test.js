@@ -33,7 +33,7 @@ test('cow geometry: 300..400 triangles, every quadruped part, hooves on the grou
 });
 
 test('animal instances: the dog rig vec4s plus a paint vec4; cows and dogs face their heading', () => {
-  assert.equal(ANIMAL_INSTANCE_STRIDE, 20);
+  assert.equal(ANIMAL_INSTANCE_STRIDE, 24);
   for (const [k, i] of Object.keys(INSTANCE_LAYOUT).map((k, i) => [k, i])) assert.equal(ANIMAL_INSTANCE_OFFSETS[k], i * 4);
   const arr = createAnimalInstanceArray(1);
   const a = { lie: 1, scale: 1, pitch: .1, roll: 0, phase: .2, amount: 1, trot: 0, jaw: .1, sniff: 2, wag: .5, look: { seed: .3, paint: 2 } };

@@ -1,13 +1,21 @@
 // Pure heightmap helpers (no three.js import) so they run under node:test.
-// Grid layout is documented in public/data/dem-info.json: Float32 little-endian,
-// row-major, row 0 = z=-half (north), col 0 = x=-half (west), metres above the
+// Grid layout is documented in public/data/dem-info.json: Float32 little-endian (or the
+// uint16 row-delta encoding below), row-major, row 0 = z=-half (north), col 0 = x=-half (west), metres above the
 // EGM2008 geoid.
 
 // One exaggeration for every terrain piece (near tile, far ring, sampler).
 export const VERTICAL_EXAGGERATION = 1.25;
 
-export function parseHeightmap(buffer, gridSize) {
+// encoding (dem-info.json `encoding`, the near grid): { type: 'uint16-row-delta', min, step }:
+// uint16 little-endian, same layout, height = min + q * step; in each row the first q is
+// stored as is and every next one as the difference to its west neighbour (mod 65536),
+// which gzips to about 40 % of the Float32 file (tools/encode-heightmap.mjs).
+// Without an encoding: Float32 little-endian (the far ring).
+export const ROW_DELTA = 'uint16-row-delta';
+
+export function parseHeightmap(buffer, gridSize, encoding = null) {
   if (!Number.isInteger(gridSize) || gridSize < 2) throw new Error(`Invalid heightmap grid size ${gridSize}.`);
+  if (encoding) return decodeRowDelta(buffer, gridSize, encoding);
   const expected = gridSize * gridSize;
   if (!buffer || buffer.byteLength !== expected * 4) {
     throw new Error(`Invalid heightmap size: expected ${expected * 4} bytes for ${gridSize}x${gridSize}, got ${buffer?.byteLength}.`);
@@ -20,6 +28,43 @@ export function parseHeightmap(buffer, gridSize) {
     elevations[i] = value;
   }
   return elevations;
+}
+
+function decodeRowDelta(buffer, n, { type, min, step }) {
+  if (type !== ROW_DELTA || !Number.isFinite(min) || !(step > 0)) throw new Error(`Invalid heightmap encoding ${type}.`);
+  const expected = n * n;
+  if (!buffer || buffer.byteLength !== expected * 2) {
+    throw new Error(`Invalid heightmap size: expected ${expected * 2} bytes for ${n}x${n}, got ${buffer?.byteLength}.`);
+  }
+  const view = new DataView(buffer);
+  const elevations = new Float32Array(expected);
+  for (let z = 0, i = 0; z < n; z++) {
+    let q = 0;
+    for (let x = 0; x < n; x++, i++) {
+      const d = view.getUint16(i * 2, true);
+      q = x ? (q + d) & 0xffff : d;
+      elevations[i] = min + q * step;
+    }
+  }
+  return elevations;
+}
+
+// The inverse (tools/encode-heightmap.mjs, tests): Float32 heights -> { buffer, encoding }.
+export function encodeRowDelta(heights, n) {
+  if (heights.length !== n * n) throw new Error('Heightmap length does not match gridSize.');
+  let min = Infinity, max = -Infinity;
+  for (const h of heights) { if (!Number.isFinite(h)) throw new Error('Invalid heightmap sample.'); min = Math.min(min, h); max = Math.max(max, h); }
+  const step = (max - min) / 65535 || 1;
+  const view = new DataView(new ArrayBuffer(n * n * 2));
+  for (let z = 0, i = 0; z < n; z++) {
+    let previous = 0;
+    for (let x = 0; x < n; x++, i++) {
+      const q = Math.round((heights[i] - min) / step);
+      view.setUint16(i * 2, x ? (q - previous) & 0xffff : q, true);
+      previous = q;
+    }
+  }
+  return { buffer: view.buffer, encoding: { type: ROW_DELTA, min, step } };
 }
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);

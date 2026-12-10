@@ -1,13 +1,15 @@
-// Per-instance data of a life quadruped mesh: four vec4 interleaved in one buffer (stride 16
+// Per-instance data of a life quadruped mesh: five vec4 interleaved in one buffer (stride 20
 // floats; WebGPU allows only 8 vertex buffers per pipeline). Pure, shared by the player and
-// future village dogs: instance 0 is the player.
+// the village animals: instance 0 is the player. lifePose: the jump's leg tuck and body squash
+// (dog/jump.js), 0 for everyone else.
 export const INSTANCE_LAYOUT = Object.freeze({
   lifeXform: ['x', 'y', 'z', 'yaw'],
   lifeTilt: ['pitch', 'roll', 'scale', 'seed'],
   lifeGait: ['phase', 'amount', 'trot', 'gallop'],
   lifeAct: ['bark', 'jaw', 'sniff', 'wag'],
+  lifePose: ['tuck', 'squash', 'pose2', 'pose3'],
 });
-export const INSTANCE_STRIDE = 16;
+export const INSTANCE_STRIDE = 20;
 export const INSTANCE_OFFSETS = Object.freeze(Object.fromEntries(Object.keys(INSTANCE_LAYOUT).map((name, i) => [name, i * 4])));
 const DEFAULTS = { scale: 1 };
 

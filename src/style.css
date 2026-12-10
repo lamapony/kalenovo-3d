@@ -131,6 +131,8 @@ body.touch .touch-stick.active { opacity: 1; }
 .bark-button { display: none; touch-action: none; -webkit-tap-highlight-color: transparent; }
 body.touch.dog.playing .bark-button { display: grid; position: absolute; right: calc(48px + env(safe-area-inset-right)); bottom: calc(88px + env(safe-area-inset-bottom)); width: 60px; height: 60px; padding: 0; place-items: center; border-radius: 50%; background: #e5ece8d9; color: var(--deep); box-shadow: 0 1px 6px #243c3e2e; }
 .bark-button .icon { width: 28px; height: 28px; }
+/* Jump button (same look and cases as bark, Space on the keyboard): just left of the bark button. */
+body.touch.dog.playing .jump-button { right: calc(124px + env(safe-area-inset-right)); }
 /* Landscape phones: a smaller play button, the stick, play and bark lower, the one-line credits footer. */
 @media (max-height: 500px) {
   body.touch #enter { width: 60px; height: 60px; }

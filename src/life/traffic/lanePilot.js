@@ -22,6 +22,9 @@ export const PILOT = Object.freeze({
   through: 15 * KMH, // connectors that go almost straight on
   minCurve: 8 * KMH, // curvature caps never go below this
   latAccel: 1, accel: 1.2, jerk: 3, brake: 2, hardBrake: 6,
+  // Emergency stop for a point obstacle that appears too close to stop for at hardBrake before
+  // obstacle.gap (a dog jumping in front): up to `emergencyBrake` m/s², aiming at obstacle.minGap.
+  emergencyBrake: 8.5,
   wheelbase: 2.38, overhang: .86, halfWidth: .9,
   // Obstacles: looked for at least `look` metres past the front bumper (further when faster),
   // inside `lateral` metres of clearance beside the body; the bumper stops `gap` metres short of
@@ -51,6 +54,13 @@ export const PILOT = Object.freeze({
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 // Integer hash (seeds 1, 2, 3 ... must not start the LCG of geo.js on nearly equal states).
+// Emergency deceleration (m/s²) for speed v and `room` metres to the obstacle's minimum gap: what stops
+// there, at least hardBrake, at most emergencyBrake (beyond that the never-closer clamp holds).
+export function emergencyDecel(v, room, C = PILOT) {
+  if (!(v > 0)) return 0;
+  return room > .01 ? Math.max(C.hardBrake, Math.min(C.emergencyBrake, v * v / (2 * room))) : C.emergencyBrake;
+}
+
 export function mixSeed(seed, salt = 0) {
   let h = ((seed >>> 0) ^ salt) >>> 0;
   h ^= h >>> 16; h = Math.imul(h, 0x7feb352d); h ^= h >>> 15; h = Math.imul(h, 0x846ca68b); h ^= h >>> 16;
@@ -127,7 +137,7 @@ export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
   };
   const turnRadius = C.turn.radius ?? C.wheelbase / Math.tan(40 * Math.PI / 180);
   let random, pieces, cur, u, steps, acc, pause = 0, shift = 0, shiftVel = 0, wantShift = false;
-  const state = { x: 0, z: 0, heading: 0, speed: 0, accel: 0, odometer: 0, travel: 0, gear: 1, shift: 0, steer: 0, curvature: 0, braking: false, blocked: false, blockedBy: null, slowing: false, hold: 0, cls: 'asphalt' };
+  const state = { x: 0, z: 0, heading: 0, speed: 0, accel: 0, odometer: 0, travel: 0, gear: 1, shift: 0, steer: 0, curvature: 0, braking: false, emergency: false, blocked: false, blockedBy: null, slowing: false, hold: 0, cls: 'asphalt' };
   const turnPlans = new Map();
 
   // Turn plan of an edge's end (same for both ends: it depends on the width only).
@@ -443,10 +453,17 @@ export function createLanePilot(graph, { seed = 1, start, config = {} } = {}) {
       if (vSlow < target) target = vSlow;
     }
     state.slowing = g.slow < Infinity;
+    state.emergency = false;
     if (state.blocked) {
       state.hold = O.hold;
       limit(g.point - O.gap, O.brake);
       hard = Math.min(hard, g.point - O.minGap);
+      // Too close to stop at hardBrake before the gap: brake as hard as it takes for minGap.
+      const room = g.point - O.gap;
+      if (v > .5 && (room <= .01 || v * v / (2 * room) > C.hardBrake)) {
+        brake = Math.max(brake, emergencyDecel(v, g.point - O.minGap, C));
+        state.emergency = true;
+      }
     } else if (state.hold > 0) {
       state.hold = Math.max(0, state.hold - h);
       if (v < .05) target = 0;

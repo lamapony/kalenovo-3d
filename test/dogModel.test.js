@@ -75,13 +75,14 @@ test('player dog coat tones keep clear contrast and paws rest on y = 0', () => {
   assert.ok(Math.abs(minY) < 1e-6, `minY ${minY}`);
 });
 
-test('instance layout: four vec4 interleaved, defaults and capacity', () => {
+test('instance layout: five vec4 interleaved, defaults and capacity', () => {
   assert.equal(Object.keys(INSTANCE_LAYOUT).length * 4, INSTANCE_STRIDE);
-  assert.deepEqual(INSTANCE_OFFSETS, { lifeXform: 0, lifeTilt: 4, lifeGait: 8, lifeAct: 12 });
+  assert.deepEqual(INSTANCE_OFFSETS, { lifeXform: 0, lifeTilt: 4, lifeGait: 8, lifeAct: 12, lifePose: 16 });
   const a = createInstanceArray(2);
-  writeInstance(a, 1, { x: 1, y: 2, z: 3, yaw: .5, phase: .25, amount: 1, bark: NaN });
-  assert.deepEqual([...a.slice(16, 20)], [1, 2, 3, .5]);
-  assert.equal(a[16 + 6], 1); // default scale
-  assert.equal(a[16 + 8], .25); assert.equal(a[16 + 12], 0);
+  writeInstance(a, 1, { x: 1, y: 2, z: 3, yaw: .5, phase: .25, amount: 1, bark: NaN, tuck: .5, squash: .25 });
+  assert.deepEqual([...a.slice(20, 24)], [1, 2, 3, .5]);
+  assert.equal(a[20 + 6], 1); // default scale
+  assert.equal(a[20 + 8], .25); assert.equal(a[20 + 12], 0);
+  assert.deepEqual([...a.slice(20 + 16, 20 + 20)], [.5, .25, 0, 0]);
   assert.throws(() => writeInstance(a, 2, {}), RangeError);
 });

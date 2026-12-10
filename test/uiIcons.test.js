@@ -128,7 +128,7 @@ test('ui icons: icons are inline, own symbols, nothing is fetched', () => {
 
 test('ui icons: the help panel has no sentences, only key caps and labelled icons', () => {
   const texts = visibleText(panel).split(' ').filter(Boolean);
-  for (const word of texts) assert.match(word, /^(?:[A-Z]|Shift|Esc|[↑↓←→])$/, word);
+  for (const word of texts) assert.match(word, /^(?:[A-Z]|Shift|Space|Esc|[↑↓←→])$/, word);
   for (const [, label] of panel.matchAll(/(?:aria-label="|<title id="\w+">)([^"<]+)/g)) assert.ok(label.split(' ').length <= 4, label);
   // The hint chips under the play button: key caps and icons only.
   const chips = body.slice(body.indexOf('<div class="hint-panel">'), body.indexOf('<footer>'));

@@ -3,13 +3,13 @@ import { uniform } from 'three/tsl';
 import dogDoc from '../../data/player-dog.json' with { type: 'json' };
 import { quadrupedRig } from './rig.js';
 import { validateDog, snowFillFactor, coatAlbedoScale } from './dog/params.js';
-import { createDogPlayer } from './dog/player.js';
+import { createDogPlayer, createEmitter } from './dog/player.js';
 import { createDogMesh } from './dog/mesh.js';
 import { createDogControls } from './dog/controller.js';
 import { buildLaneGraph, roadWays } from './graph/laneGraph.js';
 import { createTraffic, fleetSize } from './traffic/traffic.js';
 import { createVehicleMesh } from './vehicles/mesh.js';
-import { createHorn, hornPlan } from './sound/horn.js';
+import { createHorn, hornPlan, replyPlan } from './sound/horn.js';
 import { createActors, lerpPose } from './actors/actors.js';
 import { actorCounts } from './actors/kinds.js';
 import { createPeopleMesh } from './people/mesh.js';
@@ -38,7 +38,8 @@ import { cullInstances, ACTOR_DRAW_DISTANCE, VEHICLE_DRAW_DISTANCE, SHADOW_DISTA
 // only while it is the active controller; idle (an explicit ?player=dog with a ?view= preset) it is hidden and
 // blocks nothing. lifeSeed picks starts, routes and types,
 // lifeFreeze (s) holds the fleet at that simulated time. With sound on (and no freeze), a car
-// standing for the player or for an animal honks (sound/horn.js; audio starts only after a user gesture).
+// standing for the player or for an animal honks (sound/horn.js on the shared engine `sound`,
+// src/audio/engine.js, passed by main.js; audio starts only after a user gesture).
 // ?life=1 with lifeDensity > 0 also brings people and animals (actors/; 14 people, a herd of 4 cows
 // and 3 village dogs at density 1, 24, 8 and 4 at 2, halved on WebGL2 and again on low quality) on
 // the verges, with the same house and fence collisions as the player. They are point obstacles of
@@ -47,12 +48,17 @@ import { cullInstances, ACTOR_DRAW_DISTANCE, VEHICLE_DRAW_DISTANCE, SHADOW_DISTA
 // Vehicles and actors are drawn by distance from the camera (cull.js): actors within 280 m,
 // vehicles within 360 m, shadows only from those within 120 m (a shadow twin per mesh,
 // instanced.js), so kinds with nothing near no longer cost a draw in every shadow cascade.
-export function createLife({ params = {}, meta, ground = () => 0, surface = null, osm = null, houses, atmosphere, renderer = null, loadDogModel = defaultDogModel } = {}) {
+// The player dog's bark (B, the phone button) reaches the live layer (actors/reactions.js): people
+// turn to it, wave or step aside; cows trot to the far verge; village dogs bark back (life.on
+// 'villageBark' {x, z, distance} for main.js's sound) and trot over; a stopped or slow car near the
+// dog gives one short reply beep (sound/horn.js replyPlan). Nothing reacts under lifeFreeze.
+export function createLife({ params = {}, meta, ground = () => 0, surface = null, osm = null, houses, atmosphere, renderer = null, loadDogModel = defaultDogModel, sound = null } = {}) {
   const enabled = params.life === 1;
   const group = new THREE.Group();
   group.name = 'life';
   group.matrixAutoUpdate = false;
   let player = null, dogs = null, controls = null, ready = Promise.resolve(), dogTimer = null, disposed = false;
+  const events = createEmitter(), villageBark = { x: 0, z: 0, distance: 0 };
   const graph = (enabled || params.lifeDebug === 'lanes') && osm?.features && meta
     ? buildLaneGraph(roadWays(osm.features, meta), { halfSize: meta.halfSizeM }) : null;
   let traffic = null, vehicles = null; // vehicles: one mesh per type
@@ -140,6 +146,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     }
     player = createDogPlayer({ meta, ground: surface ?? ground, rects: houses?.rects ?? [], fences: houses?.fenceColliders ?? [], dynamicBlockers: blockers, dog });
     player.dog = dog;
+    player.on('bark', onBark);
     const spawn = meta?.defaultSpawn;
     if (spawn) player.place(spawn.x, spawn.z, 1.75);
     dogs.update([player.instance(states[0])]);
@@ -151,9 +158,23 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   const playerObstacle = { x: 0, z: 0, r: 0 }, obstacles = [];
   const actorPlayer = { x: 0, z: 0, r: 0 }, actorCtx = { cars: [], player: actorPlayer, visible: null };
   // Horn: per car, seconds standing for the player and the time of its last honk.
-  const horn = traffic && params.sound !== 0 && params.lifeFreeze == null ? createHorn({ enabled: true }) : null;
+  const horn = traffic && params.sound !== 0 && params.lifeFreeze == null ? createHorn({ engine: sound }) : null;
   const honks = new WeakMap();
-  let clock = 0, simClock = 0, frozen = false;
+  let clock = 0, simClock = 0, frozen = false, camera0 = null;
+  const hornOf = v => { let h = honks.get(v); if (!h) { h = { stopped: 0, last: -Infinity, reply: -Infinity }; honks.set(v, h); } return h; };
+  // The player dog barked: actors hear it on their next step, nearby slow cars may beep back.
+  function onBark(e) {
+    if (disposed || freeze !== null) return;
+    actors?.hear(e.x, e.z);
+    if (!horn || !traffic) return;
+    for (const v of traffic.vehicles) {
+      const s = v.pilot.state, h = hornOf(v);
+      const beeps = replyPlan(h, clock, Math.hypot(s.x - e.x, s.z - e.z), s.speed);
+      if (!beeps) continue;
+      h.reply = clock;
+      if (camera0) horn.play(beeps, Math.hypot(s.x - camera0.position.x, s.z - camera0.position.z));
+    }
+  }
   // One step of cars and actors together; obstacles: the player (when known) and the actors.
   function advance(dt, at) {
     simClock += Math.max(0, dt);
@@ -166,6 +187,12 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       actorCtx.cars = traffic?.vehicles ?? []; actorCtx.visible = ctx.visible;
       actorCtx.player = at ? actorPlayer : null;
       actors.update(dt, actorCtx);
+      // Village dogs that barked back this step: their bark, distance from the listener.
+      for (const ev of actors.events) {
+        villageBark.x = ev.x; villageBark.z = ev.z;
+        villageBark.distance = camera0 ? Math.hypot(ev.x - camera0.position.x, ev.z - camera0.position.z) : Infinity;
+        events.emit('villageBark', villageBark);
+      }
     }
   }
   return {
@@ -182,8 +209,11 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       controls = createDogControls(camera, canvas, { ...options, player, meta, ground: surface ?? ground, dog: player.dog });
       return controls;
     } : null,
+    // Events: 'villageBark' {x, z, distance} (a village dog barked back).
+    on: events.on,
     update(dt, camera, activeControls = controls) {
       if (disposed) return;
+      if (camera) camera0 = camera;
       const dogActive = Boolean(player && activeControls?.player === player);
       // Drawn only while controlled and not in its eye view; the idle dog is hidden and blocks nothing.
       if (dogs) dogs.update([player.instance(states[0], dogActive && !activeControls.camera?.eye)]);
@@ -213,8 +243,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
         if (horn) {
           clock += dt;
           for (const v of traffic.vehicles) {
-            const s = v.pilot.state, h = honks.get(v) ?? { stopped: 0, last: -Infinity };
-            honks.set(v, h);
+            const s = v.pilot.state, h = hornOf(v);
             // Honk at the player or an animal in the way (people get a quiet wait).
             const who = s.blockedBy;
             h.stopped = s.blocked && Math.abs(s.speed) < .05 && (who === playerObstacle || who?.honk) ? h.stopped + dt : 0;

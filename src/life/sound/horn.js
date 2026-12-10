@@ -1,10 +1,14 @@
 // Car horn of the life layer: a vehicle stopped for the player for HORN.after seconds gives a short
 // UAZ-like double (or triple) honk, then keeps quiet for HORN.every seconds. hornPlan is pure (node
 // tests); createHorn is the tiny WebAudio synth (two detuned oscillators through a lowpass, short
-// envelopes, volume falling with distance). No audio context before a user gesture, no audio nodes
-// at all with ?sound=0.
+// envelopes, volume falling with distance) on the shared sound engine (src/audio/engine.js). No
+// audio before a user gesture, no audio nodes at all with ?sound=0.
 
-export const HORN = Object.freeze({ after: 3, every: 10, beep: .2, gap: .13, ref: 6, range: 70, volume: .22 });
+export const HORN = Object.freeze({ after: 3, every: 10, beep: .2, gap: .13, ref: 6, range: 70, volume: .22,
+  // Reply to the player dog's bark: a stopped or slow car (|speed| < slow m/s) within `range` m of
+  // the dog gives one short beep, at most once per `every` s per car and not within `quiet` s of
+  // its own honk.
+  reply: Object.freeze({ range: 20, slow: 2, every: 6, quiet: 2, beep: .16 }) });
 
 // stopped: seconds the car has been standing for the obstacle; now: clock (s); last: time of its
 // previous honk (-Infinity: none); count: 2 or 3 beeps. -> [[start, duration], ...] (absolute) or
@@ -14,33 +18,37 @@ export function hornPlan(stopped, now, last = -Infinity, count = 2, H = HORN) {
   return Array.from({ length: count }, (_, i) => [now + i * (H.beep + H.gap), H.beep]);
 }
 
+// Reply honk to a bark. h: the car's horn record {last, reply} (times of its last honk and last reply);
+// d: metres from the dog; speed: the car's signed speed. -> [[now, duration]] or null.
+export function replyPlan(h, now, d, speed, H = HORN) {
+  const R = H.reply;
+  if (!(d <= R.range) || !(Math.abs(speed) < R.slow)) return null;
+  if (now - (h.reply ?? -Infinity) < R.every || now - (h.last ?? -Infinity) < R.quiet) return null;
+  return [[now, R.beep]];
+}
+
 // Gain for a listener d metres away: full within ref, falling as 1/d, silent past range.
 export const hornGain = (d, H = HORN) => (d > H.range ? 0 : H.volume * Math.min(1, H.ref / Math.max(d, 1e-3)));
 
-// enabled: ?sound=1. -> {play(beeps, distance), dispose()} or null when disabled. The AudioContext is
-// created on the first pointer or key press (browser autoplay rules), so nothing plays before that.
-export function createHorn({ enabled = true, target = globalThis.window } = {}) {
-  if (!enabled) return null;
-  let ctx = null, disposed = false;
-  const events = ['pointerdown', 'keydown'];
-  const start = () => {
-    if (disposed) return;
-    events.forEach(e => target?.removeEventListener(e, start));
-    const Ctx = globalThis.AudioContext ?? globalThis.webkitAudioContext;
-    if (Ctx) ctx = new Ctx();
-  };
-  events.forEach(e => target?.addEventListener(e, start));
+// engine: the game's shared sound engine (src/audio/engine.js), null with ?sound=0 or lifeFreeze.
+// -> {ready, play(beeps, distance), dispose()} or null without an engine. The horn owns no
+// AudioContext: it plays through the engine's master gain (mute) once the engine runs (after a
+// user gesture), so nothing plays before that.
+export function createHorn({ engine = null } = {}) {
+  if (!engine) return null;
+  let disposed = false;
+  const live = new Set();
   return {
-    get ready() { return !!ctx && ctx.state === 'running'; },
+    get ready() { return !disposed && engine.running; },
     // beeps: hornPlan times in seconds of the caller's clock, relative to its `now` (first beep now).
     play(beeps, distance) {
-      const gain = hornGain(distance);
-      if (!ctx || ctx.state !== 'running' || !beeps?.length || gain <= 0) return;
+      const gain = hornGain(distance), ctx = engine.context, dest = engine.output;
+      if (disposed || !engine.running || !ctx || !dest || !beeps?.length || gain <= 0) return;
       const t0 = ctx.currentTime + .02, base = beeps[0][0];
       const out = ctx.createGain(), filter = ctx.createBiquadFilter();
       filter.type = 'lowpass'; filter.frequency.value = 1700; filter.Q.value = 2;
       out.gain.value = 0;
-      filter.connect(out).connect(ctx.destination);
+      filter.connect(out).connect(dest);
       for (const [at, dur] of beeps) {
         const s = t0 + at - base;
         out.gain.setValueAtTime(0, s);
@@ -55,14 +63,16 @@ export function createHorn({ enabled = true, target = globalThis.window } = {}) 
         o.connect(filter); o.start(t0); o.stop(end);
         return o;
       });
-      oscs[0].onended = () => { oscs.forEach(o => o.disconnect()); filter.disconnect(); out.disconnect(); };
+      const nodes = [...oscs, filter, out];
+      live.add(nodes);
+      oscs[0].onended = () => { live.delete(nodes); nodes.forEach(n => n.disconnect()); };
     },
+    // Stops honks still sounding; the shared context stays (the engine owns it).
     dispose() {
       if (disposed) return;
       disposed = true;
-      events.forEach(e => target?.removeEventListener(e, start));
-      const c = ctx; ctx = null;
-      if (c?.close) Promise.resolve(c.close()).catch(() => {});
+      for (const nodes of live) for (const n of nodes) { try { n.stop?.(); n.disconnect(); } catch { /* ended */ } }
+      live.clear();
     },
   };
 }

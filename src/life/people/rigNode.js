@@ -16,6 +16,7 @@ export function personPositionNode(clock = time) {
     const part = attribute('part', 'float');
     const xf = attribute('pplXform', 'vec4'), gait = attribute('pplGait', 'vec4'), coat = attribute('pplCoat', 'vec4');
     const legs = attribute('pplLegs', 'vec4'), hat = attribute('pplHat', 'vec4'), body = attribute('pplBody', 'vec4');
+    const react = attribute('pplReact', 'vec4'), attend = react.z, wave = react.y;
     const phase = gait.x, amount = gait.y, run = gait.z, variant = coat.w, seed = body.y, talk = body.w;
     const idle = float(1).sub(amount);
     const neck = vec3(...JOINTS.neck), hip = vec3(...JOINTS.hip);
@@ -28,7 +29,9 @@ export function personPositionNode(clock = time) {
 
     // Head and headwear: scale (children) and a slow look around while standing, nods while talking.
     const headGroup = is(part, PART.head).add(step(PART.scarf - .5, part).mul(step(part, PART.hat + .5)));
-    const look = sin(clock.mul(.23).add(seed.mul(20))).mul(.45).mul(idle).add(sin(clock.mul(1.1).add(seed.mul(7))).mul(.12).mul(talk)).mul(headGroup);
+    // Watching the player dog (reactions.js): the head turns to it instead of looking around.
+    const look = sin(clock.mul(.23).add(seed.mul(20))).mul(.45).mul(idle).mul(float(1).sub(attend))
+      .add(sin(clock.mul(1.1).add(seed.mul(7))).mul(.12).mul(talk)).add(react.x).mul(headGroup);
     const nod = sin(clock.mul(2.6).add(seed.mul(3))).mul(.06).mul(talk).mul(headGroup);
     const headScale = mix(float(1), body.z, headGroup);
     const p1 = rotX(rotY(p0.sub(neck), look), nod).mul(headScale).add(neck);
@@ -45,7 +48,10 @@ export function personPositionNode(clock = time) {
     const thigh = sw.mul(legAmp).mul(side).negate().mul(isLeg);
     const knee = max(cw.mul(side), 0).mul(kneeAmp).add(amount.mul(.05)).mul(isShin);
     const gesture = sin(clock.mul(2.1).add(seed.mul(11))).mul(.18).mul(talk).mul(left);
-    const arm = sw.mul(armAmp).mul(side).sub(run.mul(.55)).sub(gesture).mul(isArm), out = side.mul(.07).add(run.mul(side).mul(.05)).mul(isArm);
+    // Wave: one arm (the same side as the talking gesture) up above the head, swinging side to side.
+    const waveArm = wave.mul(left);
+    const arm = sw.mul(armAmp).mul(side).sub(run.mul(.55)).sub(gesture).mul(float(1).sub(waveArm)).sub(waveArm.mul(2.75)).mul(isArm);
+    const out = side.mul(.07).add(run.mul(side).mul(.05)).add(waveArm.mul(sin(clock.mul(9).add(seed.mul(5))).mul(.35).add(.25))).mul(isArm);
     const shoulder = vec3(side.mul(JOINTS.shoulder[0]), JOINTS.shoulder[1], 0);
     const kneeJ = vec3(side.mul(JOINTS.knee[0]), JOINTS.knee[1], 0), hipJ = vec3(side.mul(JOINTS.hipJoint[0]), JOINTS.hipJoint[1], 0);
     const p2 = rotX(rotZ(p1.sub(shoulder), out), arm).add(shoulder).toVar();
