@@ -7,12 +7,12 @@ const pending = new Map();
 
 // Reads the body in chunks so the loading bar moves; total from Content-Length when it is the
 // plain body size (a compressed transfer reports the encoded size, so it is ignored then).
-async function readBody(response, key) {
+async function readBody(response, key, progress = loadProgress) {
   const encoded = response.headers.get('content-encoding');
   const total = encoded && encoded !== 'identity' ? 0 : Number(response.headers.get('content-length')) || 0;
   if (!response.body?.getReader) {
     const buffer = await response.arrayBuffer();
-    loadProgress.bytes(key, buffer.byteLength, total);
+    progress?.bytes(key, buffer.byteLength, total);
     return buffer;
   }
   const reader = response.body.getReader(), chunks = [];
@@ -21,7 +21,7 @@ async function readBody(response, key) {
     const { done, value } = await reader.read();
     if (done) break;
     chunks.push(value); length += value.byteLength;
-    loadProgress.bytes(key, length, total);
+    progress?.bytes(key, length, total);
   }
   const bytes = new Uint8Array(length);
   let offset = 0;
@@ -29,11 +29,14 @@ async function readBody(response, key) {
   return bytes.buffer;
 }
 
+// Vite replaces import.meta.env.BASE_URL; under node (tests) there is no import.meta.env.
+const base = () => (import.meta.env ? import.meta.env.BASE_URL : '/');
+
 export function fetchData(file, type = 'json') {
   const key = `${type}:${file}`;
   if (!pending.has(key)) {
     const progressKey = `data:${file}`;
-    const request = fetch(`${import.meta.env.BASE_URL}data/${file}`).then(async response => {
+    const request = fetch(`${base()}data/${file}`).then(async response => {
       if (!response.ok) throw new Error(`Could not load ${file} (${response.status}).`);
       const buffer = await readBody(response, progressKey);
       loadProgress.done(progressKey);
@@ -45,6 +48,25 @@ export function fetchData(file, type = 'json') {
   return pending.get(key);
 }
 
+// The player dog's Blender model (public/models/player-dog.glb, about 59 KB): fetched once
+// (entry.js starts it with the data files when the dog plays, params.js dogModelPreload; main.js
+// hands the same promise to createLife). Its bytes fill the DOG_MODEL_TASK bar task, which
+// main.js closes only once the model is drawn or the procedural fallback is (the bar stays
+// short of 100 % until then). progress null: not on the bar (the hidden idle dog of a ?view= preset).
+// Resolves to the raw ArrayBuffer; fetchImpl is injectable for tests.
+export const DOG_MODEL_FILE = 'models/player-dog.glb', DOG_MODEL_TASK = 'model:dog', DOG_MODEL_BYTES = 59e3;
+export function fetchDogModelBuffer({ progress = loadProgress, fetchImpl = globalThis.fetch } = {}) {
+  if (!pending.has(DOG_MODEL_TASK)) {
+    const request = Promise.resolve().then(() => fetchImpl(`${base()}${DOG_MODEL_FILE}`)).then(response => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return readBody(response, DOG_MODEL_TASK, progress);
+    });
+    request.catch(() => {}); // reported where createLife awaits it (procedural fallback)
+    pending.set(DOG_MODEL_TASK, request);
+  }
+  return pending.get(DOG_MODEL_TASK);
+}
+
 // [file, type, approximate bytes (only the weight of each file on the loading bar)]
 export const DATA_FILES = [
   ['meta.json', 'json', 600], ['dem-info.json', 'json', 800],
@@ -54,9 +76,11 @@ export const DATA_FILES = [
 
 // Other downloads before the first frame, approximate bytes as loading bar weights: the app
 // code (three.js and the village chunks), the ground textures (summer adds three sets) and the
-// sky HDRI. Registered up front so the bar does not run ahead of tasks that start later.
-export function registerLoadTasks(progress, { summer = false } = {}) {
+// sky HDRI, and the player dog's model when it is preloaded (dogModel). Registered up front so
+// the bar does not run ahead of tasks that start later.
+export function registerLoadTasks(progress, { summer = false, dogModel = false } = {}) {
   for (const [file, , bytes] of DATA_FILES) progress.add(`data:${file}`, bytes);
+  if (dogModel) progress.add(DOG_MODEL_TASK, DOG_MODEL_BYTES);
   progress.add('app', 1.6e6);
   progress.add('textures', summer ? 8.0e6 : 5.8e6);
   progress.add('hdri', 1.34e6);

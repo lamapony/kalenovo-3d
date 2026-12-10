@@ -1,16 +1,19 @@
 // Small entry chunk: styles and the data downloads start at once, then the app (three.js
 // and the village code, in their own chunks) loads in parallel with them.
 import './style.css';
-import { DATA_FILES, fetchData, registerLoadTasks } from './prefetch.js';
+import { DATA_FILES, fetchData, fetchDogModelBuffer, registerLoadTasks } from './prefetch.js';
 import { bindProgressBar, loadProgress } from './loadProgress.js';
 import { bindCredits, bindHelp } from './help.js';
-import { dogPlays, parseParams } from './params.js';
+import { dogModelPreload, dogPlays, parseParams } from './params.js';
 import { showStatus } from './ui.js';
 
 const params = parseParams(window.location.search);
-registerLoadTasks(loadProgress, { summer: params.season === 'summer' });
+const dogModel = dogModelPreload(params);
+registerLoadTasks(loadProgress, { summer: params.season === 'summer', dogModel });
 bindProgressBar(loadProgress);
 for (const [file, type] of DATA_FILES) fetchData(file, type);
+// The player dog's model with the data, so the first frame already shows it (main.js waits for it).
+if (dogModel) fetchDogModelBuffer();
 const dog = dogPlays(params);
 bindHelp({ dog });
 // Season icon and the dog's hint chip (style.css: .summer-only, .winter-only, .dog-only).

@@ -10,6 +10,7 @@
 // ?player=dog|walker picks who walks: the dog (third person) by default, the human walker
 // (first person) with ?player=walker, with ?life=0 (no live layer, so no dog) and with the
 // inspection cameras ?cam= and ?view= unless ?player=dog is given,
+// ?dogModel=procedural draws the procedural player dog instead of the Blender glb,
 // ?lifeDebug=lanes draws the lane graph of the live layer (works with ?life=0 too; other values off).
 // Inspection camera: ?cam=x,z,yawDeg,pitchDeg,heightAboveGround in local metres, or
 // ?cam=ll:lat,lon,yaw,pitch,height in degrees, where yaw may be N or S to look
@@ -26,6 +27,12 @@ export const PLAYERS = ['dog', 'walker'];
 // the live layer is on, the player is the dog, and no named ?view= preset (a ?cam= point keeps it).
 export function dogPlays(params) {
   return params.life === 1 && params.player === 'dog' && Boolean(params.camera || !params.view);
+}
+
+// Whether the start screen waits for the player dog's Blender model (prefetch.js, main.js):
+// the dog plays and ?dogModel=procedural is not given.
+export function dogModelPreload(params) {
+  return dogPlays(params) && params.dogModel !== 'procedural';
 }
 
 function parseCamera(raw) {
@@ -86,5 +93,6 @@ export function parseParams(search = '', env = {}) {
   const lifeFreeze = freeze !== null && freeze >= 0 ? freeze : null;
   const sound = binary('sound', 1);
   const lifeDebug = LIFE_DEBUG.includes(query.get('lifeDebug')) ? query.get('lifeDebug') : null;
-  return { forceWebGL: flag('webgl'), quality, debug: flag('debug'), camera, tod, view, nohud: flag('nohud'), toneMapping, season, fov, life, player, lifeDensity, lifeSeed, lifeFreeze, sound, lifeDebug };
+  const dogModel = query.get('dogModel') === 'procedural' ? 'procedural' : 'glb';
+  return { forceWebGL: flag('webgl'), quality, debug: flag('debug'), camera, tod, view, nohud: flag('nohud'), toneMapping, season, fov, life, player, lifeDensity, lifeSeed, lifeFreeze, sound, lifeDebug, dogModel };
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { defaultQuality, dogPlays, parseParams } from '../src/params.js';
 
 test('defaults: WebGPU preferred, high quality, no debug', () => {
-  assert.deepEqual(parseParams(''), { forceWebGL: false, quality: 'high', debug: false, camera: null, tod: 'afternoon', view: null, nohud: false, toneMapping: 'aces', season: 'winter', fov: null, life: 1, player: 'dog', lifeDensity: 1, lifeSeed: 1, lifeFreeze: null, sound: 1, lifeDebug: null });
+  assert.deepEqual(parseParams(''), { forceWebGL: false, quality: 'high', debug: false, camera: null, tod: 'afternoon', view: null, nohud: false, toneMapping: 'aces', season: 'winter', fov: null, life: 1, player: 'dog', lifeDensity: 1, lifeSeed: 1, lifeFreeze: null, sound: 1, lifeDebug: null, dogModel: 'glb' });
 });
 
 test('life switches validate values and clamp density', () => {

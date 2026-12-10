@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { fetchData } from './prefetch.js';
+import { DOG_MODEL_TASK, fetchData, fetchDogModelBuffer } from './prefetch.js';
 import { loadProgress } from './loadProgress.js';
 import { createTerrain } from './terrain.js';
 import { createPaths } from './paths.js';
@@ -14,7 +14,7 @@ import { createPost } from './post.js';
 import { createStats } from './debug.js';
 import { createLife } from './life/index.js';
 import { releaseOnUnload } from './life/lifecycle.js';
-import { dogPlays, parseParams } from './params.js';
+import { dogModelPreload, dogPlays, parseParams } from './params.js';
 import { helpGate } from './help.js';
 import { RELOAD_LABEL, announce, setIconButton, showStatus } from './ui.js';
 import { birdView, refCamera, streetView } from './views.js';
@@ -109,7 +109,13 @@ async function start() {
   // buildings.js), not on the bare terrain under them; so do the life vehicles (also with the walker).
   const surface = params.life === 1 && (params.player === 'dog' || params.lifeDensity > 0)
     ? paths.walkSurface({ curbs: sidewalkRuns(street.lines, walkway, { roadHalf: MAIN_STREET_WIDTH / 2, corner }).curbs }).height : null;
-  life = createLife({ scene, camera, meta, ground, surface, osm, houses, street, params, atmosphere, renderer });
+  // The player dog's glb: the download entry.js started (one fetch), converted in the life chunk;
+  // ?dogModel=procedural keeps the procedural dog.
+  // The hidden idle dog (?player=dog with a ?view= preset) loads it off the loading bar.
+  const dogOnBar = dogModelPreload(params);
+  const loadDogModel = params.dogModel === 'procedural' ? () => null
+    : dog => Promise.all([fetchDogModelBuffer(dogOnBar ? {} : { progress: null }), import('./life/dog/glb.js')]).then(([buffer, glb]) => glb.glbToDogGeometry(buffer, dog));
+  life = createLife({ scene, camera, meta, ground, surface, osm, houses, street, params, atmosphere, renderer, loadDogModel });
   scene.add(life.group);
   // Disposes on a real unload only; a back/forward cached page keeps its live layer.
   disposeLife = releaseOnUnload(life, window);
@@ -189,6 +195,10 @@ async function start() {
     label.hidden = !show;
     if (show) label.style.transform = `translate(${(projected.x * .5 + .5) * canvas.clientWidth}px,${(-projected.y * .5 + .5) * canvas.clientHeight}px) translate(-50%,-100%)`;
   }
+  // The first frame shows the final player dog: its glb, or the procedural dog if that failed
+  // (life.ready never rejects, at most 10 s); only then the bar's dog task is complete.
+  await life.ready;
+  if (dogOnBar) loadProgress.done(DOG_MODEL_TASK);
   // Compile every pipeline before the first visible frame to avoid a hitch.
   loadProgress.stage('compile');
   await renderer.compileAsync(scene, camera).catch(() => {});
