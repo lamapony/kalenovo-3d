@@ -1,4 +1,4 @@
-// Per-instance data of the life people mesh: six vec4 interleaved in one buffer (stride 24 floats;
+// Per-instance data of the life people mesh: seven vec4 interleaved in one buffer (stride 28 floats;
 // WebGPU allows only 8 vertex buffers per pipeline, this mesh uses two). Pure.
 export const PEOPLE_INSTANCE_LAYOUT = Object.freeze({
   pplXform: ['x', 'y', 'z', 'yaw'],
@@ -7,8 +7,10 @@ export const PEOPLE_INSTANCE_LAYOUT = Object.freeze({
   pplLegs: ['legsR', 'legsG', 'legsB', 'skirt'],
   pplHat: ['hatR', 'hatG', 'hatB', 'sway'], // sway: tipsy body sway amplitude (rad)
   pplBody: ['lean', 'seed', 'head', 'talk'], // head: head scale (children), talk: 0..1 chatting
+  // Reaction to the player dog (actors/reactions.js): head turn (rad), waving arm 0..1, attention 0..1.
+  pplReact: ['look', 'wave', 'attend', 'react3'],
 });
-export const PEOPLE_INSTANCE_STRIDE = 24;
+export const PEOPLE_INSTANCE_STRIDE = 28;
 export const PEOPLE_INSTANCE_OFFSETS = Object.freeze(Object.fromEntries(Object.keys(PEOPLE_INSTANCE_LAYOUT).map((name, i) => [name, i * 4])));
 const DEFAULTS = { scale: 1, head: 1 };
 
@@ -34,5 +36,6 @@ export function personInstance(a, pose, out = {}) {
     legsR: L.legs[0], legsG: L.legs[1], legsB: L.legs[2], skirt: L.skirt,
     hatR: L.hat[0], hatG: L.hat[1], hatB: L.hat[2], sway: a.kind === 'tipsy' ? .07 : 0,
     lean: L.lean, seed: L.seed, head: L.head, talk: a.state === 'chat' ? 1 : 0,
+    look: a.headYaw ?? 0, wave: a.wave ?? 0, attend: a.attend ?? 0,
   });
 }

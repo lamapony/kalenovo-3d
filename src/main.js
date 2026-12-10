@@ -179,6 +179,8 @@ async function start() {
   controls.player?.on('bark', () => sounds?.bark());
   // Space (or the phone's jump button): a soft thump in the snow on the landing.
   controls.player?.on('land', e => sounds?.thump(e.fall));
+  // Village dogs barking back (life/index.js): the bark, lower and quieter with distance.
+  life.on('villageBark', e => sounds?.villageBark(e.distance));
   // Steps follow the active player's ground speed: the dog's body, else the walker's camera.
   const mover = controls.player?.state ?? camera.position, moved = { x: 0, z: 0 };
   // ?debug=1 only: live objects for automated checks (place the dog, read the actors and cars).

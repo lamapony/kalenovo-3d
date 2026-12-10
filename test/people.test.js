@@ -31,13 +31,14 @@ test('person geometry: 300..380 triangles, every part, feet on the ground, 1.7..
   assert.ok(JOINTS.hipJoint[0] > 0 && JOINTS.knee[1] < JOINTS.hip[1]);
 });
 
-test('people instances: six vec4 in one buffer, defaults, range check, actor -> instance', () => {
-  assert.equal(PEOPLE_INSTANCE_STRIDE, 24);
-  assert.equal(Object.keys(PEOPLE_INSTANCE_OFFSETS).length, 6);
+test('people instances: seven vec4 in one buffer, defaults, range check, actor -> instance', () => {
+  assert.equal(PEOPLE_INSTANCE_STRIDE, 28);
+  assert.equal(Object.keys(PEOPLE_INSTANCE_OFFSETS).length, 7);
   const arr = createPeopleInstanceArray(2);
-  writePeopleInstance(arr, 1, { x: 1, y: 2, z: 3, yaw: .5, phase: NaN });
-  assert.deepEqual([...arr.slice(24, 32)], [1, 2, 3, .5, 0, 0, 0, 1]);
-  assert.equal(arr[24 + PEOPLE_INSTANCE_OFFSETS.pplBody + 2], 1); // head scale default
+  writePeopleInstance(arr, 1, { x: 1, y: 2, z: 3, yaw: .5, phase: NaN, look: .4, wave: 1 });
+  assert.deepEqual([...arr.slice(28, 36)], [1, 2, 3, .5, 0, 0, 0, 1]);
+  assert.equal(arr[28 + PEOPLE_INSTANCE_OFFSETS.pplBody + 2], 1); // head scale default
+  assert.deepEqual([...arr.slice(28 + PEOPLE_INSTANCE_OFFSETS.pplReact, 28 + PEOPLE_INSTANCE_OFFSETS.pplReact + 4)].map(v => +v.toFixed(5)), [.4, 1, 0, 0]);
   assert.throws(() => writePeopleInstance(arr, 2, {}), RangeError);
   const a = { kind: 'tipsy', state: 'chat', phase: .3, amount: .5, run: 0, scale: 1, look: { coat: [.1, .2, .3], legs: [0, 0, 0], hat: [.4, .4, .4], variant: 2, skirt: 0, lean: .05, seed: .7, head: 1 } };
   const s = personInstance(a, { x: 5, y: 1, z: 6, heading: 2 });

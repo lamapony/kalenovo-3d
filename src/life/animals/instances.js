@@ -25,6 +25,6 @@ export function writeAnimalInstance(array, index, state) {
 export function animalInstance(a, pose, out = {}, lieDrop = 0) {
   return Object.assign(out, {
     x: pose.x, y: pose.y - (a.lie ?? 0) * lieDrop * a.scale, z: pose.z, yaw: pose.heading + Math.PI, pitch: a.pitch, roll: a.roll, scale: a.scale, seed: a.look.seed,
-    phase: a.phase, amount: a.amount, trot: a.trot ?? 0, gallop: 0, bark: 0, jaw: a.jaw ?? 0, sniff: a.sniff, wag: a.wag, paint: a.look.paint,
+    phase: a.phase, amount: a.amount, trot: a.trot ?? 0, gallop: 0, bark: a.bark ?? 0, jaw: a.jaw ?? 0, sniff: a.sniff, wag: a.wag, paint: a.look.paint,
   });
 }
