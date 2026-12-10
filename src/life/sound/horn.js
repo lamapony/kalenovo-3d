@@ -4,7 +4,11 @@
 // envelopes, volume falling with distance) on the shared sound engine (src/audio/engine.js). No
 // audio before a user gesture, no audio nodes at all with ?sound=0.
 
-export const HORN = Object.freeze({ after: 3, every: 10, beep: .2, gap: .13, ref: 6, range: 70, volume: .22 });
+export const HORN = Object.freeze({ after: 3, every: 10, beep: .2, gap: .13, ref: 6, range: 70, volume: .22,
+  // Reply to the player dog's bark: a stopped or slow car (|speed| < slow m/s) within `range` m of
+  // the dog gives one short beep, at most once per `every` s per car and not within `quiet` s of
+  // its own honk.
+  reply: Object.freeze({ range: 20, slow: 2, every: 6, quiet: 2, beep: .16 }) });
 
 // stopped: seconds the car has been standing for the obstacle; now: clock (s); last: time of its
 // previous honk (-Infinity: none); count: 2 or 3 beeps. -> [[start, duration], ...] (absolute) or
@@ -12,6 +16,15 @@ export const HORN = Object.freeze({ after: 3, every: 10, beep: .2, gap: .13, ref
 export function hornPlan(stopped, now, last = -Infinity, count = 2, H = HORN) {
   if (!(stopped >= H.after) || now - last < H.every) return null;
   return Array.from({ length: count }, (_, i) => [now + i * (H.beep + H.gap), H.beep]);
+}
+
+// Reply honk to a bark. h: the car's horn record {last, reply} (times of its last honk and last reply);
+// d: metres from the dog; speed: the car's signed speed. -> [[now, duration]] or null.
+export function replyPlan(h, now, d, speed, H = HORN) {
+  const R = H.reply;
+  if (!(d <= R.range) || !(Math.abs(speed) < R.slow)) return null;
+  if (now - (h.reply ?? -Infinity) < R.every || now - (h.last ?? -Infinity) < R.quiet) return null;
+  return [[now, R.beep]];
 }
 
 // Gain for a listener d metres away: full within ref, falling as 1/d, silent past range.

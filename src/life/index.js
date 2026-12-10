@@ -9,7 +9,7 @@ import { createDogControls } from './dog/controller.js';
 import { buildLaneGraph, roadWays } from './graph/laneGraph.js';
 import { createTraffic, fleetSize } from './traffic/traffic.js';
 import { createVehicleMesh } from './vehicles/mesh.js';
-import { createHorn, hornPlan } from './sound/horn.js';
+import { createHorn, hornPlan, replyPlan } from './sound/horn.js';
 import { createActors, lerpPose } from './actors/actors.js';
 import { actorCounts } from './actors/kinds.js';
 import { createPeopleMesh } from './people/mesh.js';
@@ -50,7 +50,8 @@ import { cullInstances, ACTOR_DRAW_DISTANCE, VEHICLE_DRAW_DISTANCE, SHADOW_DISTA
 // instanced.js), so kinds with nothing near no longer cost a draw in every shadow cascade.
 // The player dog's bark (B, the phone button) reaches the live layer (actors/reactions.js): people
 // turn to it, wave or step aside; cows trot to the far verge; village dogs bark back (life.on
-// 'villageBark' {x, z, distance} for main.js's sound) and trot over. Nothing reacts under lifeFreeze.
+// 'villageBark' {x, z, distance} for main.js's sound) and trot over; a stopped or slow car near the
+// dog gives one short reply beep (sound/horn.js replyPlan). Nothing reacts under lifeFreeze.
 export function createLife({ params = {}, meta, ground = () => 0, surface = null, osm = null, houses, atmosphere, renderer = null, loadDogModel = defaultDogModel, sound = null } = {}) {
   const enabled = params.life === 1;
   const group = new THREE.Group();
@@ -161,10 +162,18 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   const honks = new WeakMap();
   let clock = 0, simClock = 0, frozen = false, camera0 = null;
   const hornOf = v => { let h = honks.get(v); if (!h) { h = { stopped: 0, last: -Infinity, reply: -Infinity }; honks.set(v, h); } return h; };
-  // The player dog barked: actors hear it on their next step.
+  // The player dog barked: actors hear it on their next step, nearby slow cars may beep back.
   function onBark(e) {
     if (disposed || freeze !== null) return;
     actors?.hear(e.x, e.z);
+    if (!horn || !traffic) return;
+    for (const v of traffic.vehicles) {
+      const s = v.pilot.state, h = hornOf(v);
+      const beeps = replyPlan(h, clock, Math.hypot(s.x - e.x, s.z - e.z), s.speed);
+      if (!beeps) continue;
+      h.reply = clock;
+      if (camera0) horn.play(beeps, Math.hypot(s.x - camera0.position.x, s.z - camera0.position.z));
+    }
   }
   // One step of cars and actors together; obstacles: the player (when known) and the actors.
   function advance(dt, at) {
