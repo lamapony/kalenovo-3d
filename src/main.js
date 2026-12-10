@@ -211,7 +211,10 @@ async function start() {
   announce(document.querySelector('#announce'), 'Пейзаж готов. Начать прогулку');
   // ?capture=1: no animation loop; window.__capture.step() renders one frame of a fixed time step
   // with an optional scripted camera pose, dog input and window lights (src/capture.js).
+  const gamePose = { position: [0, 0, 0], yaw: 0, pitch: 0 };
   function applyCapturePose(pose) {
+    // The game's own camera this frame (before a scripted pose replaces it), for smooth hand-offs.
+    gamePose.position = camera.position.toArray(); gamePose.yaw = camera.rotation.y; gamePose.pitch = camera.rotation.x;
     const fov = pose?.fov ?? params.fov ?? 64;
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     if (!pose) return;
@@ -233,7 +236,7 @@ async function start() {
         frame(performance.now(), { pose, drive });
         await renderer.backend.device?.queue?.onSubmittedWorkDone?.();
         const s = player?.state;
-        return { time: performance.now(), dog: s ? { x: s.x, y: s.y, z: s.z, heading: s.heading, speed: s.speed } : null };
+        return { time: performance.now(), game: { ...gamePose }, dog: s ? { x: s.x, y: s.y, z: s.z, heading: s.heading, speed: s.speed } : null };
       },
     };
   }
