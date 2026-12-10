@@ -61,10 +61,12 @@ test('help: the panel lists the desktop, dog and touch controls', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const panel = html.slice(html.indexOf('<dialog id="help-panel"'), html.indexOf('</dialog>'));
   // Keys as keycaps, mouse, wheel and touch gestures as labelled icons.
-  for (const key of ['<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>', '<kbd>↑</kbd>', '<kbd>Shift</kbd>', '<kbd>Esc</kbd>', '<dt><kbd>R</kbd></dt>', '<dt><kbd>L</kbd></dt>', '<dt><kbd>B</kbd></dt>', '<dt><kbd>C</kbd></dt>',
-    'aria-label="мышь"', 'aria-label="колесо мыши"', 'aria-label="джойстик слева"', 'aria-label="джойстик у самого края"', 'aria-label="тянуть справа"']) assert.ok(panel.includes(key), key);
+  // An icon's name is its <title>, referenced by aria-labelledby.
+  const named = label => new RegExp(`role="img" aria-labelledby="(\\w+)"><title id="\\1">${label}</title>`).test(panel);
+  for (const key of ['<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>', '<kbd>↑</kbd>', '<kbd>Shift</kbd>', '<kbd>Esc</kbd>', '<dt><kbd>R</kbd></dt>', '<dt><kbd>L</kbd></dt>', '<dt><kbd>B</kbd></dt>', '<dt><kbd>C</kbd></dt>']) assert.ok(panel.includes(key), key);
+  for (const input of ['мышь', 'колесо мыши', 'джойстик слева', 'джойстик у самого края', 'тянуть справа']) assert.ok(named(input), input);
   // Every meaning the old panel spelled out is still there, as an icon label.
-  for (const meaning of ['идти', 'быстрее', 'осмотреться', 'освободить курсор', 'к началу', 'тёплый свет в окнах', 'галоп', 'шагом или рысью', 'лай', 'камера ближе или дальше', 'бегом']) assert.ok(panel.includes(`aria-label="${meaning}"`), meaning);
+  for (const meaning of ['идти', 'быстрее', 'осмотреться', 'освободить курсор', 'к началу', 'тёплый свет в окнах', 'галоп', 'шагом или рысью', 'лай', 'камера ближе или дальше', 'бегом']) assert.ok(named(meaning), meaning);
   assert.match(panel, /class="help-section help-dog"/);
   assert.match(html, /<button id="help"[^>]*aria-controls="help-panel"/);
 });

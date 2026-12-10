@@ -26,8 +26,9 @@
     <!-- Icon sprite: own 24x24 line icons, stroke from .icon in style.css, referenced by id (#i-name). -->
     <svg class="sprite" aria-hidden="true" focusable="false">
       <symbol id="i-play" viewBox="0 0 24 24"><path d="M8.5 5.5v13l10-6.5z" fill="currentColor"/></symbol>
-      <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 16.5c0-2.2-3-3.7-3-7.3a6 6 0 0 1 12 0c0 3.6-3 5.1-3 7.3z" style="fill: var(--bulb-fill, none)"/><path d="M9.5 19.3h5M10.5 22h3"/></symbol>
-      <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4.5 12.5a7.5 7.5 0 1 0 2.2-5.8L4.5 9"/><path d="M4.5 4.5V9H9"/><circle cx="12" cy="12.5" r="1.6" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 16.5c0-2.2-3-3.7-3-7.3a6 6 0 0 1 12 0c0 3.6-3 5.1-3 7.3z"/><path d="M9.5 19.3h5M10.5 22h3"/></symbol>
+      <symbol id="i-bulb-on" viewBox="0 0 24 24"><path d="M9.6 17c0-2-2.4-3.3-2.4-6.3a4.8 4.8 0 0 1 9.6 0c0 3-2.4 4.3-2.4 6.3z" fill="currentColor" fill-opacity=".3"/><path d="M10 19.6h4M10.8 22h2.4M12 1.6v1.8M4.2 4.4l1.3 1.3M19.8 4.4l-1.3 1.3M1.8 10.7h1.8M20.4 10.7h1.8"/></symbol>
+      <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3.5 21v-6.6L9 9.8l5.5 4.6V21z"/><path d="M7.6 21v-3.6h2.8V21"/><path d="M20 15.5V9a4.5 4.5 0 0 0-4.5-4.5H9.5"/><path d="M12.3 1.8 9.5 4.5l2.8 2.7"/></symbol>
       <symbol id="i-reload" viewBox="0 0 24 24"><path d="M19.5 12.5a7.5 7.5 0 1 1-2.2-5.8L19.5 9"/><path d="M19.5 4.5V9H15"/></symbol>
       <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.9.7c0 1.8-2.5 2.2-2.5 4"/><circle cx="12" cy="17" r="1.1" fill="currentColor" stroke="none"/></symbol>
       <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
@@ -37,6 +38,7 @@
       <symbol id="i-run" viewBox="0 0 24 24"><circle cx="16" cy="4.2" r="1.8"/><path d="M14.6 7.8 12 13l3 2-.8 5.5M12 13l-1.8 4-3.4 1.2M9.2 10.8l1.4-2.4 4-.6 1.8 3 2.6-.4M3 9h3.5M2.5 12.5h4M4 16h2"/></symbol>
       <symbol id="i-look" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
       <symbol id="i-mouse" viewBox="0 0 24 24"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5"/><path d="M12 5.3v2.4M4.5 19.5h15M7 17l-2.5 2.5L7 22M17 17l2.5 2.5L17 22"/></symbol>
+      <symbol id="i-mouse-drag" viewBox="0 0 24 24"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5"/><path d="M12 2.5v5.5H8.5V6A3.5 3.5 0 0 1 12 2.5z" fill="currentColor"/><path d="M4.5 19.5h15M7 17l-2.5 2.5L7 22M17 17l2.5 2.5L17 22"/></symbol>
       <symbol id="i-wheel" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 6.8v5.4M10.4 8.4 12 6.8l1.6 1.6M10.4 10.6l1.6 1.6 1.6-1.6"/></symbol>
       <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.3 15.3l5.2 5.2M8 10.5h5M10.5 8v5"/></symbol>
       <symbol id="i-cursor" viewBox="0 0 24 24"><path d="M6.5 3.5v14.5l3.8-3.6 2.6 5.8 2.6-1.2-2.6-5.7h5.4z"/></symbol>
@@ -44,37 +46,38 @@
       <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></symbol>
       <symbol id="i-paw" viewBox="0 0 24 24"><circle cx="6.8" cy="10" r="1.7"/><circle cx="10.2" cy="6.2" r="1.8"/><circle cx="13.8" cy="6.2" r="1.8"/><circle cx="17.2" cy="10" r="1.7"/><path d="M12 12c-2.8 0-5 3.4-5 5.6 0 1.6 1.2 2.4 2.6 2.4 1 0 1.6-.6 2.4-.6s1.4.6 2.4.6c1.4 0 2.6-.8 2.6-2.4 0-2.2-2.2-5.6-5-5.6z"/></symbol>
       <symbol id="i-bark" viewBox="0 0 24 24"><path d="M4 5h16v10.5h-8.5L7 19v-3.5H4z"/><path d="M8.8 8.3l1 3.6M12 8v3.8M15.2 8.3l-1 3.6"/></symbol>
-      <symbol id="i-stick" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M10.8 6.4 12 5.2l1.2 1.2M10.8 17.6l1.2 1.2 1.2-1.2M6.4 10.8 5.2 12l1.2 1.2M17.6 10.8l1.2 1.2-1.2 1.2"/></symbol>
-      <symbol id="i-stick-edge" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="6.5" r="3" fill="currentColor"/></symbol>
-      <symbol id="i-swipe" viewBox="0 0 24 24"><path d="M2.5 12h3.5M4.6 9.8 2.5 12l2.1 2.2M18 12h3.5M19.4 9.8l2.1 2.2-2.1 2.2"/><circle cx="12" cy="12" r="2.3" fill="currentColor"/><circle cx="12" cy="12" r="5"/></symbol>
+      <symbol id="i-stick" viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14" rx="2.5"/><path d="M12 5H4a2.5 2.5 0 0 0-2.5 2.5v9A2.5 2.5 0 0 0 4 19h8z" fill="currentColor" fill-opacity=".22" stroke="none"/><path d="M12 5v14"/><circle cx="6.8" cy="12" r="3.7"/><circle cx="6.8" cy="12" r="1.5" fill="currentColor"/></symbol>
+      <symbol id="i-stick-edge" viewBox="0 0 24 24"><circle cx="10" cy="12" r="8"/><circle cx="14.2" cy="12" r="3.6" fill="currentColor" fill-opacity=".22"/><path d="M20.6 8.6h1.9M21.2 12h1.6M20.6 15.4h1.9"/></symbol>
+      <symbol id="i-swipe" viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14" rx="2.5"/><path d="M12 5h8a2.5 2.5 0 0 1 2.5 2.5v9A2.5 2.5 0 0 1 20 19h-8z" fill="currentColor" fill-opacity=".22" stroke="none"/><path d="M12 5v14"/><path d="M14.2 12h6M16 10 14.2 12l1.8 2M18.4 10l1.8 2-1.8 2"/></symbol>
       <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.5 2.5 20h19z"/><path d="M12 9.5v4.8"/><circle cx="12" cy="17.2" r="1.1" fill="currentColor" stroke="none"/></symbol>
       <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r="1.1" fill="currentColor" stroke="none"/></symbol>
     </svg>
     <main id="walk" aria-label="Трёхмерная прогулка по зимнему Калёново">
       <canvas id="scene" tabindex="0" aria-label="Зимняя деревня. WASD или стрелки: идти, мышь: осмотреться, Shift: быстрее, R: к началу." aria-describedby="controls"></canvas>
       <header class="hud">
-        <h1>Калёново <svg class="icon season winter-only" role="img" aria-label="Первый снег"><title>Первый снег</title><use href="#i-snow"/></svg><svg class="icon season summer-only" role="img" aria-label="Лето"><title>Лето</title><use href="#i-sun"/></svg></h1>
+        <h1>Калёново <svg class="icon season winter-only" role="img" aria-labelledby="t1"><title id="t1">Первый снег</title><use href="#i-snow"/></svg><svg class="icon season summer-only" role="img" aria-labelledby="t2"><title id="t2">Лето</title><use href="#i-sun"/></svg></h1>
         <p class="sr-only">Бурятия · У подножия Малан-Хада</p>
       </header>
       <div class="actions">
-        <button id="lights" class="icon-button" type="button" aria-pressed="true" aria-label="Тёплый свет" title="Тёплый свет (L)" aria-keyshortcuts="L"><svg class="icon" aria-hidden="true"><use href="#i-bulb"/></svg><kbd aria-hidden="true">L</kbd></button>
+        <button id="lights" class="icon-button" type="button" aria-pressed="true" aria-label="Тёплый свет" title="Тёплый свет (L)" aria-keyshortcuts="L"><svg class="icon when-on" aria-hidden="true"><use href="#i-bulb-on"/></svg><svg class="icon when-off" aria-hidden="true"><use href="#i-bulb"/></svg><kbd aria-hidden="true">L</kbd></button>
         <button id="reset" class="icon-button" type="button" aria-label="К началу" title="К началу (R)" aria-keyshortcuts="R"><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg><kbd aria-hidden="true">R</kbd></button>
         <button id="help" class="icon-button" type="button" aria-haspopup="dialog" aria-controls="help-panel" aria-expanded="false" aria-label="Как гулять" title="Как гулять"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg></button>
       </div>
-      <div id="status" role="status"><svg class="icon status-icon winter-only" aria-hidden="true"><use href="#i-snow"/></svg><svg class="icon status-icon summer-only" aria-hidden="true"><use href="#i-sun"/></svg><span class="progress" role="progressbar" aria-label="Загрузка" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="progress-fill"></span></span></div>
+      <div id="status" role="status"><span class="sr-only">Загрузка</span><svg class="icon status-icon winter-only" aria-hidden="true"><use href="#i-snow"/></svg><svg class="icon status-icon summer-only" aria-hidden="true"><use href="#i-sun"/></svg><span class="progress" role="progressbar" aria-label="Загрузка" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="progress-fill"></span></span></div>
+      <p id="announce" class="sr-only" aria-live="polite"></p>
       <div id="marker" hidden>Толстихина, 45</div>
       <div class="walk-help" id="controls">
         <button id="enter" type="button" disabled aria-label="Начать прогулку" title="Начать прогулку"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg></button>
         <div class="hint-panel">
           <ul class="chips touch-hint">
-            <li><svg class="icon" role="img" aria-label="джойстик слева"><title>джойстик слева</title><use href="#i-stick"/></svg><svg class="icon means" role="img" aria-label="идти"><title>идти</title><use href="#i-walk"/></svg></li>
-            <li><svg class="icon" role="img" aria-label="тянуть справа"><title>тянуть справа</title><use href="#i-swipe"/></svg><svg class="icon means" role="img" aria-label="осмотреться"><title>осмотреться</title><use href="#i-look"/></svg></li>
+            <li><svg class="icon" role="img" aria-labelledby="t3"><title id="t3">джойстик слева</title><use href="#i-stick"/></svg><svg class="icon means" role="img" aria-labelledby="t4"><title id="t4">идти</title><use href="#i-walk"/></svg></li>
+            <li><svg class="icon" role="img" aria-labelledby="t5"><title id="t5">тянуть справа</title><use href="#i-swipe"/></svg><svg class="icon means" role="img" aria-labelledby="t6"><title id="t6">осмотреться</title><use href="#i-look"/></svg></li>
           </ul>
           <ul class="chips mouse-hint">
-            <li><span class="keys-t"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><svg class="icon means" role="img" aria-label="идти"><title>идти</title><use href="#i-walk"/></svg></li>
-            <li><kbd>Shift</kbd><svg class="icon means" role="img" aria-label="быстрее"><title>быстрее</title><use href="#i-run"/></svg></li>
-            <li><svg class="icon" role="img" aria-label="мышь"><title>мышь</title><use href="#i-mouse"/></svg><svg class="icon means" role="img" aria-label="осмотреться"><title>осмотреться</title><use href="#i-look"/></svg></li>
-            <li class="dog-only"><kbd>B</kbd><svg class="icon means" role="img" aria-label="лай"><title>лай</title><use href="#i-bark"/></svg></li>
+            <li><span class="keys-t"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><svg class="icon means" role="img" aria-labelledby="t7"><title id="t7">идти</title><use href="#i-walk"/></svg></li>
+            <li><kbd>Shift</kbd><svg class="icon means" role="img" aria-labelledby="t8"><title id="t8">быстрее</title><use href="#i-run"/></svg></li>
+            <li><svg class="icon lock-only" role="img" aria-labelledby="t9"><title id="t9">мышь</title><use href="#i-mouse"/></svg><svg class="icon nolock-only" role="img" aria-labelledby="t10"><title id="t10">зажать и тянуть мышью</title><use href="#i-mouse-drag"/></svg><svg class="icon means" role="img" aria-labelledby="t11"><title id="t11">осмотреться</title><use href="#i-look"/></svg></li>
+            <li class="dog-only"><kbd>B</kbd><svg class="icon means" role="img" aria-labelledby="t12"><title id="t12">лай</title><use href="#i-bark"/></svg></li>
           </ul>
         </div>
       </div>
@@ -84,31 +87,31 @@
       <div class="help-body">
         <button class="help-close icon-button" type="button" aria-label="Закрыть" title="Закрыть" autofocus><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
         <section class="help-section help-keys" aria-label="Клавиатура и мышь">
-          <svg class="icon section-icon" role="img" aria-label="Клавиатура и мышь"><title>Клавиатура и мышь</title><use href="#i-keyboard"/></svg>
+          <svg class="icon section-icon" aria-hidden="true"><use href="#i-keyboard"/></svg>
           <dl>
-            <div><dt><span class="keys-t"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span class="keys-t"><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span></dt><dd><svg class="icon" role="img" aria-label="идти"><title>идти</title><use href="#i-walk"/></svg></dd></div>
-            <div><dt><kbd>Shift</kbd></dt><dd><svg class="icon" role="img" aria-label="быстрее"><title>быстрее</title><use href="#i-run"/></svg></dd></div>
-            <div><dt><svg class="icon" role="img" aria-label="мышь"><title>мышь</title><use href="#i-mouse"/></svg></dt><dd><svg class="icon" role="img" aria-label="осмотреться"><title>осмотреться</title><use href="#i-look"/></svg></dd></div>
-            <div><dt><kbd>Esc</kbd></dt><dd><svg class="icon" role="img" aria-label="освободить курсор"><title>освободить курсор</title><use href="#i-cursor"/></svg></dd></div>
-            <div><dt><kbd>R</kbd></dt><dd><svg class="icon" role="img" aria-label="к началу"><title>к началу</title><use href="#i-reset"/></svg></dd></div>
-            <div><dt><kbd>L</kbd></dt><dd><svg class="icon" role="img" aria-label="тёплый свет в окнах"><title>тёплый свет в окнах</title><use href="#i-bulb"/></svg></dd></div>
+            <div><dt><span class="keys-t"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span class="keys-t"><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span></dt><dd><svg class="icon" role="img" aria-labelledby="t13"><title id="t13">идти</title><use href="#i-walk"/></svg></dd></div>
+            <div><dt><kbd>Shift</kbd></dt><dd><svg class="icon" role="img" aria-labelledby="t14"><title id="t14">быстрее</title><use href="#i-run"/></svg></dd></div>
+            <div><dt><svg class="icon lock-only" role="img" aria-labelledby="t15"><title id="t15">мышь</title><use href="#i-mouse"/></svg><svg class="icon nolock-only" role="img" aria-labelledby="t16"><title id="t16">зажать и тянуть мышью</title><use href="#i-mouse-drag"/></svg></dt><dd><svg class="icon" role="img" aria-labelledby="t17"><title id="t17">осмотреться</title><use href="#i-look"/></svg></dd></div>
+            <div><dt><kbd>Esc</kbd></dt><dd><svg class="icon" role="img" aria-labelledby="t18"><title id="t18">освободить курсор</title><use href="#i-cursor"/></svg></dd></div>
+            <div><dt><kbd>R</kbd></dt><dd><svg class="icon" role="img" aria-labelledby="t19"><title id="t19">к началу</title><use href="#i-reset"/></svg></dd></div>
+            <div><dt><kbd>L</kbd></dt><dd><svg class="icon" role="img" aria-labelledby="t20"><title id="t20">тёплый свет в окнах</title><use href="#i-bulb"/></svg></dd></div>
           </dl>
         </section>
         <section class="help-section help-dog" aria-label="Собака">
-          <svg class="icon section-icon" role="img" aria-label="Собака"><title>Собака</title><use href="#i-paw"/></svg>
+          <svg class="icon section-icon" aria-hidden="true"><use href="#i-paw"/></svg>
           <dl>
-            <div><dt><kbd>Shift</kbd></dt><dd><svg class="icon" role="img" aria-label="галоп"><title>галоп</title><use href="#i-run"/></svg></dd></div>
-            <div><dt><kbd>C</kbd></dt><dd><svg class="icon" role="img" aria-label="шагом или рысью"><title>шагом или рысью</title><use href="#i-walk"/></svg></dd></div>
-            <div><dt><kbd>B</kbd></dt><dd><svg class="icon" role="img" aria-label="лай"><title>лай</title><use href="#i-bark"/></svg></dd></div>
-            <div><dt><svg class="icon" role="img" aria-label="колесо мыши"><title>колесо мыши</title><use href="#i-wheel"/></svg></dt><dd><svg class="icon" role="img" aria-label="камера ближе или дальше"><title>камера ближе или дальше</title><use href="#i-zoom"/></svg></dd></div>
+            <div><dt><kbd>Shift</kbd></dt><dd><svg class="icon" role="img" aria-labelledby="t21"><title id="t21">галоп</title><use href="#i-run"/></svg></dd></div>
+            <div><dt><kbd>C</kbd></dt><dd><svg class="icon" role="img" aria-labelledby="t22"><title id="t22">шагом или рысью</title><use href="#i-walk"/></svg></dd></div>
+            <div><dt><kbd>B</kbd></dt><dd><svg class="icon" role="img" aria-labelledby="t23"><title id="t23">лай</title><use href="#i-bark"/></svg></dd></div>
+            <div><dt><svg class="icon" role="img" aria-labelledby="t24"><title id="t24">колесо мыши</title><use href="#i-wheel"/></svg></dt><dd><svg class="icon" role="img" aria-labelledby="t25"><title id="t25">камера ближе или дальше</title><use href="#i-zoom"/></svg></dd></div>
           </dl>
         </section>
         <section class="help-section help-touch" aria-label="Телефон и планшет">
-          <svg class="icon section-icon" role="img" aria-label="Телефон и планшет"><title>Телефон и планшет</title><use href="#i-phone"/></svg>
+          <svg class="icon section-icon" aria-hidden="true"><use href="#i-phone"/></svg>
           <dl>
-            <div><dt><svg class="icon" role="img" aria-label="джойстик слева"><title>джойстик слева</title><use href="#i-stick"/></svg></dt><dd><svg class="icon" role="img" aria-label="идти"><title>идти</title><use href="#i-walk"/></svg></dd></div>
-            <div><dt><svg class="icon" role="img" aria-label="джойстик у самого края"><title>джойстик у самого края</title><use href="#i-stick-edge"/></svg></dt><dd><svg class="icon" role="img" aria-label="бегом"><title>бегом</title><use href="#i-run"/></svg></dd></div>
-            <div><dt><svg class="icon" role="img" aria-label="тянуть справа"><title>тянуть справа</title><use href="#i-swipe"/></svg></dt><dd><svg class="icon" role="img" aria-label="осмотреться"><title>осмотреться</title><use href="#i-look"/></svg></dd></div>
+            <div><dt><svg class="icon" role="img" aria-labelledby="t26"><title id="t26">джойстик слева</title><use href="#i-stick"/></svg></dt><dd><svg class="icon" role="img" aria-labelledby="t27"><title id="t27">идти</title><use href="#i-walk"/></svg></dd></div>
+            <div><dt><svg class="icon" role="img" aria-labelledby="t28"><title id="t28">джойстик у самого края</title><use href="#i-stick-edge"/></svg></dt><dd><svg class="icon" role="img" aria-labelledby="t29"><title id="t29">бегом</title><use href="#i-run"/></svg></dd></div>
+            <div><dt><svg class="icon" role="img" aria-labelledby="t30"><title id="t30">тянуть справа</title><use href="#i-swipe"/></svg></dt><dd><svg class="icon" role="img" aria-labelledby="t31"><title id="t31">осмотреться</title><use href="#i-look"/></svg></dd></div>
           </dl>
         </section>
       </div>

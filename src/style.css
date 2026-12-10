@@ -1,4 +1,4 @@
-:root { --ink: #243c3e; --muted: #496965; --deep: #2e4844; --panel: #e5ece8ed; --line: #243c3e26; --glow: #f3c262; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--ink); background: #d6dfdf; font-synthesis: none; }
+:root { --ink: #243c3e; --muted: #496965; --deep: #2e4844; --panel: #e5ece8ed; --line: #243c3e26; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--ink); background: #d6dfdf; font-synthesis: none; }
 * { box-sizing: border-box; }
 body { margin: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
@@ -20,10 +20,12 @@ button:focus-visible { outline: 2px solid var(--muted); outline-offset: 3px; }
 button:disabled { cursor: wait; opacity: .5; transform: none; }
 /* Icon-only buttons: label in aria-label and title; a small key badge on mouse screens. */
 .icon-button { position: relative; display: inline-grid; place-items: center; width: 42px; height: 42px; padding: 0; }
-.icon-button > kbd { position: absolute; right: 3px; bottom: 3px; min-width: 0; height: auto; padding: 0; background: none; box-shadow: none; font: 650 9px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); opacity: .8; }
+.icon-button > kbd { position: absolute; right: 3px; bottom: 3px; min-width: 0; height: auto; padding: 0; background: none; box-shadow: none; font: 700 10px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
 #lights .icon { color: var(--muted); }
 #lights[aria-pressed="true"] { background: #fbf1dbf0; }
-#lights[aria-pressed="true"] .icon { --bulb-fill: var(--glow); color: #7a5414; }
+/* On: the bulb with rays and a thicker stroke (its own symbol, no inherited fill); off: the plain bulb. */
+#lights .when-on, #lights[aria-pressed="true"] .when-off { display: none; }
+#lights[aria-pressed="true"] .when-on { display: block; color: #7a5414; stroke-width: 2.1; }
 #lights[aria-pressed="true"]:hover { background: #fff6e2; }
 /* Keycaps: letters stay, they read the same in every language. */
 kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 4px; background: #fbfcfa; box-shadow: inset 0 0 0 1px var(--line), 0 1px 0 #243c3e40; font-family: inherit; font-size: 11px; font-weight: 650; line-height: 1; color: var(--ink); }
@@ -61,10 +63,14 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 .walk-help .touch-hint, .chips .dog-only { display: none; }
 body.dog .chips .dog-only { display: flex; }
 body.locked .walk-help { display: none; }
-/* Help: rows of key or gesture → meaning icon; only the section for the current input shows. */
+/* Pointer lock refused (controls.js, dog/controller.js): the mouse icon shows a held left button and a drag. */
+.nolock-only, body.nolock .lock-only { display: none; }
+body.nolock .nolock-only { display: block; }
+/* Help: rows of key or gesture → meaning icon. The current input's section comes first; a phone
+   (touch, nothing that hovers) skips the keyboard, a screen without touch skips the touch rows. */
 #help-panel { width: fit-content; min-width: min(260px, calc(100% - 32px)); max-width: calc(100% - 32px); max-height: calc(100svh - 48px); padding: 0; border: 0; border-radius: 10px; background: #f1f5f2; color: var(--ink); box-shadow: 0 8px 32px #10201f40; overscroll-behavior: contain; }
 #help-panel::backdrop { background: #10201f4d; }
-.help-body { position: relative; padding: 12px 18px 14px; }
+.help-body { position: relative; display: flex; flex-direction: column; padding: 12px 18px 14px; }
 .help-close { position: absolute; top: 10px; right: 10px; z-index: 1; }
 .help-section { display: grid; grid-template-columns: 24px auto; gap: 16px; padding: 12px 56px 12px 4px; }
 .help-section .section-icon { margin-top: 4px; color: var(--muted); }
@@ -75,7 +81,9 @@ body.locked .walk-help { display: none; }
 #help-panel dd { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--deep); }
 #help-panel dd::before { content: ""; width: 14px; height: 1px; background: currentColor; opacity: .35; }
 .help-dog[hidden] { display: none; }
-body.touch #help-panel .help-keys, body.touch #help-panel .help-dog, body:not(.touch) #help-panel .help-touch { display: none; }
+body.touch #help-panel .help-touch { order: -1; }
+@media (any-hover: none) { body.touch #help-panel .help-keys, body.touch #help-panel .help-dog { display: none; } }
+@media not all and (any-pointer: coarse) { body:not(.touch) #help-panel .help-touch { display: none; } }
 footer { position: absolute; bottom: 0; width: 100%; padding: 11px 24px calc(11px + env(safe-area-inset-bottom)); background: #e4ebe6ed; color: #3c5151; text-align: center; font-size: 10px; line-height: 1.5; }
 .credits-short, #credits-toggle { display: none; }
 .debug-overlay { position: absolute; top: 76px; left: 34px; margin: 0; padding: 6px 9px; border-radius: 3px; background: #10201fcc; color: #e8f0ec; font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; pointer-events: none; white-space: pre; }
