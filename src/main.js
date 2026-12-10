@@ -72,12 +72,12 @@ async function start() {
     fetchData('meta.json'), fetchData('dem-info.json'),
     fetchData('heightmap-513.f32', 'binary'), fetchData('heightmap-far-7500m-257.f32', 'binary'),
     fetchData('osm.geojson'), fetchData('buildings-gba.geojson'),
-    loadTerrainTextures(base, { onProgress: (n, total) => loadProgress.part('textures', n / total) }),
+    // Ground maps prefetched by entry.js; their bytes fill the bar's textures task (prefetch.js).
+    loadTerrainTextures(),
     // CC0 HDRI (public/env/CREDITS.md), float data so the sun can be clamped out.
     new HDRLoader().setDataType(THREE.FloatType).loadAsync(`${base}env/stierberg_sunrise_1k.hdr`, event => loadProgress.bytes('hdri', event.loaded, event.total))
       .then(texture => { loadProgress.done('hdri'); return prepareEnvironment(texture); }),
   ]);
-  loadProgress.done('textures');
   // улица Толстихина follows the road the street imagery was captured on (src/village/street.js).
   osm.features = alignStreet(osm.features, meta, passportDoc.centreline);
   // The road from the south meets it where the east/001 capture stood (asphalt mouth).
