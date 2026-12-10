@@ -3,7 +3,9 @@
 
 Example:
   python3 tools/make_dem.py --dem glo30_N51_E107.tif --meta public/data/meta.json \
-      --out public/data [--check-old public/data/heightmap.f32]
+      --out public/data [--check-old /tmp/heightmap.f32]
+
+(the older 257 heightmap.f32 is no longer in public/data: git show af39398:public/data/heightmap.f32)
 
 Writes heightmap-513.f32 (near tile, same +-halfSizeM area as meta.json),
 heightmap-far-7500m-257.f32 (+-7500 m) and dem-info.json. Layout: Float32
