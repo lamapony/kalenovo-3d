@@ -54,11 +54,16 @@ test('load progress: listeners hear every change', () => {
   assert.equal(calls, 4);
 });
 
-test('load progress: labels in Russian with a decimal comma', () => {
-  assert.equal(progressLabel({ loaded: 2.5e6, total: 10.25e6, stage: 'download' }), 'Загрузка: 2,5 из 10,3 МБ');
-  assert.equal(progressLabel({ loaded: 0, total: 0, stage: 'download' }), 'Загрузка…');
-  assert.equal(progressLabel({ loaded: 5, total: 5, stage: 'download' }), 'Собираем сцену…');
-  assert.equal(progressLabel({ loaded: 5, total: 5, stage: 'compile' }), 'Готовим графику…');
+test('load progress: the label is a rounded, clamped percent with no words', () => {
+  assert.equal(progressLabel({ fraction: .244, loaded: 2.5e6, total: 10.25e6, stage: 'download' }), '24 %');
+  assert.equal(progressLabel({ fraction: 0, loaded: 0, total: 0, stage: 'download' }), '0 %');
+  assert.equal(progressLabel({ fraction: .9, stage: 'compile' }), '90 %');
+  assert.equal(progressLabel({ fraction: 1, stage: 'done' }), '100 %');
+  assert.equal(progressLabel({ fraction: 1.4 }), '100 %');
+  const p = createLoadProgress();
+  p.add('a', 100); p.bytes('a', 50);
+  assert.equal(progressLabel(p.snapshot()), '45 %');
+  for (const fraction of [0, .33, .9, 1]) assert.doesNotMatch(progressLabel({ fraction }), /\p{L}/u);
 });
 
 test('load progress: every download before the first frame is registered up front', () => {

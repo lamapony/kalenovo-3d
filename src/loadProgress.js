@@ -1,5 +1,5 @@
 // Loading progress for the start screen: byte progress of the downloads (data files, app code,
-// ground textures, sky HDRI), then a "preparing graphics" step while the pipelines compile.
+// ground textures, sky HDRI), then a compile step while the pipelines compile.
 // Each task has an expected size in bytes; a known total (Content-Length) or more bytes read
 // than expected raise it, so a compressed or estimated size never pushes past 100 %.
 // The bar never moves back. createLoadProgress and progressLabel are pure (node-tested);
@@ -50,21 +50,17 @@ export function createLoadProgress() {
   return api;
 }
 
-// Step text under the bar (Russian, decimal comma).
-export function progressLabel({ loaded, total, stage }) {
-  if (stage === 'compile') return 'Готовим графику…';
-  if (stage === 'done') return 'Готово';
-  const mb = n => (n / 1e6).toFixed(1).replace('.', ',');
-  if (total && loaded >= total) return 'Собираем сцену…';
-  return total ? `Загрузка: ${mb(loaded)} из ${mb(total)} МБ` : 'Загрузка…';
+// The bar's aria-valuetext: a percent, no words (the start screen shows only the bar and an icon).
+export function progressLabel({ fraction }) {
+  return `${Math.round(Math.min(1, Math.max(0, fraction || 0)) * 100)} %`;
 }
 
 // Shared instance: prefetch.js, entry.js and main.js report into it.
 export const loadProgress = createLoadProgress();
 
-// Fills #status .progress (role=progressbar) and its step label, once per animation frame.
+// Fills #status .progress (role=progressbar), once per animation frame.
 export function bindProgressBar(progress, { doc = globalThis.document, raf = globalThis.requestAnimationFrame } = {}) {
-  const bar = doc.querySelector('#status .progress'), fill = bar?.querySelector('.progress-fill'), step = doc.querySelector('#status .progress-step');
+  const bar = doc.querySelector('#status .progress'), fill = bar?.querySelector('.progress-fill');
   if (!bar || !fill) return () => {};
   let queued = false;
   const render = () => {
@@ -72,7 +68,7 @@ export function bindProgressBar(progress, { doc = globalThis.document, raf = glo
     const s = progress.snapshot(), percent = Math.round(s.fraction * 100);
     fill.style.transform = `scaleX(${s.fraction})`;
     bar.setAttribute('aria-valuenow', String(percent));
-    if (step) step.textContent = progressLabel(s);
+    bar.setAttribute('aria-valuetext', progressLabel(s));
   };
   render();
   return progress.subscribe(() => { if (!queued) { queued = true; raf(render); } });
