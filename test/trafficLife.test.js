@@ -7,7 +7,7 @@ import { MAIN_STREET } from '../src/life/graph/laneGraph.js';
 import { startAhead } from '../src/life/traffic/lanePilot.js';
 import { createTraffic } from '../src/life/traffic/traffic.js';
 import { createLife } from '../src/life/index.js';
-import { parseParams } from '../src/params.js';
+import { dogPlays, parseParams } from '../src/params.js';
 import { birdView, streetView } from '../src/views.js';
 import { parseHeightmap } from '../src/heightfield.js';
 import { rects as houseRects, fences as houseFences } from './actorsWorld.js';
@@ -195,10 +195,11 @@ function stoppedAhead(v, target, radius) {
   assert.ok(along > halfL + radius + 1.8 && along < halfL + radius + 2.2, `stopped ${along.toFixed(2)} m short of target`);
 }
 
-// The player dog as drawn: visible instances of the dog mesh with a scale above 0.
+// The player dog as drawn: visible instances of the player's dog mesh with a scale above 0
+// (only 'life dogs': the village dogs and cows share the lifeTilt layout).
 function dogDrawn(life) {
   return life.group.children.some(m => {
-    const tilt = m.isInstancedMesh && m.geometry.getAttribute('lifeTilt');
+    const tilt = m.isInstancedMesh && m.name === 'life dogs' && m.geometry.getAttribute('lifeTilt');
     if (!tilt || !m.visible) return false;
     for (let i = 0; i < m.count; i++) if (tilt.getZ(i) > 0) return true;
     return false;
@@ -252,7 +253,8 @@ test('player=dog with view=street|bird at the real start: the idle dog is hidden
       const params = parseParams(`?life=1&player=dog&view=${name}&lifeDensity=${density}&lifeSeed=${seed}&sound=1`);
       const life = createLife({ params, meta, osm, ground: flat, loadDogModel: noModel });
       // main.js: a named ?view= preset keeps the walker; the dog stays at the real start point.
-      assert.equal(Boolean(life.createControls && (params.camera || !presets[params.view])), false);
+      assert.ok(presets[params.view]);
+      assert.equal(Boolean(life.createControls && dogPlays(params)), false);
       assert.ok(Math.hypot(life.player.state.x - spawn.x, life.player.state.z - spawn.z) < .01, `${label}: dog at the start`);
       const camera = presetCamera(presets[params.view]);
       win.dispatchEvent(new Event('pointerdown'));
