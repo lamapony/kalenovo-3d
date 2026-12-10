@@ -4,14 +4,14 @@ import './style.css';
 import { DATA_FILES, fetchData, registerLoadTasks } from './prefetch.js';
 import { bindProgressBar, loadProgress } from './loadProgress.js';
 import { bindCredits, bindHelp } from './help.js';
-import { parseParams } from './params.js';
+import { dogPlays, parseParams } from './params.js';
 import { showStatus } from './ui.js';
 
 const params = parseParams(window.location.search);
 registerLoadTasks(loadProgress, { summer: params.season === 'summer' });
 bindProgressBar(loadProgress);
 for (const [file, type] of DATA_FILES) fetchData(file, type);
-const dog = params.life === 1 && params.player === 'dog';
+const dog = dogPlays(params);
 bindHelp({ dog });
 // Season icon and the dog's hint chip (style.css: .summer-only, .winter-only, .dog-only).
 document.body.classList.toggle('summer', params.season === 'summer');

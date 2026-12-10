@@ -14,7 +14,7 @@ import { createPost } from './post.js';
 import { createStats } from './debug.js';
 import { createLife } from './life/index.js';
 import { releaseOnUnload } from './life/lifecycle.js';
-import { parseParams } from './params.js';
+import { dogPlays, parseParams } from './params.js';
 import { helpGate } from './help.js';
 import { RELOAD_LABEL, announce, setIconButton, showStatus } from './ui.js';
 import { birdView, refCamera, streetView } from './views.js';
@@ -105,7 +105,7 @@ async function start() {
   scene.add(forest);
   const family = createFamilyMarker(houses.family);
   const atmosphere = createAtmosphere(scene, camera, { quality: params.quality, tod: params.tod, environment, ground });
-  // ?life=1&player=dog: the dog stands on the drawn roads and the curbs (the same curb lines as
+  // The player dog stands on the drawn roads and the curbs (the same curb lines as
   // buildings.js), not on the bare terrain under them; so do the life vehicles (also with the walker).
   const surface = params.life === 1 && (params.player === 'dog' || params.lifeDensity > 0)
     ? paths.walkSurface({ curbs: sidewalkRuns(street.lines, walkway, { roadHalf: MAIN_STREET_WIDTH / 2, corner }).curbs }).height : null;
@@ -123,8 +123,9 @@ async function start() {
   const preset = params.view === 'street' ? streetView(osm.features, meta, { rects: houses.rects, fences: houses.fenceColliders })
     : params.view === 'bird' && terrain.farElevations ? birdView(terrain.farElevations, dem.far) : null;
   const inspect = params.camera?.lat !== undefined ? refCamera(osm.features, meta, params.camera) : params.camera;
-  // ?life=1&player=dog: third-person dog, also at a ?cam= point; named ?view= presets keep the walker.
-  const controls = life.createControls && (inspect || !preset)
+  // The dog (default, or ?player=dog): third person, also at a ?cam= point; named ?view= presets
+  // and ?player=walker keep the walker (params.js dogPlays, the same rule as the help and the chips).
+  const controls = life.createControls && dogPlays(params)
     ? life.createControls(camera, canvas, { inspect, rects: houses.rects, fences: houses.fenceColliders })
     : createWalkControls(camera, canvas, meta, ground, houses.rects, { inspect: inspect ?? preset, fences: houses.fenceColliders, dynamicBlockers: (x, z) => life.blockers(x, z) });
   const post = createPost(renderer, scene, camera, { quality: params.quality, tod: params.tod });
