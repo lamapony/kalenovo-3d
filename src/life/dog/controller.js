@@ -142,7 +142,9 @@ export function createDogControls(camera, canvas, { player, meta, ground, rects 
         await canvas.requestPointerLock();
       } catch { doc.body.classList.toggle('nolock', true); } // dragging with the mouse still orbits
     },
-    update(dt) {
+    // drive (optional, ?capture=1 only): { dir: {x, z} | null, run, walk, bark } replaces the keys.
+    update(dt, drive = null) {
+      if (drive) { player.step(dt, drive); barkQueued = false; placeCamera(dt); return; }
       if (helpOpen()) keys.clear(); // keys held when the help panel opened (touch pauses itself)
       let forward = Number(keys.has('KeyW') || keys.has('ArrowUp')) - Number(keys.has('KeyS') || keys.has('ArrowDown'));
       let side = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));

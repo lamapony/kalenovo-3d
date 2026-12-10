@@ -11,7 +11,8 @@
 // (first person) with ?player=walker, with ?life=0 (no live layer, so no dog) and with the
 // inspection cameras ?cam= and ?view= unless ?player=dog is given,
 // ?dogModel=procedural draws the procedural player dog instead of the Blender glb,
-// ?lifeDebug=lanes draws the lane graph of the live layer (works with ?life=0 too; other values off).
+// ?lifeDebug=lanes draws the lane graph of the live layer (works with ?life=0 too; other values off),
+// ?capture=1 renders frame by frame on a virtual clock driven by window.__capture (src/capture.js; videos).
 // Inspection camera: ?cam=x,z,yawDeg,pitchDeg,heightAboveGround in local metres, or
 // ?cam=ll:lat,lon,yaw,pitch,height in degrees, where yaw may be N or S to look
 // perpendicular to улица Толстихина at its north or south side (street imagery framing);
@@ -94,5 +95,5 @@ export function parseParams(search = '', env = {}) {
   const sound = binary('sound', 1);
   const lifeDebug = LIFE_DEBUG.includes(query.get('lifeDebug')) ? query.get('lifeDebug') : null;
   const dogModel = query.get('dogModel') === 'procedural' ? 'procedural' : 'glb';
-  return { forceWebGL: flag('webgl'), quality, debug: flag('debug'), camera, tod, view, nohud: flag('nohud'), toneMapping, season, fov, life, player, lifeDensity, lifeSeed, lifeFreeze, sound, lifeDebug, dogModel };
+  return { forceWebGL: flag('webgl'), quality, debug: flag('debug'), camera, tod, view, nohud: flag('nohud'), toneMapping, season, fov, life, player, lifeDensity, lifeSeed, lifeFreeze, sound, lifeDebug, dogModel, capture: flag('capture') };
 }

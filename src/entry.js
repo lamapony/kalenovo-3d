@@ -6,8 +6,11 @@ import { bindProgressBar, loadProgress } from './loadProgress.js';
 import { bindCredits, bindHelp } from './help.js';
 import { dogModelPreload, dogPlays, parseParams } from './params.js';
 import { showStatus } from './ui.js';
+import { captureClock } from './capture.js';
 
 const params = parseParams(window.location.search);
+// ?capture=1: the virtual clock goes in before three.js loads (frame-by-frame video capture).
+if (params.capture) captureClock(window.performance);
 const dogModel = dogModelPreload(params);
 registerLoadTasks(loadProgress, { summer: params.season === 'summer', dogModel });
 bindProgressBar(loadProgress);

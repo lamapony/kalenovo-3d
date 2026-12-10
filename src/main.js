@@ -25,6 +25,7 @@ import { setSeason } from './season.js';
 import { alignStreet, alignWayEnd, sidewalkRuns } from './village/street.js';
 import { MAIN_STREET_WIDTH } from './village/plan.js';
 import { toLocal } from './geo.js';
+import { captureClock, poseAngles } from './capture.js';
 import passportDoc from '../data/main-street-houses.json';
 
 const canvas = document.querySelector('#scene');
@@ -180,9 +181,11 @@ async function start() {
   const label = document.querySelector('#marker'), projected = new THREE.Vector3();
   if (family.anchor) label.textContent = family.label;
   let previous = performance.now();
-  function frame(now) {
+  // capture (?capture=1 only): { pose, drive } from window.__capture.step; null in the game.
+  function frame(now, capture = null) {
     const dt = Math.min((now - previous) / 1000, .05); previous = now;
-    controls.update(dt); atmosphere.update(dt);
+    controls.update(dt, capture?.drive ?? null); atmosphere.update(dt);
+    if (capture) applyCapturePose(capture.pose);
     camera.updateMatrixWorld();
     for (const lod of lods) lod.update(camera);
     houses.update();
@@ -203,9 +206,37 @@ async function start() {
   loadProgress.stage('compile');
   await renderer.compileAsync(scene, camera).catch(() => {});
   loadProgress.stage('done');
-  renderer.setAnimationLoop(frame);
+  if (params.capture) exposeCapture(); else renderer.setAnimationLoop(frame);
   status.hidden = true; enter.disabled = false;
   announce(document.querySelector('#announce'), 'Пейзаж готов. Начать прогулку');
+  // ?capture=1: no animation loop; window.__capture.step() renders one frame of a fixed time step
+  // with an optional scripted camera pose, dog input and window lights (src/capture.js).
+  function applyCapturePose(pose) {
+    const fov = pose?.fov ?? params.fov ?? 64;
+    if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    if (!pose) return;
+    const a = poseAngles(pose);
+    camera.position.set(...a.position);
+    camera.rotation.order = 'YXZ';
+    camera.rotation.set(a.pitch, a.yaw, a.roll);
+    camera.quaternion.setFromEuler(camera.rotation);
+  }
+  function exposeCapture() {
+    const clock = captureClock();
+    clock.freeze(); previous = performance.now();
+    const player = controls.player ?? null;
+    window.__capture = {
+      backend, meta, ground, surface, life, player, controls, rects: houses.rects,
+      async step({ dt = 1 / 30, pose = null, drive = null, lights = null } = {}) {
+        if (lights !== null && Boolean(lights) !== lightsOn) toggleLights();
+        clock.advance(dt * 1000);
+        frame(performance.now(), { pose, drive });
+        await renderer.backend.device?.queue?.onSubmittedWorkDone?.();
+        const s = player?.state;
+        return { time: performance.now(), dog: s ? { x: s.x, y: s.y, z: s.z, heading: s.heading, speed: s.speed } : null };
+      },
+    };
+  }
   console.info(`Kalenovo: ${backend}, ${params.quality} quality (${post.enabled.join(', ')}), ${params.tod}; sun ${atmosphere.sun.elevation.toFixed(1)}° high, azimuth ${atmosphere.sun.azimuth.toFixed(0)}°; ${houses.rects.length} deduplicated houses, ${paths.exclusions.length} path segments.`);
 }
 
