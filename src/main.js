@@ -16,6 +16,7 @@ import { createLife } from './life/index.js';
 import { releaseOnUnload } from './life/lifecycle.js';
 import { parseParams } from './params.js';
 import { helpGate } from './help.js';
+import { setIconButton, showStatus } from './ui.js';
 import { birdView, refCamera, streetView } from './views.js';
 import { loadTerrainTextures } from './terrainMaterial.js';
 import { keyLightDirection, prepareEnvironment } from './atmosphere.js';
@@ -146,12 +147,10 @@ async function start() {
   // Summer daylight: windows dark, no chimney smoke.
   let lightsOn = !season.summer;
   houses.setLights(lightsOn); lightsButton.setAttribute('aria-pressed', String(lightsOn));
-  lightsButton.querySelector('span').textContent = `Тёплый свет: ${lightsOn ? 'вкл.' : 'выкл.'}`;
   houses.smoke.object.visible = !season.summer;
   function toggleLights() {
     lightsOn = !lightsOn; houses.setLights(lightsOn);
     lightsButton.setAttribute('aria-pressed', String(lightsOn));
-    lightsButton.querySelector('span').textContent = `Тёплый свет: ${lightsOn ? 'вкл.' : 'выкл.'}`;
   }
   lightsButton.addEventListener('click', toggleLights);
   const helpOpen = helpGate();
@@ -169,7 +168,7 @@ async function start() {
     defaultDeviceLost(info);
     renderer.setAnimationLoop(null);
     disposeLife();
-    status.hidden = false; status.textContent = 'Графика приостановлена. Обновите страницу, чтобы вернуться к прогулке.';
+    showStatus(status, { message: 'Графика приостановлена. Обновите страницу, чтобы вернуться к прогулке.', reload: true });
   };
   const label = document.querySelector('#marker'), projected = new THREE.Vector3();
   if (family.anchor) label.textContent = family.label;
@@ -194,14 +193,13 @@ async function start() {
   await renderer.compileAsync(scene, camera).catch(() => {});
   loadProgress.stage('done');
   renderer.setAnimationLoop(frame);
-  status.hidden = true; enter.disabled = false; enter.textContent = 'Начать прогулку';
+  status.hidden = true; enter.disabled = false;
   console.info(`Kalenovo: ${backend}, ${params.quality} quality (${post.enabled.join(', ')}), ${params.tod}; sun ${atmosphere.sun.elevation.toFixed(1)}° high, azimuth ${atmosphere.sun.azimuth.toFixed(0)}°; ${houses.rects.length} deduplicated houses, ${paths.exclusions.length} path segments.`);
 }
 
 start().catch(error => {
   console.error(error); disposeLife(); renderer?.dispose();
-  status.hidden = false;
-  status.textContent = 'Не удалось открыть пейзаж. Нужен браузер с WebGPU или WebGL2 и файлы public/data; обновите страницу.';
-  enter.disabled = false; enter.textContent = 'Попробовать снова';
+  showStatus(status, { message: 'Не удалось открыть пейзаж. Нужен браузер с WebGPU или WebGL2 и файлы public/data; обновите страницу.', detail: 'WebGPU · WebGL2' });
+  enter.disabled = false; setIconButton(enter, 'reload', 'Попробовать снова');
   enter.addEventListener('click', () => window.location.reload(), { once: true });
 });

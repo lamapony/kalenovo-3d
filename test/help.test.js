@@ -60,7 +60,12 @@ test('help: opening releases pointer lock; dog keys only with the dog', () => {
 test('help: the panel lists the desktop, dog and touch controls', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const panel = html.slice(html.indexOf('<dialog id="help-panel"'), html.indexOf('</dialog>'));
-  for (const key of ['WASD', 'Shift', 'Мышь', 'Esc', '<dt>R</dt>', '<dt>L</dt>', '<dt>B</dt>', '<dt>C</dt>', 'Колесо', 'Джойстик', 'Тянуть']) assert.ok(panel.includes(key), key);
+  // Keys as keycaps, mouse, wheel and touch gestures as labelled icons.
+  for (const key of ['<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>', '<kbd>↑</kbd>', '<kbd>Shift</kbd>', '<kbd>Esc</kbd>', '<dt><kbd>R</kbd></dt>', '<dt><kbd>L</kbd></dt>', '<dt><kbd>B</kbd></dt>', '<dt><kbd>C</kbd></dt>',
+    'aria-label="мышь"', 'aria-label="колесо мыши"', 'aria-label="джойстик слева"', 'aria-label="джойстик у самого края"', 'aria-label="тянуть справа"']) assert.ok(panel.includes(key), key);
+  // Every meaning the old panel spelled out is still there, as an icon label.
+  for (const meaning of ['идти', 'быстрее', 'осмотреться', 'освободить курсор', 'к началу', 'тёплый свет в окнах', 'галоп', 'шагом или рысью', 'лай', 'камера ближе или дальше', 'бегом']) assert.ok(panel.includes(`aria-label="${meaning}"`), meaning);
+  assert.match(panel, /class="help-section help-dog"/);
   assert.match(html, /<button id="help"[^>]*aria-controls="help-panel"/);
 });
 
@@ -94,6 +99,6 @@ test('credits: every attribution stays in the footer', () => {
   const full = footer.slice(footer.indexOf('id="credits"'));
   for (const text of ['© OpenStreetMap contributors (ODbL)', 'Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved',
     'href="https://github.com/zhu-xlab/GlobalBuildingAtlas"', 'href="https://creativecommons.org/licenses/by-nc/4.0/"', 'CC BY-NC 4.0', 'Poly Haven', 'ambientCG']) assert.ok(full.includes(text), text);
-  assert.match(footer, /<button id="credits-toggle"[^>]*aria-controls="credits"[^>]*>Данные и лицензии</);
+  assert.match(footer, /<button id="credits-toggle"[^>]*aria-controls="credits"[^>]*aria-label="Данные и лицензии"[^>]*title="Данные и лицензии"/);
   assert.match(footer, /class="credits-short">© OpenStreetMap contributors/);
 });
