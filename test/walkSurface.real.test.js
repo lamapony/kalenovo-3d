@@ -22,7 +22,7 @@ features = alignStreet(features, meta, doc.centreline);
 features = alignWayEnd(features, meta, doc.junctionMouth);
 const near = read(dem.near.file);
 const dem30 = createGroundSampler({ gridSize: dem.near.gridSize, halfSizeM: dem.near.halfSizeM, centerElev: meta.centerElev },
-  parseHeightmap(near.buffer.slice(near.byteOffset, near.byteOffset + near.byteLength), dem.near.gridSize));
+  parseHeightmap(near.buffer.slice(near.byteOffset, near.byteOffset + near.byteLength), dem.near.gridSize, dem.near.encoding));
 const mounds = createMounds(), ground = (x, z) => dem30(x, z) + mounds.liftAt(x, z);
 const walkway = doc.sidewalkEnds.map(([lat, lon]) => toLocal(lon, lat, meta));
 const corner = doc.junctionMouth.corner.map(([lat, lon]) => toLocal(lon, lat, meta));

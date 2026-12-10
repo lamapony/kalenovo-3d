@@ -71,7 +71,7 @@ async function start() {
   const [backend, meta, dem, nearHeights, farHeights, osm, gba, textures, environment] = await Promise.all([
     createRenderer(),
     fetchData('meta.json'), fetchData('dem-info.json'),
-    fetchData('heightmap-513.f32', 'binary'), fetchData('heightmap-far-7500m-257.f32', 'binary'),
+    fetchData('heightmap-513.u16', 'binary'), fetchData('heightmap-far-7500m-257.f32', 'binary'),
     fetchData('osm.geojson'), fetchData('buildings-gba.geojson'),
     // Ground maps prefetched by entry.js; their bytes fill the bar's textures task (prefetch.js).
     loadTerrainTextures(),

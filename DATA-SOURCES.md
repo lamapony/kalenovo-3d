@@ -28,12 +28,20 @@ python3 tools/make_dem.py --dem glo30_N51_E107.tif --meta public/data/meta.json 
 
 | File | Grid | Area | Spacing | Resampling |
 | --- | --- | --- | --- | --- |
-| `heightmap-513.f32` | 513 x 513 | ±1800 m (walkable near tile) | 7.03 m | cubic spline (interpolated, no extra detail beyond ~30 m) |
+| `heightmap-513.u16` (source `data/heightmap-513.f32`) | 513 x 513 | ±1800 m (walkable near tile) | 7.03 m | cubic spline (interpolated, no extra detail beyond ~30 m) |
 | `heightmap-far-7500m-257.f32` | 257 x 257 | ±7500 m (horizon ring) | 58.6 m | cubic spline |
 | `heightmap.f32`, `heightmap-16bit.png` | 257 x 257 | ±1800 m | 14.1 m | bilinear (older files, never loaded at runtime; removed from `public/data`, kept in git history up to af39398) |
 
 Layout of the `.f32` files (see `dem-info.json`): Float32 little-endian,
 row-major, row 0 = north (`z = -half`), column 0 = west (`x = -half`).
+
+The near grid ships as `heightmap-513.u16`: the same layout quantised to uint16
+(`height = min + q * step`, step 3.8 mm, max error 1.9 mm) with each row stored as
+deltas to the west neighbour, so it gzips to 322 KB instead of 838 KB. make_dem.py
+writes the Float32 grid; keep it as `data/heightmap-513.f32` (not shipped) and run
+`node tools/encode-heightmap.mjs`, which writes the `.u16` file and the `near.file`
+and `near.encoding` entries of `public/data/dem-info.json` (decoder:
+`src/heightfield.js`, tested against the Float32 source).
 
 In the scene, heights are taken relative to `meta.centerElev` and multiplied by
 `VERTICAL_EXAGGERATION = 1.25` (`src/heightfield.js`), the same factor for the

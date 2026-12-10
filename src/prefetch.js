@@ -115,7 +115,7 @@ export async function settleDogModelTask(progress, { onBar = false, ready = Prom
 // [file, type, approximate bytes (only the weight of each file on the loading bar)]
 export const DATA_FILES = [
   ['meta.json', 'json', 600], ['dem-info.json', 'json', 800],
-  ['heightmap-513.f32', 'binary', 1.05e6], ['heightmap-far-7500m-257.f32', 'binary', 264e3],
+  ['heightmap-513.u16', 'binary', 526e3], ['heightmap-far-7500m-257.f32', 'binary', 264e3],
   ['osm.geojson', 'json', 51e3], ['buildings-gba.geojson', 'json', 140e3],
 ];
 
