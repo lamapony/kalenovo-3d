@@ -3,9 +3,12 @@
 
 Example:
   python3 tools/make_dem.py --dem glo30_N51_E107.tif --meta public/data/meta.json \
-      --out public/data [--check-old public/data/heightmap.f32]
+      --out public/data [--check-old /tmp/heightmap.f32]
 
-Writes heightmap-513.f32 (near tile, same +-halfSizeM area as meta.json),
+(the older 257 heightmap.f32 is no longer in public/data: git show af39398:public/data/heightmap.f32)
+
+Writes heightmap-513.f32 (near tile, same +-halfSizeM area as meta.json; the walk loads it as
+heightmap-513.u16: move it to data/ and run node tools/encode-heightmap.mjs, see DATA-SOURCES.md),
 heightmap-far-7500m-257.f32 (+-7500 m) and dem-info.json. Layout: Float32
 little-endian, row-major, row 0 = north (z=-half), col 0 = west (x=-half),
 metres above the EGM2008 geoid (the GLO-30 vertical datum).

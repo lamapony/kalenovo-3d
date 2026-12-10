@@ -1,7 +1,8 @@
 // Small entry chunk: styles and the data downloads start at once, then the app (three.js
 // and the village code, in their own chunks) loads in parallel with them.
 import './style.css';
-import { DATA_FILES, fetchData, fetchDogModelBuffer, registerLoadTasks } from './prefetch.js';
+import { DATA_FILES, fetchData, fetchDogModelBuffer, prefetchTextures, registerLoadTasks } from './prefetch.js';
+import { textureFiles } from './textureFiles.js';
 import { bindProgressBar, loadProgress } from './loadProgress.js';
 import { bindCredits, bindHelp } from './help.js';
 import { dogModelPreload, dogPlays, parseParams } from './params.js';
@@ -26,3 +27,6 @@ import('./main.js').then(() => loadProgress.done('app'), error => {
   console.error(error);
   showStatus(document.querySelector('#status'), { message: 'Не удалось открыть пейзаж. Обновите страницу.', reload: true });
 });
+// The ground and village texture maps after the data and the app chunks (low fetch priority), so
+// they download while the app parses and builds the scene; textures.js decodes the same bytes.
+prefetchTextures(textureFiles({ summer: params.season === 'summer' }));

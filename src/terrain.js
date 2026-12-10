@@ -55,7 +55,7 @@ function gridGeometry(n, positionAt, { keepQuad, skirtDepth }) {
 export function createTerrain(meta, dem, nearBuffer, farBuffer, { textures, lightDirection, groundMask = null, landMask = null, canopy = null } = {}) {
   const centerElev = meta.centerElev, ve = VERTICAL_EXAGGERATION;
   const nearN = dem.near.gridSize, nearHalf = dem.near.halfSizeM;
-  const near = parseHeightmap(nearBuffer, nearN);
+  const near = parseHeightmap(nearBuffer, nearN, dem.near.encoding);
   const dem30 = createGroundSampler({ gridSize: nearN, halfSizeM: nearHalf, centerElev }, near);
   // Pit mounds below the 2013 photo spot (src/mounds.js) ride on top of the DEM ground.
   const mounds = createMounds();
@@ -98,7 +98,7 @@ export function createTerrain(meta, dem, nearBuffer, farBuffer, { textures, ligh
   let far = null;
   if (farBuffer) {
     const n = dem.far.gridSize, half = dem.far.halfSizeM, step = half * 2 / (n - 1);
-    far = parseHeightmap(farBuffer, n);
+    far = parseHeightmap(farBuffer, n, dem.far.encoding);
     const inner = new Uint8Array(n * n);
     const geometry = gridGeometry(n, (i, j, p) => {
       let x = -half + i * step, z = -half + j * step, y = (far[j * n + i] - centerElev) * ve;

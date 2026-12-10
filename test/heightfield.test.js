@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { createGroundSampler, footprintRange, parseHeightmap, VERTICAL_EXAGGERATION } from '../src/heightfield.js';
+import { existsSync, readFileSync } from 'node:fs';
+import { ROW_DELTA, createGroundSampler, encodeRowDelta, footprintRange, parseHeightmap, VERTICAL_EXAGGERATION } from '../src/heightfield.js';
 
 const toBuffer = values => new Float32Array(values).buffer;
 const dataFile = name => { const b = readFileSync(new URL(`../public/data/${name}`, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
@@ -22,7 +22,7 @@ test('parseHeightmap rejects wrong sizes and non-finite samples', () => {
 
 test('committed DEM files match the sizes in dem-info.json', () => {
   for (const part of [dem.near, dem.far]) {
-    const heights = parseHeightmap(dataFile(part.file), part.gridSize);
+    const heights = parseHeightmap(dataFile(part.file), part.gridSize, part.encoding);
     assert.equal(heights.length, part.gridSize ** 2);
     let min = Infinity, max = -Infinity;
     for (const h of heights) { min = Math.min(min, h); max = Math.max(max, h); }
@@ -73,7 +73,7 @@ test('vertical exaggeration scales relative to centerElev', () => {
 });
 
 test('real near grid: spawn height matches meta.json and samples are continuous', () => {
-  const heights = parseHeightmap(dataFile(dem.near.file), dem.near.gridSize);
+  const heights = parseHeightmap(dataFile(dem.near.file), dem.near.gridSize, dem.near.encoding);
   const ground = createGroundSampler({ gridSize: dem.near.gridSize, halfSizeM: dem.near.halfSizeM, centerElev: meta.centerElev, exaggeration: 1 }, heights);
   const spawn = meta.defaultSpawn;
   assert.ok(Math.abs(ground(spawn.x, spawn.z) + meta.centerElev - spawn.elev) < 1.5, 'spawn elevation within 1.5 m of meta');
@@ -90,4 +90,34 @@ test('footprintRange finds min and max under a rotated rectangle', () => {
   assert.ok(Math.abs(min - (-.5 - .1)) < 1e-9 && Math.abs(max - (.5 + .1)) < 1e-9);
   const rotated = footprintRange(plane, { ...rect, angle: Math.PI / 2 });
   assert.ok(Math.abs(rotated.max - (.2 + .25)) < 1e-9);
+});
+
+// The near grid ships as uint16 row deltas (public/data/heightmap-513.u16, tools/encode-heightmap.mjs);
+// its Float32 source stays out of the build in data/heightmap-513.f32.
+test('near grid: decoded uint16 row-delta heights within 5 mm of the Float32 source', () => {
+  assert.equal(dem.near.encoding.type, ROW_DELTA);
+  const raw = readFileSync(new URL('../data/heightmap-513.f32', import.meta.url));
+  const source = parseHeightmap(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength), dem.near.gridSize);
+  const decoded = parseHeightmap(dataFile(dem.near.file), dem.near.gridSize, dem.near.encoding);
+  let worst = 0;
+  for (let i = 0; i < source.length; i++) worst = Math.max(worst, Math.abs(decoded[i] - source[i]));
+  assert.ok(worst < .005, `max error ${worst} m`);
+  assert.ok(worst <= dem.near.encoding.step / 2 + 1e-4);
+  // The shipped file is what the encoder makes from the source today.
+  const { buffer, encoding } = encodeRowDelta(source, dem.near.gridSize);
+  assert.deepEqual(encoding, dem.near.encoding);
+  assert.deepEqual(new Uint8Array(buffer), new Uint8Array(dataFile(dem.near.file)));
+  assert.ok(!existsSync(new URL('../public/data/heightmap-513.f32', import.meta.url)), 'Float32 grid not in public/');
+});
+
+test('row-delta encoding: round trip, wraps negative steps, rejects bad sizes and encodings', () => {
+  const n = 3, heights = Float32Array.from([10, 9, 30, 30, 10, 10.5, 20, 25, 10]);
+  const { buffer, encoding } = encodeRowDelta(heights, n);
+  const back = parseHeightmap(buffer, n, encoding);
+  for (let i = 0; i < heights.length; i++) assert.ok(Math.abs(back[i] - heights[i]) <= encoding.step / 2 + 1e-5);
+  assert.equal(new DataView(buffer).getUint16(2, true) > 32768, true); // 10 -> 9 stored as a wrapped negative delta
+  assert.throws(() => parseHeightmap(buffer.slice(2), n, encoding), /Invalid heightmap size/);
+  assert.throws(() => parseHeightmap(buffer, n, { ...encoding, type: 'other' }), /Invalid heightmap encoding/);
+  const flat = encodeRowDelta(new Float32Array(4).fill(7), 2);
+  assert.deepEqual([...parseHeightmap(flat.buffer, 2, flat.encoding)], [7, 7, 7, 7]);
 });

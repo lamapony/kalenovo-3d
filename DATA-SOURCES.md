@@ -22,17 +22,26 @@ samples (`AREA_OR_POINT=Point`), with scipy `map_coordinates`:
 
 ```sh
 python3 tools/make_dem.py --dem glo30_N51_E107.tif --meta public/data/meta.json --out public/data
-# optional: --check-old public/data/heightmap.f32 prints the difference to the older 257 grid
+# optional: --check-old <old heightmap.f32> prints the difference to the older 257 grid
+# (removed from public/ as unused; restore it with: git show af39398:public/data/heightmap.f32 > /tmp/heightmap.f32)
 ```
 
 | File | Grid | Area | Spacing | Resampling |
 | --- | --- | --- | --- | --- |
-| `heightmap-513.f32` | 513 x 513 | ±1800 m (walkable near tile) | 7.03 m | cubic spline (interpolated, no extra detail beyond ~30 m) |
+| `heightmap-513.u16` (source `data/heightmap-513.f32`) | 513 x 513 | ±1800 m (walkable near tile) | 7.03 m | cubic spline (interpolated, no extra detail beyond ~30 m) |
 | `heightmap-far-7500m-257.f32` | 257 x 257 | ±7500 m (horizon ring) | 58.6 m | cubic spline |
-| `heightmap.f32`, `heightmap-16bit.png` | 257 x 257 | ±1800 m | 14.1 m | bilinear (older files, no longer loaded at runtime) |
+| `heightmap.f32`, `heightmap-16bit.png` | 257 x 257 | ±1800 m | 14.1 m | bilinear (older files, never loaded at runtime; removed from `public/data`, kept in git history up to af39398) |
 
 Layout of the `.f32` files (see `dem-info.json`): Float32 little-endian,
 row-major, row 0 = north (`z = -half`), column 0 = west (`x = -half`).
+
+The near grid ships as `heightmap-513.u16`: the same layout quantised to uint16
+(`height = min + q * step`, step 3.8 mm, max error 1.9 mm) with each row stored as
+deltas to the west neighbour, so it gzips to 322 KB instead of 838 KB. make_dem.py
+writes the Float32 grid; keep it as `data/heightmap-513.f32` (not shipped) and run
+`node tools/encode-heightmap.mjs`, which writes the `.u16` file and the `near.file`
+and `near.encoding` entries of `public/data/dem-info.json` (decoder:
+`src/heightfield.js`, tested against the Float32 source).
 
 In the scene, heights are taken relative to `meta.centerElev` and multiplied by
 `VERTICAL_EXAGGERATION = 1.25` (`src/heightfield.js`), the same factor for the
@@ -67,7 +76,7 @@ solar position algorithm (elevation about 15°, azimuth about 200°).
 
 - Image-based lighting: **Stierberg Sunrise** HDRI by Grzegorz Wronkowski,
   Poly Haven, CC0 1.0. https://polyhaven.com/a/stierberg_sunrise
-  File `public/env/stierberg_sunrise_1k.hdr`; details in `public/env/CREDITS.md`.
+  File `public/env/stierberg_sunrise_512.hdr` (the 1K download box-filtered to 512x256); details in `public/env/CREDITS.md`.
 - Ground textures (Poly Haven, CC0 1.0), in `public/textures/terrain/`,
   details in `public/textures/terrain/CREDITS.md`:
   **Snow 02** (Rob Tuytel, https://polyhaven.com/a/snow_02),

@@ -6,6 +6,7 @@ import { alignStreet, alignWayEnd } from '../src/village/street.js';
 import { MAIN_STREET } from '../src/life/graph/laneGraph.js';
 import { startAhead } from '../src/life/traffic/lanePilot.js';
 import { createTraffic } from '../src/life/traffic/traffic.js';
+import { createSoundEngine } from '../src/audio/engine.js';
 import { createLife } from '../src/life/index.js';
 import { dogPlays, parseParams } from '../src/params.js';
 import { birdView, streetView } from '../src/views.js';
@@ -223,9 +224,9 @@ function presetCamera(preset) {
   return camera;
 }
 
-// A fake WebAudio context counting the oscillators the horn starts (one per beep).
+// A fake WebAudio context counting the oscillators the horn starts (one per beep), behind the
+// shared sound engine main.js passes to createLife (src/audio/engine.js).
 function withFakeAudio(run) {
-  const prevWindow = globalThis.window, prevAudio = globalThis.AudioContext;
   const win = new EventTarget(), heard = { oscillators: 0 };
   const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {} });
   const node = extra => ({ connect: n => n, disconnect() {}, ...extra });
@@ -236,12 +237,9 @@ function withFakeAudio(run) {
     createOscillator() { heard.oscillators++; return node({ type: '', frequency: param(), start() {}, stop() {} }); }
     close() { this.state = 'closed'; }
   }
-  globalThis.window = win;
-  globalThis.AudioContext = FakeAudioContext;
-  try { return run(win, heard); } finally {
-    if (prevWindow === undefined) delete globalThis.window; else globalThis.window = prevWindow;
-    if (prevAudio === undefined) delete globalThis.AudioContext; else globalThis.AudioContext = prevAudio;
-  }
+  const sound = createSoundEngine({ win, doc: null, Ctx: FakeAudioContext, storage: null });
+  sound.start();
+  try { return run(win, heard, sound); } finally { sound.dispose(); }
 }
 
 test('player=dog with view=street|bird at the real start: the idle dog is hidden and no car jams at the spawn (density 1 and 2, seeds 1..3, 5 min)', () => {
@@ -249,9 +247,9 @@ test('player=dog with view=street|bird at the real start: the idle dog is hidden
   const walkControls = { reset() {}, update() {} };
   for (const name of ['street', 'bird']) for (const density of [1, 2]) for (const seed of [1, 2, 3]) {
     const label = `${name} density ${density} seed ${seed}`;
-    withFakeAudio((win, heard) => {
+    withFakeAudio((win, heard, sound) => {
       const params = parseParams(`?life=1&player=dog&view=${name}&lifeDensity=${density}&lifeSeed=${seed}&sound=1`);
-      const life = createLife({ params, meta, osm, ground: flat, loadDogModel: noModel });
+      const life = createLife({ params, meta, osm, ground: flat, loadDogModel: noModel, sound });
       // main.js: a named ?view= preset keeps the walker; the dog stays at the real start point.
       assert.ok(presets[params.view]);
       assert.equal(Boolean(life.createControls && dogPlays(params)), false);
@@ -285,9 +283,9 @@ test('player=dog with view=street|bird at the real start: the idle dog is hidden
 
 test('view=street with life=1: cars pass the still walker on the verge without stopping or honking, unlike on the street axis (seeds 1..3, 3 min)', () => {
   const preset = presetViews().street;
-  const run = (seed, at) => withFakeAudio((win, heard) => {
+  const run = (seed, at) => withFakeAudio((win, heard, sound) => {
     const params = parseParams(`?life=1&view=street&lifeDensity=1&lifeSeed=${seed}&sound=1`);
-    const life = createLife({ params, meta, osm, ground: flat, loadDogModel: noModel });
+    const life = createLife({ params, meta, osm, ground: flat, loadDogModel: noModel, sound });
     const camera = presetCamera({ ...preset, x: at[0], z: at[1] });
     win.dispatchEvent(new Event('pointerdown'));
     const near6 = new Set();
@@ -424,7 +422,7 @@ test('switching the active controller at runtime switches which player is drawn 
   stoppedAhead(v, life.player.state, .3);
 });
 
-test('life.dispose removes listeners, closes horn AudioContext, disposes geometries/materials, removes meshes, and is idempotent', async () => {
+test('life.dispose stops the horn (the shared engine owns and closes the AudioContext), disposes geometries/materials, removes meshes, and is idempotent', async () => {
   const prevWindow = globalThis.window, prevAudio = globalThis.AudioContext;
   const listeners = new Map();
   let addedCount = 0;
@@ -442,7 +440,8 @@ test('life.dispose removes listeners, closes horn AudioContext, disposes geometr
   };
   const contexts = [];
   class FakeAudioContext {
-    constructor() { this.state = 'running'; this.closed = 0; contexts.push(this); }
+    constructor() { this.state = 'running'; this.closed = 0; this.destination = {}; contexts.push(this); }
+    createGain() { return { gain: { value: 1 }, connect: n => n, disconnect() {} }; }
     close() { this.closed++; this.state = 'closed'; return Promise.resolve(); }
   }
   const spyDisposes = root => {
@@ -472,7 +471,9 @@ test('life.dispose removes listeners, closes horn AudioContext, disposes geometr
     const scene = new THREE.Scene();
     let resolveDog;
     const pendingDog = new Promise(r => { resolveDog = r; });
-    life = createLife({ params: { ...base, player: 'dog', sound: 1 }, meta, osm, ground: flat, loadDogModel: () => pendingDog });
+    const sound = createSoundEngine({ win: fakeWindow, doc: null, storage: null });
+    sound.start();
+    life = createLife({ params: { ...base, player: 'dog', sound: 1 }, meta, osm, ground: flat, loadDogModel: () => pendingDog, sound });
     scene.add(life.group);
     assert.ok(addedCount > 0, 'listeners were registered');
     assert.ok(life.group.children.length >= 4);
@@ -484,7 +485,9 @@ test('life.dispose removes listeners, closes horn AudioContext, disposes geometr
 
     life.dispose();
     assert.equal(listeners.size, 0, 'every added listener removed');
-    assert.equal(contexts[0].closed, 1, 'audio context closed');
+    assert.equal(contexts[0].closed, 0, 'the shared context stays with the engine');
+    sound.dispose();
+    assert.equal(contexts[0].closed, 1, 'audio context closed by the engine');
     for (const count of geos.values()) assert.equal(count, 1, 'each geometry disposed once');
     for (const count of mats.values()) assert.equal(count, 1, 'each material disposed once');
     assert.equal(life.group.children.length, 0, 'all meshes removed from life group');
@@ -505,9 +508,12 @@ test('life.dispose removes listeners, closes horn AudioContext, disposes geometr
     assert.equal(life.group.children.length, 0);
 
     // 2. Dispose before any gesture: listeners removed, no AudioContext created.
-    const beforeGesture = createLife({ params: { ...base, sound: 1 }, meta, osm, ground: flat });
+    const early = createSoundEngine({ win: fakeWindow, doc: null, storage: null });
+    early.start();
+    const beforeGesture = createLife({ params: { ...base, sound: 1 }, meta, osm, ground: flat, sound: early });
     assert.ok(listeners.size > 0);
     beforeGesture.dispose();
+    early.dispose();
     assert.equal(listeners.size, 0);
     assert.equal(contexts.length, 1);
     assert.doesNotThrow(() => beforeGesture.dispose());

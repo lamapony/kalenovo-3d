@@ -5,40 +5,39 @@ import {
   step, fract,
 } from 'three/tsl';
 import { season } from './season.js';
+import { prefetchedTexture } from './textures.js';
+import { TERRAIN_SETS, terrainMapFiles, terrainTexturePath } from './textureFiles.js';
 
 // CC0 PBR maps from Poly Haven (public/textures/terrain/CREDITS.md). Real
 // size of one texture tile in metres, from each asset's published dimensions.
 // `mean` is the linear average albedo of each diffuse map (measured offline);
 // far away the maps fade to it, so no tile pattern survives into the distance.
 const SETS = {
-  snow: { file: 'snow_02', tile: 2, mean: [.379, .379, .389] },
-  grass: { file: 'withered_grass', tile: 2, mean: [.426, .304, .202] },
-  rock: { file: 'rock_ground_02', tile: 3, mean: [.19, .165, .12] },
+  snow: { ...TERRAIN_SETS.snow, tile: 2, mean: [.379, .379, .389] },
+  grass: { ...TERRAIN_SETS.grass, tile: 2, mean: [.426, .304, .202] },
+  rock: { ...TERRAIN_SETS.rock, tile: 3, mean: [.19, .165, .12] },
   // Village ground: trodden dirt and gravel (both seasons), patchy summer grass.
-  trail: { file: 'rocky_trail', tile: 2, mean: [.298, .222, .147], summerOnly: true },
-  sgrass: { file: 'sparse_grass', tile: 2, mean: [.077, .044, .004], summerOnly: true },
+  trail: { ...TERRAIN_SETS.trail, tile: 2, mean: [.298, .222, .147] },
+  sgrass: { ...TERRAIN_SETS.sgrass, tile: 2, mean: [.077, .044, .004] },
   // Summer street: wet mud with tyre tracks and clods (tracks run along the texture's v axis),
   // with a height map for the wet lows. Used by the road ribbon in src/paths.js.
-  mud: { file: 'muddy_tracks', tile: 2.25, mean: [.0808, .0296, .0117], summerOnly: true, disp: true },
+  mud: { ...TERRAIN_SETS.mud, tile: 2.25, mean: [.0808, .0296, .0117] },
 };
 
-// onProgress(loaded, total): texture count, for the loading bar.
-export async function loadTerrainTextures(baseUrl, { anisotropy = 8, onProgress } = {}) {
-  const loader = new THREE.TextureLoader();
+// Files from textureFiles.js, prefetched by entry.js (textures.js prefetchedTexture).
+// onProgress(loaded, total): texture count.
+export async function loadTerrainTextures({ anisotropy = 8, onProgress } = {}) {
   const sets = Object.values(SETS).filter(set => !set.summerOnly || season.summer);
-  const count = sets.reduce((n, set) => n + (set.disp ? 3 : 2), 0);
+  const count = sets.reduce((n, set) => n + terrainMapFiles(set).length, 0);
   let loaded = 0;
   const load = async (file, srgb) => {
-    const tex = await loader.loadAsync(`${baseUrl}textures/terrain/${file}`);
+    const tex = await prefetchedTexture(terrainTexturePath(file), srgb, anisotropy).ready;
     onProgress?.(++loaded, count);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    tex.anisotropy = anisotropy;
     return tex;
   };
   const entries = await Promise.all(Object.entries(SETS).filter(([, set]) => !set.summerOnly || season.summer).map(async ([key, set]) => {
-    const [map, normal, disp] = await Promise.all([load(`${set.file}_diff_1k.jpg`, true), load(`${set.file}_nor_gl_1k.jpg`, false),
-      set.disp ? load(`${set.file}_disp_1k.jpg`, false) : null]);
+    const [diff, nor, height] = terrainMapFiles(set);
+    const [map, normal, disp] = await Promise.all([load(diff, true), load(nor, false), height ? load(height, false) : null]);
     return [key, { map, normal, disp, tile: set.tile, mean: set.mean }];
   }));
   return Object.fromEntries(entries);
