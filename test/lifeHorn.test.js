@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { HORN, hornPlan, hornGain, createHorn } from '../src/life/sound/horn.js';
+import { createSoundEngine } from '../src/audio/engine.js';
+import { fakeAudio, fakeTarget } from './fakeAudio.js';
 
 test('horn plan: after 3 s standing, 2 or 3 short beeps with pauses, then 10 s quiet', () => {
   assert.equal(hornPlan(2.9, 50), null);
@@ -24,50 +26,46 @@ test('horn plan: after 3 s standing, 2 or 3 short beeps with pauses, then 10 s q
   assert.deepEqual(at, [3, 13, 23, 33, 43, 53]);
 });
 
-test('horn gain falls with distance; no audio without sound or before a gesture', () => {
+test('horn gain falls with distance; no horn without the engine (sound off), silent before it runs', () => {
   assert.equal(hornGain(3), HORN.volume);
   assert.ok(Math.abs(hornGain(12) - HORN.volume / 2) < 1e-9);
   assert.equal(hornGain(HORN.range + 1), 0);
-  assert.equal(createHorn({ enabled: false }), null);
-  // A fake event target: listeners wait for a gesture, nothing is created before it.
-  const listeners = {};
-  const target = { addEventListener: (e, f) => { listeners[e] = f; }, removeEventListener: e => { delete listeners[e]; } };
-  const horn = createHorn({ target });
-  assert.deepEqual(Object.keys(listeners).sort(), ['keydown', 'pointerdown']);
+  assert.equal(createHorn({ engine: null }), null);
+  assert.equal(createHorn(), null);
+  const { FakeAudioContext, log } = fakeAudio();
+  const win = fakeTarget();
+  const engine = createSoundEngine({ win, doc: fakeTarget(), Ctx: FakeAudioContext, storage: null });
+  const horn = createHorn({ engine });
   assert.equal(horn.ready, false);
-  horn.play(hornPlan(3, 0), 5); // silently ignored
+  horn.play(hornPlan(3, 0), 5); // silently ignored: no context yet
+  assert.equal(log.contexts.length, 0);
+  assert.equal(log.nodes.length, 0);
   horn.dispose();
-  assert.deepEqual(Object.keys(listeners), []);
+  engine.dispose();
 });
 
-test('horn closes AudioContext on dispose after a gesture and is idempotent', () => {
-  const prevAudio = globalThis.AudioContext;
-  const active = new Map();
-  const target = {
-    addEventListener(e, fn) { if (!active.has(e)) active.set(e, new Set()); active.get(e).add(fn); },
-    removeEventListener(e, fn) { active.get(e)?.delete(fn); if (active.get(e)?.size === 0) active.delete(e); },
-    fire(e) { for (const fn of [...(active.get(e) ?? [])]) fn(); },
-  };
-  let created = 0, closed = 0;
-  globalThis.AudioContext = class FakeAudioContext {
-    constructor() { created++; this.state = 'running'; }
-    close() { closed++; this.state = 'closed'; return Promise.resolve(); }
-  };
-  try {
-    const horn = createHorn({ target });
-    assert.equal(active.size, 2);
-    assert.equal(created, 0);
-    target.fire('pointerdown');
-    assert.equal(created, 1);
-    assert.equal(horn.ready, true);
-    assert.equal(active.size, 0);
-    horn.dispose();
-    assert.equal(closed, 1);
-    assert.equal(horn.ready, false);
-    horn.dispose();
-    assert.equal(closed, 1, 'second dispose does not close again');
-  } finally {
-    if (prevAudio === undefined) delete globalThis.AudioContext;
-    else globalThis.AudioContext = prevAudio;
-  }
+test('horn plays through the shared master gain once the engine runs; dispose keeps the context', () => {
+  const { FakeAudioContext, log } = fakeAudio();
+  const win = fakeTarget();
+  const engine = createSoundEngine({ win, doc: fakeTarget(), Ctx: FakeAudioContext, storage: null });
+  engine.start();
+  const horn = createHorn({ engine });
+  win.fire('pointerdown');
+  assert.equal(log.contexts.length, 1);
+  assert.equal(horn.ready, true);
+  horn.play(hornPlan(3, 0), 5);
+  const oscs = log.nodes.filter(n => n.kind === 'osc');
+  assert.equal(oscs.length, 2);
+  // Chain osc -> filter -> gain -> master, never straight to the destination.
+  const out = oscs[0].outputs[0].outputs[0];
+  assert.equal(out.outputs[0], engine.output);
+  assert.equal(engine.output.outputs[0], log.contexts[0].destination);
+  horn.play(hornPlan(3, 0), HORN.range + 5); // too far: nothing new
+  assert.equal(log.nodes.filter(n => n.kind === 'osc').length, 2);
+  horn.dispose();
+  horn.dispose();
+  assert.equal(horn.ready, false);
+  assert.equal(log.closes, 0, 'the engine owns the context');
+  engine.dispose();
+  assert.equal(log.closes, 1);
 });

@@ -15,6 +15,8 @@ import { createPost } from './post.js';
 import { createStats } from './debug.js';
 import { createLife } from './life/index.js';
 import { releaseOnUnload } from './life/lifecycle.js';
+import { createSoundEngine } from './audio/engine.js';
+import { createGameSounds, moveSpeed } from './audio/sounds.js';
 import { dogModelPreload, dogPlays, parseParams } from './params.js';
 import { helpGate } from './help.js';
 import { RELOAD_LABEL, announce, setIconButton, showStatus } from './ui.js';
@@ -37,6 +39,12 @@ const params = parseParams(window.location.search, {
 });
 const season = setSeason(params.season);
 let renderer, life, disposeLife = () => life?.dispose();
+// One AudioContext for the game (src/audio/engine.js): none at all with ?sound=0 or lifeFreeze
+// (screenshots); its unlock listeners are armed only after the first frame.
+// Ambience, steps and the bark on it (src/audio/sounds.js) load only once it runs.
+const sound = params.sound !== 0 && params.lifeFreeze == null ? createSoundEngine() : null;
+const sounds = createGameSounds(sound);
+if (sound) window.addEventListener('pagehide', event => { if (!event.persisted) { sounds.dispose(); sound.dispose(); } });
 if (params.nohud) document.body.classList.add('nohud');
 
 // Static subtree: world matrices are computed once, then the per-render scene update skips it
@@ -116,7 +124,7 @@ async function start() {
   const dogOnBar = dogModelPreload(params);
   const loadDogModel = params.dogModel === 'procedural' ? () => null
     : dog => Promise.all([fetchDogModelBuffer(dogOnBar ? {} : { progress: null }), import('./life/dog/glb.js')]).then(([buffer, glb]) => glb.glbToDogGeometry(buffer, dog));
-  life = createLife({ scene, camera, meta, ground, surface, osm, houses, street, params, atmosphere, renderer, loadDogModel });
+  life = createLife({ scene, camera, meta, ground, surface, osm, houses, street, params, atmosphere, renderer, sound, loadDogModel });
   scene.add(life.group);
   // Disposes on a real unload only; a back/forward cached page keeps its live layer.
   disposeLife = releaseOnUnload(life, window);
@@ -163,6 +171,14 @@ async function start() {
   lightsButton.addEventListener('click', toggleLights);
   const helpOpen = helpGate();
   document.addEventListener('keydown', event => { if (event.code === 'KeyL' && !event.repeat && !helpOpen()) toggleLights(); });
+  // M mutes or unmutes every sound (persisted); the dog's bark (B or the phone button) barks aloud.
+  document.addEventListener('keydown', event => {
+    if (event.code !== 'KeyM' || event.repeat || helpOpen() || !sound) return;
+    announce(document.querySelector('#announce'), sound.toggleMute() ? 'Звук выключен' : 'Звук включён');
+  });
+  controls.player?.on('bark', () => sounds?.bark());
+  // Steps follow the active player's ground speed: the dog's body, else the walker's camera.
+  const mover = controls.player?.state ?? camera.position, moved = { x: 0, z: 0 };
   document.querySelector('#reset').addEventListener('click', controls.reset);
   enter.addEventListener('click', () => controls.lock());
   const resize = () => {
@@ -183,7 +199,9 @@ async function start() {
   let previous = performance.now();
   function frame(now) {
     const dt = Math.min((now - previous) / 1000, .05); previous = now;
+    moved.x = mover.x; moved.z = mover.z;
     controls.update(dt); atmosphere.update(dt);
+    sounds?.update(moveSpeed(moved, mover, dt));
     camera.updateMatrixWorld();
     for (const lod of lods) lod.update(camera);
     houses.update();
@@ -210,6 +228,7 @@ async function start() {
   loadProgress.stage('done');
   previous = performance.now(); // the loop's first dt starts now, not at the warm-up frame
   renderer.setAnimationLoop(frame);
+  sound?.start();
   status.hidden = true; enter.disabled = false;
   announce(document.querySelector('#announce'), 'Пейзаж готов. Начать прогулку');
   console.info(`Kalenovo: ${backend}, ${params.quality} quality (${post.enabled.join(', ')}), ${params.tod}; sun ${atmosphere.sun.elevation.toFixed(1)}° high, azimuth ${atmosphere.sun.azimuth.toFixed(0)}°; ${houses.rects.length} deduplicated houses, ${paths.exclusions.length} path segments.`);
