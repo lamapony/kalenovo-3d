@@ -14,6 +14,7 @@ test('vercel.json: cache headers only, no rewrites or other routing', () => {
     '/assets/(.*)': 'public, max-age=31536000, immutable',
     '/textures/(.*)': 'public, max-age=86400',
     '/env/(.*)': 'public, max-age=86400',
+    '/sounds/(.*)': 'public, max-age=86400',
     '/models/(.*)': 'public, max-age=86400',
   });
 });
