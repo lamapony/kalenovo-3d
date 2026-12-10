@@ -68,7 +68,7 @@ solar position algorithm (elevation about 15°, azimuth about 200°).
 
 - Image-based lighting: **Stierberg Sunrise** HDRI by Grzegorz Wronkowski,
   Poly Haven, CC0 1.0. https://polyhaven.com/a/stierberg_sunrise
-  File `public/env/stierberg_sunrise_1k.hdr`; details in `public/env/CREDITS.md`.
+  File `public/env/stierberg_sunrise_512.hdr` (the 1K download box-filtered to 512x256); details in `public/env/CREDITS.md`.
 - Ground textures (Poly Haven, CC0 1.0), in `public/textures/terrain/`,
   details in `public/textures/terrain/CREDITS.md`:
   **Snow 02** (Rob Tuytel, https://polyhaven.com/a/snow_02),

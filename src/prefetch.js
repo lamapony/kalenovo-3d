@@ -128,5 +128,5 @@ export function registerLoadTasks(progress, { summer = false, dogModel = false }
   if (dogModel) progress.add(DOG_MODEL_TASK, DOG_MODEL_BYTES);
   progress.add('app', 1.6e6);
   progress.add(TEXTURES_TASK, summer ? TEXTURE_BYTES.summer : TEXTURE_BYTES.winter);
-  progress.add('hdri', 1.34e6);
+  progress.add('hdri', 355e3);
 }

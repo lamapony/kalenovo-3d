@@ -75,8 +75,8 @@ async function start() {
     fetchData('osm.geojson'), fetchData('buildings-gba.geojson'),
     // Ground maps prefetched by entry.js; their bytes fill the bar's textures task (prefetch.js).
     loadTerrainTextures(),
-    // CC0 HDRI (public/env/CREDITS.md), float data so the sun can be clamped out.
-    new HDRLoader().setDataType(THREE.FloatType).loadAsync(`${base}env/stierberg_sunrise_1k.hdr`, event => loadProgress.bytes('hdri', event.loaded, event.total))
+    // CC0 HDRI (public/env/CREDITS.md, 512x256: lighting only), float data so the sun can be clamped out.
+    new HDRLoader().setDataType(THREE.FloatType).loadAsync(`${base}env/stierberg_sunrise_512.hdr`, event => loadProgress.bytes('hdri', event.loaded, event.total))
       .then(texture => { loadProgress.done('hdri'); return prepareEnvironment(texture); }),
   ]);
   // улица Толстихина follows the road the street imagery was captured on (src/village/street.js).
