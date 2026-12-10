@@ -1,5 +1,5 @@
 // Game sounds on the shared engine (engine.js): village ambience, snow steps that follow the
-// player's speed, and the dog's bark. The owner's own generated sounds in public/sounds/
+// player's speed, the dog's bark, village dogs barking back and a synthesized landing thump. The owner's own generated sounds in public/sounds/
 // (CREDITS.md) are fetched and decoded only once the engine first runs (after a user gesture,
 // which main.js arms only after the first frame), never during the loading screen; a failed
 // fetch or decode leaves that sound silent and the game running.
@@ -53,13 +53,33 @@ export function createOneShotGuard() {
 
 export const barkRate = (random = Math.random) => .95 + .1 * random();
 
+// Landing thump in the snow (synthesized: a short burst of low-passed noise, no file). fall: the
+// vertical speed at the touch-down (m/s; the dog's 0.7 m jump lands at about 5); quiet below
+// THUMP.min, full at THUMP.full. -> { gain, cutoff Hz, duration s } or null (too soft to hear).
+export const THUMP = Object.freeze({ min: .8, full: 5, gain: .55, cutoff: [260, 520], duration: .16 });
+export function thumpParams(fall, T = THUMP) {
+  const f = Number.isFinite(fall) ? fall : 0;
+  if (f < T.min) return null;
+  const k = Math.min(1, (f - T.min) / (T.full - T.min));
+  return { gain: T.gain * (.25 + .75 * k), cutoff: T.cutoff[0] + (T.cutoff[1] - T.cutoff[0]) * k, duration: T.duration * (.7 + .3 * k) };
+}
+
+// A village dog barking back: the bark file at a lower level and another pitch, quieter with
+// distance (full within VILLAGE_BARK.ref m, silent past range). -> { gain, rate } or null.
+export const VILLAGE_BARK = Object.freeze({ gain: .45, ref: 6, range: 60, rate: [.82, .92] });
+export function villageBarkParams(distance, random = Math.random, V = VILLAGE_BARK) {
+  const d = Number.isFinite(distance) ? Math.max(0, distance) : Infinity;
+  if (d > V.range) return null;
+  return { gain: V.gain * Math.min(1, V.ref / Math.max(d, 1e-3)), rate: V.rate[0] + (V.rate[1] - V.rate[0]) * random() };
+}
+
 const baseUrl = () => (import.meta.env ? import.meta.env.BASE_URL : '/');
 
 // engine: createSoundEngine() or null (?sound=0, lifeFreeze) -> null.
 export function createGameSounds(engine, { base = baseUrl(), fetcher = globalThis.fetch, random = Math.random } = {}) {
   if (!engine) return null;
-  const buffers = {}, guard = createOneShotGuard(), live = new Set();
-  let steps = null, disposed = false, last = { gain: -1, rate: -1 };
+  const buffers = {}, guard = createOneShotGuard(), villageGuard = createOneShotGuard(), live = new Set();
+  let steps = null, disposed = false, last = { gain: -1, rate: -1 }, noise = null;
 
   function loop(ctx, buffer, level, fade) {
     const source = ctx.createBufferSource(), gain = ctx.createGain();
@@ -110,6 +130,44 @@ export function createGameSounds(engine, { base = baseUrl(), fetcher = globalThi
       source.connect(gain).connect(engine.output);
       source.onended = () => { guard.end(); live.delete(source); source.disconnect(); gain.disconnect(); };
       source.start(ctx.currentTime);
+      live.add(source);
+      return true;
+    },
+    // A village dog barked d metres from the listener: the same bark, lower and quieter, one at a time.
+    villageBark(distance) {
+      const ctx = engine.context, buffer = buffers.bark, p = villageBarkParams(distance, random);
+      if (disposed || !engine.running || !ctx || !buffer || !p) return false;
+      if (!villageGuard.start(ctx.currentTime, buffer.duration / p.rate)) return false;
+      const source = ctx.createBufferSource(), gain = ctx.createGain();
+      source.buffer = buffer;
+      source.playbackRate.value = p.rate;
+      gain.gain.value = p.gain;
+      source.connect(gain).connect(engine.output);
+      source.onended = () => { villageGuard.end(); live.delete(source); source.disconnect(); gain.disconnect(); };
+      source.start(ctx.currentTime);
+      live.add(source);
+      return true;
+    },
+    // Soft thump of a landing in the snow (fall: vertical speed at the touch-down, m/s).
+    thump(fall) {
+      const ctx = engine.context, p = thumpParams(fall);
+      if (disposed || !engine.running || !ctx || !p) return false;
+      if (!noise || noise.sampleRate !== ctx.sampleRate) {
+        // One 0.25 s noise buffer per context, reused by every thump.
+        const n = Math.round(ctx.sampleRate * .25), data = new Float32Array(n);
+        for (let i = 0; i < n; i++) data[i] = random() * 2 - 1;
+        noise = ctx.createBuffer(1, n, ctx.sampleRate);
+        if (noise.copyToChannel) noise.copyToChannel(data, 0); else noise.getChannelData?.(0)?.set(data);
+      }
+      const t = ctx.currentTime, source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+      source.buffer = noise;
+      filter.type = 'lowpass'; filter.frequency.value = p.cutoff; filter.Q.value = .7;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(p.gain, t + .008);
+      gain.gain.exponentialRampToValueAtTime(.001, t + p.duration);
+      source.connect(filter).connect(gain).connect(engine.output);
+      source.onended = () => { live.delete(source); source.disconnect(); filter.disconnect(); gain.disconnect(); };
+      source.start(t); source.stop(t + p.duration + .02);
       live.add(source);
       return true;
     },

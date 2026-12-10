@@ -1,7 +1,7 @@
 // Third-person controls for the player dog: same interface as createWalkControls
 // (reset, lock, update(dt)). Mouse look by pointer lock or drag orbits the camera, WASD moves
 // relative to the camera yaw, Shift gallops, C toggles a calm walk, B (or the phone's bark
-// button) barks, R resets, the wheel zooms. The camera keeps clear of fences and houses and drops to the dog's eyes when
+// button) barks, Space (or the phone's jump button) jumps, R resets, the wheel zooms. The camera keeps clear of fences and houses and drops to the dog's eyes when
 // there is no room behind it.
 import { ORBIT, targetAboveBack, orbitOffset, createRayIndex, castCameraRay, resolveDistance } from './camera.js';
 import { smoothDamp, damp, inputDirection, followHeight } from './motion.js';
@@ -9,6 +9,8 @@ import { createTouchControls } from '../../touchControls.js';
 import { helpGate } from '../../help.js';
 
 const LOOK = .0022, START_YAW = 1.75;
+// Share of the jump height the orbit target follows.
+const JUMP_FOLLOW = .55;
 
 export function createDogControls(camera, canvas, { player, meta, ground, rects = [], fences = [], inspect, onReset, dog, doc = globalThis.document, win = globalThis.window } = {}) {
   const keys = new Set(), rayIndex = createRayIndex(rects, fences), helpOpen = helpGate({ doc });
@@ -17,7 +19,7 @@ export function createDogControls(camera, canvas, { player, meta, ground, rects 
   const target = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
   // Camera floor over the walk surface, eased over its steps like the dog's body.
   const floor = { y: NaN, v: 0 };
-  let dragging = false, pointerId = null, walk = false, barkQueued = false, touch = null;
+  let dragging = false, pointerId = null, walk = false, barkQueued = false, jumpQueued = false, touch = null;
 
   function snapTarget() {
     const s = player.state;
@@ -46,11 +48,13 @@ export function createDogControls(camera, canvas, { player, meta, ground, rects 
   }
   function placeCamera(dt) {
     const s = player.state;
-    const goal = [s.x, s.y + backHeight + targetAboveBack(cam.distance), s.z];
+    // In a jump the orbit target rises only part of the way (JUMP_FOLLOW) and settles slower, so
+    // the arc reads on screen and the camera does not bounce.
+    const lift = s.lift ?? 0, goalY = s.y - lift * (1 - JUMP_FOLLOW) + backHeight + targetAboveBack(cam.distance);
     if (dt > 0) {
-      [target.x, target.vx] = smoothDamp(target.x, goal[0], target.vx, ORBIT.follow, dt);
-      [target.y, target.vy] = smoothDamp(target.y, goal[1], target.vy, ORBIT.follow, dt);
-      [target.z, target.vz] = smoothDamp(target.z, goal[2], target.vz, ORBIT.follow, dt);
+      [target.x, target.vx] = smoothDamp(target.x, s.x, target.vx, ORBIT.follow, dt);
+      [target.y, target.vy] = smoothDamp(target.y, goalY, target.vy, lift > 0 ? ORBIT.follow * 2 : ORBIT.follow, dt);
+      [target.z, target.vz] = smoothDamp(target.z, s.z, target.vz, ORBIT.follow, dt);
     }
     const off = orbitOffset(cam.yaw, cam.pitch, 1), flat = Math.hypot(off[0], off[2]) || 1e-6;
     const hx = s.x - Math.sin(s.heading) * headReach, hz = s.z - Math.cos(s.heading) * headReach;
@@ -112,6 +116,7 @@ export function createDogControls(camera, canvas, { player, meta, ground, rects 
       if (event.repeat) return;
       if (event.code === 'KeyR') reset();
       if (event.code === 'KeyB') barkQueued = true;
+      if (event.code === 'Space') jumpQueued = true;
       if (event.code === 'KeyC') walk = !walk;
     });
     doc.addEventListener('keyup', event => keys.delete(event.code));
@@ -128,6 +133,15 @@ export function createDogControls(camera, canvas, { player, meta, ground, rects 
     });
     barkButton?.addEventListener('click', event => { if (event.detail === 0 && !helpOpen()) barkQueued = true; });
     barkButton?.addEventListener('contextmenu', event => event.preventDefault());
+    // Phone jump button (#jump, beside #bark, same rules): jumps on the press.
+    const jumpButton = doc.querySelector?.('#jump');
+    jumpButton?.addEventListener('pointerdown', event => {
+      if (event.button > 0) return;
+      event.preventDefault();
+      if (!helpOpen()) jumpQueued = true;
+    });
+    jumpButton?.addEventListener('click', event => { if (event.detail === 0 && !helpOpen()) jumpQueued = true; });
+    jumpButton?.addEventListener('contextmenu', event => event.preventDefault());
     win.addEventListener('blur', () => { keys.clear(); release(); });
     doc.addEventListener('visibilitychange', () => keys.clear());
   }
@@ -152,8 +166,8 @@ export function createDogControls(camera, canvas, { player, meta, ground, rects 
         const stick = touch.drive();
         if (stick.magnitude) { forward = stick.forward; side = stick.side; run = stick.sprint; calm = walk || stick.gentle; }
       }
-      player.step(dt, { dir: inputDirection(forward, side, cam.yaw), run, walk: calm, bark: barkQueued });
-      barkQueued = false;
+      player.step(dt, { dir: inputDirection(forward, side, cam.yaw), run, walk: calm, bark: barkQueued, jump: jumpQueued });
+      barkQueued = false; jumpQueued = false;
       placeCamera(dt);
     },
   };

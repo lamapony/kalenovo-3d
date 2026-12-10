@@ -142,7 +142,7 @@ async function start() {
   // and ?player=walker keep the walker (params.js dogPlays, the same rule as the help and the chips).
   const controls = life.createControls && dogPlays(params)
     ? life.createControls(camera, canvas, { inspect, rects: houses.rects, fences: houses.fenceColliders })
-    : createWalkControls(camera, canvas, meta, ground, houses.rects, { inspect: inspect ?? preset, fences: houses.fenceColliders, dynamicBlockers: (x, z) => life.blockers(x, z) });
+    : createWalkControls(camera, canvas, meta, ground, houses.rects, { inspect: inspect ?? preset, fences: houses.fenceColliders, dynamicBlockers: (x, z) => life.blockers(x, z), onLand: e => sounds?.thump(e.fall) });
   const post = createPost(renderer, scene, camera, { quality: params.quality, tod: params.tod });
   const stats = createStats(renderer, { backend, quality: params.quality, effects: post.enabled, debug: params.debug && !params.nohud, tod: params.tod, scene, life });
 
@@ -177,8 +177,12 @@ async function start() {
     announce(document.querySelector('#announce'), sound.toggleMute() ? 'Звук выключен' : 'Звук включён');
   });
   controls.player?.on('bark', () => sounds?.bark());
+  // Space (or the phone's jump button): a soft thump in the snow on the landing.
+  controls.player?.on('land', e => sounds?.thump(e.fall));
   // Steps follow the active player's ground speed: the dog's body, else the walker's camera.
   const mover = controls.player?.state ?? camera.position, moved = { x: 0, z: 0 };
+  // ?debug=1 only: live objects for automated checks (place the dog, read the actors and cars).
+  if (params.debug) Object.defineProperty(window, '__kalenovoLife', { value: Object.freeze({ life, controls, camera }), configurable: false });
   document.querySelector('#reset').addEventListener('click', controls.reset);
   enter.addEventListener('click', () => controls.lock());
   const resize = () => {

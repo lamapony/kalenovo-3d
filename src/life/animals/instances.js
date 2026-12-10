@@ -1,9 +1,9 @@
-// Per-instance data of the life animal meshes (cows, village dogs): the dog's four vec4 (dog/
-// instances.js, read by dog/rigNode.js) plus a paint vec4, interleaved in one buffer (stride 20). Pure.
+// Per-instance data of the life animal meshes (cows, village dogs): the dog's five vec4 (dog/
+// instances.js, read by dog/rigNode.js) plus a paint vec4, interleaved in one buffer (stride 24). Pure.
 import { INSTANCE_LAYOUT } from '../dog/instances.js';
 
 export const ANIMAL_INSTANCE_LAYOUT = Object.freeze({ ...INSTANCE_LAYOUT, lifePaint: ['paint', 'p1', 'p2', 'p3'] });
-export const ANIMAL_INSTANCE_STRIDE = 20;
+export const ANIMAL_INSTANCE_STRIDE = 24;
 export const ANIMAL_INSTANCE_OFFSETS = Object.freeze(Object.fromEntries(Object.keys(ANIMAL_INSTANCE_LAYOUT).map((name, i) => [name, i * 4])));
 const DEFAULTS = { scale: 1 };
 

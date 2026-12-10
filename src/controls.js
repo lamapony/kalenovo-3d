@@ -3,14 +3,22 @@ import { inRect as inBuilding } from './village/plan.js'; // same test as buildi
 import { createFenceIndex, stepMovement } from './playerMove.js';
 import { createTouchControls } from './touchControls.js';
 import { helpGate } from './help.js';
+import { createJumpState, requestJump, stepJump } from './life/dog/jump.js';
 
-export function createWalkControls(camera, canvas, meta, ground, buildings, { onReset, inspect, fences = [], radius = .35, houseMargin = .45, dynamicBlockers, doc = globalThis.document, win = globalThis.window } = {}) {
+// Walker jump (Space): the dog's arc (life/dog/jump.js), lower; the eye dips a little on the
+// crouch and the landing. Horizontal moves keep the same collision step in the air.
+const WALKER_JUMP = Object.freeze({ height: .45, air: .5, crouch: .07, land: .18, cooldown: .25, minCarry: 0, airTurn: 1, pitchUp: 0, pitchDown: 0, crouchSquash: .5, landSquash: .8 });
+const EYE_DIP = .12;
+
+export function createWalkControls(camera, canvas, meta, ground, buildings, { onReset, onLand, inspect, fences = [], radius = .35, houseMargin = .45, dynamicBlockers, doc = globalThis.document, win = globalThis.window } = {}) {
   const keys=new Set(), euler=new THREE.Euler(0,0,0,'YXZ'), helpOpen=helpGate({doc});
   const spawn=meta.defaultSpawn, limit=meta.halfSizeM-12;
-  let dragging=false, pointerId=null, yaw=0, pitch=0, eye=1.6; // walker eye height (m)
+  let dragging=false, pointerId=null, yaw=0, pitch=0, eye=1.6, jumpQueued=false; // walker eye height (m)
+  const jump=createJumpState();
+  let feet=NaN; // height of the feet (m): the ground, or the jump arc above it
   function applyLook(){ euler.set(pitch,yaw,0); camera.quaternion.setFromEuler(euler); }
   function reset(){
-    keys.clear();
+    keys.clear(); Object.assign(jump,createJumpState()); feet=NaN; jumpQueued=false;
     if(inspect){
       // ?cam= inspection view (debugging and screenshots only).
       eye=inspect.height; camera.position.set(inspect.x,ground(inspect.x,inspect.z)+eye,inspect.z);
@@ -49,6 +57,7 @@ export function createWalkControls(camera, canvas, meta, ground, buildings, { on
     if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(event.code)) event.preventDefault();
     keys.add(event.code);
     if(event.code==='KeyR' && !event.repeat) reset();
+    if(event.code==='Space' && !event.repeat) jumpQueued=true;
   });
   doc.addEventListener('keyup',event=>keys.delete(event.code));
   win.addEventListener('blur',()=>{keys.clear();dragging=false;});
@@ -87,7 +96,14 @@ export function createWalkControls(camera, canvas, meta, ground, buildings, { on
         const next=stepMovement(camera.position,dx,dz,{limit,radius,houseMargin,blockedPoint,fenceIndex,dynamicBlocked:dynamicBlockers});
         camera.position.x=next.x; camera.position.z=next.z;
       }
-      camera.position.y=ground(camera.position.x,camera.position.z)+eye;
-    }
+      const g=ground(camera.position.x,camera.position.z);
+      if(jumpQueued){ requestJump(jump); jumpQueued=false; }
+      feet=stepJump(jump,dt,Number.isFinite(feet)?feet:g,g,{speed:0,wantsMove:false},WALKER_JUMP);
+      if(jump.phase!=='air') feet=g;
+      if(jump.landed) onLand?.({fall:jump.fall,x:camera.position.x,z:camera.position.z});
+      camera.position.y=Math.max(feet,g)+eye-jump.squash*EYE_DIP;
+    },
+    // The feet's height above the ground in a jump (0 on the ground).
+    get lift(){ return jump.lift; }
   };
 }
