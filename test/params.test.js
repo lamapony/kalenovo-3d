@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultQuality, parseParams } from '../src/params.js';
+import { defaultQuality, dogPlays, parseParams } from '../src/params.js';
 
 test('defaults: WebGPU preferred, high quality, no debug', () => {
-  assert.deepEqual(parseParams(''), { forceWebGL: false, quality: 'high', debug: false, camera: null, tod: 'afternoon', view: null, nohud: false, toneMapping: 'aces', season: 'winter', fov: null, life: 1, player: 'walker', lifeDensity: 1, lifeSeed: 1, lifeFreeze: null, sound: 1, lifeDebug: null });
+  assert.deepEqual(parseParams(''), { forceWebGL: false, quality: 'high', debug: false, camera: null, tod: 'afternoon', view: null, nohud: false, toneMapping: 'aces', season: 'winter', fov: null, life: 1, player: 'dog', lifeDensity: 1, lifeSeed: 1, lifeFreeze: null, sound: 1, lifeDebug: null, dogModel: 'glb' });
 });
 
 test('life switches validate values and clamp density', () => {
@@ -14,7 +14,7 @@ test('life switches validate values and clamp density', () => {
   assert.equal(parseParams('?lifeDensity=3').lifeDensity, 2);
   assert.equal(parseParams('?lifeFreeze=2.5').lifeFreeze, 2.5);
   const bad = parseParams('?life=maybe&player=cat&lifeDensity=&lifeSeed=1.5&lifeFreeze=-1&sound=yes');
-  assert.deepEqual([bad.life, bad.player, bad.lifeDensity, bad.lifeSeed, bad.lifeFreeze, bad.sound], [1, 'walker', 1, 1, null, 1]);
+  assert.deepEqual([bad.life, bad.player, bad.lifeDensity, bad.lifeSeed, bad.lifeFreeze, bad.sound], [1, 'dog', 1, 1, null, 1]);
   assert.equal(parseParams('?lifeDensity=Infinity&lifeSeed=abc&lifeFreeze=NaN').lifeDensity, 1);
   assert.equal(parseParams('?lifeDensity=Infinity&lifeSeed=abc&lifeFreeze=NaN').lifeSeed, 1);
   assert.equal(parseParams('?lifeDensity=Infinity&lifeSeed=abc&lifeFreeze=NaN').lifeFreeze, null);
@@ -37,6 +37,46 @@ test('?life=0 keeps the other life switches as parsed', () => {
   assert.deepEqual([p.life, p.player, p.lifeDensity, p.lifeSeed, p.lifeFreeze, p.sound, p.lifeDebug], [0, 'dog', 2, 7, 3, 0, 'lanes']);
   const d = parseParams('?player=dog&lifeDensity=0.5');
   assert.deepEqual([d.life, d.player, d.lifeDensity], [1, 'dog', 0.5]);
+});
+
+test('the dog is the player on the plain link; ?player=walker gives the human walker', () => {
+  const envs = [{}, { coarse: true, screenMin: 390 }, { coarse: false, screenMin: 1440 }];
+  for (const env of envs) {
+    const plain = parseParams('', env);
+    assert.equal(plain.player, 'dog', JSON.stringify(env));
+    assert.equal(dogPlays(plain), true, JSON.stringify(env));
+    const walker = parseParams('?player=walker', env);
+    assert.equal(walker.player, 'walker');
+    assert.equal(dogPlays(walker), false);
+  }
+  for (const q of ['?quality=low', '?webgl=1', '?debug=1', '?lifeFreeze=20', '?season=summer', '?lifeDensity=2', '?player=', '?player=Walker', '?player=cat']) {
+    assert.equal(parseParams(q).player, 'dog', q);
+    assert.equal(dogPlays(parseParams(q)), true, q);
+  }
+  assert.equal(parseParams('?player=dog').player, 'dog');
+  assert.equal(parseParams('?player=walker&quality=low').player, 'walker');
+});
+
+test('?life=0 has no dog: the walker, also with an explicit ?player=dog', () => {
+  assert.equal(parseParams('?life=0').player, 'walker');
+  assert.equal(dogPlays(parseParams('?life=0')), false);
+  assert.equal(dogPlays(parseParams('?life=off&player=dog')), false);
+  assert.equal(dogPlays(parseParams('?life=0&player=walker')), false);
+});
+
+test('inspection cameras keep the walker unless ?player=dog: ?view= presets hide an explicit dog, ?cam= places it', () => {
+  for (const q of ['?view=street', '?view=bird', '?cam=1,2,90,-10,50', '?cam=ll:51.7,107.2,N,0,1.6', '?view=street&cam=1,2']) {
+    assert.equal(parseParams(q).player, 'walker', q);
+    assert.equal(dogPlays(parseParams(q)), false, q);
+  }
+  // An unknown ?view= is no preset: the dog stays the default.
+  assert.equal(parseParams('?view=top').player, 'dog');
+  const street = parseParams('?view=street&player=dog');
+  assert.equal(street.player, 'dog');
+  assert.equal(dogPlays(street), false);
+  assert.equal(dogPlays(parseParams('?view=bird&player=dog')), false);
+  assert.equal(dogPlays(parseParams('?cam=1,2,90&player=dog')), true);
+  assert.equal(dogPlays(parseParams('?view=street&cam=1,2&player=dog')), true);
 });
 
 test('switches', () => {

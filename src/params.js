@@ -7,6 +7,10 @@
 // no falling snow, grass and dry dirt roads; default stays first snow),
 // ?fov=deg sets the vertical camera field of view (default 64),
 // ?life=0 turns the live layer off (on by default everywhere),
+// ?player=dog|walker picks who walks: the dog (third person) by default, the human walker
+// (first person) with ?player=walker, with ?life=0 (no live layer, so no dog) and with the
+// inspection cameras ?cam= and ?view= unless ?player=dog is given,
+// ?dogModel=procedural draws the procedural player dog instead of the Blender glb,
 // ?lifeDebug=lanes draws the lane graph of the live layer (works with ?life=0 too; other values off).
 // Inspection camera: ?cam=x,z,yawDeg,pitchDeg,heightAboveGround in local metres, or
 // ?cam=ll:lat,lon,yaw,pitch,height in degrees, where yaw may be N or S to look
@@ -17,6 +21,19 @@ export const TODS = ['afternoon', 'sunset', 'night'];
 export const VIEWS = ['street', 'bird'];
 export const SEASONS = ['winter', 'summer'];
 export const LIFE_DEBUG = ['lanes'];
+export const PLAYERS = ['dog', 'walker'];
+
+// Whether the dog is the one walking (main.js controls, the help panel and the B chip):
+// the live layer is on, the player is the dog, and no named ?view= preset (a ?cam= point keeps it).
+export function dogPlays(params) {
+  return params.life === 1 && params.player === 'dog' && Boolean(params.camera || !params.view);
+}
+
+// Whether the start screen waits for the player dog's Blender model (prefetch.js, main.js):
+// the dog plays and ?dogModel=procedural is not given.
+export function dogModelPreload(params) {
+  return dogPlays(params) && params.dogModel !== 'procedural';
+}
 
 function parseCamera(raw) {
   if (!raw) return null;
@@ -67,12 +84,15 @@ export function parseParams(search = '', env = {}) {
   };
   // The live layer is on by default on every device; ?life=0 (or false, no, off) turns it off.
   const life = ['0', 'false', 'no', 'off'].includes((query.get('life') ?? '').toLowerCase()) ? 0 : 1;
-  const player = ['walker', 'dog'].includes(query.get('player')) ? query.get('player') : 'walker';
+  // The dog by default; the walker with ?life=0 and with an inspection camera (?cam=, ?view=).
+  const player = PLAYERS.includes(query.get('player')) ? query.get('player')
+    : life === 1 && !camera && !view ? 'dog' : 'walker';
   const density = number('lifeDensity'), seed = number('lifeSeed'), freeze = number('lifeFreeze');
   const lifeDensity = density === null ? 1 : Math.max(0, Math.min(2, density));
   const lifeSeed = Number.isInteger(seed) ? seed : 1;
   const lifeFreeze = freeze !== null && freeze >= 0 ? freeze : null;
   const sound = binary('sound', 1);
   const lifeDebug = LIFE_DEBUG.includes(query.get('lifeDebug')) ? query.get('lifeDebug') : null;
-  return { forceWebGL: flag('webgl'), quality, debug: flag('debug'), camera, tod, view, nohud: flag('nohud'), toneMapping, season, fov, life, player, lifeDensity, lifeSeed, lifeFreeze, sound, lifeDebug };
+  const dogModel = query.get('dogModel') === 'procedural' ? 'procedural' : 'glb';
+  return { forceWebGL: flag('webgl'), quality, debug: flag('debug'), camera, tod, view, nohud: flag('nohud'), toneMapping, season, fov, life, player, lifeDensity, lifeSeed, lifeFreeze, sound, lifeDebug, dogModel };
 }

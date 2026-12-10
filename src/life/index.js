@@ -22,7 +22,7 @@ import { DOG_PAINTS } from './actors/kinds.js';
 import { cullInstances, ACTOR_DRAW_DISTANCE, VEHICLE_DRAW_DISTANCE, SHADOW_DISTANCE } from './cull.js';
 
 // The live layer is a separate sibling, never frozen by freezeMatrices or merged into TiledBuilders.
-// ?life=1&player=dog: the player is a dog seen from behind (instance 0 of the dog mesh);
+// params.player 'dog' (the default with ?life=1, params.js): the player is a dog seen from behind (instance 0 of the dog mesh);
 // createControls binds the DOM controller only when called, so createLife stays node-safe.
 // The player dog is the Blender model (public/models/player-dog.glb) once it has loaded and
 // validated; until then it draws at scale 0, and on any failure it is the procedural model.
@@ -35,7 +35,7 @@ import { cullInstances, ACTOR_DRAW_DISTANCE, VEHICLE_DRAW_DISTANCE, SHADOW_DISTA
 // standing on the same surface as the dog; they follow each other, yield at junctions, stop for the
 // active controller (the dog when controlled, else the walker's camera), appear and leave only outside
 // the camera frustum, and blockers(x, z) keeps the player out of their footprints. The dog is drawn
-// only while it is the active controller; idle (player=dog with a ?view= preset) it is hidden and
+// only while it is the active controller; idle (an explicit ?player=dog with a ?view= preset) it is hidden and
 // blocks nothing. lifeSeed picks starts, routes and types,
 // lifeFreeze (s) holds the fleet at that simulated time. With sound on (and no freeze), a car
 // standing for the player or for an animal honks (sound/horn.js; audio starts only after a user gesture).

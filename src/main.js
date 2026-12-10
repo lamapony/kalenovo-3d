@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { fetchData } from './prefetch.js';
+import { fetchData, fetchDogModelBuffer, settleDogModelTask } from './prefetch.js';
 import { loadProgress } from './loadProgress.js';
 import { createTerrain } from './terrain.js';
 import { createPaths } from './paths.js';
@@ -14,8 +14,9 @@ import { createPost } from './post.js';
 import { createStats } from './debug.js';
 import { createLife } from './life/index.js';
 import { releaseOnUnload } from './life/lifecycle.js';
-import { parseParams } from './params.js';
+import { dogModelPreload, dogPlays, parseParams } from './params.js';
 import { helpGate } from './help.js';
+import { RELOAD_LABEL, announce, setIconButton, showStatus } from './ui.js';
 import { birdView, refCamera, streetView } from './views.js';
 import { loadTerrainTextures } from './terrainMaterial.js';
 import { keyLightDirection, prepareEnvironment } from './atmosphere.js';
@@ -104,11 +105,17 @@ async function start() {
   scene.add(forest);
   const family = createFamilyMarker(houses.family);
   const atmosphere = createAtmosphere(scene, camera, { quality: params.quality, tod: params.tod, environment, ground });
-  // ?life=1&player=dog: the dog stands on the drawn roads and the curbs (the same curb lines as
+  // The player dog stands on the drawn roads and the curbs (the same curb lines as
   // buildings.js), not on the bare terrain under them; so do the life vehicles (also with the walker).
   const surface = params.life === 1 && (params.player === 'dog' || params.lifeDensity > 0)
     ? paths.walkSurface({ curbs: sidewalkRuns(street.lines, walkway, { roadHalf: MAIN_STREET_WIDTH / 2, corner }).curbs }).height : null;
-  life = createLife({ scene, camera, meta, ground, surface, osm, houses, street, params, atmosphere, renderer });
+  // The player dog's glb: the download entry.js started (one fetch), converted in the life chunk;
+  // ?dogModel=procedural keeps the procedural dog.
+  // The hidden idle dog (?player=dog with a ?view= preset) loads it off the loading bar.
+  const dogOnBar = dogModelPreload(params);
+  const loadDogModel = params.dogModel === 'procedural' ? () => null
+    : dog => Promise.all([fetchDogModelBuffer(dogOnBar ? {} : { progress: null }), import('./life/dog/glb.js')]).then(([buffer, glb]) => glb.glbToDogGeometry(buffer, dog));
+  life = createLife({ scene, camera, meta, ground, surface, osm, houses, street, params, atmosphere, renderer, loadDogModel });
   scene.add(life.group);
   // Disposes on a real unload only; a back/forward cached page keeps its live layer.
   disposeLife = releaseOnUnload(life, window);
@@ -122,8 +129,9 @@ async function start() {
   const preset = params.view === 'street' ? streetView(osm.features, meta, { rects: houses.rects, fences: houses.fenceColliders })
     : params.view === 'bird' && terrain.farElevations ? birdView(terrain.farElevations, dem.far) : null;
   const inspect = params.camera?.lat !== undefined ? refCamera(osm.features, meta, params.camera) : params.camera;
-  // ?life=1&player=dog: third-person dog, also at a ?cam= point; named ?view= presets keep the walker.
-  const controls = life.createControls && (inspect || !preset)
+  // The dog (default, or ?player=dog): third person, also at a ?cam= point; named ?view= presets
+  // and ?player=walker keep the walker (params.js dogPlays, the same rule as the help and the chips).
+  const controls = life.createControls && dogPlays(params)
     ? life.createControls(camera, canvas, { inspect, rects: houses.rects, fences: houses.fenceColliders })
     : createWalkControls(camera, canvas, meta, ground, houses.rects, { inspect: inspect ?? preset, fences: houses.fenceColliders, dynamicBlockers: (x, z) => life.blockers(x, z) });
   const post = createPost(renderer, scene, camera, { quality: params.quality, tod: params.tod });
@@ -146,12 +154,10 @@ async function start() {
   // Summer daylight: windows dark, no chimney smoke.
   let lightsOn = !season.summer;
   houses.setLights(lightsOn); lightsButton.setAttribute('aria-pressed', String(lightsOn));
-  lightsButton.querySelector('span').textContent = `Тёплый свет: ${lightsOn ? 'вкл.' : 'выкл.'}`;
   houses.smoke.object.visible = !season.summer;
   function toggleLights() {
     lightsOn = !lightsOn; houses.setLights(lightsOn);
     lightsButton.setAttribute('aria-pressed', String(lightsOn));
-    lightsButton.querySelector('span').textContent = `Тёплый свет: ${lightsOn ? 'вкл.' : 'выкл.'}`;
   }
   lightsButton.addEventListener('click', toggleLights);
   const helpOpen = helpGate();
@@ -169,7 +175,7 @@ async function start() {
     defaultDeviceLost(info);
     renderer.setAnimationLoop(null);
     disposeLife();
-    status.hidden = false; status.textContent = 'Графика приостановлена. Обновите страницу, чтобы вернуться к прогулке.';
+    showStatus(status, { message: 'Графика приостановлена. Обновите страницу, чтобы вернуться к прогулке.', reload: true });
   };
   const label = document.querySelector('#marker'), projected = new THREE.Vector3();
   if (family.anchor) label.textContent = family.label;
@@ -189,19 +195,23 @@ async function start() {
     label.hidden = !show;
     if (show) label.style.transform = `translate(${(projected.x * .5 + .5) * canvas.clientWidth}px,${(-projected.y * .5 + .5) * canvas.clientHeight}px) translate(-50%,-100%)`;
   }
+  // When the dog plays, the first frame shows the final player dog: its glb, or the procedural
+  // dog if that failed (life.ready never rejects, at most 10 s); only then the bar's dog task is
+  // complete. The hidden idle dog (?view= preset) is not waited for.
+  await settleDogModelTask(loadProgress, { onBar: dogOnBar, ready: life.ready });
   // Compile every pipeline before the first visible frame to avoid a hitch.
   loadProgress.stage('compile');
   await renderer.compileAsync(scene, camera).catch(() => {});
   loadProgress.stage('done');
   renderer.setAnimationLoop(frame);
-  status.hidden = true; enter.disabled = false; enter.textContent = 'Начать прогулку';
+  status.hidden = true; enter.disabled = false;
+  announce(document.querySelector('#announce'), 'Пейзаж готов. Начать прогулку');
   console.info(`Kalenovo: ${backend}, ${params.quality} quality (${post.enabled.join(', ')}), ${params.tod}; sun ${atmosphere.sun.elevation.toFixed(1)}° high, azimuth ${atmosphere.sun.azimuth.toFixed(0)}°; ${houses.rects.length} deduplicated houses, ${paths.exclusions.length} path segments.`);
 }
 
 start().catch(error => {
   console.error(error); disposeLife(); renderer?.dispose();
-  status.hidden = false;
-  status.textContent = 'Не удалось открыть пейзаж. Нужен браузер с WebGPU или WebGL2 и файлы public/data; обновите страницу.';
-  enter.disabled = false; enter.textContent = 'Попробовать снова';
+  showStatus(status, { message: 'Не удалось открыть пейзаж. Нужен браузер с WebGPU или WebGL2 и файлы public/data; обновите страницу.', detail: 'WebGPU · WebGL2' });
+  enter.disabled = false; setIconButton(enter, 'reload', RELOAD_LABEL);
   enter.addEventListener('click', () => window.location.reload(), { once: true });
 });

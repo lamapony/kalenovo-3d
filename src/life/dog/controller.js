@@ -1,15 +1,14 @@
 // Third-person controls for the player dog: same interface as createWalkControls
 // (reset, lock, update(dt)). Mouse look by pointer lock or drag orbits the camera, WASD moves
-// relative to the camera yaw, Shift gallops, C toggles a calm walk, B barks, R resets, the
-// wheel zooms. The camera keeps clear of fences and houses and drops to the dog's eyes when
+// relative to the camera yaw, Shift gallops, C toggles a calm walk, B (or the phone's bark
+// button) barks, R resets, the wheel zooms. The camera keeps clear of fences and houses and drops to the dog's eyes when
 // there is no room behind it.
 import { ORBIT, targetAboveBack, orbitOffset, createRayIndex, castCameraRay, resolveDistance } from './camera.js';
 import { smoothDamp, damp, inputDirection, followHeight } from './motion.js';
 import { createTouchControls } from '../../touchControls.js';
 import { helpGate } from '../../help.js';
 
-const LOOK = .0022, START_YAW = 1.75, HINT_LOCKED = 'Esc освобождает курсор · B лай · C шаг',
-  HINT_FREE = 'Можно зажать и тянуть мышью · B лай · C шаг · колесо приближает', HINT_DRAG = 'Удерживайте мышь и тяните, чтобы осмотреться';
+const LOOK = .0022, START_YAW = 1.75;
 
 export function createDogControls(camera, canvas, { player, meta, ground, rects = [], fences = [], inspect, onReset, dog, doc = globalThis.document, win = globalThis.window } = {}) {
   const keys = new Set(), rayIndex = createRayIndex(rects, fences), helpOpen = helpGate({ doc });
@@ -19,7 +18,6 @@ export function createDogControls(camera, canvas, { player, meta, ground, rects 
   // Camera floor over the walk surface, eased over its steps like the dog's body.
   const floor = { y: NaN, v: 0 };
   let dragging = false, pointerId = null, walk = false, barkQueued = false, touch = null;
-  const hint = text => { const el = doc?.querySelector?.('#look-hint'); if (el) el.textContent = text; };
 
   function snapTarget() {
     const s = player.state;
@@ -100,11 +98,12 @@ export function createDogControls(camera, canvas, { player, meta, ground, rects 
     doc.addEventListener('pointermove', event => {
       if (doc.pointerLockElement === canvas || (dragging && event.pointerId === pointerId)) look(event.movementX, event.movementY);
     });
-    doc.addEventListener('pointerlockerror', () => hint(HINT_DRAG));
     doc.addEventListener('pointerlockchange', () => {
       dragging = false; keys.clear(); doc.body.classList.toggle('locked', doc.pointerLockElement === canvas);
-      hint(doc.pointerLockElement === canvas ? HINT_LOCKED : HINT_FREE);
+      if (doc.pointerLockElement === canvas) doc.body.classList.toggle('nolock', false);
     });
+    // Lock refused (Esc a moment ago, iframe, browser policy): the mouse hint shows a press and drag.
+    doc.addEventListener('pointerlockerror', () => doc.body.classList.toggle('nolock', true));
     doc.addEventListener('keydown', event => {
       if (helpOpen()) return; // the help panel keeps arrows and Space for scrolling
       if (event.target instanceof win.HTMLButtonElement && ['Enter', 'Space'].includes(event.code)) return;
@@ -116,6 +115,19 @@ export function createDogControls(camera, canvas, { player, meta, ground, rects 
       if (event.code === 'KeyC') walk = !walk;
     });
     doc.addEventListener('keyup', event => keys.delete(event.code));
+    // Phone bark button (#bark, shown by style.css for the dog on touch while walking): the same
+    // bark as B, on the press itself (no wait for the lift). It is not part of the canvas, so its
+    // finger never reaches the stick or the look tracker; preventDefault keeps focus and the
+    // emulated mouse events away. A click without a pointer press (Enter or Space on the focused
+    // button, assistive tech: detail 0) barks too; the click after a press does not bark twice.
+    const barkButton = doc.querySelector?.('#bark');
+    barkButton?.addEventListener('pointerdown', event => {
+      if (event.button > 0) return;
+      event.preventDefault();
+      if (!helpOpen()) barkQueued = true;
+    });
+    barkButton?.addEventListener('click', event => { if (event.detail === 0 && !helpOpen()) barkQueued = true; });
+    barkButton?.addEventListener('contextmenu', event => event.preventDefault());
     win.addEventListener('blur', () => { keys.clear(); release(); });
     doc.addEventListener('visibilitychange', () => keys.clear());
   }
@@ -128,7 +140,7 @@ export function createDogControls(camera, canvas, { player, meta, ground, rects 
       try {
         if (!canvas.requestPointerLock) throw new Error('Pointer lock unavailable');
         await canvas.requestPointerLock();
-      } catch { hint(HINT_DRAG); }
+      } catch { doc.body.classList.toggle('nolock', true); } // dragging with the mouse still orbits
     },
     update(dt) {
       if (helpOpen()) keys.clear(); // keys held when the help panel opened (touch pauses itself)

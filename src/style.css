@@ -1,94 +1,153 @@
-:root { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #243c3e; background: #d6dfdf; font-synthesis: none; }
+:root { --ink: #243c3e; --muted: #496965; --deep: #2e4844; --panel: #e5ece8ed; --line: #243c3e26; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--ink); background: #d6dfdf; font-synthesis: none; }
 * { box-sizing: border-box; }
 body { margin: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+/* Icons: symbols of the sprite in index.html, one stroke style for all. */
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.icon { display: block; flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+body.summer .winter-only, body:not(.summer) .summer-only { display: none !important; }
 #walk { position: relative; width: 100%; height: 100svh; min-height: 280px; overflow: hidden; touch-action: none; }
 #scene { display: block; width: 100%; height: 100%; outline: none; cursor: grab; touch-action: none; }
 #scene:active { cursor: grabbing; }
-.hud { position: absolute; top: 30px; left: 34px; pointer-events: none; }
-h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.35px; }
-h1 span { font-weight: 400; }
-.hud p { margin: 7px 0 0; font-size: 12px; }
-.actions { position: absolute; top: 25px; right: 28px; display: flex; gap: 8px; }
-button { font: inherit; font-size: 12px; color: #243c3e; border: 0; background: #e5ece8ed; border-radius: 4px; padding: 10px 13px; cursor: pointer; transition: background .18s, color .18s; }
+.hud { position: absolute; top: calc(28px + env(safe-area-inset-top)); left: calc(32px + env(safe-area-inset-left)); pointer-events: none; }
+h1 { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.35px; }
+h1 .season { width: 20px; height: 20px; color: var(--muted); }
+.actions { position: absolute; top: calc(22px + env(safe-area-inset-top)); right: calc(26px + env(safe-area-inset-right)); display: flex; gap: 8px; }
+button { font: inherit; font-size: 12px; color: var(--ink); border: 0; background: var(--panel); border-radius: 6px; padding: 10px 13px; cursor: pointer; transition: background .18s, color .18s, transform .12s; }
 button:hover { background: #fff; }
-button:focus-visible { outline: 2px solid #496965; outline-offset: 4px; }
-button:disabled { cursor: wait; opacity: .75; }
-kbd { font: inherit; font-weight: 650; margin-right: 5px; }
-#status { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); max-width: min(90%, 460px); padding: 18px 22px; background: #e5ece8f5; font-size: 14px; line-height: 1.6; text-align: center; border-radius: 4px; }
+button:active { transform: scale(.95); }
+button:focus-visible { outline: 2px solid var(--muted); outline-offset: 3px; }
+button:disabled { cursor: wait; opacity: .5; transform: none; }
+/* Icon-only buttons: label in aria-label and title; a small key badge on mouse screens. */
+.icon-button { position: relative; display: inline-grid; place-items: center; width: 42px; height: 42px; padding: 0; }
+.icon-button > kbd { position: absolute; right: 3px; bottom: 3px; min-width: 0; height: auto; padding: 0; background: none; box-shadow: none; font: 700 10px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
+#lights .icon { color: var(--muted); }
+#lights[aria-pressed="true"] { background: #fbf1dbf0; }
+/* On: the bulb with rays and a thicker stroke (its own symbol, no inherited fill); off: the plain bulb. */
+#lights .when-on, #lights[aria-pressed="true"] .when-off { display: none; }
+#lights[aria-pressed="true"] .when-on { display: block; color: #7a5414; stroke-width: 2.1; }
+#lights[aria-pressed="true"]:hover { background: #fff6e2; }
+/* Keycaps: letters stay, they read the same in every language. */
+kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 4px; background: #fbfcfa; box-shadow: inset 0 0 0 1px var(--line), 0 1px 0 #243c3e40; font-family: inherit; font-size: 11px; font-weight: 650; line-height: 1; color: var(--ink); }
+.keys-t { display: inline-grid; grid-template-columns: repeat(3, 22px); gap: 2px; }
+.keys-t kbd { min-width: 0; padding: 0; }
+.keys-t kbd:nth-child(1) { grid-area: 1 / 2; }
+.keys-t kbd:nth-child(2) { grid-area: 2 / 1; }
+.keys-t kbd:nth-child(3) { grid-area: 2 / 2; }
+.keys-t kbd:nth-child(4) { grid-area: 2 / 3; }
+/* Loading: the season icon turning slowly over the bar; errors: a warning icon and a reload button. */
+#status { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: min(90%, 460px); padding: 22px 28px; background: #e5ece8f5; font-size: 13px; line-height: 1.5; text-align: center; border-radius: 8px; }
 #status[hidden], #marker[hidden] { display: none; }
-#status .status-text { display: block; }
-#status .progress { display: block; width: min(260px, 70vw); height: 4px; margin: 12px auto 6px; overflow: hidden; border-radius: 2px; background: #243c3e24; }
-#status .progress-fill { display: block; height: 100%; background: #2e4844; transform: scaleX(0); transform-origin: left; transition: transform .25s ease-out; }
-#status .progress-step { display: block; font-size: 11px; line-height: 1.4; color: #496965; font-variant-numeric: tabular-nums; }
+#status .status-icon { width: 30px; height: 30px; color: var(--deep); animation: turn 9s linear infinite; }
+#status.error { flex-direction: row; gap: 12px; padding: 14px 16px; }
+#status.error .status-icon { animation: none; color: #8a4b22; }
+#status .status-detail { font: 600 12px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
+#status .progress { display: block; width: min(240px, 66vw); height: 4px; overflow: hidden; border-radius: 2px; background: #243c3e24; }
+#status .progress-fill { display: block; height: 100%; background: var(--deep); transform: scaleX(0); transform-origin: left; transition: transform .25s ease-out; }
+@keyframes turn { to { transform: rotate(360deg); } }
 #marker { position: absolute; left: 0; top: 0; padding: 6px 9px; border-radius: 3px; background: #edf0e6ed; color: #4f493d; font-size: 11px; white-space: nowrap; pointer-events: none; }
 #marker span { color: #615d50; }
-.walk-help { position: absolute; bottom: 64px; left: 24px; right: 24px; text-align: center; pointer-events: none; }
-#enter { pointer-events: auto; padding: 12px 22px; font-size: 13px; margin-bottom: 10px; background: #2e4844; color: #f5f7f2; }
+/* Start: one round play button, then key → meaning chips, bottom right: the dog stands in the
+   middle of the lower screen (0.56..0.88 of the height at any width), so nothing centred covers it. */
+.walk-help { position: absolute; bottom: 64px; right: calc(32px + env(safe-area-inset-right)); max-width: calc(100% - 48px); display: flex; flex-direction: column; align-items: center; gap: 12px; pointer-events: none; }
+#enter { pointer-events: auto; display: grid; place-items: center; width: 72px; height: 72px; padding: 0; border-radius: 50%; background: var(--deep); color: #f5f7f2; box-shadow: 0 4px 18px #10201f40; }
+#enter .icon { width: 30px; height: 30px; margin-left: 3px; }
 #enter:hover { background: #1d3632; }
-.hint-panel { display: block; width: fit-content; max-width: 100%; margin: 0 auto; padding: 7px 14px; border-radius: 4px; background: #e5ece8ed; }
-.walk-help p { margin: 2px 0; font-size: 12px; line-height: 1.6; }
-.walk-help span { font-weight: 600; }
-.walk-help b { padding: 0 8px; font-weight: 400; }
-.walk-help .secondary { font-size: 11px; }
+#enter:focus-visible { outline-offset: 5px; }
+#enter:disabled { opacity: .45; }
+.hint-panel { max-width: 100%; padding: 6px 8px; border-radius: 8px; background: var(--panel); }
+.chips { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; margin: 0; padding: 0; list-style: none; }
+.chips li { display: flex; align-items: center; gap: 7px; padding: 4px 11px; }
+.chips li + li { border-left: 1px solid var(--line); }
+.chips .means { color: var(--deep); }
+.chips .icon:not(.means) { color: var(--muted); }
+.walk-help .touch-hint, .chips .dog-only { display: none; }
+body.dog .chips .dog-only { display: flex; }
 body.locked .walk-help { display: none; }
-#help { min-width: 36px; font-weight: 650; }
-#help-panel { width: min(440px, calc(100% - 32px)); max-height: calc(100svh - 48px); padding: 0; border: 0; border-radius: 6px; background: #f1f5f2; color: #243c3e; box-shadow: 0 8px 32px #10201f40; overscroll-behavior: contain; }
+/* Pointer lock refused (controls.js, dog/controller.js): the mouse icon shows a held left button and a drag. */
+.nolock-only, body.nolock .lock-only { display: none; }
+body.nolock .nolock-only { display: block; }
+/* Help: rows of key or gesture → meaning icon. The current input's section comes first; a phone
+   (touch, nothing that hovers) skips the keyboard, a screen without touch skips the touch rows. */
+#help-panel { width: fit-content; min-width: min(260px, calc(100% - 32px)); max-width: calc(100% - 32px); max-height: calc(100svh - 48px); padding: 0; border: 0; border-radius: 10px; background: #f1f5f2; color: var(--ink); box-shadow: 0 8px 32px #10201f40; overscroll-behavior: contain; }
 #help-panel::backdrop { background: #10201f4d; }
-.help-body { padding: 18px 22px 20px; }
-.help-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-#help-panel h2 { margin: 0; font-size: 17px; font-weight: 600; }
-#help-panel h3 { margin: 16px 0 6px; font-size: 12px; font-weight: 600; color: #496965; text-transform: uppercase; letter-spacing: .4px; }
-#help-panel dl { display: grid; grid-template-columns: max-content 1fr; gap: 5px 14px; margin: 0; font-size: 13px; line-height: 1.45; }
-#help-panel dt { font-weight: 650; }
-#help-panel dd { margin: 0; }
+.help-body { position: relative; display: flex; flex-direction: column; padding: 12px 18px 14px; }
+.help-close { position: absolute; top: 10px; right: 10px; z-index: 1; }
+.help-section { display: grid; grid-template-columns: 24px auto; gap: 16px; padding: 12px 56px 12px 4px; }
+.help-section .section-icon { margin-top: 4px; color: var(--muted); }
+#help-panel dl { display: grid; gap: 10px; margin: 0; }
+#help-panel dl .icon { width: 24px; height: 24px; }
+#help-panel dl > div { display: flex; align-items: center; gap: 10px; }
+#help-panel dt { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); }
+#help-panel dd { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--deep); }
+#help-panel dd::before { content: ""; width: 14px; height: 1px; background: currentColor; opacity: .35; }
 .help-dog[hidden] { display: none; }
-.help-close { padding: 4px 11px; font-size: 20px; line-height: 1; }
-footer { position: absolute; bottom: 0; width: 100%; padding: 11px 24px; background: #e4ebe6ed; color: #3c5151; text-align: center; font-size: 10px; line-height: 1.5; }
+body.touch #help-panel .help-touch { order: -1; }
+@media (any-hover: none) { body.touch #help-panel .help-keys, body.touch #help-panel .help-dog { display: none; } }
+@media not all and (any-pointer: coarse) { body:not(.touch) #help-panel .help-touch { display: none; } }
+footer { position: absolute; bottom: 0; width: 100%; padding: 11px 24px calc(11px + env(safe-area-inset-bottom)); background: #e4ebe6ed; color: #3c5151; text-align: center; font-size: 10px; line-height: 1.5; }
 .credits-short, #credits-toggle { display: none; }
 .debug-overlay { position: absolute; top: 76px; left: 34px; margin: 0; padding: 6px 9px; border-radius: 3px; background: #10201fcc; color: #e8f0ec; font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; pointer-events: none; white-space: pre; }
-@media (max-width: 760px) { .hud { top: 20px; left: 20px; } h1 { font-size: 18px; } .actions { top: 82px; left: 20px; right: auto; } .hud p { font-size: 11px; } footer { padding: 6px 12px calc(6px + env(safe-area-inset-bottom)); font-size: 10px; } .walk-help { bottom: 52px; left: 16px; right: 16px; } .walk-help p { font-size: 11px; } .walk-help b { padding: 0 3px; } }
-/* Phones: one short credits line, «Данные и лицензии» expands the full attribution. */
+@media (max-width: 760px) {
+  .hud { top: calc(20px + env(safe-area-inset-top)); left: calc(18px + env(safe-area-inset-left)); }
+  h1 { font-size: 19px; gap: 7px; }
+  h1 .season { width: 18px; height: 18px; }
+  .actions { top: calc(10px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); gap: 6px; }
+  footer { padding: 6px 12px calc(6px + env(safe-area-inset-bottom)); }
+  .walk-help { bottom: 52px; right: calc(16px + env(safe-area-inset-right)); max-width: calc(100% - 32px); }
+  .debug-overlay { top: calc(64px + env(safe-area-inset-top)); left: 18px; }
+}
+/* Phones: one short credits line, the «i» button expands the full attribution (an X folds it). */
 @media (max-width: 760px) {
   .credits-short { display: inline; }
-  #credits-toggle { display: inline; margin-left: 6px; padding: 5px 7px; font-size: 10px; background: #2e48441a; text-decoration: underline; text-underline-offset: 2px; }
+  #credits-toggle { display: inline-grid; width: 44px; height: 44px; margin: -12px -10px -12px 0; vertical-align: middle; background: transparent; }
+  #credits-toggle .icon { width: 18px; height: 18px; }
+  #credits-toggle .when-open, footer.open #credits-toggle .when-closed { display: none; }
+  footer.open #credits-toggle .when-open { display: block; }
   #credits { display: none; }
   footer.open { z-index: 2; background: #e4ebe6; }
   footer.open #credits { display: block; margin-top: 6px; font-size: 9px; }
   footer.open .credits-short { display: none; }
 }
 /* Touch (touchControls.js): stick bottom left, drag on the right half to look; no page gestures. */
-.walk-help .touch-hint, .touch-stick { display: none; }
+.touch-stick { display: none; }
 body.touch { overscroll-behavior: none; }
 body.touch #walk { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-body.touch .walk-help { bottom: calc(190px + env(safe-area-inset-bottom)); }
-body.touch .walk-help .touch-hint { display: block; }
+body.touch .icon-button { width: 44px; height: 44px; }
+body.touch .icon-button > kbd { display: none; }
+/* Touch: the play button mirrors the stick (bottom right, level with it, centres 78 px from the
+   edges), the two chips stacked above it; the bark button takes the same spot once walking. */
+body.touch .walk-help { right: calc(34px + env(safe-area-inset-right)); bottom: calc(82px + env(safe-area-inset-bottom)); max-width: none; flex-direction: column-reverse; gap: 10px; }
+body.touch .walk-help .touch-hint { display: flex; flex-direction: column; align-items: stretch; }
+body.touch .touch-hint li + li { border-left: 0; border-top: 1px solid var(--line); }
 body.touch .walk-help .mouse-hint { display: none; }
 body.touch.playing .walk-help { display: none; }
 body.touch .touch-stick { display: block; position: absolute; left: calc(26px + env(safe-area-inset-left)); bottom: calc(66px + env(safe-area-inset-bottom)); width: 104px; height: 104px; border-radius: 50%; background: #e5ece84d; border: 2px solid #e5ece8b8; box-shadow: 0 1px 6px #243c3e2e; pointer-events: none; touch-action: none; opacity: .85; }
 body.touch .touch-stick.active { opacity: 1; }
 .touch-stick-knob { position: absolute; left: 26px; top: 26px; width: 48px; height: 48px; border-radius: 50%; background: #e5ece8eb; box-shadow: 0 1px 4px #243c3e47; }
-/* Short touch screens (iOS Safari with its bars, phones in landscape): the start button and the
-   hint sit beside the stick, clear of the centred loading status. */
-@media (max-height: 700px) {
-  body.touch .walk-help { left: calc(146px + env(safe-area-inset-left)); right: calc(16px + env(safe-area-inset-right)); bottom: calc(66px + env(safe-area-inset-bottom)); }
-}
-@media (max-height: 700px) and (max-width: 760px) {
-  body.touch .walk-help .touch-hint b { display: block; height: 0; overflow: hidden; } /* one phrase per line */
-}
-/* Landscape phones: button and hint in one row, the stick lower, the one-line credits footer. */
+/* Bark button for the player dog on touch (dog/controller.js, same bark as B): bottom right, level
+   with the stick, in the corner of the look half where a thumb rests; a swipe from anywhere else on
+   the right half still looks. Shown only while walking with the dog on touch (body classes dog from entry.js plus touch and playing). */
+.bark-button { display: none; touch-action: none; -webkit-tap-highlight-color: transparent; }
+body.touch.dog.playing .bark-button { display: grid; position: absolute; right: calc(48px + env(safe-area-inset-right)); bottom: calc(88px + env(safe-area-inset-bottom)); width: 60px; height: 60px; padding: 0; place-items: center; border-radius: 50%; background: #e5ece8d9; color: var(--deep); box-shadow: 0 1px 6px #243c3e2e; }
+.bark-button .icon { width: 28px; height: 28px; }
+/* Landscape phones: a smaller play button, the stick, play and bark lower, the one-line credits footer. */
 @media (max-height: 500px) {
-  body.touch:not(.playing):not(.locked) .walk-help { display: flex; align-items: center; justify-content: center; gap: 10px; bottom: calc(44px + env(safe-area-inset-bottom)); }
-  body.touch .walk-help #enter { flex: none; margin-bottom: 0; }
-  body.touch .walk-help .hint-panel { margin: 0; }
+  body.touch #enter { width: 60px; height: 60px; }
   body.touch .touch-stick { bottom: calc(40px + env(safe-area-inset-bottom)); }
+  body.touch .walk-help { right: calc(34px + env(safe-area-inset-right)); bottom: calc(62px + env(safe-area-inset-bottom)); }
+  body.touch.dog.playing .bark-button { bottom: calc(62px + env(safe-area-inset-bottom)); }
   body.touch footer { padding: 6px 12px calc(6px + env(safe-area-inset-bottom)); }
   body.touch .credits-short { display: inline; }
-  body.touch #credits-toggle { display: inline; margin-left: 6px; padding: 5px 7px; font-size: 10px; background: #2e48441a; text-decoration: underline; text-underline-offset: 2px; }
+  body.touch #credits-toggle { display: inline-grid; width: 44px; height: 44px; margin: -12px -10px -12px 0; vertical-align: middle; background: transparent; }
+  body.touch #credits-toggle .icon { width: 18px; height: 18px; }
+  body.touch #credits-toggle .when-open, body.touch footer.open #credits-toggle .when-closed { display: none; }
+  body.touch footer.open #credits-toggle .when-open { display: block; }
   body.touch #credits { display: none; }
   body.touch footer.open { z-index: 2; background: #e4ebe6; }
   body.touch footer.open #credits { display: block; margin-top: 6px; font-size: 9px; }
   body.touch footer.open .credits-short { display: none; }
 }
 /* ?nohud=1: clean screenshots, only the canvas (attributions stay in DATA-SOURCES.md). */
-body.nohud .hud, body.nohud .actions, body.nohud .walk-help, body.nohud #marker, body.nohud footer, body.nohud .debug-overlay, body.nohud .touch-stick { display: none !important; }
-@media (prefers-reduced-motion: reduce) { button, #status .progress-fill { transition: none; } }
+body.nohud .hud, body.nohud .actions, body.nohud .walk-help, body.nohud #marker, body.nohud footer, body.nohud .debug-overlay, body.nohud .touch-stick, body.nohud .bark-button { display: none !important; }
+@media (prefers-reduced-motion: reduce) { button, #status .progress-fill { transition: none; } button:active { transform: none; } #status .status-icon { animation: none; } }
