@@ -67,6 +67,16 @@ export function fetchDogModelBuffer({ progress = loadProgress, fetchImpl = globa
   return pending.get(DOG_MODEL_TASK);
 }
 
+// main.js before the first frame: when the dog's model is a bar task (onBar, params.js
+// dogModelPreload) wait for the final dog (ready: life.ready, never rejects, at most 10 s), then
+// close the task. Otherwise (walker, hidden idle dog, procedural dog) there is no task and
+// nothing to wait for: the idle dog's model keeps loading off the bar after the first frame.
+export async function settleDogModelTask(progress, { onBar = false, ready = Promise.resolve() } = {}) {
+  if (!onBar) return;
+  await ready;
+  progress.done(DOG_MODEL_TASK);
+}
+
 // [file, type, approximate bytes (only the weight of each file on the loading bar)]
 export const DATA_FILES = [
   ['meta.json', 'json', 600], ['dem-info.json', 'json', 800],

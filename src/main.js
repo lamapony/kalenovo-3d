@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { DOG_MODEL_TASK, fetchData, fetchDogModelBuffer } from './prefetch.js';
+import { fetchData, fetchDogModelBuffer, settleDogModelTask } from './prefetch.js';
 import { loadProgress } from './loadProgress.js';
 import { createTerrain } from './terrain.js';
 import { createPaths } from './paths.js';
@@ -195,10 +195,10 @@ async function start() {
     label.hidden = !show;
     if (show) label.style.transform = `translate(${(projected.x * .5 + .5) * canvas.clientWidth}px,${(-projected.y * .5 + .5) * canvas.clientHeight}px) translate(-50%,-100%)`;
   }
-  // The first frame shows the final player dog: its glb, or the procedural dog if that failed
-  // (life.ready never rejects, at most 10 s); only then the bar's dog task is complete.
-  await life.ready;
-  if (dogOnBar) loadProgress.done(DOG_MODEL_TASK);
+  // When the dog plays, the first frame shows the final player dog: its glb, or the procedural
+  // dog if that failed (life.ready never rejects, at most 10 s); only then the bar's dog task is
+  // complete. The hidden idle dog (?view= preset) is not waited for.
+  await settleDogModelTask(loadProgress, { onBar: dogOnBar, ready: life.ready });
   // Compile every pipeline before the first visible frame to avoid a hitch.
   loadProgress.stage('compile');
   await renderer.compileAsync(scene, camera).catch(() => {});

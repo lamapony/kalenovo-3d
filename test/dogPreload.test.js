@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DOWNLOAD_SHARE, createLoadProgress } from '../src/loadProgress.js';
-import { DOG_MODEL_FILE, DOG_MODEL_TASK, fetchDogModelBuffer, registerLoadTasks } from '../src/prefetch.js';
+import { DATA_FILES, DOG_MODEL_FILE, DOG_MODEL_TASK, fetchDogModelBuffer, registerLoadTasks, settleDogModelTask } from '../src/prefetch.js';
 import { dogModelPreload, parseParams } from '../src/params.js';
 
 const source = file => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
@@ -52,8 +52,39 @@ test('dog preload: entry.js starts the download, main.js reuses it and waits for
   // createLife gets the shared download (no second fetch inside the life layer).
   assert.match(main, /fetchDogModelBuffer\(/);
   assert.match(main, /createLife\(\{[^}]*loadDogModel \}\)/);
-  const ready = main.indexOf('await life.ready;'), done = main.indexOf('loadProgress.done(DOG_MODEL_TASK)');
+  // Waits for life.ready only when the dog is on the bar (dogOnBar = dogModelPreload).
+  assert.match(main, /const dogOnBar = dogModelPreload\(params\);/);
+  assert.doesNotMatch(main, /^\s*await life\.ready;/m);
+  const settle = main.indexOf('await settleDogModelTask(loadProgress, { onBar: dogOnBar, ready: life.ready });');
   const compile = main.indexOf("loadProgress.stage('compile')"), end = main.indexOf("loadProgress.stage('done')");
-  assert.ok(ready > 0 && ready < done && done < compile && compile < end, `${ready} ${done} ${compile} ${end}`);
+  assert.ok(settle > 0 && settle < compile && compile < end, `${settle} ${compile} ${end}`);
   assert.ok(end < main.indexOf('renderer.setAnimationLoop(frame)'));
+});
+
+test('dog preload: the first frame waits for the dog model only when the dog plays', async () => {
+  const never = new Promise(() => {}); // a model that never arrives
+  const cases = [['?view=street&player=dog', false], ['?view=bird&player=dog', false], ['?player=walker', false],
+    ['?dogModel=procedural', false], ['', true], ['?cam=1,2,90&player=dog', true]];
+  for (const [query, onBar] of cases) {
+    const params = parseParams(query);
+    assert.equal(dogModelPreload(params), onBar, query);
+    const progress = createLoadProgress();
+    registerLoadTasks(progress, { dogModel: onBar });
+    for (const key of [...DATA_FILES.map(([file]) => `data:${file}`), 'app', 'textures', 'hdri']) progress.done(key);
+    let release;
+    const ready = onBar ? new Promise(resolve => { release = resolve; }) : never;
+    let settled = false;
+    const settling = settleDogModelTask(progress, { onBar, ready }).then(() => { settled = true; });
+    await new Promise(resolve => setTimeout(resolve, 5));
+    // Hidden idle dog, walker, procedural: no wait at all, even for a model that never loads.
+    assert.equal(settled, !onBar, query);
+    if (onBar) {
+      assert.ok(progress.snapshot().loaded < progress.snapshot().total, query); // the dog task holds the bar
+      release(); await settling; assert.equal(settled, true, query);
+    }
+    // Every task is complete in all cases: the dog task closed after the wait, or never registered.
+    assert.equal(progress.snapshot().loaded, progress.snapshot().total, query);
+    progress.stage('compile'); progress.stage('done');
+    assert.equal(progress.snapshot().fraction, 1, query);
+  }
 });
