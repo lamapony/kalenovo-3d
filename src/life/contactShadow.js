@@ -15,7 +15,7 @@ export const CONTACT = Object.freeze({
   cow: Object.freeze({ along: 1.35, across: .62, alpha: .7, shape: 2 }),
   horse: Object.freeze({ along: 1.45, across: .58, alpha: .7, shape: 2 }),
   dog: Object.freeze({ along: .55, across: .3, alpha: .7, shape: 2 }),
-  player: Object.freeze({ along: .58, across: .34, alpha: .78, shape: 2 }),
+  player: Object.freeze({ along: .58, across: .34, alpha: .9, shape: 2 }),
   car: Object.freeze({ along: 1.04, across: 1.1, alpha: .7, shape: 4 }), // scaled by the type footprint
 });
 // Fade with distance from the camera (m) and with the dog's height above the ground (m).
@@ -61,8 +61,8 @@ export function createContactShadows(capacity) {
   const q = varying(vec2(u, v)), shape = varying(Cc.y), peak = varying(Cc.x);
   const r = pow(pow(abs(q.x), shape).add(pow(abs(q.y), shape)), float(1).div(shape));
   // Dense core, soft rim: darkest under the body (feet, wheels), nothing at the quad edge.
-  const falloff = pow(float(1).sub(smoothstep(.05, 1, r)), 1.4).mul(mix(float(.7), float(1), smoothstep(.7, .25, r)));
-  material.colorNode = vec3(.035, .045, .07);
+  const falloff = pow(float(1).sub(smoothstep(.05, 1, r)), 1.15).mul(mix(float(.75), float(1), smoothstep(.7, .25, r)));
+  material.colorNode = vec3(.02, .028, .05);
   material.opacityNode = max(falloff.mul(peak), 0);
   material.fog = true;
   material.name = 'life contact shadows';
