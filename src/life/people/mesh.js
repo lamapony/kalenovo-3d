@@ -7,6 +7,7 @@ import { season } from '../../season.js';
 import { buildPersonGeometry, VERTEX_OFFSETS, VERTEX_STRIDE, PERSON_HEIGHT } from './model.js';
 import { personPositionNode } from './rigNode.js';
 import { createLifeInstances } from '../instanced.js';
+import { calm, FILL_CHROMA } from '../paint.js';
 import { createPeopleInstanceArray, writePeopleInstance, PEOPLE_INSTANCE_OFFSETS, PEOPLE_INSTANCE_STRIDE } from './instances.js';
 
 const SNOW_FILL = [.62, .66, .74];
@@ -30,13 +31,13 @@ export function createPeopleMesh({ capacity = 24, albedo = 1, snowFill = 0, cloc
   const slot = attribute('slot', 'float'), shade = attribute('color', 'vec3');
   const isSlot = id => step(id - .5, slot).sub(step(id + .5, slot));
   const paint = attribute('pplCoat', 'vec4').xyz.mul(isSlot(1)).add(attribute('pplLegs', 'vec4').xyz.mul(isSlot(2))).add(attribute('pplHat', 'vec4').xyz.mul(isSlot(3)));
-  const baseColor = mix(shade, paint.mul(shade), step(.5, slot));
+  const baseColor = mix(shade, calm(paint).mul(shade), step(.5, slot));
   const material = new THREE.MeshStandardNodeMaterial({ roughness: .92, metalness: 0 });
   material.colorNode = albedo === 1 ? baseColor : baseColor.mul(albedo);
   if (!season.summer && snowFill > 0) {
     // Cool bounce from the snow, mostly from below (as the dog's coat), proportional to the colour.
     const bounce = float(1).sub(max(normalWorld.y, 0).mul(.35));
-    material.emissiveNode = baseColor.mul(vec3(...SNOW_FILL.map(v => v * snowFill))).mul(bounce);
+    material.emissiveNode = calm(baseColor, FILL_CHROMA).mul(vec3(...SNOW_FILL.map(v => v * snowFill))).mul(bounce);
   }
   material.positionNode = personPositionNode(clock);
   material.name = 'life people (rig)';

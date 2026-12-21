@@ -21,7 +21,7 @@ export const HORSE_DIMS = Object.freeze({ height: 1.4, length: 1.6 });
 // Winter coats [body, mane / tail / lower legs] (linear): bay, chestnut, dark brown, light grey.
 export const HORSE_COATS = Object.freeze([
   ['#5e3a25', '#181513'],
-  ['#7d4a2a', '#5c3219'],
+  ['#744a30', '#56331f'],
   ['#35261c', '#191411'],
   ['#9d9a94', '#5f5c58'],
 ].map(c => Object.freeze(c.map(hexToLinear))));

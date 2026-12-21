@@ -47,7 +47,7 @@ const lin = list => Object.freeze(list.map(hexToLinear));
 // brighter; headscarves in muted colours; knit hats and fur caps.
 export const PAINTS = Object.freeze({
   coat: lin(['#5b5b58', '#2d3447', '#37422f', '#5b4431', '#7a3b33', '#3f4651', '#2a2a29', '#6f6553']),
-  childCoat: lin(['#8a3b39', '#3b5a87', '#6a7a3b', '#7a5a8a', '#3a6a6a']),
+  childCoat: lin(['#8a3b39', '#3b5a87', '#66704a', '#7a5a8a', '#3a6a6a']),
   legs: lin(['#262628', '#2f3644', '#3a352f', '#30302c']),
   scarf: lin(['#7a4a53', '#5a6a7b', '#8a7a5b', '#6b3b3b', '#a09b8c', '#4f5a45']),
   hat: lin(['#3a3a3a', '#6b2b2b', '#2c3b51', '#5b5b5b', '#7a6a4a']),

@@ -8,6 +8,7 @@ import { season } from '../../season.js';
 import { VERTEX_OFFSETS, VERTEX_STRIDE } from '../dog/model.js';
 import { quadrupedPositionNode } from '../dog/rigNode.js';
 import { createLifeInstances } from '../instanced.js';
+import { calm, FILL_CHROMA, PAINT_CHROMA } from '../paint.js';
 import { createAnimalInstanceArray, writeAnimalInstance, ANIMAL_INSTANCE_OFFSETS, ANIMAL_INSTANCE_STRIDE } from './instances.js';
 
 const SNOW_FILL = [.62, .66, .74];
@@ -39,11 +40,12 @@ export function createAnimalMesh({ name, data, rig, coats, coatMode = 'markers',
   let baseColor;
   if (coatMode === 'markers') baseColor = mix(vc, mix(a, b, vc.z).mul(vc.y), step(vc.x, -.5));
   else baseColor = mix(a, b, smoothstep(luma[0], luma[1], dot(vc, vec3(...LUMA))));
+  baseColor = calm(baseColor);
   const material = new THREE.MeshStandardNodeMaterial({ roughness: .95, metalness: 0 });
   material.colorNode = albedo === 1 ? baseColor : baseColor.mul(albedo);
   if (!season.summer && snowFill > 0) {
     const bounce = float(1).sub(max(normalWorld.y, 0).mul(.35));
-    material.emissiveNode = baseColor.mul(vec3(...SNOW_FILL.map(v => v * snowFill))).mul(bounce);
+    material.emissiveNode = calm(baseColor, FILL_CHROMA / PAINT_CHROMA).mul(vec3(...SNOW_FILL.map(v => v * snowFill))).mul(bounce);
   }
   material.positionNode = quadrupedPositionNode(rig, clock);
   material.name = `${name} (rig)`;
