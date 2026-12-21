@@ -97,7 +97,8 @@ test('actors and vehicles draw within their distances of the camera, shadows onl
   assert.ok(people.children[0].boundingSphere.radius < people.boundingSphere.radius);
   // 3 km away (frozen, nothing moves): every mesh hidden, no draw at all.
   look(spawn.x + 3000, spawn.z);
-  assert.ok(life.group.children.every(m => !m.visible && !m.children[0].visible));
+  // (The contact shadows have no twin and fade out by 80 m.)
+  assert.ok(life.group.children.every(m => !m.visible && (!m.children[0] || !m.children[0].visible)));
   // Back: drawn again, the same counts.
   look(spawn.x, spawn.z);
   assert.equal(people.count, near(persons, ACTOR_DRAW_DISTANCE));

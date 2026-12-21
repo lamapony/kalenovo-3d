@@ -44,7 +44,8 @@ test('life=1 (walker): four vehicles at density 1 (six at 2), the first ahead of
   assert.ok(dist > 35 && dist < 95 && ((first.x - view.x) * view.fx + (first.z - view.z) * view.fz) / dist > Math.cos(.8));
   const typeMesh = new Map();
   assertDrawnCoverage(life, typeMesh);
-  assert.ok(life.group.children.filter(o => o.isInstancedMesh).every(m => !m.castShadow && m.receiveShadow && m.children[0]?.isInstancedMesh && m.children[0].castShadow));
+  // Every vehicle mesh casts through its shadow twin; the contact shadows neither cast nor receive.
+  assert.ok(life.group.children.filter(o => o.isInstancedMesh && o.name !== 'life contact shadows').every(m => !m.castShadow && m.receiveShadow && m.children[0]?.isInstancedMesh && m.children[0].castShadow));
 
   const dense = createLife({ params: { ...base, lifeDensity: 2, sound: 0 }, meta, osm, ground: flat });
   assert.equal(dense.stats().actors, 6);
@@ -120,7 +121,7 @@ test('vehicle towards the dog: stops in front of it on the lane and waits', () =
 });
 
 function assertDrawnCoverage(life, typeMesh) {
-  const meshes = life.group.children.filter(o => o.isInstancedMesh);
+  const meshes = life.group.children.filter(o => o.isInstancedMesh && o.name !== 'life contact shadows');
   const drawn = [];
   for (const m of meshes) {
     assert.equal(m.visible, m.count > 0);

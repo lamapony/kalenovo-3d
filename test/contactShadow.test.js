@@ -13,7 +13,7 @@ test('contact shadow: on the surface, tilted to its slope, sized by kind, faded 
   assert.ok(Math.abs(a[8] - CONTACT.horse.alpha) < 1e-6);
   // Cars: the footprint; children smaller.
   writeContact(a, 0, 0, 0, 0, CONTACT.car, slope, eye, { sx: 1.1, sz: 2.3 });
-  assert.ok(Math.abs(a[4] - 2.3) < 1e-6 && Math.abs(a[5] - 1.1) < 1e-6 && a[9] === 4);
+  assert.ok(Math.abs(a[4] - 2.3 * CONTACT.car.along) < 1e-5 && Math.abs(a[5] - 1.1 * CONTACT.car.across) < 1e-5 && a[9] === 4);
   // Distance: full to 55 m, gone by 80 m.
   writeContact(a, 0, 50, 0, 0, CONTACT.person, slope, eye, {});
   assert.ok(Math.abs(a[8] - CONTACT.person.alpha) < 1e-6);
