@@ -261,18 +261,26 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
   const tilted = vec3(tn.x.mul(strength), tn.y.mul(strength), tn.z);
   const world = t.mul(tilted.x).add(b.mul(tilted.y)).add(base.mul(tilted.z)).normalize();
 
-  // Glints: rare 2.5 cm cells whose facet faces the half vector between the
-  // key light and the eye, so they flash in sunlight (shadows still apply,
-  // and they never darken the diffuse). Which cells flash changes with the
-  // view direction, so the snow twinkles while walking.
+  // Glints: small soft round dots (under a centimetre, in 2.5 cm cells fixed in the world) whose
+  // facet turns to the half vector between the key light and the eye, so they flash in sunlight
+  // (shadows still apply, they never darken the diffuse). Brightness varies per glint and drifts
+  // slowly with the view direction (no popping while the camera moves); more of them looking
+  // towards the sun (forward scatter). They were whole cells that flipped with every 4 degrees of
+  // view: hard white squares like confetti close up.
   const view = cameraPosition.sub(positionWorld).normalize();
   const half = glintLight.add(view).normalize();
-  const cellPos = vec3(positionWorld.mul(40));
-  const cell = mx_cell_noise_float(cellPos.add(floor(view.mul(14)).mul(7.31)));
-  const glint = summer ? float(0) : smoothstep(.9955, .9975, cell).mul(snowCover).mul(smoothstep(35, 5, distance)).mul(smoothstep(.02, .12, glintLight.y));
+  const gp = positionWorld.mul(40), cellId = floor(gp), inCell = fract(gp).sub(.5);
+  const pick = mx_cell_noise_float(cellId), level = mx_cell_noise_float(cellId.add(vec3(17.3, 5.1, 9.7)));
+  const sunward = smoothstep(-.2, .8, vec3(view.x.negate(), view.y, view.z.negate()).dot(glintLight));
+  const dense = mix(float(.997), float(.986), sunward);
+  const dotR = mix(float(.22), float(.4), level);
+  const spot = smoothstep(dotR, dotR.mul(.25), vec2(inCell.x, inCell.z).length());
+  const twinkle = view.dot(vec3(5.1, 3.7, 4.3)).add(level.mul(40)).sin().mul(.5).add(.5);
+  const glint = summer ? float(0) : smoothstep(dense, dense.add(.0008), pick).mul(spot).mul(mix(float(.5), float(1), level).mul(twinkle.mul(.5).add(.5)))
+    .mul(snowCover).mul(smoothstep(35, 5, distance)).mul(smoothstep(.02, .12, glintLight.y));
   const shaded = far ? world : mix(world, half, glint).normalize();
   material.normalNode = cameraViewMatrix.mul(vec4(shaded, 0)).xyz.normalize();
 
-  material.roughnessNode = summer ? float(.95) : far ? mix(float(.96), float(.78), snowCover) : mix(mix(float(.96), float(.78), snowCover), float(.22), glint);
+  material.roughnessNode = summer ? float(.95) : far ? mix(float(.96), float(.78), snowCover) : mix(mix(float(.96), float(.78), snowCover), float(.3), glint);
   return material;
 }
