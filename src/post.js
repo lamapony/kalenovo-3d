@@ -62,10 +62,12 @@ export function createPost(renderer, scene, camera, { quality = 'high', tod = 'a
     try {
       scenePass.setMRT(mrt({ output, emissive }));
       const hdr = scenePass.getTextureNode('output');
-      // Threshold on HDR luminance: only sunlit snow highlights and the sun pass,
-      // emissive windows always do.
+      // Threshold on HDR luminance: only sunlit snow glints and the sun pass, emissive windows
+      // always do. Winter afternoon 2.4: a white wall square to the low sun reaches about 2.2
+      // (albedo .85 x sun 8 / pi) and bloomed into a cream haze at 1.4; sunset and night keep 1.4
+      // (the glow round the setting sun, lit windows).
       // Summer: the bright overcast sky must not bloom into a veil over the street.
-      const glow = season.summer ? bloom(hdr.add(scenePass.getTextureNode('emissive').mul(1.5)), .12, .4, 2.4) : bloom(hdr.add(scenePass.getTextureNode('emissive').mul(1.5)), .22, .55, 1.4);
+      const glow = season.summer ? bloom(hdr.add(scenePass.getTextureNode('emissive').mul(1.5)), .12, .4, 2.4) : bloom(hdr.add(scenePass.getTextureNode('emissive').mul(1.5)), .22, .55, tod === 'afternoon' ? 2.4 : 1.4);
       color = hdr.add(glow);
       enabled.push('bloom');
     } catch (error) {
@@ -82,8 +84,13 @@ export function createPost(renderer, scene, camera, { quality = 'high', tod = 'a
   display = display.mul(gain).add(lift.mul(float(1).sub(display)));
   display = pow(max(display, 0), float(1).div(gamma));
   display = saturation(display, grade.saturation);
-  // Gentle S-curve around mid grey.
-  display = clamp(display.sub(.45).mul(grade.contrast).add(.45), 0, 1);
+  // Gentle S-curve around mid grey: slope `contrast` at .45, easing into 0 and 1 (rational
+  // shoulder and toe). It was a straight stretch clamped at both ends, which clipped every
+  // display value above .95 to plain white (sunlit white paint lost its boards and frames).
+  display = clamp(display, 0, 1);
+  const k = grade.contrast, hi = display.sub(.45).div(.55).max(0), lo = float(.45).sub(display).div(.45).max(0);
+  display = display.add(hi.mul(k).div(hi.mul(k - 1).add(1)).mul(.55).sub(hi.mul(.55)))
+    .sub(lo.mul(k).div(lo.mul(k - 1).add(1)).mul(.45).sub(lo.mul(.45)));
   // Split tone: warm highlights, cool shadows, by display luminance.
   const luma = dot(display, vec3(.2126, .7152, .0722));
   display = display.add(mix(vec3(-.6, -.1, .9), vec3(.8, .25, -.7), smoothstep(.15, .75, luma)).mul(grade.split * .1));
