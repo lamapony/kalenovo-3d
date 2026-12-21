@@ -89,9 +89,12 @@ export function buildCowGeometry() {
     b.box([x, .05, z - .02], [.1, .1, .13], C.hoof, 'px nx pz nz ny py');
   }
 
-  // Tail: hangs from the root to a tuft above the hocks.
+  // Tail: hangs from the root to a tuft above the hocks. The coat part and the dark tuft are two
+  // lofts meeting at a split ring on the same line, so no triangle mixes a coat marker with a real
+  // colour (an interpolated marker turns bright cyan on the GPU).
   b.setPart(PART.tail, [0, 1.2, .82]);
-  b.loft([sec(0, 1.2, .82, .03, .03), sec(0, .8, .86, .022, .022), sec(0, .5, .86, .045, .045)], { sides: 4, color: t => (t > .7 ? C.eye : coat(.9)), caps: [false, true] });
+  b.loft([sec(0, 1.2, .82, .03, .03), sec(0, .8, .86, .022, .022), sec(0, .74, .86, .0266, .0266)], { sides: 4, color: () => coat(.9), caps: [false, false] });
+  b.loft([sec(0, .74, .86, .0266, .0266), sec(0, .5, .86, .045, .045)], { sides: 4, color: () => C.eye, caps: [false, true] });
 
   const g = b.build();
   // Patch masks by position on the coat vertices.

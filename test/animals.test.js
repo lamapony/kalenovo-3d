@@ -5,6 +5,7 @@ import { PART, PART_COUNT, VERTEX_STRIDE } from '../src/life/dog/model.js';
 import { createAnimalInstanceArray, writeAnimalInstance, animalInstance, ANIMAL_INSTANCE_OFFSETS, ANIMAL_INSTANCE_STRIDE } from '../src/life/animals/instances.js';
 import { INSTANCE_LAYOUT } from '../src/life/dog/instances.js';
 import { DOG_PAINTS, COW_PAINTS } from '../src/life/actors/kinds.js';
+import { markerViolations } from './markerRule.js';
 
 test('cow geometry: 300..400 triangles, every quadruped part, hooves on the ground, cow sized, coat markers with patches', () => {
   const g = buildCowGeometry();
@@ -30,6 +31,10 @@ test('cow geometry: 300..400 triangles, every quadruped part, hooves on the grou
   assert.equal(COW_COATS.length, COW_PAINTS);
   const rig = cowRig();
   assert.ok(rig.amps.walk.upper < .3 && rig.height === COW_DIMS.height && COW_GRAZE * .7 > 1.2);
+});
+
+test('marker rule: no cow triangle mixes coat markers with real colours', () => {
+  assert.equal(markerViolations(buildCowGeometry()), 0);
 });
 
 test('animal instances: the dog rig vec4s plus a paint vec4; cows and dogs face their heading', () => {
