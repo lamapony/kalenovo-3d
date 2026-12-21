@@ -237,12 +237,14 @@ function roadMaterial(layer, textures = null, { asphalt = false, oneSided = fals
     // snow between and beside the wheel paths; in the wheel paths (one pair per lane, right-hand
     // traffic) the asphalt is worn through in patches, with the cracks and repairs of asphaltWear;
     // thin wind-blown streaks of snow over it, polished ice at the edges of the paths. The packed
-    // snow and its normal map are hex-tiled (no repeat to the horizon), with a slow brightness drift.
+    // snow map is read at two scales and angles blended by a slow noise, with a brightness drift,
+    // so its 2.6 m tile does not repeat to the horizon (hex tiling here broke into blocks up close).
     const pw = positionWorld.xz;
     const near = smoothstep(70, 15, positionWorld.distance(cameraPosition));
-    const hex = hexTiling(vec2(o, d).div(2.6), { cell: 1.7 });
+    const uvB = vec2(uvR.x.mul(.8).sub(uvR.y.mul(.6)), uvR.x.mul(.6).add(uvR.y.mul(.8))).mul(.53).add(vec2(.37, .71));
+    const pick = smoothstep(-.25, .25, mx_noise_float(pw.mul(.09)).add(mx_noise_float(pw.mul(.4)).mul(.3)));
     const drift = mx_noise_float(pw.mul(.045)).mul(.05).add(mx_noise_float(pw.mul(.19)).mul(.04)).add(1);
-    const snowPacked = hex.sample(road.color).rgb.mul(vec3(.93, .91, .89)).mul(drift);
+    const snowPacked = mix(texture(road.color, uvR).rgb, texture(road.color, uvB).rgb, pick).mul(vec3(.93, .91, .89)).mul(drift);
     // Wheel paths: lane centre hw * .38 off the axis, tyres .8 m either side of it, wobbling slowly.
     const ow = abs(o.add(mx_noise_float(vec2(d.mul(.03), float(1.7))).mul(.3))), lane = hw.mul(.38);
     const tyre = c => exp(ow.sub(c).div(.46).pow(2).negate());
@@ -270,7 +272,7 @@ function roadMaterial(layer, textures = null, { asphalt = false, oneSided = fals
     const iced = mix(snowCol, snowCol.mul(vec3(.8, .84, .9)), ice.mul(.55));
     m.colorNode = mix(iced, thin, bare);
     m.roughnessNode = mix(mix(float(.86), float(.3), ice), mix(float(.82), float(.88), worn.sealed), bare.mul(float(1).sub(streak.mul(.5))));
-    m.normalNode = normalMap(hex.sample(road.normal), vec2(float(.9).mul(float(1).sub(bare.mul(.75)))));
+    m.normalNode = normalMap(mix(texture(road.normal, uvR), texture(road.normal, uvB), pick), vec2(float(.9).mul(float(1).sub(bare.mul(.75)))));
     // Soft, irregular edge into the snow bank.
     const edgeW = hw.sub(.45).add(n1.mul(.45)).add(mx_noise_float(pw.mul(.8)).mul(.22));
     m.opacityNode = float(1).sub(smoothstep(edgeW.sub(.6), edgeW.add(.35), a)).mul(fade);
