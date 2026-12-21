@@ -60,6 +60,19 @@ export function createWalkControls(camera, canvas, meta, ground, buildings, { on
     if(event.code==='Space' && !event.repeat) jumpQueued=true;
   });
   doc.addEventListener('keyup',event=>keys.delete(event.code));
+  // Phone jump button (#jump; style.css shows it for the walker on touch in the bark button's corner):
+  // the same jump as Space on the press itself, with the dog button's rules (life/dog/controller.js):
+  // not part of the canvas, so its finger never reaches the stick or look tracker; preventDefault
+  // keeps focus and emulated mouse events away; a click without a press (detail 0: keyboard,
+  // assistive tech) jumps too; nothing while the help panel is open.
+  const jumpButton=doc.querySelector?.('#jump');
+  jumpButton?.addEventListener('pointerdown',event=>{
+    if(event.button>0) return;
+    event.preventDefault();
+    if(!helpOpen()) jumpQueued=true;
+  });
+  jumpButton?.addEventListener('click',event=>{ if(event.detail===0 && !helpOpen()) jumpQueued=true; });
+  jumpButton?.addEventListener('contextmenu',event=>event.preventDefault());
   win.addEventListener('blur',()=>{keys.clear();dragging=false;});
   doc.addEventListener('visibilitychange',()=>keys.clear());
   const fenceIndex=createFenceIndex(fences);

@@ -228,6 +228,46 @@ test('walker: Space jumps the camera on a short arc and lands on the ground, col
   assert.ok(Math.abs(camera.position.y - hill(camera.position.x, camera.position.z) - eye) < 1e-9);
 });
 
+test('walker on touch: the #jump button jumps on the press (preventDefault), a detail-0 click too, not while help is open; the stick never sees it', () => {
+  const dom = fakeDom(), camera = new THREE.PerspectiveCamera(), lands = [];
+  const controls = createWalkControls(camera, dom.canvas, meta, flat, [], { doc: dom.doc, win: dom.win, onLand: e => lands.push(e) });
+  const air = () => { let top = 0; for (let i = 0; i < 60; i++) { controls.update(H); top = Math.max(top, controls.lift); } return top; };
+  controls.update(H);
+  const press = dom.fire(dom.jump, 'pointerdown', { pointerType: 'touch', pointerId: 7 });
+  assert.equal(press.defaultPrevented, true);
+  assert.ok(air() > .4 && lands.length === 1, 'jumped on the press');
+  // The click after a press (detail 1) does not jump twice; a keyboard or assistive click does.
+  dom.fire(dom.jump, 'click', { detail: 1 });
+  assert.equal(air(), 0);
+  dom.fire(dom.jump, 'click', { detail: 0 });
+  assert.ok(air() > .4 && lands.length === 2);
+  // A right button press or the help panel open: nothing.
+  dom.fire(dom.jump, 'pointerdown', { pointerType: 'mouse', button: 2 });
+  assert.equal(air(), 0);
+  dom.dialog.open = true;
+  dom.fire(dom.jump, 'pointerdown', { pointerType: 'touch', pointerId: 8 });
+  dom.fire(dom.jump, 'click', { detail: 0 });
+  assert.equal(air(), 0);
+  dom.dialog.open = false;
+  // The button is not the canvas: its finger never starts the stick or a look.
+  assert.equal(dom.jump.listeners.pointerdown.length, 1);
+  assert.ok(!(dom.canvas.listeners.pointerdown ?? []).some(f => (dom.jump.listeners.pointerdown ?? []).includes(f)));
+  assert.equal(dom.jump.listeners.contextmenu.length, 1);
+});
+
+test('walker jump button css: shown for the walker on touch in the bark corner, landscape rule, hidden by nohud; #bark stays dog-only', () => {
+  const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+  const rule = sel => css.replace(/\/\*[\s\S]*?\*\//g, '').split('}').find(r => r.split('{')[0].split(',').map(s => s.trim()).includes(sel))?.split('{')[1];
+  const walker = rule('body.touch.playing:not(.dog) .jump-button'), dog = rule('body.touch.dog.playing .bark-button');
+  assert.ok(walker && walker === dog, 'same size, look and corner as the dog\'s bark button');
+  assert.match(walker, /right: calc\(48px \+ env\(safe-area-inset-right\)\); bottom: calc\(88px/);
+  assert.match(css, /@media \(max-height: 500px\)[^@]*body\.touch\.playing:not\(\.dog\) \.jump-button \{ bottom: calc\(62px/);
+  assert.match(css, /body\.nohud[^{]*\.bark-button[^{]*\{ display: none !important; \}/);
+  // The dog's jump button keeps its spot left of the bark button; #bark shows only for the dog.
+  assert.match(css, /body\.touch\.dog\.playing \.jump-button \{ right: calc\(124px/);
+  assert.ok(!/:not\(\.dog\) \.bark-button/.test(css) && !/body\.touch\.playing \.bark-button/.test(css));
+});
+
 test('jump button markup: same look as bark, labelled, own icon', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');

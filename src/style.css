@@ -130,15 +130,18 @@ body.touch .touch-stick.active { opacity: 1; }
    the right half still looks. Shown only while walking with the dog on touch (body classes dog from entry.js plus touch and playing). */
 .bark-button { display: none; touch-action: none; -webkit-tap-highlight-color: transparent; }
 body.touch.dog.playing .bark-button { display: grid; position: absolute; right: calc(48px + env(safe-area-inset-right)); bottom: calc(88px + env(safe-area-inset-bottom)); width: 60px; height: 60px; padding: 0; place-items: center; border-radius: 50%; background: #e5ece8d9; color: var(--deep); box-shadow: 0 1px 6px #243c3e2e; }
+/* The walker on touch has no bark button: its jump button takes that corner, same size and look. */
+body.touch.playing:not(.dog) .jump-button { display: grid; position: absolute; right: calc(48px + env(safe-area-inset-right)); bottom: calc(88px + env(safe-area-inset-bottom)); width: 60px; height: 60px; padding: 0; place-items: center; border-radius: 50%; background: #e5ece8d9; color: var(--deep); box-shadow: 0 1px 6px #243c3e2e; }
 .bark-button .icon { width: 28px; height: 28px; }
-/* Jump button (same look and cases as bark, Space on the keyboard): just left of the bark button. */
+/* Jump button (same look and cases as bark, Space on the keyboard): just left of the bark button.
+   The walker (no bark button) has it in the bark button's corner spot. */
 body.touch.dog.playing .jump-button { right: calc(124px + env(safe-area-inset-right)); }
 /* Landscape phones: a smaller play button, the stick, play and bark lower, the one-line credits footer. */
 @media (max-height: 500px) {
   body.touch #enter { width: 60px; height: 60px; }
   body.touch .touch-stick { bottom: calc(40px + env(safe-area-inset-bottom)); }
   body.touch .walk-help { right: calc(34px + env(safe-area-inset-right)); bottom: calc(62px + env(safe-area-inset-bottom)); }
-  body.touch.dog.playing .bark-button { bottom: calc(62px + env(safe-area-inset-bottom)); }
+  body.touch.dog.playing .bark-button, body.touch.playing:not(.dog) .jump-button { bottom: calc(62px + env(safe-area-inset-bottom)); }
   body.touch footer { padding: 6px 12px calc(6px + env(safe-area-inset-bottom)); }
   body.touch .credits-short { display: inline; }
   body.touch #credits-toggle { display: inline-grid; width: 44px; height: 44px; margin: -12px -10px -12px 0; vertical-align: middle; background: transparent; }
