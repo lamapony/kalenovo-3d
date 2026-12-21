@@ -1,4 +1,4 @@
-// Procedural low-poly village horse for the life layer (free-roaming, no tack), drawn like the cow
+// Procedural low-poly village horse (651 triangles) for the life layer (free-roaming, no tack), drawn like the cow
 // (model.js) through createAnimalMesh with the dog's quadruped rig (dog/rigNode.js): the same parts,
 // joint pivots and vertex layout. Pure, no three.js. Frame: facing -Z, +X right, ground y = 0.
 // Parts used differently from the dog and the cow:
@@ -108,7 +108,7 @@ export function buildHorseGeometry() {
   const crest = [[.36, .215], [.5, .2], [.72, .155], [.86, .13]].map(([s, hh]) => add(add(neckPivot, dir, s), up, hh + .015));
   crest.push(add(add(neckPivot, dir, .95), up, .1));
   b.loft(crest.map((c, i) => ({ c, hw: .032 - i * .003, hh: .055, right: X, up })), {
-    sides: 4, color: () => coat(1, 1), caps: [true, true],
+    sides: 3, color: () => coat(1, 1), caps: [true, true],
   });
 
   // Head (PART.jaw): a long wedge from the poll forward and down at ~50 degrees, straight profile,
@@ -125,7 +125,7 @@ export function buildHorseGeometry() {
     hs(.47, .072, .075, .075),
     hs(.59, .075, .066, .072),
   ], {
-    sides: 8, color: t => coat(t > .7 ? .82 : .95), caps: [true, true], capColor: [null, C.muzzle],
+    sides: 8, color: t => coat(t > .7 ? .82 : .95), caps: [false, true], capColor: [null, C.muzzle],
     capTip: [null, add(h0, hDir, .63)],
   });
   // Eyes on the sides of the forehead.
@@ -136,7 +136,7 @@ export function buildHorseGeometry() {
   // Forelock over the forehead.
   const fl0 = add(add(h0, hDir, -.02), hUp, .1), fl1 = add(add(h0, hDir, .16), hUp, .1);
   b.loft([{ c: fl0, hw: .045, hh: .02, right: X, up: hUp }, { c: fl1, hw: .03, hh: .012, right: X, up: hUp }], {
-    sides: 4, color: () => coat(1, 1), caps: [true, true],
+    sides: 4, color: () => coat(1, 1), caps: [false, true],
   });
 
   // Ears: small, upright, pointed, at the poll.
@@ -152,15 +152,15 @@ export function buildHorseGeometry() {
   // Legs: slim, a knee in front and a hock behind (the gaskin slopes back to it), dark lower legs
   // (mask 1), round hooves.
   const lower = (x, z0, rings) => b.loft(rings.map(([y, dz, hw, hh]) => sec(x, y, z0 + dz, hw, hh)), { sides: 6, color: t => coat(.9, t < .2 ? .85 : 1), caps: [false, false] });
-  const hoof = (x, z) => b.loft([sec(x, .085, z, .05, .055), sec(x, 0, z, .062, .07)], { sides: 6, color: () => C.hoof, caps: [true, true] });
+  const hoof = (x, z) => b.loft([sec(x, .085, z, .05, .055), sec(x, 0, z, .062, .07)], { sides: 6, color: () => C.hoof, caps: [false, true] });
   for (const [up, low, s] of [[PART.legFLu, PART.legFLl, -1], [PART.legFRu, PART.legFRl, 1]]) {
     const x = s * FRONT.x, z = FRONT.z;
     b.setPart(up, [x, FRONT.top, z]);
-    b.loft([sec(x, FRONT.top, z, .095, .12), sec(x, .8, z + .005, .08, .095), sec(x, FRONT.joint + .02, z, .055, .06)], {
+    b.loft([sec(x, FRONT.top, z, .095, .12), sec(x, FRONT.joint + .02, z, .055, .06)], {
       sides: 6, color: t => coat(.95, t > .7 ? .5 : 0), caps: [false, false],
     });
     b.setPart(low, [x, FRONT.joint, z], [x, FRONT.top, z]);
-    lower(x, z, [[FRONT.joint + .03, 0, .06, .066], [.36, .005, .044, .05], [.16, .005, .052, .06], [.08, -.012, .044, .05]]);
+    lower(x, z, [[FRONT.joint + .03, 0, .058, .064], [.16, .005, .052, .06], [.08, -.012, .044, .05]]);
     hoof(x, z - .015);
   }
   for (const [up, low, s] of [[PART.legHLu, PART.legHLl, -1], [PART.legHRu, PART.legHRl, 1]]) {
@@ -170,7 +170,7 @@ export function buildHorseGeometry() {
       sides: 6, color: t => coat(.95, t > .7 ? .5 : 0), caps: [false, false],
     });
     b.setPart(low, [x, HIND.joint, HIND.hockZ], [x, HIND.top, HIND.z]);
-    lower(x, HIND.hockZ, [[HIND.joint + .03, .015, .05, .08], [.36, -.02, .044, .05], [.16, -.035, .052, .06], [.08, -.05, .044, .05]]);
+    lower(x, HIND.hockZ, [[HIND.joint + .03, .015, .05, .08], [.16, -.035, .052, .06], [.08, -.05, .044, .05]]);
     hoof(x, HIND.hockZ - .055);
   }
 
@@ -183,7 +183,7 @@ export function buildHorseGeometry() {
     sec(0, 1.0, .95, .1, .065),
     sec(0, .74, .965, .095, .06),
     sec(0, .55, .95, .06, .04),
-  ], { sides: 6, color: () => coat(1, 1), caps: [false, true], capTip: [null, [0, .48, .94]] });
+  ], { sides: 5, color: () => coat(1, 1), caps: [false, true], capTip: [null, [0, .48, .94]] });
 
   return b.build();
 }
