@@ -188,23 +188,18 @@ export function buildSidewalks(B, { curbs, railings }, ground, { snow = !season.
     b.setColor(concrete).setMatrix(m);
     b.box(p.len + CURB.overlap, h, CURB.width, 0, -h / 2, 0, { faces: CURB_FACES });
     if (snow) {
-      // Snow cap: three sub-pieces, thickness 0..3 cm and width 55..105 % from capNoise at world
-      // points (equal at a shared joint), bare concrete showing where it thins out.
+      // Snow cap: one quad and its two sides per piece, thickness 0..3 cm and width 55..105 % from
+      // capNoise at the piece ends (equal at a shared joint), bare concrete showing where it thins out.
       const sn = B.get('snow', p.a[0], p.a[1]);
       sn.setColor(white).setMatrix(m);
-      const at = k => {
-        const t = k / 3, x = p.a[0] + (p.c[0] - p.a[0]) * t, z = p.a[1] + (p.c[1] - p.a[1]) * t;
-        const n = capNoise(x, z), w = CURB.width / 2;
-        return { u: -p.len / 2 + p.len * t, y: -.012 + .042 * n, l: -w * (.55 + .5 * capNoise(x, z, 1)), r: w * (.55 + .5 * capNoise(x, z, 2)) };
+      const at = t => {
+        const x = p.a[0] + (p.c[0] - p.a[0]) * t, z = p.a[1] + (p.c[1] - p.a[1]) * t, w = CURB.width / 2;
+        return { u: -p.len / 2 + p.len * t, y: -.012 + .042 * capNoise(x, z), l: -w * (.55 + .5 * capNoise(x, z, 1)), r: w * (.55 + .5 * capNoise(x, z, 2)) };
       };
-      let q0 = at(0);
-      for (let k = 1; k <= 3; k++) {
-        const q1 = at(k), uv = [[q0.u, 0], [q1.u, 0], [q1.u, 1], [q0.u, 1]];
-        sn.quad([[q0.u, q0.y, q0.r], [q1.u, q1.y, q1.r], [q1.u, q1.y, q1.l], [q0.u, q0.y, q0.l]], uv);
-        sn.quad([[q0.u, -.02, q0.r], [q1.u, -.02, q1.r], [q1.u, q1.y, q1.r], [q0.u, q0.y, q0.r]], uv);
-        sn.quad([[q1.u, -.02, q1.l], [q0.u, -.02, q0.l], [q0.u, q0.y, q0.l], [q1.u, q1.y, q1.l]], uv);
-        q0 = q1;
-      }
+      const q0 = at(0), q1 = at(1), uv = [[q0.u, 0], [q1.u, 0], [q1.u, 1], [q0.u, 1]];
+      sn.quad([[q0.u, q0.y, q0.r], [q1.u, q1.y, q1.r], [q1.u, q1.y, q1.l], [q0.u, q0.y, q0.l]], uv);
+      sn.quad([[q0.u, -.02, q0.r], [q1.u, -.02, q1.r], [q1.u, q1.y, q1.r], [q0.u, q0.y, q0.r]], uv);
+      sn.quad([[q1.u, -.02, q1.l], [q0.u, -.02, q0.l], [q0.u, q0.y, q0.l], [q1.u, q1.y, q1.l]], uv);
     }
     pieces++;
   }
