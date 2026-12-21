@@ -58,6 +58,36 @@ function ribbonGeometry(points, width, bank, ground, { walk = null, bare = null,
   return g;
 }
 
+// Worn village asphalt of улица Толстихина on a base colour (Dima 29.11.2026; Street View
+// east/001 N looks down at it: bleached asphalt, dark sealed crack repairs, darker patches):
+// smudges, rectangular repair patches and cracks. Returns { col, sealed } (sealed: crack mask).
+function asphaltWear(base, { pw, d, o, near }) {
+  // Darker smudges (oil, damp) and rectangular repair patches of newer, darker asphalt.
+  const smudge = smoothstep(.35, .85, mx_noise_float(pw.mul(.4)).add(mx_noise_float(pw.mul(1.6)).mul(.4)));
+  let col = mix(base, base.mul(vec3(.74, .73, .72)), smudge.mul(.55));
+  // Repair patches: rare, a few metres long, ragged edges, a bit darker than the old surface.
+  const cs = vec2(d.div(4.3), o.div(2.4)), cell = cs.floor();
+  const f = cs.fract().add(vec2(mx_noise_float(pw.mul(1.9)), mx_noise_float(pw.mul(1.9).add(5.1))).mul(.05));
+  const pick = mx_noise_float(cell.mul(vec2(1.37, 2.71)).add(.31));
+  const box = smoothstep(.12, .15, f.x).mul(smoothstep(.88, .85, f.x)).mul(smoothstep(.16, .19, f.y)).mul(smoothstep(.84, .81, f.y));
+  const patch = smoothstep(.36, .38, pick).mul(box);
+  col = mix(col, base.mul(vec3(.8, .79, .79)), patch.mul(.75));
+  // Cracks: dark sealed repairs meandering mostly along the lane (east/001), in some stretches
+  // only; fine open cracks near the camera.
+  const warp = vec2(mx_noise_float(pw.mul(.23)), mx_noise_float(pw.mul(.23).add(7.3)));
+  const zone = smoothstep(.15, .38, mx_noise_float(pw.mul(.06).add(3.1)));
+  const far = smoothstep(90, 25, positionWorld.distance(cameraPosition));
+  // Line width in metres: the noise value over its finite-difference gradient (so a crack that
+  // turns across the lane does not swell), with a jagged edge.
+  const cn = (oo, dd) => mx_noise_float(vec2(oo.mul(.42), dd.mul(.09)).add(warp.mul(.5)));
+  const c0 = cn(o, d), cgrad = vec2(cn(o.add(.05), d).sub(c0), cn(o, d.add(.05)).sub(c0)).length().div(.05).max(.001);
+  const cdist = abs(c0).div(cgrad).add(mx_noise_float(pw.mul(7)).mul(.012));
+  const sealed = smoothstep(.035, .015, cdist).mul(zone).mul(far);
+  const fine = smoothstep(.014, .005, abs(mx_noise_float(vec2(o.mul(1.1), d.mul(.6)).add(warp)))).mul(zone).mul(near);
+  col = mix(col, vec3(.07, .065, .06), sealed.mul(.65)).mul(float(1).sub(fine.mul(.3)));
+  return { col, sealed };
+}
+
 // Two layers per road: 'bank' (snow shoulder, whole ribbon) and 'surface' (packed
 // track, alpha = onRoad). Every bank draws before every surface (renderOrder), so
 // where ways meet, one road's snow shoulder never paints over another's track.
@@ -149,29 +179,8 @@ function roadMaterial(layer, textures = null, { asphalt = false, oneSided = fals
       const tone = mx_noise_float(pw.mul(.13)).add(mx_noise_float(pw.mul(.55)).mul(.5));
       const base = vec3(.27, .215, .15).mul(grain.mul(near.mul(.06)).add(1)).mul(tone.mul(.07).add(1))
         .mul(mix(float(1), mudLum.clamp(.4, 1.8), .18));
-      // Darker smudges (oil, damp) and rectangular repair patches of newer, darker asphalt.
-      const smudge = smoothstep(.35, .85, mx_noise_float(pw.mul(.4)).add(mx_noise_float(pw.mul(1.6)).mul(.4)));
-      let col = mix(base, base.mul(vec3(.74, .73, .72)), smudge.mul(.55));
-      // Repair patches: rare, a few metres long, ragged edges, a bit darker than the old surface.
-      const cs = vec2(d.div(4.3), o.div(2.4)), cell = cs.floor();
-      const f = cs.fract().add(vec2(mx_noise_float(pw.mul(1.9)), mx_noise_float(pw.mul(1.9).add(5.1))).mul(.05));
-      const pick = mx_noise_float(cell.mul(vec2(1.37, 2.71)).add(.31));
-      const box = smoothstep(.12, .15, f.x).mul(smoothstep(.88, .85, f.x)).mul(smoothstep(.16, .19, f.y)).mul(smoothstep(.84, .81, f.y));
-      const patch = smoothstep(.36, .38, pick).mul(box);
-      col = mix(col, base.mul(vec3(.8, .79, .79)), patch.mul(.75));
-      // Cracks: dark sealed repairs meandering mostly along the lane (east/001), in some stretches
-      // only; fine open cracks near the camera.
-      const warp = vec2(mx_noise_float(pw.mul(.23)), mx_noise_float(pw.mul(.23).add(7.3)));
-      const zone = smoothstep(.15, .38, mx_noise_float(pw.mul(.06).add(3.1)));
-      const far = smoothstep(90, 25, positionWorld.distance(cameraPosition));
-      // Line width in metres: the noise value over its finite-difference gradient (so a crack that
-      // turns across the lane does not swell), with a jagged edge.
-      const cn = (oo, dd) => mx_noise_float(vec2(oo.mul(.42), dd.mul(.09)).add(warp.mul(.5)));
-      const c0 = cn(o, d), cgrad = vec2(cn(o.add(.05), d).sub(c0), cn(o, d.add(.05)).sub(c0)).length().div(.05).max(.001);
-      const cdist = abs(c0).div(cgrad).add(mx_noise_float(pw.mul(7)).mul(.012));
-      sealed = smoothstep(.035, .015, cdist).mul(zone).mul(far);
-      const fine = smoothstep(.014, .005, abs(mx_noise_float(vec2(o.mul(1.1), d.mul(.6)).add(warp)))).mul(zone).mul(near);
-      col = mix(col, vec3(.07, .065, .06), sealed.mul(.65)).mul(float(1).sub(fine.mul(.3)));
+      let col;
+      ({ col, sealed } = asphaltWear(base, { pw, d, o, near }));
       // Sand and dust blown onto the asphalt from the shoulders.
       const dust = smoothstep(ae.sub(1.3), ae, a.add(n2.mul(.4))).mul(smoothstep(-.3, .3, blot));
       asph = asph.mul(float(1).sub(dust.mul(.15)));
@@ -223,6 +232,51 @@ function roadMaterial(layer, textures = null, { asphalt = false, oneSided = fals
     }
     return m;
   }
+  if (asphalt && layer === 'surface') {
+    // Winter main street: the same light-grey village asphalt under traffic snow. Packed, greyed
+    // snow between and beside the wheel paths; in the wheel paths (one pair per lane, right-hand
+    // traffic) the asphalt is worn through in patches, with the cracks and repairs of asphaltWear;
+    // thin wind-blown streaks of snow over it, polished ice at the edges of the paths. The packed
+    // snow and its normal map are hex-tiled (no repeat to the horizon), with a slow brightness drift.
+    const pw = positionWorld.xz;
+    const near = smoothstep(70, 15, positionWorld.distance(cameraPosition));
+    const hex = hexTiling(vec2(o, d).div(2.6), { cell: 1.7 });
+    const drift = mx_noise_float(pw.mul(.045)).mul(.05).add(mx_noise_float(pw.mul(.19)).mul(.04)).add(1);
+    const snowPacked = hex.sample(road.color).rgb.mul(vec3(.93, .91, .89)).mul(drift);
+    // Wheel paths: lane centre hw * .38 off the axis, tyres .8 m either side of it, wobbling slowly.
+    const ow = abs(o.add(mx_noise_float(vec2(d.mul(.03), float(1.7))).mul(.3))), lane = hw.mul(.38);
+    const tyre = c => exp(ow.sub(c).div(.46).pow(2).negate());
+    const track = max(tyre(lane.sub(.8)), tyre(lane.add(.8))).mul(n2.mul(.15).add(.92));
+    const blot = mx_noise_float(pw.mul(.16)).add(mx_noise_float(pw.mul(.7)).mul(.45)).add(mx_noise_float(pw.mul(2.6)).mul(.2));
+    const bare = smoothstep(.7, .8, track.add(blot.mul(.42)).add(mx_noise_float(pw.mul(6.5)).mul(.06)));
+    // Packed snow greyed by traffic towards the paths.
+    const greyed = smoothstep(hw, hw.mul(.2), a).mul(.1).add(track.mul(.16)).mul(n1.mul(.5).add(1));
+    const snowCol = mix(snowPacked, snowPacked.mul(vec3(.74, .73, .72)), greyed);
+    // Light-grey asphalt, a little darker and damp where it meets the snow.
+    const grain = mx_noise_float(pw.mul(11)).add(mx_noise_float(pw.mul(29))).mul(.5);
+    const tone = mx_noise_float(pw.mul(.13)).add(mx_noise_float(pw.mul(.55)).mul(.5));
+    const base = vec3(.235, .24, .245).mul(grain.mul(near.mul(.07)).add(1)).mul(tone.mul(.08).add(1));
+    const worn = asphaltWear(base, { pw, d, o, near });
+    const damp = smoothstep(.62, 1.05, track.add(blot.mul(.42)));
+    // Aggregate: the packed-snow map's grain read as brightness, near the camera.
+    const aggregate = mix(float(1), snowPacked.dot(vec3(.2126, .7152, .0722)).div(.55).clamp(.55, 1.45), near.mul(.4).add(.15));
+    const asphCol = worn.col.mul(mix(float(.84), float(1), damp)).mul(aggregate);
+    // Wind-blown snow: streaks along the street and fine powder, thicker away from the path cores.
+    const streak = smoothstep(-.15, .55, mx_noise_float(vec2(o.mul(1.9), d.mul(.22))).add(mx_noise_float(pw.mul(5.5)).mul(.3)))
+      .mul(float(1).sub(damp.mul(.55)));
+    const thin = mix(asphCol, snowPacked.mul(1.02), streak.mul(.7));
+    // Polished ice at the rim of the bare patches and on the path edges.
+    const ice = smoothstep(.25, .6, track).mul(float(1).sub(bare)).mul(smoothstep(-.2, .4, mx_noise_float(pw.mul(.33))));
+    const iced = mix(snowCol, snowCol.mul(vec3(.8, .84, .9)), ice.mul(.55));
+    m.colorNode = mix(iced, thin, bare);
+    m.roughnessNode = mix(mix(float(.86), float(.3), ice), mix(float(.82), float(.88), worn.sealed), bare.mul(float(1).sub(streak.mul(.5))));
+    m.normalNode = normalMap(hex.sample(road.normal), vec2(float(.9).mul(float(1).sub(bare.mul(.75)))));
+    // Soft, irregular edge into the snow bank.
+    const edgeW = hw.sub(.45).add(n1.mul(.45)).add(mx_noise_float(pw.mul(.8)).mul(.22));
+    m.opacityNode = float(1).sub(smoothstep(edgeW.sub(.6), edgeW.add(.35), a)).mul(fade);
+    m.name = 'winter asphalt street';
+    return m;
+  }
   if (layer === 'bank') {
     m.colorNode = bankCol;
     m.roughnessNode = float(.9);
@@ -264,9 +318,10 @@ export function createPaths(features, meta, ground, { textures = null, walkway =
   const group = new THREE.Group(), exclusions = [];
   const lines = wayLines(features, meta);
   const bankMat = roadMaterial('bank', textures), surfaceMat = roadMaterial('surface', textures), iceMat = iceMaterial();
-  // Summer main street: worn asphalt lane (its verge layer is the shared one).
+  // Main street: worn asphalt lane, bare in summer, under traffic snow in winter (its verge layer
+  // is the shared one).
   const mainBankMat = bankMat;
-  const mainSurfaceMat = season.summer ? roadMaterial('surface', textures, { asphalt: true }) : surfaceMat;
+  const mainSurfaceMat = roadMaterial('surface', textures, { asphalt: true });
   let cornerMat = null;
   // Every drawn ribbon's shape and visible layer, for the dog's walk surface (walkSurface).
   const ribbons = [];
