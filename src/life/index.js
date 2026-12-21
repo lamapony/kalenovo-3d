@@ -17,6 +17,7 @@ import { personInstance } from './people/instances.js';
 import { createAnimalMesh } from './animals/mesh.js';
 import { animalInstance } from './animals/instances.js';
 import { buildCowGeometry, cowRig, COW_COATS } from './animals/model.js';
+import { buildHorseGeometry, horseRig, HORSE_COATS } from './animals/horse.js';
 import { buildDogGeometry } from './dog/model.js';
 import { DOG_PAINTS } from './actors/kinds.js';
 import { cullInstances, ACTOR_DRAW_DISTANCE, VEHICLE_DRAW_DISTANCE, SHADOW_DISTANCE } from './cull.js';
@@ -40,8 +41,9 @@ import { cullInstances, ACTOR_DRAW_DISTANCE, VEHICLE_DRAW_DISTANCE, SHADOW_DISTA
 // lifeFreeze (s) holds the fleet at that simulated time. With sound on (and no freeze), a car
 // standing for the player or for an animal honks (sound/horn.js on the shared engine `sound`,
 // src/audio/engine.js, passed by main.js; audio starts only after a user gesture).
-// ?life=1 with lifeDensity > 0 also brings people and animals (actors/; 14 people, a herd of 4 cows
-// and 3 village dogs at density 1, 24, 8 and 4 at 2, halved on WebGL2 and again on low quality) on
+// ?life=1 with lifeDensity > 0 also brings people and animals (actors/; 14 people, a herd of 4 cows,
+// 3 village dogs and a group of 3 horses at density 1, 24, 8, 4 and 5 at 2, halved on WebGL2 and again
+// on low quality, at least 2 horses) on
 // the verges, with the same house and fence collisions as the player. They are point obstacles of
 // the cars (which stop for them and pass them slowly) and blockers of the player. lifeFreeze runs
 // cars and actors together to that time on the first frame, then holds both.
@@ -49,7 +51,7 @@ import { cullInstances, ACTOR_DRAW_DISTANCE, VEHICLE_DRAW_DISTANCE, SHADOW_DISTA
 // vehicles within 360 m, shadows only from those within 120 m (a shadow twin per mesh,
 // instanced.js), so kinds with nothing near no longer cost a draw in every shadow cascade.
 // The player dog's bark (B, the phone button) reaches the live layer (actors/reactions.js): people
-// turn to it, wave or step aside; cows trot to the far verge; village dogs bark back (life.on
+// turn to it, wave or step aside; cows trot to the far verge; horses run off and look back; village dogs bark back (life.on
 // 'villageBark' {x, z, distance} for main.js's sound) and trot over; a stopped or slow car near the
 // dog gives one short reply beep (sound/horn.js replyPlan). Nothing reacts under lifeFreeze.
 export function createLife({ params = {}, meta, ground = () => 0, surface = null, osm = null, houses, atmosphere, renderer = null, loadDogModel = defaultDogModel, sound = null } = {}) {
@@ -62,7 +64,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   const graph = (enabled || params.lifeDebug === 'lanes') && osm?.features && meta
     ? buildLaneGraph(roadWays(osm.features, meta), { halfSize: meta.halfSizeM }) : null;
   let traffic = null, vehicles = null; // vehicles: one mesh per type
-  let actors = null, people = null, cows = null, villageDogs = null;
+  let actors = null, people = null, cows = null, villageDogs = null, horses = null;
   const simTime = uniform(0);
   const look = { albedo: coatAlbedoScale(atmosphere?.look), snowFill: snowFillFactor(atmosphere?.sun?.elevation) };
   const freeze = params.lifeFreeze ?? null;
@@ -106,6 +108,10 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       cows = createAnimalMesh({ name: 'life cows', data: buildCowGeometry(), rig: cowRig(), coats: COW_COATS, capacity: counts.cows, radius: 1.6, lift: .7, clock: simTime, ...look });
       group.add(cows.mesh);
     }
+    if (counts.horses) {
+      horses = createAnimalMesh({ name: 'life horses', data: buildHorseGeometry(), rig: horseRig(), coats: HORSE_COATS, capacity: counts.horses, radius: 1.9, lift: .95, clock: simTime, ...look });
+      group.add(horses.mesh);
+    }
     if (counts.dogs) {
       // Village dogs: the procedural dog (not the player's glb), coats remapped per instance.
       const { dog } = validateDog(dogDoc), rig = quadrupedRig({ height: dog.heightM, length: dog.lengthM }), data = buildDogGeometry(dog, rig);
@@ -114,19 +120,21 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     }
   }
   // Instance states of the actors at their drawn pose (arrays reused frame to frame).
-  const pose = {}, personStates = [], cowStates = [], dogStates = [], pool = { person: [], cow: [], dog: [] };
+  const pose = {}, personStates = [], cowStates = [], dogStates = [], horseStates = [], pool = { person: [], cow: [], dog: [], horse: [] };
   function drawActors() {
     const alpha = actors.alpha;
-    personStates.length = cowStates.length = dogStates.length = 0;
+    personStates.length = cowStates.length = dogStates.length = horseStates.length = 0;
     for (const a of actors.actors) {
       lerpPose(a, alpha, pose);
       if (a.kind === 'cow') cowStates.push(animalInstance(a, pose, pool.cow[cowStates.length] ??= {}));
+      else if (a.kind === 'horse') horseStates.push(animalInstance(a, pose, pool.horse[horseStates.length] ??= {}));
       else if (a.kind === 'dog') dogStates.push(animalInstance(a, pose, pool.dog[dogStates.length] ??= {}, LIE_DROP));
       else personStates.push(personInstance(a, pose, pool.person[personStates.length] ??= {}));
     }
     if (people) draw(people, personStates, ACTOR_DRAW_DISTANCE);
     if (cows) draw(cows, cowStates, ACTOR_DRAW_DISTANCE);
     if (villageDogs) draw(villageDogs, dogStates, ACTOR_DRAW_DISTANCE);
+    if (horses) draw(horses, horseStates, ACTOR_DRAW_DISTANCE);
   }
   if (actors) drawActors();
   const states = [{}];
@@ -264,16 +272,16 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       clearTimeout(dogTimer); dogTimer = null;
       horn?.dispose();
       for (const m of vehicles ?? []) { group.remove(m.mesh); m.dispose(); }
-      for (const m of [people, cows, villageDogs]) if (m) { group.remove(m.mesh); m.dispose(); }
+      for (const m of [people, cows, villageDogs, horses]) if (m) { group.remove(m.mesh); m.dispose(); }
       if (dogs) { group.remove(dogs.mesh); dogs.dispose(); }
       group.parent?.remove(group);
     },
     stats() {
-      if (disposed) return actors ? { enabled, meshes: 0, actors: 0, cars: 0, people: 0, cows: 0, dogs: 0 } : { enabled, meshes: 0, actors: 0 };
+      if (disposed) return actors ? { enabled, meshes: 0, actors: 0, cars: 0, people: 0, cows: 0, dogs: 0, horses: 0 } : { enabled, meshes: 0, actors: 0 };
       const cars = traffic ? traffic.vehicles.length : 0, n = actors?.actors.length ?? 0;
-      const meshes = (dogs ? 1 : 0) + (vehicles?.length ?? 0) + [people, cows, villageDogs].filter(Boolean).length;
+      const meshes = (dogs ? 1 : 0) + (vehicles?.length ?? 0) + [people, cows, villageDogs, horses].filter(Boolean).length;
       const stats = { enabled, meshes, actors: (player ? 1 : 0) + cars + n };
-      return actors ? { ...stats, cars, people: actors.count('people'), cows: actors.count('cow'), dogs: actors.count('dog') } : stats;
+      return actors ? { ...stats, cars, people: actors.count('people'), cows: actors.count('cow'), dogs: actors.count('dog'), horses: actors.count('horse') } : stats;
     },
   };
 }

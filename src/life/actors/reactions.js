@@ -7,6 +7,8 @@
 //   graze again.
 // - Village dogs within REACT.dog.hear m bark back after a short delay and trot toward the player
 //   dog a little, stopping a few metres short.
+// - Horses within REACT.horse.hear m lift their heads, then run off (trot into canter) away from the
+//   dog to the far verge 15..25 m away, stop, look back at the dog for a few seconds and graze.
 // All choices come from the actor's own seeded random (lifeSeed), so the same input gives the same
 // reaction. Nothing ever touches the dog: reactions are turning, gestures and moves through the
 // usual collision step.
@@ -15,6 +17,10 @@ export const REACT = Object.freeze({
   person: Object.freeze({ hear: 12, look: [2.5, 4.5], wave: .35, step: .3, stepDist: [1, 2], attendIn: 2.5, attendOut: 3.5, attendMax: 10, attendCool: 20, maxLook: 1.1 }),
   cow: Object.freeze({ hear: 15, verge: 3.5, ahead: 3, time: 8, speed: 1.7, away: 8, rest: [6, 15] }),
   dog: Object.freeze({ hear: 25, delay: [.2, .7], approach: [3, 5], stop: 3, bark: .5 }),
+  // alert: head-up pause (s) before running; speed: top run speed (m/s); dist: metres to the target;
+  // verge: metres beyond the far road edge; accel, decel: m/s^2; time: longest run (s); look: look
+  // back (s); rest: grazing after (s).
+  horse: Object.freeze({ hear: 18, alert: [.3, .6], speed: [3, 5], dist: [15, 25], verge: [3, 5], accel: 3, decel: 3, time: 10, look: [2, 4], rest: [10, 25] }),
 });
 
 const range = (r, [a, b]) => a + (b - a) * r();
@@ -75,6 +81,11 @@ export function dogHears(d, rnd, D = REACT.dog) {
 }
 
 // Bark head and jaw of a bark `time` s long at elapsed t (as the player dog, player.js).
+// Horse run speed (m/s) at distance d from its target: up to top, braking (decel) to stop there.
+export function horseRunSpeed(d, top, H = REACT.horse) {
+  return Math.min(top, Math.sqrt(2 * H.decel * Math.max(0, d)) + .3);
+}
+
 export function barkPose(t, time = REACT.dog.bark, out = {}) {
   if (!(t >= 0) || t >= time) { out.bark = 0; out.jaw = 0; return out; }
   const u = t / time;

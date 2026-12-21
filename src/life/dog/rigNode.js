@@ -58,8 +58,8 @@ export function quadrupedPositionNode(rig, clock = time) {
 
     // Joint chain: own rotation about pivot, then the parent's about pivot2.
     const p0 = positionGeometry.toVar();
-    // Breathing and the bark pulse widen the chest.
-    const chest = is(part, PART.body).mul(step(p0.z, 0)).mul(sin(clock.mul(2.3).add(seed)).mul(.02).mul(idle.mul(.7).add(.3)).add(act.y.mul(.05)));
+    // Breathing and the bark pulse widen the chest (a negative jaw, the horse's head lift, does not).
+    const chest = is(part, PART.body).mul(step(p0.z, 0)).mul(sin(clock.mul(2.3).add(seed)).mul(.02).mul(idle.mul(.7).add(.3)).add(max(act.y, 0).mul(.05)));
     p0.x.assign(p0.x.mul(chest.add(1)));
     const n0 = normalGeometry.toVar();
     const local = rotX(rotZ(p0.sub(pivot), ownZ), ownX).add(pivot);

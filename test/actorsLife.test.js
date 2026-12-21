@@ -19,7 +19,7 @@ test('life=1 with houses: 14 people, 4 cows, 3 dogs and 4 cars at density 1, one
   const life = make({ player: 'dog' });
   const s = life.stats();
   assert.deepEqual([s.people, s.cows, s.dogs, s.cars], [14, 4, 3, 4]);
-  assert.equal(s.actors, 1 + 4 + 21);
+  assert.equal(s.actors, 1 + 4 + 21 + 3);
   const names = life.group.children.map(o => o.name);
   for (const n of ['life people', 'life cows', 'life village dogs', 'life dogs']) assert.ok(names.includes(n), n);
   assert.ok(s.meshes <= 9 && s.meshes === life.group.children.length);
@@ -86,7 +86,7 @@ test('actors and vehicles draw within their distances of the camera, shadows onl
   look(spawn.x, spawn.z);
   const near = (list, r) => list.filter(p => Math.hypot(p.x - spawn.x, p.z - spawn.z) <= r).length;
   const people = life.group.children.find(m => m.name === 'life people');
-  const persons = life.actors.actors.filter(a => a.kind !== 'cow' && a.kind !== 'dog');
+  const persons = life.actors.actors.filter(a => a.kind !== 'cow' && a.kind !== 'dog' && a.kind !== 'horse');
   assert.equal(people.count, near(persons, ACTOR_DRAW_DISTANCE));
   assert.equal(people.children[0].count, near(persons, SHADOW_DISTANCE));
   assert.ok(people.count > people.children[0].count && people.children[0].count > 0);
@@ -130,9 +130,9 @@ test('life.dispose disposes people, cows, village dogs, vehicles and their shado
     meshDisposes.set(m, 0);
     m.dispose = () => { meshDisposes.set(m, meshDisposes.get(m) + 1); orig(); };
   }
-  assert.equal(twins.length, 6, '3 vehicle types + people + cows + village dogs each have a shadow twin');
-  assert.equal(geos.size, 7, '6 instanced kinds + player dog');
-  assert.equal(mats.size, 7);
+  assert.equal(twins.length, 7, '3 vehicle types + people + cows + village dogs + horses each have a shadow twin');
+  assert.equal(geos.size, 8, '7 instanced kinds + player dog');
+  assert.equal(mats.size, 8);
 
   life.dispose();
   for (const count of geos.values()) assert.equal(count, 1, 'each geometry disposed once');
@@ -145,7 +145,7 @@ test('life.dispose disposes people, cows, village dogs, vehicles and their shado
   assert.equal(life.group.children.length, 0);
   assert.equal(scene.children.includes(life.group), false);
   assert.equal(life.blockers(a.x, a.z), false);
-  assert.deepEqual(life.stats(), { enabled: true, meshes: 0, actors: 0, cars: 0, people: 0, cows: 0, dogs: 0 });
+  assert.deepEqual(life.stats(), { enabled: true, meshes: 0, actors: 0, cars: 0, people: 0, cows: 0, dogs: 0, horses: 0 });
 
   assert.doesNotThrow(() => life.dispose());
   for (const count of geos.values()) assert.equal(count, 1);
@@ -175,7 +175,7 @@ test('rig time uniform stays constant under lifeFreeze regardless of wall time a
   try {
     const frozen = make({ lifeFreeze: 4, sound: 0 });
     const frozenClocks = frozen.group.children.map(m => positionUniforms(m.material)).filter(u => u.length > 0);
-    assert.equal(frozenClocks.length, 3, 'people, cows and village dogs each read a rig clock');
+    assert.equal(frozenClocks.length, 4, 'people, cows, village dogs and horses each read a rig clock');
     for (const list of frozenClocks) {
       assert.equal(list.length, 1);
       assert.notEqual(list[0], globalTime, 'rig must not read the global wall-clock TSL time');
@@ -189,7 +189,7 @@ test('rig time uniform stays constant under lifeFreeze regardless of wall time a
 
     const live = make({ lifeFreeze: null, sound: 0 });
     const liveClocks = live.group.children.map(m => positionUniforms(m.material)).filter(u => u.length > 0);
-    assert.equal(liveClocks.length, 3);
+    assert.equal(liveClocks.length, 4);
     for (const [u] of liveClocks) {
       assert.notEqual(u, globalTime);
       assert.equal(u.value, 0);
@@ -336,7 +336,7 @@ test('lifeDensity 0.1: no cars, yet the actors of actorCounts walk, block, draw,
   life.dispose();
   assert.equal(life.group.children.length, 0);
   assert.equal(life.blockers(person.x, person.z), false);
-  assert.deepEqual(life.stats(), { enabled: true, meshes: 0, actors: 0, cars: 0, people: 0, cows: 0, dogs: 0 });
+  assert.deepEqual(life.stats(), { enabled: true, meshes: 0, actors: 0, cars: 0, people: 0, cows: 0, dogs: 0, horses: 0 });
   assert.doesNotThrow(() => life.update(1 / 60, camera, walker));
   // lifeDensity 0: no layer at all, the player dog alone.
   const none = make({ lifeDensity: 0, player: 'dog' });

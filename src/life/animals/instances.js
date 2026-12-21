@@ -1,4 +1,4 @@
-// Per-instance data of the life animal meshes (cows, village dogs): the dog's five vec4 (dog/
+// Per-instance data of the life animal meshes (cows, horses, village dogs): the dog's five vec4 (dog/
 // instances.js, read by dog/rigNode.js) plus a paint vec4, interleaved in one buffer (stride 24). Pure.
 import { INSTANCE_LAYOUT } from '../dog/instances.js';
 
@@ -19,12 +19,12 @@ export function writeAnimalInstance(array, index, state) {
     }
 }
 
-// Flat instance state of a cow or village dog (actors/actors.js) at the drawn pose {x, y, z,
+// Flat instance state of a cow, horse or village dog (actors/actors.js) at the drawn pose {x, y, z,
 // heading}. The rig's model faces -Z, so its yaw is the heading plus a half turn. A lying dog sinks
 // its legs into the snow (lie 0..1 lowers the body by `lieDrop` metres).
 export function animalInstance(a, pose, out = {}, lieDrop = 0) {
   return Object.assign(out, {
     x: pose.x, y: pose.y - (a.lie ?? 0) * lieDrop * a.scale, z: pose.z, yaw: pose.heading + Math.PI, pitch: a.pitch, roll: a.roll, scale: a.scale, seed: a.look.seed,
-    phase: a.phase, amount: a.amount, trot: a.trot ?? 0, gallop: 0, bark: a.bark ?? 0, jaw: a.jaw ?? 0, sniff: a.sniff, wag: a.wag, paint: a.look.paint,
+    phase: a.phase, amount: a.amount, trot: a.trot ?? 0, gallop: a.gallop ?? 0, bark: a.bark ?? 0, jaw: a.jaw ?? 0, sniff: a.sniff, wag: a.wag, paint: a.look.paint,
   });
 }

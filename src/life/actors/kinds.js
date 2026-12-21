@@ -12,7 +12,9 @@ export const KINDS = Object.freeze({
   child: { r: .25, obstacleR: .3, speed: [1.3, 1.6], run: [2.6, 3.2], stop: [[15, 40], [2, 5]], verge: [1.5, 4], cross: .25, recross: 90, carNear: 15, carEta: 5, turn: 6, scale: [.64, .72], zigzag: .45 },
   granny: { r: .3, obstacleR: .35, speed: [.72, .88], stop: [[10, 25], [3, 8]], verge: [1.5, 3], cross: .1, recross: 240, carNear: 20, carEta: 7, turn: 2.5, scale: [.9, .96], chat: true },
   tipsy: { r: .3, obstacleR: .4, speed: [.8, 1], stop: [[8, 20], [3, 7]], verge: [1.5, 3.5], cross: .3, recross: 100, carNear: 15, carEta: 5, turn: 2, scale: [.97, 1.04], wobble: .45, chat: true },
-  cow: { r: .5, obstacleR: 1.1, speed: [.45, .6], verge: [-2.5, 3.5], cross: .3, recross: 70, carNear: 6, carEta: 2, turn: 1.2, scale: [.95, 1.05] },
+  cow: { r: .5, obstacleR: 1.1, speed: [.45, .6], verge: [-2.5, 3.5], cross: .3, recross: 70, carNear: 6, carEta: 2, turn: 1.2, scale: [.95, 1.05], herd: true },
+  // Free-roaming horses: a loose group like the cow herd, a little faster, sometimes in the road.
+  horse: { r: .55, obstacleR: 1.3, speed: [.9, 1.2], verge: [-2.5, 4], cross: .3, recross: 80, carNear: 7, carEta: 2.5, turn: 2.2, scale: [.96, 1.04], herd: true },
   dog: { r: .28, obstacleR: .4, speed: [1, 1.2], trot: [2.2, 2.9], verge: [.5, 5], cross: .3, recross: 60, carNear: 10, carEta: 3, turn: 5, scale: [.85, 1.12] },
 });
 
@@ -22,8 +24,9 @@ export const PEOPLE_ORDER = Object.freeze([
   'adult', 'tipsy', 'child', 'adult', 'granny', 'adult', 'child', 'adult', 'adult', 'granny',
 ]);
 
-// Counts for lifeDensity 0..2 (1: 14 people, 4 cows in one herd, 3 dogs; 2: 24, 8 in two, 4), halved
-// on the WebGL2 backend and halved again on low quality. A herd has 3 to 5 cows.
+// Counts for lifeDensity 0..2 (1: 14 people, 4 cows in one herd, 3 dogs, 3 horses; 2: 24, 8 in two,
+// 4, 5), halved on the WebGL2 backend and halved again on low quality. A herd has 3 to 5 cows; the
+// horses are one group of at least 2, and none where the cows round to none.
 export function actorCounts(density, { webgl = false, low = false } = {}) {
   const d = Math.max(0, Math.min(2, density ?? 1)), k = (webgl ? .5 : 1) * (low ? .5 : 1);
   const base = d <= 1 ? { people: 14 * d, cows: 4 * d, dogs: 3 * d } : { people: 14 + 10 * (d - 1), cows: 4 + 4 * (d - 1), dogs: 3 + (d - 1) };
@@ -35,7 +38,8 @@ export function actorCounts(density, { webgl = false, low = false } = {}) {
     const n = Math.max(1, Math.round(cows / 4));
     for (let i = 0; i < n; i++) herds.push(Math.max(3, Math.min(5, Math.round(cows / n + (i < cows % n ? .5 : 0)))));
   }
-  return { people, dogs, herds, cows: herds.reduce((s, v) => s + v, 0) };
+  const horses = cows ? Math.max(2, Math.round((d <= 1 ? 3 * d : 3 + 2 * (d - 1)) * k)) : 0;
+  return { people, dogs, herds, cows: herds.reduce((s, v) => s + v, 0), horses };
 }
 
 const lin = list => Object.freeze(list.map(hexToLinear));
@@ -53,6 +57,9 @@ export const PAINTS = Object.freeze({
 export const HEADWEAR = Object.freeze({ none: 0, scarf: 1, cap: 2, hat: 3 });
 // Cow coats (cow mesh paints by index): black and white, brown, red and white.
 export const COW_PAINTS = 3;
+// Horse coats (horse mesh paints by index, animals/horse.js HORSE_COATS): bay, chestnut, dark brown,
+// light grey.
+export const HORSE_PAINTS = 4;
 // Village dog coats (luminance remap of the dog's coat): [dark, light] pairs.
 export const DOG_PAINTS = Object.freeze([
   lin(['#1c1a18', '#a0805a']), // black and tan

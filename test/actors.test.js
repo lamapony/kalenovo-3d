@@ -41,11 +41,11 @@ test('rect index equals inRect over all rects; road index depth is positive only
 });
 
 test('counts: 14 people, 4 cows in one herd, 3 dogs at density 1; 24, 8, 4 at 2; halved on WebGL2 and on low quality', () => {
-  assert.deepEqual(actorCounts(1), { people: 14, dogs: 3, herds: [4], cows: 4 });
-  assert.deepEqual(actorCounts(2), { people: 24, dogs: 4, herds: [4, 4], cows: 8 });
-  assert.deepEqual(actorCounts(0), { people: 0, dogs: 0, herds: [], cows: 0 });
-  assert.deepEqual(actorCounts(1, { webgl: true }), { people: 7, dogs: 2, herds: [3], cows: 3 });
-  assert.deepEqual(actorCounts(2, { webgl: true }), { people: 12, dogs: 2, herds: [4], cows: 4 });
+  assert.deepEqual(actorCounts(1), { people: 14, dogs: 3, herds: [4], cows: 4, horses: 3 });
+  assert.deepEqual(actorCounts(2), { people: 24, dogs: 4, herds: [4, 4], cows: 8, horses: 5 });
+  assert.deepEqual(actorCounts(0), { people: 0, dogs: 0, herds: [], cows: 0, horses: 0 });
+  assert.deepEqual(actorCounts(1, { webgl: true }), { people: 7, dogs: 2, herds: [3], cows: 3, horses: 2 });
+  assert.deepEqual(actorCounts(2, { webgl: true }), { people: 12, dogs: 2, herds: [4], cows: 4, horses: 3 });
   assert.equal(actorCounts(2, { webgl: true, low: true }).people, 6);
   assert.equal(PEOPLE_ORDER.length, 24);
   for (const k of ['adult', 'child', 'granny', 'tipsy']) assert.ok(PEOPLE_ORDER.slice(0, 7).includes(k), k);
@@ -88,7 +88,7 @@ test('ten simulated minutes, 3 seeds, real data: never inside a house or through
         states.add(`${a.kind}:${a.state}`);
       }
     });
-    assert.equal(A.actors.length, 24 + 8 + 4);
+    assert.equal(A.actors.length, 24 + 8 + 4 + 5);
     for (const a of A.actors) assert.ok((travelled.get(a.id) ?? 0) > 60, `seed ${seed}: ${a.kind} ${a.id} moved only ${travelled.get(a.id)?.toFixed(1)} m`);
     for (const s of ['adult:chat', 'granny:stand', 'cow:graze', 'cow:walk', 'dog:sniff', 'dog:trot']) assert.ok(states.has(s), `seed ${seed}: no ${s}`);
   }
@@ -143,7 +143,7 @@ test('all fields packed for people and animals stay finite across many steps, an
     A.step(ctx);
     for (const a of A.actors) {
       lerpPose(a, .5, pose);
-      const packed = a.kind === 'cow' || a.kind === 'dog'
+      const packed = a.kind === 'cow' || a.kind === 'dog' || a.kind === 'horse'
         ? animalInstance(a, pose, animalState, a.kind === 'dog' ? .2 : 0)
         : personInstance(a, pose, personState);
       for (const [k, v] of Object.entries(packed)) {

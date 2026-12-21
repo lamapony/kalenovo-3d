@@ -12,6 +12,10 @@
 //   stand in the road; cars wait and honk) and followers keeping a loose cluster; they graze (head
 //   down) in between.
 // - Village dogs: trot and walk the verges, sniff, lie down.
+// - Horses: one loose group like a cow herd (leader on verges or in the road, followers around it),
+//   walking a little faster, grazing, standing; they run off from a bark (reactions.js). Horses use
+//   their own random stream and come after every other actor, so the others keep their places,
+//   looks and routes for a lifeSeed; a running horse also treats the other actors as solid.
 // Cars: before stepping onto a road an actor waits while a moving car is near or arriving soon;
 // nobody ever steps into a car footprint (dynamic blocker), and the cars get every actor as a point
 // obstacle (obstacles: {x, z, r, slow, honk}). An actor a car has been waiting for steps off the road
@@ -28,8 +32,9 @@ import { mixSeed } from '../traffic/lanePilot.js';
 import { nearestOnGraph } from '../graph/laneGraph.js';
 import { viewCone } from '../traffic/traffic.js';
 import { createPointHash, createRectIndex, createRoadIndex } from './space.js';
-import { KINDS, PEOPLE_ORDER, PAINTS, HEADWEAR, COW_PAINTS, DOG_PAINTS } from './kinds.js';
-import { REACT, personHears, attending, lookYaw, waveEnvelope, stepAwayTarget, sideOf, fleeSide, dogHears, barkPose } from './reactions.js';
+import { KINDS, PEOPLE_ORDER, PAINTS, HEADWEAR, COW_PAINTS, DOG_PAINTS, HORSE_PAINTS } from './kinds.js';
+import { REACT, personHears, attending, lookYaw, waveEnvelope, stepAwayTarget, sideOf, fleeSide, dogHears, barkPose, horseRunSpeed } from './reactions.js';
+import { horseRig, horseGait, horseStride, HORSE_GRAZE } from '../animals/horse.js';
 
 export const ACTORS = Object.freeze({
   step: 1 / 30, cycle: 8, // fixed step (s); spawn / despawn check every `cycle` steps
@@ -37,9 +42,16 @@ export const ACTORS = Object.freeze({
   candidateStep: 6, endGap: 9, portalGap: 6, deadGap: 4, look: 2,
   stuck: 1.2, wait: 25, chatRange: 2.4, chatCool: 60,
   // Standing in front of a car that waits for it this long (s), an actor leaves the road.
-  yieldAfter: Object.freeze({ cow: [6, 12], dog: [2, 4], person: [1, 2] }),
+  yieldAfter: Object.freeze({ cow: [6, 12], horse: [6, 12], dog: [2, 4], person: [1, 2] }),
+  // The horse group's start spot: in the start view [near, far] m ahead within the cone cos, at
+  // least [cows] m from every cow and [others] m from every other actor; tried in order.
+  horseApart: Object.freeze([25, 18]),
+  horsePasses: Object.freeze([[35, 70, .82, 25, 6], [35, 70, .82, 18, 3.5], [35, 70, .7, 18, 3], [30, 90, .7, 15, 3]]),
 });
 
+const HORSE_RIG = horseRig();
+
+const ANIMALS = new Set(['cow', 'dog', 'horse']);
 const DOG_STATES = { trot: [6, 15], walk: [5, 12], sniff: [2, 6], lie: [15, 40] };
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -70,6 +82,8 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
   const houses = createRectIndex(rects), fenceIndex = createFenceIndex(fences), roads = createRoadIndex(graph);
   const hash = createPointHash(8);
   const random = randomGenerator(mixSeed(seed, 0x5eed7a));
+  // Horses place and respawn from their own stream, so the other actors' draws never change.
+  const horseRandom = randomGenerator(mixSeed(seed, 0x40f5e));
   const startVisible = visible ?? (view ? viewCone(view) : () => false);
   const blockedPoint = (x, z, m) => houses.blocked(x, z, m);
   const tmp = {}, tmp2 = {}, near = [];
@@ -144,7 +158,7 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
       scale: range(rnd, K.scale), state: 'walk', timer: range(rnd, [3, 12]), nextStop: K.stop ? range(rnd, K.stop[0]) : 0,
       nextCross: K.recross * (.5 + rnd()), route: null, link: null, verge: 2, lat: 0, stuck: 0, waited: 0, chatCool: range(rnd, [5, 30]),
       partner: null, phase: rnd(), amount: 0, run: 0, trot: 0, sniff: 0, lie: 0, wag: .15, jaw: 0, pitch: 0, roll: 0, t: rnd() * 100, jumped: true,
-      obstacle: { x: 0, z: 0, r: K.obstacleR, slow: true, honk: kind === 'cow' || kind === 'dog', kind },
+      obstacle: { x: 0, z: 0, r: K.obstacleR, slow: true, honk: kind === 'cow' || kind === 'dog' || kind === 'horse', kind },
       blocking: 0, blockMark: false, clearing: null,
       react: null, headYaw: 0, attend: 0, wave: 0, flee: null, answer: null, bark: 0,
       ...extra,
@@ -158,6 +172,7 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
   function looks(a) {
     const r = a.rnd;
     if (a.kind === 'cow') return { paint: Math.floor(r() * COW_PAINTS) % COW_PAINTS, seed: r() };
+    if (a.kind === 'horse') return { paint: Math.floor(r() * HORSE_PAINTS) % HORSE_PAINTS, seed: r() };
     if (a.kind === 'dog') return { paint: Math.floor(r() * DOG_PAINTS.length) % DOG_PAINTS.length, seed: r() };
     const child = a.kind === 'child', granny = a.kind === 'granny';
     const coat = pick(r, child ? PAINTS.childCoat : PAINTS.coat), legs = pick(r, PAINTS.legs);
@@ -174,10 +189,10 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
   }
 
   // ------------------------------------------------------------ placement ----
-  function freeCandidate(filter, K) {
+  function freeCandidate(filter, K, rng = random) {
     const ok = candidates.filter(c => filter(c) && (!K || !spawnCarBlocked(c.x, c.z, K))
       && actors.every(b => b.route === null || (b.x - c.x) ** 2 + (b.z - c.z) ** 2 > C.spacing ** 2));
-    return ok.length ? ok[Math.floor(random() * ok.length) % ok.length] : null;
+    return ok.length ? ok[Math.floor(rng() * ok.length) % ok.length] : null;
   }
   const inCone = (c, d0, d1, cos = .82) => {
     if (!view) return false;
@@ -186,12 +201,23 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
   };
   const ring = (c, d0, d1) => { const d = view ? Math.hypot(c.x - view.x, c.z - view.z) : 100; return d >= d0 && d <= d1; };
 
+  // Horses also keep clear of every other placed actor (cows keep their old placement).
+  const clearOfActors = (f, x, z) => actors.every(b => b === f || !b.route || (b.x - x) ** 2 + (b.z - z) ** 2 > (b.r + f.r + 2) ** 2);
   function spawnHerd(leader, members) {
-    const L = leader, fx = Math.sin(L.heading), fz = Math.cos(L.heading);
+    const L = leader, fx = Math.sin(L.heading), fz = Math.cos(L.heading), horse = L.kind === 'horse';
     const okSpot = (f, x, z) => !houses.blocked(x, z, f.r + .1) && !fenceIndex.blockedMove(L.x, L.z, x, z, f.r)
-      && !spawnCarBlocked(x, z, f.K) && Math.abs(x) < limit && Math.abs(z) < limit;
+      && !spawnCarBlocked(x, z, f.K) && Math.abs(x) < limit && Math.abs(z) < limit && (!horse || clearOfActors(f, x, z));
     for (const f of members) {
-      f.offset = { back: range(f.rnd, [2.5, 7]), side: range(f.rnd, [-3, 3]) };
+      f.offset = horse ? { back: range(f.rnd, [3, 7.5]), side: range(f.rnd, [-2, 2]) } : { back: range(f.rnd, [2.5, 7]), side: range(f.rnd, [-3, 3]) };
+      if (horse) {
+        f.flee = null;
+        // A few tries around the leader before giving up on this follower's own spot.
+        for (let k = 0; k < 6; k++) {
+          const x = L.x - fx * f.offset.back + fz * f.offset.side, z = L.z - fz * f.offset.back - fx * f.offset.side;
+          if (okSpot(f, x, z)) break;
+          f.offset = { back: range(f.rnd, [2.5, 9]), side: range(f.rnd, [-2.5, 2.5]) };
+        }
+      }
       let x = L.x - fx * f.offset.back + fz * f.offset.side, z = L.z - fz * f.offset.back - fx * f.offset.side;
       if (!okSpot(f, x, z)) {
         const mx = L.x - fx * f.offset.back - fz * f.offset.side, mz = L.z - fz * f.offset.back + fx * f.offset.side;
@@ -201,6 +227,46 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
       place(f, x, z, L.heading);
       f.route = L.route; f.state = 'walk';
     }
+  }
+  // Horse group: on the street 35..70 m ahead in the start view (verge or road shoulder, clear of
+  // the cow herd, cars, houses, fences and other actors, the whole group inside the view), else out
+  // of view on the respawn ring.
+  function spawnHorses(n) {
+    const leader = makeActor('horse', { herd: 0, leader: true, gallop: 0 }), K = leader.K;
+    leader.members = [];
+    for (let k = 1; k < n; k++) leader.members.push(makeActor('horse', { herd: 0, leader: false, lead: leader, gallop: 0 }));
+    const group = [leader, ...leader.members];
+    const cowsPlaced = actors.filter(b => b.kind === 'cow' && b.route);
+    const apart = (c, m = C.horseApart[0]) => cowsPlaced.every(b => (b.x - c.x) ** 2 + (b.z - c.z) ** 2 > m * m);
+    // Passes: [near, far, cos, metres from the cows, metres from other actors].
+    for (const [d0, d1, cos, cowM, clearM] of view ? C.horsePasses : []) {
+      const spots = [];
+      for (const e of edges) {
+        const hw = e.width / 2;
+        for (let s = 4; s <= e.length - 4; s += 3) for (const side of [1, -1]) for (const off of [hw + 1.2, hw + .5]) {
+          const p = vergeAt(e, s, side, off, {});
+          if (!inCone(p, d0, d1, cos) || !apart(p, cowM)) continue;
+          const ax = axisAt(e, s, tmp2);
+          if (houses.blocked(p.x, p.z, K.r + .4) || fenceIndex.blockedMove(ax.x, ax.z, p.x, p.z, K.r) || spawnCarBlocked(p.x, p.z, K)) continue;
+          if (!actors.every(b => !b.route || b.kind === 'horse' || (b.x - p.x) ** 2 + (b.z - p.z) ** 2 > clearM ** 2)) continue;
+          spots.push({ x: p.x, z: p.z, edge: e.id, s, side, off });
+        }
+      }
+      for (let tries = 0; tries < 12 && spots.length; tries++) {
+        const i = Math.floor(horseRandom() * spots.length) % spots.length, c = spots[i];
+        spots.splice(i, 1);
+        for (const f of group) f.route = null;
+        leader.route = { edge: c.edge, s: c.s, dir: leader.rnd() < .5 ? 1 : -1, side: c.side, off: c.off };
+        leader.verge = c.off - edges[c.edge].width / 2;
+        place(leader, c.x, c.z, routeHeading(leader));
+        leader.link = null;
+        spawnHerd(leader, leader.members);
+        if (leader.members.every(f => f.x !== leader.x || f.z !== leader.z) && group.every(f => inCone(f, d0 - 5, d1 + 8, cos - .05))) return;
+      }
+      for (const f of group) f.route = null;
+    }
+    const c = freeCandidate(c => ring(c, 60, 220) && !startVisible(c.x, c.z) && apart(c, C.horseApart[0]), K, horseRandom) || freeCandidate(() => true, K, horseRandom);
+    if (c) { initRoute(leader, c, K); spawnHerd(leader, leader.members); }
   }
 
   if (candidates.length) {
@@ -223,6 +289,7 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
       const c = (i === 0 && freeCandidate(c => inCone(c, 15, 90), a.K)) || freeCandidate(c => ring(c, 30, 200), a.K) || freeCandidate(() => true, a.K);
       if (c) initRoute(a, c, a.K);
     }
+    if (counts.horses) spawnHorses(counts.horses);
   }
   // Actors without a place (no candidates) are dropped.
   for (let i = actors.length - 1; i >= 0; i--) if (!actors[i].route) actors.splice(i, 1);
@@ -231,9 +298,11 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
   // Dynamic blocker of the current mover: car footprints (grown by its radius + 0.15 m) and the
   // player. A point is blocked when it lies deeper inside them than where the move started, so an
   // actor a car came close to can still step away but never closer.
-  let moverR = .3, moverDepth = 0;
+  let moverR = .3, moverDepth = 0, mover = null, moverSolid = false;
   function dynamicDepth(x, z) {
     let depth = 0;
+    // A running horse treats the other actors near it (queried by locomote) as solid circles.
+    if (moverSolid) for (const b of near) if (b !== mover) depth = Math.max(depth, moverR + b.r - Math.hypot(x - b.x, z - b.z));
     for (const v of cars) {
       const s = v.pilot.state, f = v.type.footprint, m = moverR + CAR_MARGIN;
       if (!inFootprint(x, z, s, m, f)) continue;
@@ -307,7 +376,7 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
     a.heading = wrap(a.heading + clamp(diff, -turn, turn));
     if (speed <= 0) return 0;
     const d = speed * H * Math.max(.15, Math.cos(Math.min(Math.abs(diff), Math.PI / 2)));
-    moverR = a.r; moverDepth = dynamicDepth(a.x, a.z);
+    moverR = a.r; mover = a; moverSolid = a.kind === 'horse' && a.flee?.phase === 'run'; moverDepth = dynamicDepth(a.x, a.z);
     const next = stepMovement(a, Math.sin(a.heading) * d, Math.cos(a.heading) * d, { limit, radius: a.r, houseMargin: a.r, blockedPoint, fenceIndex, dynamicBlocked });
     const moved = Math.hypot(next.x - a.x, next.z - a.z);
     a.x = next.x; a.z = next.z;
@@ -344,7 +413,7 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
     if (a.stuck > C.stuck) {
       a.stuck = 0;
       if (a.link) { a.link = null; R.dir = -R.dir; }
-      else if (a.verge > 1.6 && a.kind !== 'cow') { a.verge = Math.max(1.2, a.verge - 1.2); R.off = edges[R.edge].width / 2 + a.verge; }
+      else if (a.verge > 1.6 && !a.K.herd) { a.verge = Math.max(1.2, a.verge - 1.2); R.off = edges[R.edge].width / 2 + a.verge; }
       else R.dir = -R.dir;
     }
     return moved;
@@ -366,7 +435,7 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
       }
     }
     if (!a.clearing) return false;
-    const c = a.clearing, speed = a.kind === 'cow' ? .8 : a.kind === 'dog' ? 1.6 : Math.max(a.cruise, 1);
+    const c = a.clearing, speed = a.kind === 'cow' ? .8 : a.kind === 'horse' ? 1.1 : a.kind === 'dog' ? 1.6 : Math.max(a.cruise, 1);
     const moved = locomote(a, c.x, c.z, speed);
     a.speed = moved / H;
     // The near verge is cut off (the waiting car itself, a fence): step off to the far side instead.
@@ -469,10 +538,11 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
   // ------------------------------------------------------------- bark heard ----
   const heard = [], heardNear = [], events = [], eventPool = [];
   function hearBark(b) {
-    hash.query(b.x, b.z, Math.max(REACT.person.hear, REACT.cow.hear, REACT.dog.hear), heardNear);
+    hash.query(b.x, b.z, Math.max(REACT.person.hear, REACT.cow.hear, REACT.dog.hear, REACT.horse.hear), heardNear);
     for (const a of heardNear) {
       const d = Math.hypot(a.x - b.x, a.z - b.z);
       if (a.kind === 'cow') { if (d <= REACT.cow.hear) startFlee(a, b); }
+      else if (a.kind === 'horse') { if (d <= REACT.horse.hear && !a.clearing) startHorseFlee(a, b); }
       else if (a.kind === 'dog') {
         if (a.answer || a.clearing) continue;
         const plan = dogHears(d, a.rnd);
@@ -581,6 +651,109 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
     quadPose(a, .75, .25);
   }
 
+  // ---------------------------------------------------------------- horses ----
+  // Run off from a bark: head up (alert), then to the far verge 15..25 m away from the dog, along the
+  // road away from it; stop, look back at the dog, then graze.
+  function startHorseFlee(a, b) {
+    const R = REACT.horse, n = nearestOnGraph(graph, a.x, a.z, 30), dist = range(a.rnd, R.dist);
+    let x, z, edge = -1, side = 0;
+    if (n) {
+      const e = edges[n.edge], ax = axisAt(e, n.s, tmp);
+      side = fleeSide(sideOf(a.x, a.z, ax.x, ax.z, ax.tx, ax.tz), sideOf(b.x, b.z, ax.x, ax.z, ax.tx, ax.tz));
+      const along = (a.x - b.x) * ax.tx + (a.z - b.z) * ax.tz >= 0 ? 1 : -1;
+      const off = e.width / 2 + range(a.rnd, R.verge), lat = (a.x - ax.x) * ax.tz - (a.z - ax.z) * ax.tx;
+      const ahead = Math.sqrt(Math.max(0, dist * dist - (side * off - lat) ** 2));
+      const p = vergeAt(e, clamp(n.s + along * ahead, 1, e.length - 1), side, off, tmp);
+      x = p.x; z = p.z; edge = n.edge;
+    } else {
+      const dx = a.x - b.x, dz = a.z - b.z, l = Math.hypot(dx, dz) || 1;
+      x = a.x + dx / l * dist; z = a.z + dz / l * dist;
+    }
+    const F = a.flee ??= {};
+    const v = F.phase === 'run' ? F.v : 0;
+    Object.assign(F, { phase: v > 0 ? 'run' : 'alert', t: 0, alert: range(a.rnd, R.alert), x, z, top: range(a.rnd, R.speed), v, edge, side, look: range(a.rnd, R.look), bx: b.x, bz: b.z });
+    a.state = 'flee'; a.stuck = 0; a.partner = null;
+  }
+  function horseFleeStep(a) {
+    const F = a.flee, R = REACT.horse;
+    F.t += H;
+    if (F.phase === 'alert') {
+      locomote(a, F.x, F.z, 0);
+      if (F.t >= F.alert) { F.phase = 'run'; F.t = 0; }
+      return 0;
+    }
+    if (F.phase === 'run') {
+      const d = Math.hypot(F.x - a.x, F.z - a.z), want = horseRunSpeed(d, F.top);
+      F.v = F.v < want ? Math.min(want, F.v + R.accel * H) : Math.max(want, F.v - R.decel * H);
+      const moved = locomote(a, F.x, F.z, F.v);
+      if (d < .8 || F.t > R.time || a.stuck > .8) { F.phase = 'look'; F.t = 0; F.v = 0; a.stuck = 0; }
+      return moved / H;
+    }
+    // Look back at the dog (where it barked, or where it is now), then graze.
+    locomote(a, player ? player.x : F.bx, player ? player.z : F.bz, 0);
+    if (F.t >= F.look) {
+      a.flee = null; a.state = 'graze'; a.timer = range(a.rnd, R.rest);
+      // The group keeps to the verge it ran to.
+      if (a.leader && a.route && !a.link && F.edge === a.route.edge && F.side) {
+        a.route.side = F.side; a.verge = R.verge[0]; a.route.off = edges[a.route.edge].width / 2 + a.verge;
+      }
+    }
+    return 0;
+  }
+  const gait = { amount: 0, trot: 0, gallop: 0 };
+  function horse(a) {
+    a.t += H;
+    const K = a.K;
+    let speed = 0;
+    if (clearRoad(a)) { speed = a.speed; a.flee = null; }
+    else if (a.flee) speed = horseFleeStep(a);
+    else if (a.leader) {
+      if ((a.timer -= H) <= 0) {
+        const u = a.rnd();
+        a.state = a.state !== 'walk' ? 'walk' : u < .7 ? 'graze' : 'stand';
+        a.timer = a.state === 'graze' ? range(a.rnd, [12, 35]) : a.state === 'stand' ? range(a.rnd, [5, 12]) : range(a.rnd, [12, 30]);
+        if (a.state === 'walk' && roads.depth(a.x, a.z) > 0 && a.rnd() < .6) { a.verge = range(a.rnd, [1, 3.5]); a.route.off = edges[a.route.edge].width / 2 + a.verge; }
+        else if (a.state === 'walk' && a.rnd() < .35) { a.verge = range(a.rnd, K.verge); a.route.off = edges[a.route.edge].width / 2 + a.verge; }
+      }
+      if (a.state === 'walk') speed = follow(a, a.cruise) / H;
+      else locomote(a, a.x + Math.sin(a.heading), a.z + Math.cos(a.heading), 0);
+    } else {
+      const L = a.lead, fx = Math.sin(L.heading), fz = Math.cos(L.heading);
+      let tx = L.x - fx * a.offset.back + fz * a.offset.side, tz = L.z - fz * a.offset.back - fx * a.offset.side;
+      // Keep to the leader's side away from the road (no walking back in front of a waiting car).
+      const depth = roads.depth(tx, tz);
+      if (depth > -1) {
+        const mx = L.x - fx * a.offset.back - fz * a.offset.side, mz = L.z - fz * a.offset.back + fx * a.offset.side;
+        if (roads.depth(mx, mz) < depth - .5) { a.offset.side = -a.offset.side; tx = mx; tz = mz; }
+      }
+      const d = Math.hypot(tx - a.x, tz - a.z);
+      if (d > 2.5 && !mustWait(a, tx, tz)) {
+        a.state = 'walk';
+        speed = locomote(a, tx, tz, clamp(.4 + .35 * (d - 2.5), .4, 1.5)) / H;
+        if (a.stuck > 3) { a.stuck = 0; a.offset.side = -a.offset.side; }
+      } else {
+        if (a.state === 'walk' || a.state === 'flee') { a.state = L.state === 'graze' || a.rnd() < .6 ? 'graze' : 'stand'; a.timer = range(a.rnd, [5, 18]); }
+        if ((a.timer -= H) <= 0) { a.state = a.state === 'graze' ? 'stand' : 'graze'; a.timer = range(a.rnd, [5, 18]); }
+        locomote(a, a.x + Math.sin(a.heading), a.z + Math.cos(a.heading), 0);
+      }
+    }
+    a.speed = speed;
+    horseGait(speed, gait);
+    a.amount = damp(a.amount, gait.amount, .25, H);
+    a.trot = damp(a.trot, gait.trot, .3, H);
+    a.gallop = damp(a.gallop ?? 0, gait.gallop, .35, H);
+    a.phase = (a.phase + speed * H / (horseStride(HORSE_RIG, a.amount, a.trot, a.gallop) * a.scale)) % 1;
+    const graze = !a.flee && a.state === 'graze';
+    a.sniff = damp(a.sniff, graze ? HORSE_GRAZE.sniff : 0, .7, H);
+    a.jaw = a.sniff / HORSE_GRAZE.sniff * HORSE_GRAZE.jaw + (graze ? .06 * Math.sin(a.t * 4.5) : 0);
+    const alert = a.flee ? (a.flee.phase === 'run' ? .25 : 1) : a.state === 'stand' ? .15 : 0;
+    a.bark = damp(a.bark, alert, .2, H);
+    // Tail swish now and then.
+    if ((a.swish = (a.swish ?? range(a.rnd, [2, 8])) - H) <= 0) a.swish = range(a.rnd, [3, 10]);
+    a.wag = damp(a.wag, a.swish < 1 && !a.flee ? 1 : .2, .15, H);
+    quadPose(a, .8, .3);
+  }
+
   // ---------------------------------------------------------------- dogs ----
   function dog(a) {
     a.t += H;
@@ -624,14 +797,15 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
     const far = a => (a.x - px) ** 2 + (a.z - pz) ** 2 > C.despawn ** 2 && !isVisible(a.x, a.z);
     const ringOk = c => { const d2 = (c.x - px) ** 2 + (c.z - pz) ** 2; return d2 >= C.near ** 2 && d2 <= C.far ** 2 && !isVisible(c.x, c.z); };
     for (const a of actors) {
-      if (a.kind === 'cow' && !a.leader) continue;
+      if (a.K.herd && !a.leader) continue;
       const group = a.members ? [a, ...a.members] : [a];
       if (!group.every(far)) continue;
-      const c = freeCandidate(ringOk, a.K);
+      const c = freeCandidate(ringOk, a.K, a.kind === 'horse' ? horseRandom : random);
       if (!c) continue;
       a.rnd = randomGenerator(mixSeed(seed, 0xbeef + a.id * 131 + steps));
       initRoute(a, c, a.K);
       a.state = 'walk'; a.timer = range(a.rnd, [3, 10]); a.partner = null;
+      if (a.kind === 'horse') a.flee = null;
       if (a.members) spawnHerd(a, a.members);
     }
   }
@@ -643,11 +817,15 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
     for (const a of actors) { a.px = a.x; a.pz = a.z; a.ph = a.heading; a.py = a.y; a.jumped = false; a.blockMark = false; }
     for (const v of cars) {
       const s = v.pilot.state, b = s.blockedBy?.actor;
-      if (b && Math.abs(s.speed) < .05) b.blockMark = true;
+      if (b && Math.abs(s.speed) < .05) {
+        b.blockMark = true;
+        // A car held up by one horse waits for the group: they all step off together.
+        if (b.kind === 'horse') { const L = b.lead ?? b; L.blockMark = true; for (const m of L.members ?? []) m.blockMark = true; }
+      }
     }
     for (const a of actors) a.blocking = a.blockMark ? a.blocking + H : 0;
     for (const a of actors) {
-      if (a.kind === 'cow') cow(a); else if (a.kind === 'dog') dog(a); else person(a);
+      if (a.kind === 'cow') cow(a); else if (a.kind === 'dog') dog(a); else if (a.kind === 'horse') horse(a); else person(a);
     }
     steps++;
     if (steps % C.cycle === 0) cycle(ctx);
@@ -681,7 +859,7 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
     step(ctx = {}) { events.length = 0; stepOnce(ctx); },
     // Inside an actor's circle grown by margin (blockers for the player).
     blocked(x, z, margin = 0) { return hash.blocked(x, z, margin); },
-    count(kind) { return actors.filter(a => kind === 'people' ? a.kind !== 'cow' && a.kind !== 'dog' : a.kind === kind).length; },
+    count(kind) { return actors.filter(a => kind === 'people' ? !ANIMALS.has(a.kind) : a.kind === kind).length; },
   };
 }
 
