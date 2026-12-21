@@ -20,6 +20,7 @@ import { buildCowGeometry, cowRig, COW_COATS } from './animals/model.js';
 import { buildHorseGeometry, horseRig, HORSE_COATS } from './animals/horse.js';
 import { buildDogGeometry } from './dog/model.js';
 import { DOG_PAINTS } from './actors/kinds.js';
+import { createContactShadows, CONTACT } from './contactShadow.js';
 import { cullInstances, ACTOR_DRAW_DISTANCE, VEHICLE_DRAW_DISTANCE, SHADOW_DISTANCE } from './cull.js';
 
 // The live layer is a separate sibling, never frozen by freezeMatrices or merged into TiledBuilders.
@@ -119,6 +120,11 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       group.add(villageDogs.mesh);
     }
   }
+  // Contact shadows under every actor, car and the player dog (contactShadow.js): one draw.
+  const contactCapacity = 1 + (traffic ? max : 0) + (actors ? actors.actors.length + 8 : 0);
+  const contacts = traffic || actors || (enabled && params.player === 'dog') ? createContactShadows(contactCapacity) : null;
+  const contactOpts = { scale: 1, sx: 1, sz: 1, lift: 0 };
+  const resetOpts = () => { contactOpts.scale = 1; contactOpts.sx = 1; contactOpts.sz = 1; contactOpts.lift = 0; return contactOpts; };
   // Instance states of the actors at their drawn pose (arrays reused frame to frame).
   const pose = {}, personStates = [], cowStates = [], dogStates = [], horseStates = [], pool = { person: [], cow: [], dog: [], horse: [] };
   function drawActors() {
@@ -126,6 +132,11 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     personStates.length = cowStates.length = dogStates.length = horseStates.length = 0;
     for (const a of actors.actors) {
       lerpPose(a, alpha, pose);
+      if (contacts) {
+        const o = resetOpts();
+        if (a.look?.head > 1) o.scale = .75; // children
+        contacts.add(pose.x, pose.z, pose.heading, CONTACT[a.kind] ?? CONTACT.person, height, eye, o);
+      }
       if (a.kind === 'cow') cowStates.push(animalInstance(a, pose, pool.cow[cowStates.length] ??= {}));
       else if (a.kind === 'horse') horseStates.push(animalInstance(a, pose, pool.horse[horseStates.length] ??= {}));
       else if (a.kind === 'dog') dogStates.push(animalInstance(a, pose, pool.dog[dogStates.length] ??= {}, LIE_DROP));
@@ -136,7 +147,24 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     if (villageDogs) draw(villageDogs, dogStates, ACTOR_DRAW_DISTANCE);
     if (horses) draw(horses, horseStates, ACTOR_DRAW_DISTANCE);
   }
+  function drawContacts(dogVisible) {
+    if (!contacts) return;
+    contacts.begin();
+    if (player && dogVisible) {
+      const o = resetOpts(), s = player.state;
+      o.lift = s.lift ?? 0;
+      contacts.add(s.x, s.z, s.heading, CONTACT.player, height, eye, o);
+    }
+    if (traffic) for (const v of traffic.vehicles) {
+      const o = resetOpts(), f = v.type.footprint, i = v.instance;
+      if (!i) continue;
+      o.sz = f.halfLength * .97; o.sx = f.halfWidth * .98;
+      contacts.add(i.x, i.z, i.yaw, CONTACT.car, height, eye, o);
+    }
+  }
+  drawContacts(false);
   if (actors) drawActors();
+  if (contacts) contacts.end();
   const states = [{}];
   if (enabled && params.player === 'dog') {
     const { dog } = validateDog(dogDoc);
@@ -159,6 +187,8 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     if (spawn) player.place(spawn.x, spawn.z, 1.75);
     dogs.update([player.instance(states[0])]);
   }
+  // Drawn after every life mesh, last child of the group.
+  if (contacts) group.add(contacts.mesh);
   function blockers(x, z) {
     return !disposed && ((traffic ? traffic.blocked(x, z, BLOCK_MARGIN) : false) || (actors ? actors.blocked(x, z, BLOCK_MARGIN) : false));
   }
@@ -225,6 +255,10 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       const dogActive = Boolean(player && activeControls?.player === player);
       // Drawn only while controlled and not in its eye view; the idle dog is hidden and blocks nothing.
       if (dogs) dogs.update([player.instance(states[0], dogActive && !activeControls.camera?.eye)]);
+      if (camera) { eye.x = camera.position.x; eye.z = camera.position.z; }
+      // Contact shadows: the dog and the cars here, the actors in drawActors (at their drawn pose).
+      drawContacts(dogActive && !activeControls.camera?.eye);
+      if (!(traffic || actors)) contacts?.end();
       if (traffic || actors) {
         // The car stops for the active controller: the dog when controlled, else the walker (camera).
         const at = dogActive ? player.state : camera?.position;
@@ -248,6 +282,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
         }
         if (vehicles) drawVehicles();
         if (actors) drawActors();
+        contacts?.end();
         if (horn) {
           clock += dt;
           for (const v of traffic.vehicles) {
@@ -274,12 +309,13 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       for (const m of vehicles ?? []) { group.remove(m.mesh); m.dispose(); }
       for (const m of [people, cows, villageDogs, horses]) if (m) { group.remove(m.mesh); m.dispose(); }
       if (dogs) { group.remove(dogs.mesh); dogs.dispose(); }
+      if (contacts) { group.remove(contacts.mesh); contacts.dispose(); }
       group.parent?.remove(group);
     },
     stats() {
       if (disposed) return actors ? { enabled, meshes: 0, actors: 0, cars: 0, people: 0, cows: 0, dogs: 0, horses: 0 } : { enabled, meshes: 0, actors: 0 };
       const cars = traffic ? traffic.vehicles.length : 0, n = actors?.actors.length ?? 0;
-      const meshes = (dogs ? 1 : 0) + (vehicles?.length ?? 0) + [people, cows, villageDogs, horses].filter(Boolean).length;
+      const meshes = (dogs ? 1 : 0) + (contacts ? 1 : 0) + (vehicles?.length ?? 0) + [people, cows, villageDogs, horses].filter(Boolean).length;
       const stats = { enabled, meshes, actors: (player ? 1 : 0) + cars + n };
       return actors ? { ...stats, cars, people: actors.count('people'), cows: actors.count('cow'), dogs: actors.count('dog'), horses: actors.count('horse') } : stats;
     },

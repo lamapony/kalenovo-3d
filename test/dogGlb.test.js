@@ -182,7 +182,7 @@ test('createLife swaps in the glb dog: hidden (scale 0) while loading, same mesh
   await life.ready;
   control(life);
   life.update(1 / 60);
-  assert.equal(life.group.children.length, 1);
+  assert.equal(life.group.children.length, 2); // the dog and its contact shadow
   assert.equal(mesh.material, material);
   assert.equal(vertexCount(mesh), glbToDogGeometry(bytes, dog).vertices);
   assert.equal(scaleOf(mesh), 1);

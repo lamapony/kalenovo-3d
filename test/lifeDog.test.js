@@ -9,8 +9,9 @@ const flat = () => 0;
 
 test('createLife with the dog is node-safe and keeps the walker otherwise', () => {
   const life = createLife({ params: { life: 1, player: 'dog' }, meta, ground: flat });
-  assert.equal(life.group.children.length, 1);
-  assert.deepEqual(life.stats(), { enabled: true, meshes: 1, actors: 1 });
+  // The dog and the contact shadows (one mesh).
+  assert.equal(life.group.children.length, 2);
+  assert.deepEqual(life.stats(), { enabled: true, meshes: 2, actors: 1 });
   assert.equal(typeof life.createControls, 'function');
   const mesh = life.group.children[0];
   assert.ok(mesh.isInstancedMesh && mesh.castShadow && mesh.receiveShadow && mesh.count === 1 && mesh.visible);

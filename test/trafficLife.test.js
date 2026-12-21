@@ -63,7 +63,7 @@ test('life=1 (walker): four vehicles at density 1 (six at 2), the first ahead of
 
 test('life=1&player=dog: dog and vehicles, the vehicle footprints block the player', () => {
   const life = createLife({ params: { ...base, player: 'dog', lifeFreeze: 5 }, meta, osm, ground: flat, loadDogModel: noModel });
-  assert.deepEqual(life.stats(), { enabled: true, meshes: 4, actors: 5 });
+  assert.deepEqual(life.stats(), { enabled: true, meshes: 5, actors: 5 }); // + contact shadows
   life.update(1 / 60, null);
   const c = life.traffic.vehicles[0].pilot.state;
   assert.ok(Math.hypot(c.x - spawn.x, c.z - spawn.z) > 30, 'the car is away from the dog');

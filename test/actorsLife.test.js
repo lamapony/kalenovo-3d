@@ -22,9 +22,10 @@ test('life=1 with houses: 14 people, 4 cows, 3 dogs and 4 cars at density 1, one
   assert.equal(s.actors, 1 + 4 + 21 + 3);
   const names = life.group.children.map(o => o.name);
   for (const n of ['life people', 'life cows', 'life village dogs', 'life dogs']) assert.ok(names.includes(n), n);
-  assert.ok(s.meshes <= 9 && s.meshes === life.group.children.length);
+  assert.ok(s.meshes <= 10 && s.meshes === life.group.children.length); // + the contact shadows
   // The player dog casts its own shadow; every other kind casts through its shadow twin (SHADOW_LAYER).
   for (const m of life.group.children) {
+    if (m.name === 'life contact shadows') { assert.ok(m.isInstancedMesh && !m.castShadow && !m.children.length); continue; }
     assert.ok(m.isInstancedMesh && m.receiveShadow, m.name);
     if (m.name === 'life dogs') { assert.ok(m.castShadow); continue; }
     const twin = m.children[0];
@@ -131,8 +132,8 @@ test('life.dispose disposes people, cows, village dogs, vehicles and their shado
     m.dispose = () => { meshDisposes.set(m, meshDisposes.get(m) + 1); orig(); };
   }
   assert.equal(twins.length, 7, '3 vehicle types + people + cows + village dogs + horses each have a shadow twin');
-  assert.equal(geos.size, 8, '7 instanced kinds + player dog');
-  assert.equal(mats.size, 8);
+  assert.equal(geos.size, 9, '7 instanced kinds + player dog + contact shadows');
+  assert.equal(mats.size, 9);
 
   life.dispose();
   for (const count of geos.values()) assert.equal(count, 1, 'each geometry disposed once');
@@ -342,7 +343,7 @@ test('lifeDensity 0.1: no cars, yet the actors of actorCounts walk, block, draw,
   const none = make({ lifeDensity: 0, player: 'dog' });
   assert.equal(none.actors, null);
   assert.equal(none.traffic, null);
-  assert.deepEqual(none.group.children.map(m => m.name), ['life dogs']);
+  assert.deepEqual(none.group.children.map(m => m.name), ['life dogs', 'life contact shadows']);
   none.update(1 / 60, camera, walker);
   assert.equal(none.blockers(spawn.x, spawn.z), false);
 });
