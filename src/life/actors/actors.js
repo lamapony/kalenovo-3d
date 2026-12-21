@@ -43,10 +43,14 @@ export const ACTORS = Object.freeze({
   stuck: 1.2, wait: 25, chatRange: 2.4, chatCool: 60,
   // Standing in front of a car that waits for it this long (s), an actor leaves the road.
   yieldAfter: Object.freeze({ cow: [6, 12], horse: [6, 12], dog: [2, 4], person: [1, 2] }),
-  // The horse group's start spot: in the start view [near, far] m ahead within the cone cos, at
-  // least [cows] m from every cow and [others] m from every other actor; tried in order.
+  // The horse group's start spot: in the start view [near, far] m ahead (the leader at most
+  // [leader] m: 60 CSS px tall on the phone and the desktop) within the cone cos (.975:
+  // inside the phone's narrow portrait frame, 16 degrees either side), at least [cows] m from every
+  // cow and [others] m from every other actor; tried in order. horseOffsets: verge offsets from the
+  // road edge (the start view looks across the south verge, the street bends away to the right).
   horseApart: Object.freeze([25, 18]),
-  horsePasses: Object.freeze([[35, 70, .82, 25, 6], [35, 70, .82, 18, 3.5], [35, 70, .8, 18, 3], [35, 70, .8, 15, 2], [35, 70, .8, 12, 1.5]]),
+  horsePasses: Object.freeze([[13, 26, .975, 18, 4, 16], [13, 26, .975, 14, 3, 16], [13, 26, .97, 12, 2, 17], [13, 28, .965, 10, 1.5, 19], [13, 30, .963, 10, 1.5, 22]]),
+  horseOffsets: Object.freeze([.6, 1.6, 2.6, 3.6]),
 });
 
 const HORSE_RIG = horseRig();
@@ -243,7 +247,7 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
     }
     return best ?? { x: L.x + Math.sin(L.heading) * 3, z: L.z + Math.cos(L.heading) * 3 };
   }
-  // Horse group: on the street 35..70 m ahead in the start view (verge or road shoulder, clear of
+  // Horse group: 13..30 m ahead in the start view, the leader nearest (beside the road, clear of
   // the cow herd, cars, houses, fences and other actors, the whole group inside the view), else out
   // of view on the respawn ring.
   function spawnHorses(n) {
@@ -253,14 +257,14 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
     const group = [leader, ...leader.members];
     const cowsPlaced = actors.filter(b => b.kind === 'cow' && b.route);
     const apart = (c, m = C.horseApart[0]) => cowsPlaced.every(b => (b.x - c.x) ** 2 + (b.z - c.z) ** 2 > m * m);
-    // Passes: [near, far, cos, metres from the cows, metres from other actors].
-    for (const [d0, d1, cos, cowM, clearM] of view ? C.horsePasses : []) {
+    // Passes: [near, far, cos, metres from the cows, metres from other actors, leader's far].
+    for (const [d0, d1, cos, cowM, clearM, lead] of view ? C.horsePasses : []) {
       const spots = [];
       for (const e of edges) {
         const hw = e.width / 2;
-        for (let s = 4; s <= e.length - 4; s += 3) for (const side of [1, -1]) for (const off of [hw + 1.2, hw + .5]) {
+        for (let s = 4; s <= e.length - 4; s += 1.5) for (const side of [1, -1]) for (const off of C.horseOffsets.map(o => hw + o)) {
           const p = vergeAt(e, s, side, off, {});
-          if (!inCone(p, d0, d1, cos) || !apart(p, cowM)) continue;
+          if (!inCone(p, d0, lead, cos) || !apart(p, cowM)) continue;
           const ax = axisAt(e, s, tmp2);
           if (houses.blocked(p.x, p.z, K.r + .4) || fenceIndex.blockedMove(ax.x, ax.z, p.x, p.z, K.r) || spawnCarBlocked(p.x, p.z, K)) continue;
           if (!actors.every(b => !b.route || b.kind === 'horse' || (b.x - p.x) ** 2 + (b.z - p.z) ** 2 > clearM ** 2)) continue;

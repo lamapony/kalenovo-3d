@@ -143,7 +143,7 @@ test('determinism: every other actor keeps its place, look and route with the ho
   }
 });
 
-test('start view: the whole group 35..70 m ahead inside the cone, on free ground, apart from the cows; else wholly out of view; 10 seeds x 3 backends', () => {
+test('start view: the whole group 13..30 m ahead inside the phone cone (was 35..70 m in the wide cone), the leader within 22 m, on free ground, apart from the cows; else wholly out of view; 10 seeds x 3 backends', () => {
   const startVisible = viewCone(view);
   for (const opt of [{}, { webgl: true }, { webgl: true, low: true }]) {
     let shown = 0;
@@ -152,7 +152,8 @@ test('start view: the whole group 35..70 m ahead inside the cone, on free ground
       const A = createActors({ graph, rects, fences, seed, counts: actorCounts(1, opt), view, limit, cars: traffic.vehicles });
       const horses = A.actors.filter(a => a.kind === 'horse'), cows = A.actors.filter(a => a.kind === 'cow');
       assert.equal(horses.length, actorCounts(1, opt).horses);
-      const inView = horses.map(h => { const dx = h.x - view.x, dz = h.z - view.z, d = Math.hypot(dx, dz); return d >= 35 && d <= 70 && (dx * view.fx + dz * view.fz) / d > .8; });
+      const inView = horses.map(h => { const dx = h.x - view.x, dz = h.z - view.z, d = Math.hypot(dx, dz); return d >= 13 && d <= 30 && (dx * view.fx + dz * view.fz) / d > .962; });
+      if (inView.every(Boolean)) { const L = horses.find(h => h.leader); assert.ok(Math.hypot(L.x - view.x, L.z - view.z) <= 22, `seed ${seed}: leader too far`); }
       // Never half a group: either all of it in the start view or none of it visible.
       if (inView.every(Boolean)) shown++;
       else assert.ok(horses.every(h => !startVisible(h.x, h.z)), `seed ${seed} ${JSON.stringify(opt)}: group partly in view`);
