@@ -110,10 +110,12 @@ test('life.dispose disposes people, cows, village dogs, vehicles and their shado
   scene.add(life.group);
   const a = life.actors.actors[0];
   assert.equal(life.blockers(a.x, a.z), true);
-  const geos = new Map(), mats = new Map(), instancedParents = [], twins = [];
+  const geos = new Map(), mats = new Map(), instancedParents = [], twins = [], coats = [];
   life.group.traverse(o => {
     if (!o.isMesh) return;
-    if (o.parent?.isInstancedMesh) { twins.push(o); instancedParents.push(o.parent); }
+    // The player dog's coat shells are a child of the dog mesh, not a shadow twin.
+    if (o.name === 'life dog coat') coats.push(o);
+    else if (o.parent?.isInstancedMesh) { twins.push(o); instancedParents.push(o.parent); }
     if (o.geometry && !geos.has(o.geometry)) {
       const orig = o.geometry.dispose.bind(o.geometry);
       geos.set(o.geometry, 0);
@@ -133,8 +135,9 @@ test('life.dispose disposes people, cows, village dogs, vehicles and their shado
     m.dispose = () => { meshDisposes.set(m, meshDisposes.get(m) + 1); orig(); };
   }
   assert.equal(twins.length, 7, '3 vehicle types + people + cows + village dogs + horses each have a shadow twin');
-  assert.equal(geos.size, 9, '7 instanced kinds + player dog + contact shadows');
-  assert.equal(mats.size, 9);
+  assert.equal(coats.length, 1, 'the player dog has one coat shell mesh');
+  assert.equal(geos.size, 10, '7 instanced kinds + player dog + its coat shells + contact shadows');
+  assert.equal(mats.size, 10);
 
   life.dispose();
   for (const count of geos.values()) assert.equal(count, 1, 'each geometry disposed once');
@@ -144,6 +147,7 @@ test('life.dispose disposes people, cows, village dogs, vehicles and their shado
     assert.equal(m.parent, null, 'shadow twin detached from parent mesh');
   }
   for (const m of instancedParents) assert.equal(meshDisposes.get(m), 1, 'parent instanced mesh disposed once');
+  assert.equal(coats[0].parent, null, 'coat shells detached from the dog mesh');
   assert.equal(life.group.children.length, 0);
   assert.equal(scene.children.includes(life.group), false);
   assert.equal(life.blockers(a.x, a.z), false);

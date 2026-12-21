@@ -15,7 +15,9 @@ const v4 = a => vec4(...a);
 export const TUCK = Object.freeze({ frontUpper: .95, frontLower: -1.7, hindUpper: .55, hindLower: 1.35 });
 export const SQUASH = Object.freeze({ y: .2, xz: .06 });
 
-export function quadrupedPositionNode(rig, clock = time) {
+// displace(pose): optional rest-pose offset node added before the joints (the coat shells of
+// dog/mesh.js), so every rig motion carries it exactly like the body under it.
+export function quadrupedPositionNode(rig, clock = time, { displace } = {}) {
   const amp = key => ['walk', 'trot', 'gallop'].map(g => rig.amps[g][key]);
   return Fn(() => {
     const part = attribute('part', 'float'), pivot = attribute('pivot', 'vec3'), pivot2 = attribute('pivot2', 'vec3');
@@ -58,6 +60,7 @@ export function quadrupedPositionNode(rig, clock = time) {
 
     // Joint chain: own rotation about pivot, then the parent's about pivot2.
     const p0 = positionGeometry.toVar();
+    if (displace) p0.addAssign(displace(pose));
     // Breathing and the bark pulse widen the chest (a negative jaw, the horse's head lift, does not).
     const chest = is(part, PART.body).mul(step(p0.z, 0)).mul(sin(clock.mul(2.3).add(seed)).mul(.02).mul(idle.mul(.7).add(.3)).add(max(act.y, 0).mul(.05)));
     p0.x.assign(p0.x.mul(chest.add(1)));

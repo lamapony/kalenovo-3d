@@ -5,6 +5,7 @@ import { quadrupedRig } from './rig.js';
 import { validateDog, snowFillFactor, coatAlbedoScale } from './dog/params.js';
 import { createDogPlayer, createEmitter } from './dog/player.js';
 import { createDogMesh } from './dog/mesh.js';
+import { FUR_SCALE, FUR_SHELLS } from './dog/fur.js';
 import { createDogControls } from './dog/controller.js';
 import { buildLaneGraph, roadWays } from './graph/laneGraph.js';
 import { createTraffic, fleetSize } from './traffic/traffic.js';
@@ -169,7 +170,11 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   if (enabled && params.player === 'dog') {
     const { dog } = validateDog(dogDoc);
     const rig = quadrupedRig({ height: dog.heightM, length: dog.lengthM });
-    dogs = createDogMesh(dog, rig, { snowFill: snowFillFactor(atmosphere?.sun?.elevation), albedo: coatAlbedoScale(atmosphere?.look) });
+    const coatQuality = params.quality === 'low' ? 'low' : 'high';
+    dogs = createDogMesh(dog, rig, {
+      snowFill: snowFillFactor(atmosphere?.sun?.elevation), albedo: coatAlbedoScale(atmosphere?.look),
+      furShells: FUR_SHELLS[coatQuality], furScale: FUR_SCALE[coatQuality],
+    });
     group.add(dogs.mesh);
     const loading = loadDogModel(dog);
     if (loading) {
