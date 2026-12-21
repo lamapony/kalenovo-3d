@@ -5,6 +5,9 @@
 // (its translucent outer edge, a free end) the surface eases back to the terrain, so there is no
 // step at a ribbon outline. Overlapping ribbons: the highest wins. Pure, no three.js.
 import { ribbonVertices, smooth01 } from '../ribbon.js';
+import { CURB, curbPieces, pieceTop } from '../village/curb.js';
+
+export { CURB };
 
 const ss = (a, b, x) => smooth01((x - a) / (b - a));
 // Noise-free opacity across each drawn layer (paths.js materials) at cross-section offset o.
@@ -15,9 +18,6 @@ export const RIBBON_OPACITY = Object.freeze({
   lane: (o, hw) => 1 - ss(hw - .8, hw, Math.abs(o)), // asphalt mouth (track layer only)
   corner: (o, hw, bank) => (1 - ss(hw - .8, hw, Math.max(o, 0))) * ss(-(hw + bank), 1.5 - hw - bank, o), // one-sided corner fill
 });
-// Curb boxes (village/poles.js buildSidewalks): .24 m wide, top .24 m above the ground at the
-// middle of each piece, pieces .02 m longer than their segment.
-export const CURB = Object.freeze({ width: .24, top: .24, overlap: .02 });
 
 // specs: [{ points, width, bank, options (ribbonVertices), layer (RIBBON_OPACITY key) }];
 // curbs: [{ pts }] curb lines (village/street.js sidewalkRuns). Returns height(x, z) (the
@@ -50,11 +50,11 @@ export function createWalkSurface(specs, ground, { curbs = [], cell = 4 } = {}) 
       slabs++;
     }
   }
-  for (const run of curbs) for (let i = 1; i < run.pts.length; i++) {
-    const a = run.pts[i - 1], b = run.pts[i], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
-    if (!len) continue;
-    const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, r = (len + CURB.overlap) / 2 + CURB.width;
-    add(mx - r, mz - r, mx + r, mz + r, { curb: true, mx, mz, ux: dx / len, uz: dz / len, half: (len + CURB.overlap) / 2, top: ground(mx, mz) + CURB.top });
+  // Curb pieces (village/curb.js, drawn by village/poles.js buildSidewalks): the top runs from the
+  // ground height at one end of a piece to the other, as drawn.
+  for (const run of curbs) for (const p of curbPieces(run.pts, ground)) {
+    const r = (p.len + CURB.overlap) / 2 + CURB.width;
+    add(p.mx - r, p.mz - r, p.mx + r, p.mz + r, { curb: true, piece: p, mx: p.mx, mz: p.mz, ux: p.ux, uz: p.uz, half: (p.len + CURB.overlap) / 2 });
     pieces++;
   }
 
@@ -90,8 +90,11 @@ export function createWalkSurface(specs, ground, { curbs = [], cell = 4 } = {}) 
     const list = grid.get(Math.floor(x / cell) * 65536 + Math.floor(z / cell));
     if (list) for (const s of list) {
       if (s.curb) {
-        const px = x - s.mx, pz = z - s.mz;
-        if (Math.abs(px * s.ux + pz * s.uz) <= s.half && Math.abs(-px * s.uz + pz * s.ux) <= CURB.width / 2 && s.top > curb) curb = s.top;
+        const px = x - s.mx, pz = z - s.mz, along = px * s.ux + pz * s.uz;
+        if (Math.abs(along) <= s.half && Math.abs(-px * s.uz + pz * s.ux) <= CURB.width / 2) {
+          const top = pieceTop(s.piece, along);
+          if (top > curb) curb = top;
+        }
       } else {
         const h = slabHeight(s, x, z, g);
         if (h > ribbon) ribbon = h;

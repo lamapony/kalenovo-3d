@@ -60,11 +60,13 @@ test('overlapping ribbons: the highest drawn surface wins', () => {
   near(both.height(20, 12), .14 - .02, 1e-12);
 });
 
-test('curb pieces: top .24 m above the ground at their middle, ribbon elsewhere', () => {
+test('curb pieces: top .24 m above the ground at their ends, sloping between them, ribbon elsewhere', () => {
   const curbs = [{ pts: [[10, -3.3], [11, -3.3], [12, -3.3]] }];
   const s = createWalkSurface([road()], slope, { curbs });
   near(s.height(10.5, -3.3), slope(10.5, -3.3) + CURB.top, 1e-12);
-  near(s.height(11.2, -3.3 + .11), slope(11.5, -3.3) + CURB.top, 1e-12);
+  // Was the ground at the piece middle (a level box, a step at every joint on a slope).
+  near(s.height(11.2, -3.3 + .11), slope(11.2, -3.3) + CURB.top, 1e-12);
+  near(s.height(10.999, -3.3), s.height(11.001, -3.3), 1e-4);
   assert.ok(s.height(11.2, -3.3 + .13) < s.height(11.2, -3.3));
   assert.equal(s.stats().pieces, 2);
 });

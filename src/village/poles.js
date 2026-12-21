@@ -2,8 +2,10 @@
 import * as THREE from 'three/webgpu';
 import { randomGenerator } from '../geo.js';
 import { inRect } from './plan.js';
-import { lin } from './materials.js';
 import { catenary } from './powerLines.js';
+import { CURB, curbPieces, capNoise } from './curb.js';
+import { season } from '../season.js';
+import { lin, SNOW_COLOR } from './materials.js';
 
 export function buildPoles(B, lines, plan, ground, { spacing = 42 } = {}) {
   const random = randomGenerator(7311), poles = [];
@@ -163,34 +165,57 @@ export function buildStreetPoles(B, layout, ground, { spacing = 32 } = {}) {
   return { count: layout.poles.length, wires };
 }
 
-// Concrete curb strips and black metal railing sections (sidewalkRuns in street.js).
-const BAR_FACES = ['pz', 'nz'];
-export function buildSidewalks(B, { curbs, railings }, ground) {
-  const concrete = lin('#ece8de'), metal = lin('#232527');
-  const seg = (b, a, c, y0, w, h, yOff = 0) => {
-    const dx = c[0] - a[0], dz = c[1] - a[1], len = Math.hypot(dx, dz);
-    if (!len) return;
-    const mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2;
-    b.setMatrix(new THREE.Matrix4().makeTranslation(mx, y0, mz).multiply(new THREE.Matrix4().makeRotationY(Math.atan2(-dz, dx))));
-    b.box(len + .02, h, w, 0, yOff + h / 2, 0);
-  };
+// Concrete curb strips and black metal railing sections (sidewalkRuns in street.js). Every 1 m piece
+// is sheared along its length (curb.js curbPieces), so its top and the railing rails run from the
+// ground height at one end to the next: neighbouring pieces meet at the same height, no saw on a
+// slope. Winter: a thin uneven snow cap on the curb (snow material, already drawn for fence caps).
+const BAR_FACES = ['pz', 'nz'], CURB_FACES = ['pz', 'nz', 'px', 'nx', 'py'];
+const _shear = new THREE.Matrix4(), _rot = new THREE.Matrix4();
+// Frame of a piece from a to c: origin at its middle at height y0 (ground there), local +x along it,
+// y rising by `slope` per metre of x.
+function pieceFrame(a, c, y0, slope) {
+  const dx = c[0] - a[0], dz = c[1] - a[1];
+  return new THREE.Matrix4().makeTranslation((a[0] + c[0]) / 2, y0, (a[1] + c[1]) / 2)
+    .multiply(_rot.makeRotationY(Math.atan2(-dz, dx))).multiply(_shear.makeShear(slope, 0, 0, 0, 0, 0));
+}
+export function buildSidewalks(B, { curbs, railings }, ground, { snow = !season.summer } = {}) {
+  const concrete = lin('#ece8de'), metal = lin('#232527'), white = lin(SNOW_COLOR);
   let pieces = 0;
-  for (const run of curbs) for (let i = 1; i < run.pts.length; i++) {
-    const a = run.pts[i - 1], c = run.pts[i], y = ground((a[0] + c[0]) / 2, (a[1] + c[1]) / 2) + .04;
-    const b = B.get('concrete', a[0], a[1]);
-    b.setColor(concrete); seg(b, a, c, y, .24, .2); pieces++;
+  const h = CURB.top - CURB.bottom;
+  for (const run of curbs) for (const p of curbPieces(run.pts, ground)) {
+    const b = B.get('concrete', p.a[0], p.a[1]);
+    const m = pieceFrame(p.a, p.c, (p.y0 + p.y1) / 2, p.slope);
+    b.setColor(concrete).setMatrix(m);
+    b.box(p.len + CURB.overlap, h, CURB.width, 0, -h / 2, 0, { faces: CURB_FACES });
+    if (snow) {
+      // Snow cap: three sub-pieces, thickness 0..3 cm and width 55..105 % from capNoise at world
+      // points (equal at a shared joint), bare concrete showing where it thins out.
+      const sn = B.get('snow', p.a[0], p.a[1]);
+      sn.setColor(white).setMatrix(m);
+      const at = k => {
+        const t = k / 3, x = p.a[0] + (p.c[0] - p.a[0]) * t, z = p.a[1] + (p.c[1] - p.a[1]) * t;
+        const n = capNoise(x, z), w = CURB.width / 2;
+        return { u: -p.len / 2 + p.len * t, y: -.012 + .042 * n, l: -w * (.55 + .5 * capNoise(x, z, 1)), r: w * (.55 + .5 * capNoise(x, z, 2)) };
+      };
+      let q0 = at(0);
+      for (let k = 1; k <= 3; k++) {
+        const q1 = at(k), uv = [[q0.u, 0], [q1.u, 0], [q1.u, 1], [q0.u, 1]];
+        sn.quad([[q0.u, q0.y, q0.r], [q1.u, q1.y, q1.r], [q1.u, q1.y, q1.l], [q0.u, q0.y, q0.l]], uv);
+        sn.quad([[q0.u, -.02, q0.r], [q1.u, -.02, q1.r], [q1.u, q1.y, q1.r], [q0.u, q0.y, q0.r]], uv);
+        sn.quad([[q1.u, -.02, q1.l], [q0.u, -.02, q0.l], [q0.u, q0.y, q0.l], [q1.u, q1.y, q1.l]], uv);
+        q0 = q1;
+      }
+    }
+    pieces++;
   }
   for (const run of railings) {
-    for (let i = 1; i < run.pts.length; i++) {
-      const a = run.pts[i - 1], c = run.pts[i], y = ground((a[0] + c[0]) / 2, (a[1] + c[1]) / 2) + .2;
-      const b = B.get('darkMetal', a[0], a[1], 'detail');
-      b.setColor(metal);
-      seg(b, a, c, y, .03, .03, .08); seg(b, a, c, y, .035, .04, .86);
-      // Vertical bars every ~0.17 m.
-      const dx = c[0] - a[0], dz = c[1] - a[1], len = Math.hypot(dx, dz) || 1;
-      b.setMatrix(new THREE.Matrix4().makeTranslation(a[0], y, a[1]).multiply(new THREE.Matrix4().makeRotationY(Math.atan2(-dz, dx))));
-      // Bars: only the two faces seen from the street and the yard (4 triangles each).
-      for (let t = .1; t < len; t += .2) b.box(.02, .78, .02, t, .1 + .39, 0, { faces: BAR_FACES });
+    for (const p of curbPieces(run.pts, ground, .2)) {
+      const b = B.get('darkMetal', p.a[0], p.a[1], 'detail');
+      b.setColor(metal).setMatrix(pieceFrame(p.a, p.c, (p.y0 + p.y1) / 2, p.slope));
+      b.box(p.len + .02, .03, .03, 0, .08 + .015, 0); b.box(p.len + .02, .04, .035, 0, .86 + .02, 0);
+      // Vertical bars every ~0.2 m (the shear keeps them vertical): only the two faces seen from
+      // the street and the yard (4 triangles each).
+      for (let t = .1; t < p.len; t += .2) b.box(.02, .78, .02, t - p.len / 2, .1 + .39, 0, { faces: BAR_FACES });
       pieces++;
     }
     // Posts at both ends and every ~2.5 m.

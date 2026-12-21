@@ -11,6 +11,9 @@ import { createMounds } from '../src/mounds.js';
 import { createPaths } from '../src/paths.js';
 import { setSeason } from '../src/season.js';
 import { createDogPlayer } from '../src/life/dog/player.js';
+import { TiledBuilders } from '../src/village/builder.js';
+import { buildSidewalks } from '../src/village/poles.js';
+import { CURB } from '../src/village/curb.js';
 
 // Real roads, ground and curbs prepared as in main.js; the drawn ribbons are raycast in node.
 THREE.TextureLoader.prototype.load = () => new THREE.Texture();
@@ -97,3 +100,37 @@ for (const season of ['winter', 'summer']) {
     setSeason('winter');
   });
 }
+
+test('real curb: one continuous drawn line, neighbouring tops meet within 1 cm, the dog walks on the drawn top', () => {
+  const B = new TiledBuilders(220, 60);
+  const runs = sidewalkRuns(streetLines(features, meta, doc.street), walkway, { roadHalf: MAIN_STREET_WIDTH / 2, corner });
+  buildSidewalks(B, runs, ground, { snow: false });
+  const meshes = [...B.entries()].filter(b => b.materialKey === 'concrete').map(b => new THREE.Mesh(b.build()));
+  for (const m of meshes) m.updateMatrixWorld();
+  const surface = createPaths(features, meta, ground, { walkway }).walkSurface({ curbs: runs.curbs });
+  const top = (x, z) => {
+    ray.set(new THREE.Vector3(x, ground(x, z) + 5, z), down);
+    const hit = ray.intersectObjects(meshes, false)[0];
+    return hit ? hit.point.y : null;
+  };
+  let joints = 0, worstJoint = 0, worstWalk = 0, worstOld = 0;
+  for (const run of runs.curbs) for (let i = 1; i < run.pts.length - 1; i++) {
+    const a = run.pts[i - 1], p = run.pts[i], c = run.pts[i + 1];
+    // 2 mm before and after the shared point, on the curb's centreline.
+    const before = [p[0] + (a[0] - p[0]) * .002, p[1] + (a[1] - p[1]) * .002], after = [p[0] + (c[0] - p[0]) * .002, p[1] + (c[1] - p[1]) * .002];
+    const y0 = top(...before), y1 = top(...after);
+    assert.ok(y0 !== null && y1 !== null, `curb drawn at ${p}`);
+    worstJoint = Math.max(worstJoint, Math.abs(y0 - y1));
+    // The old level boxes: ground at each middle.
+    worstOld = Math.max(worstOld, Math.abs(ground((a[0] + p[0]) / 2, (a[1] + p[1]) / 2) - ground((p[0] + c[0]) / 2, (p[1] + c[1]) / 2)));
+    // Walk surface against the drawn top a third of the way along the next piece.
+    const m = [p[0] + (c[0] - p[0]) / 3, p[1] + (c[1] - p[1]) / 3];
+    worstWalk = Math.max(worstWalk, Math.abs(surface.sample(...m).curb - top(...m)));
+    joints++;
+  }
+  assert.ok(joints > 800, `${joints} joints`);
+  assert.ok(worstJoint < .01, `largest step at a joint ${worstJoint}`);
+  assert.ok(worstWalk < .01, `walk surface vs drawn top ${worstWalk}`);
+  assert.ok(worstOld > .02, `the street has slopes the old level pieces showed as steps (${worstOld})`);
+  assert.ok(Math.abs(top(...runs.curbs[0].pts[5]) - ground(...runs.curbs[0].pts[5]) - CURB.top) < .005);
+});
