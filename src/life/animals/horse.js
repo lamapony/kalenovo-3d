@@ -13,7 +13,7 @@
 // and 1 for the second colour (mane, forelock, tail, lower legs). Hooves, eyes and the muzzle are
 // real colours in their own closed pieces, so no triangle mixes a marker with a real colour.
 import { createPartBuilder, PART } from '../dog/model.js';
-import { quadrupedRig, blendAmps } from '../rig.js';
+import { quadrupedRig } from '../rig.js';
 import { hexToLinear } from '../vehicles/model.js';
 
 // Withers height and body length (point of shoulder to buttock), metres: a sturdy village horse.
@@ -49,8 +49,8 @@ export function horseRig() {
 }
 
 // Gait weights of a horse at a ground speed (m/s): walk up to ~1.7, trot by 2.5, canter from
-// ~3.4 to 4.4 (the rig's transverse gallop footfalls).
-export const HORSE_GAIT = Object.freeze({ walkFull: .5, trot: [1.7, 2.5], gallop: [3.4, 4.4] });
+// 3 to 4 (the rig's transverse gallop footfalls).
+export const HORSE_GAIT = Object.freeze({ walkFull: .5, trot: [1.7, 2.5], gallop: [3, 4] });
 const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 export function horseGait(speed, out = {}) {
   const s = Math.max(0, speed);
@@ -64,7 +64,8 @@ export function horseGait(speed, out = {}) {
 // cycle it stands, so a stride of 4 L sin(A) keeps the hooves from sliding (A: the blended upper leg
 // amplitude times amount, as on the GPU). Never under 0.3 m.
 export function horseStride(rig, amount, trot, gallop) {
-  const A = blendAmps(rig, trot, gallop).upper * Math.max(0, Math.min(1, amount));
+  const { walk: w, trot: t, gallop: g } = rig.amps, up = w.upper + (t.upper - w.upper) * trot;
+  const A = (up + (g.upper - up) * gallop) * Math.max(0, Math.min(1, amount));
   return Math.max(.3, 4 * HORSE_LEG * Math.sin(A));
 }
 

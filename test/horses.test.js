@@ -85,7 +85,7 @@ test('horse rig: own amplitudes and level stance; the dog and the cow rigs and t
   assert.equal(GAIT_SPEEDS.walkFull, .9);
 });
 
-test('horse gait and stride: walk at 1 m/s, trot at 2.5, canter from 4.4; the hooves do not slide (the dog stride would)', () => {
+test('horse gait and stride: walk at 1 m/s, trot at 2.5, canter from 4; the hooves do not slide (the dog stride would)', () => {
   const rig = horseRig();
   const w = horseGait(1), t = horseGait(2.6), c = horseGait(4.6);
   assert.ok(w.amount === 1 && w.trot === 0 && w.gallop === 0);
@@ -143,21 +143,44 @@ test('determinism: every other actor keeps its place, look and route with the ho
   }
 });
 
-test('start view: the group stands on the street 35..90 m ahead, in view, on free ground, apart from the cows, for 6 seeds', () => {
-  for (const seed of [1, 2, 3, 4, 5, 11]) for (const opt of [{}, { webgl: true }]) {
-    const traffic = createTraffic({ graph, seed, max: fleetSize(1), view });
-    const A = createActors({ graph, rects, fences, seed, counts: actorCounts(1, opt), view, limit, cars: traffic.vehicles });
-    const horses = A.actors.filter(a => a.kind === 'horse'), cows = A.actors.filter(a => a.kind === 'cow');
-    assert.equal(horses.length, actorCounts(1, opt).horses);
-    for (const h of horses) {
-      const dx = h.x - view.x, dz = h.z - view.z, d = Math.hypot(dx, dz);
-      assert.ok(d >= 30 && d <= 98 && (dx * view.fx + dz * view.fz) / d > .65, `seed ${seed}: horse at ${d.toFixed(0)} m`);
-      assert.ok(!inHouse(h.x, h.z), `seed ${seed}: in a house`);
-      assert.ok(!fenceIndex.blockedMove(horses[0].x, horses[0].z, h.x, h.z, 0), `seed ${seed}: fence inside the group`);
-      for (const v of traffic.vehicles) assert.ok(!inFootprint(h.x, h.z, v.pilot.state, h.r, v.type.footprint), `seed ${seed}: on a car`);
-      for (const b of A.actors) if (b !== h) assert.ok(Math.hypot(b.x - h.x, b.z - h.z) > b.r + h.r, `seed ${seed}: overlaps ${b.kind}`);
-      for (const c of cows) assert.ok(Math.hypot(c.x - h.x, c.z - h.z) > 14, `seed ${seed}: next to the cows`);
+test('start view: the whole group 35..70 m ahead inside the cone, on free ground, apart from the cows; else wholly out of view; 10 seeds x 3 backends', () => {
+  const startVisible = viewCone(view);
+  for (const opt of [{}, { webgl: true }, { webgl: true, low: true }]) {
+    let shown = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 11]) {
+      const traffic = createTraffic({ graph, seed, max: fleetSize(1), view });
+      const A = createActors({ graph, rects, fences, seed, counts: actorCounts(1, opt), view, limit, cars: traffic.vehicles });
+      const horses = A.actors.filter(a => a.kind === 'horse'), cows = A.actors.filter(a => a.kind === 'cow');
+      assert.equal(horses.length, actorCounts(1, opt).horses);
+      const inView = horses.map(h => { const dx = h.x - view.x, dz = h.z - view.z, d = Math.hypot(dx, dz); return d >= 35 && d <= 70 && (dx * view.fx + dz * view.fz) / d > .8; });
+      // Never half a group: either all of it in the start view or none of it visible.
+      if (inView.every(Boolean)) shown++;
+      else assert.ok(horses.every(h => !startVisible(h.x, h.z)), `seed ${seed} ${JSON.stringify(opt)}: group partly in view`);
+      if (seed === 1) assert.ok(inView.every(Boolean), `default seed ${JSON.stringify(opt)}: not in the start view`);
+      for (const h of horses) {
+        assert.ok(!inHouse(h.x, h.z), `seed ${seed}: in a house`);
+        assert.ok(!fenceIndex.blockedMove(horses[0].x, horses[0].z, h.x, h.z, 0), `seed ${seed}: fence inside the group`);
+        for (const v of traffic.vehicles) assert.ok(!inFootprint(h.x, h.z, v.pilot.state, h.r, v.type.footprint), `seed ${seed}: on a car`);
+        for (const b of A.actors) if (b !== h) assert.ok(Math.hypot(b.x - h.x, b.z - h.z) > b.r + h.r + 1, `seed ${seed}: overlaps ${b.kind}`);
+        if (inView.every(Boolean)) for (const c of cows) assert.ok(Math.hypot(c.x - h.x, c.z - h.z) > 10, `seed ${seed}: next to the cows`);
+      }
     }
+    assert.ok(shown >= 9, `${JSON.stringify(opt)}: group in the start view for only ${shown} of 10 seeds`);
+  }
+});
+
+test('followers never stand on the leader or another horse: spawn for 20 seeds and densities 1, 2, and after a respawn', () => {
+  const gaps = horses => { let m = Infinity; for (const a of horses) for (const b of horses) if (a !== b) m = Math.min(m, Math.hypot(a.x - b.x, a.z - b.z)); return m; };
+  for (let seed = 1; seed <= 20; seed++) for (const dens of [1, 2]) {
+    const A = createActors({ graph, rects, fences, seed, counts: actorCounts(dens, { webgl: true }), view, limit });
+    const horses = A.actors.filter(a => a.kind === 'horse');
+    assert.ok(gaps(horses) > 2 * KINDS.horse.r, `seed ${seed}: spawn gap ${gaps(horses).toFixed(2)}`);
+    // The player far away and nothing visible: the whole group respawns on the ring.
+    const x0 = horses[0].x;
+    const ctx = { player: { x: view.x + 900, z: view.z + 900, r: .3 }, visible: () => false };
+    for (let i = 0; i < ACTORS.cycle * 2; i++) A.step(ctx);
+    assert.ok(horses[0].x !== x0, `seed ${seed}: no respawn`);
+    assert.ok(gaps(horses) > 2 * KINDS.horse.r, `seed ${seed}: respawn gap ${gaps(horses).toFixed(2)}`);
   }
 });
 
@@ -235,7 +258,7 @@ test('a car waits behind a horse standing on the road (an animal: it honks) and 
   assert.ok(pilot.state.speed > 3);
 });
 
-test('ten minutes with cars, 2 seeds, density 2: no horse stuck, NaN, inside a house, through a fence or inside a car', () => {
+test('ten minutes with cars, 2 seeds, density 2: no horse stuck, NaN, inside a house, through a fence, inside a car or a person or another animal', () => {
   for (const seed of [1, 4]) {
     const visible = viewCone(view);
     const traffic = createTraffic({ graph, seed, max: fleetSize(2), view });
@@ -257,6 +280,7 @@ test('ten minutes with cars, 2 seeds, density 2: no horse stuck, NaN, inside a h
           travelled.set(h, (travelled.get(h) ?? 0) + Math.hypot(h.x - h.px, h.z - h.pz));
         }
         for (const v of traffic.vehicles) assert.ok(!inFootprint(h.x, h.z, v.pilot.state, 0, v.type.footprint), `seed ${seed}: horse ${h.id} inside a car`);
+        for (const b of A.actors) if (b !== h && b.kind !== 'horse') assert.ok(Math.hypot(b.x - h.x, b.z - h.z) > b.r + h.r - .02, `seed ${seed}: horse ${h.id} inside a ${b.kind}`);
         const s = h.speed < .05 && h.state === 'walk' && !h.waiting ? (still.get(h) ?? 0) + 2 * PILOT.step : 0;
         still.set(h, s);
         assert.ok(s < 60, `seed ${seed}: horse ${h.id} stuck walking in place`);
