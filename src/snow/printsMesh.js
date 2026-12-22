@@ -17,7 +17,7 @@
 import * as THREE from 'three/webgpu';
 import {
   attribute, positionGeometry, vec2, vec3, float, sin, cos, abs, max, min, mix, smoothstep, step, fract, atan, sqrt,
-  varying, uniform, positionWorld, cameraPosition, length, fwidth, dot, normalize, clamp,
+  varying, uniform, positionWorld, cameraPosition, length, fwidth, dot, clamp,
 } from 'three/tsl';
 import { PRINT, PRINT_HOLE, PRINT_FLAT, PRINT_QUAD, TYRE_QUAD, PRINT_STRIDE, DEEP, MIN_PIXELS, OLD_SEED } from './prints.js';
 import { decalMaterial, sunShadowed } from './decal.js';
@@ -103,10 +103,10 @@ export function createPrintMesh(ring, { name = 'live prints', fade = [55, 75] } 
   // Distance (m) from this point to the rim towards the sun (the ellipse of the outline here).
   const e = vHole.mul(n.add(1)), uu = qs.div(e), vv = s2.div(e);
   const qa = dot(vv, vv), qb = dot(uu, vv), qc = dot(uu, uu).sub(1);
-  const toRim = qb.negate().add(sqrt(max(qb.mul(qb).sub(qa.mul(qc)), 0))).div(qa);
+  const toRim = qb.negate().add(sqrt(max(qb.mul(qb).sub(qa.mul(qc)), 0))).div(max(qa, 1e-6));
   const selfShade = smoothstep(-.003, .003, depthM.sub(toRim.mul(tanE))).mul(step(.02, frac)).mul(vDeep);
   // The far wall (opposite the sun) faces it.
-  const radial = normalize(u.add(vec2(1e-4, 0)));
+  const radial = u.add(vec2(1e-4, 0)).div(max(length(u.add(vec2(1e-4, 0))), 1e-6));
   const wall = holeP.mul(float(1).sub(holeP)).mul(4).mul(max(dot(radial, s2).negate(), 0)).mul(vDeep);
   // Broken rim of pushed-up snow just outside the hole: lit on the sun's side, a touch blue beyond.
   const rimOn = smoothstep(-.15, .15, sin(th.mul(2).add(seed.mul(30))).add(sin(th.mul(5).add(seed.mul(11))).mul(.5)));

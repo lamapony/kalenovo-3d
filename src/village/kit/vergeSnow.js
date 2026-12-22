@@ -155,3 +155,14 @@ export function lyingPieces(plots, ground, randomGenerator) {
 export function vergeTops(plots, ground, randomGenerator, { winter, drawn = ground }) {
   return lyingPieces(plots, ground, randomGenerator).map(({ v, pose }) => (winter ? vergeDrape(pose, ground, v.seed, drawn) : topFace(pose)));
 }
+
+// Is (x, z) on a lying piece (lyingPieces poses), within margin metres of its outline? (Old trails
+// take no print there: snow/prints.js oldTrailPrints skip.)
+export function pieceMask(pieces, margin = .05) {
+  const list = pieces.map(({ pose: p }) => ({ x: p.x, z: p.z, ca: Math.cos(p.angle), sa: Math.sin(p.angle), A: p.l / 2 + margin, B: p.w / 2 + margin, R: Math.hypot(p.l, p.w) / 2 + margin }));
+  return (x, z) => list.some(q => {
+    const dx = x - q.x, dz = z - q.z;
+    if (dx * dx + dz * dz > q.R * q.R) return false;
+    return Math.abs(dx * q.ca + dz * q.sa) < q.A && Math.abs(-dx * q.sa + dz * q.ca) < q.B;
+  });
+}

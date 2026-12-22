@@ -2,7 +2,7 @@
 // (troddenMesh.js). Built once at start.
 import { MAIN_STREET_WIDTH } from '../village/plan.js';
 import { chainageRange } from '../village/street.js';
-import { streetGates, troddenStrokes, project } from './trodden.js';
+import { streetGates, troddenStrokes, project, strokeMask } from './trodden.js';
 import { createTroddenMesh, gatesOnWays } from './troddenMesh.js';
 import { oldTrailPrints } from './prints.js';
 import { createPrintMesh } from './printsMesh.js';
@@ -98,11 +98,14 @@ export function streetStrokes(street, walkway) {
 
 // The trodden strokes' mesh, with the old prints along them (made before the visitor came, half
 // filled: snow/prints.js oldTrailPrints) as a child: one more instanced draw, never updated.
-export function createStreetTrodden(street, walkway, { drawn, verge, quality = 'high' }) {
+// skip(x, z): no old print there (the verge pieces). mesh.userData.onTrodden(x, z): in a path's or a
+// tyre track's trodden middle (life/index.js: live prints there are flat).
+export function createStreetTrodden(street, walkway, { drawn, verge, quality = 'high', skip = null }) {
   const { strokes } = streetStrokes(street, walkway);
   const height = (x, z) => Math.max(drawn(x, z), verge(x, z));
   const mesh = createTroddenMesh(strokes, height);
-  const ring = oldTrailPrints(strokes, { height, max: quality === 'low' ? 3000 : 12000 });
+  const ring = oldTrailPrints(strokes, { height, skip, max: quality === 'low' ? 3000 : 12000 });
+  mesh.userData.onTrodden = strokeMask(strokes);
   if (ring.count) {
     const old = createPrintMesh(ring, { name: 'old prints (trails before the visitor)', fade: [45, 65] });
     old.sync();

@@ -85,7 +85,7 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
   const snowRaw = sample(tex.snow, 'map').rgb;
   const snowLum = max(dot(snowRaw, vec3(.2126, .7152, .0722)), 1e-4), snowMean = SETS.snow.mean[1];
   const snowAlbedo = snowRaw.mul(max(snowLum, snowMean * .97).div(snowLum));
-  const creaseCalm = smoothstep(snowMean * .97, snowMean * .86, snowLum);
+  const creaseCalm = float(1).sub(smoothstep(snowMean * .86, snowMean * .97, snowLum));
   const grassAlbedo = sample(tex.grass, 'map').rgb;
   const rockAlbedo = sample(tex.rock, 'map').rgb;
   const decode = t => t.rgb.mul(2).sub(1);
@@ -317,7 +317,7 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
   // wandering, along the drifts), a slope of at most 2 %: no spot more than about 2 L darker.
   const windQ = p.x.mul(.38).add(p.y.mul(.92));
   const ripplePhase = windQ.mul(52).add(mx_noise_float(vec3(p.mul(.8), 2.3)).mul(6));
-  const ripple = vec3(cos(ripplePhase).mul(.02 * .38), cos(ripplePhase).mul(.02 * .92), 0).mul(smoothstep(25, 4, distance));
+  const ripple = vec3(cos(ripplePhase).mul(.02 * .38), cos(ripplePhase).mul(.02 * .92), 0).mul(float(1).sub(smoothstep(4, 25, distance)));
   const snowTn = mix(snowN.mul(vec3(.8, .8, 1)), vec3(0, 0, 1), creaseCalm).add(ripple);
   const tn = summer ? summerN : mix(groundN, snowTn, snowCover);
 

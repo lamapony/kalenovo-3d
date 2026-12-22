@@ -56,6 +56,23 @@ test('every paw prints once a stride, under the feet, at walk, trot and gallop',
   assert.ok(Math.abs(advancePhase(0, .3, 1.5) - (step - Math.floor(step))) < 1e-9);
 });
 
+test('a change of gait neither drops nor doubles a paw (walk to gallop and back)', () => {
+  // Review: the leg offset of now was put on both ends of the step. The ramp crosses every blend.
+  for (const [a, b] of [[1.5, 8], [8, 1.5], [3.4, 8]]) {
+    const ring = createPrintRing(4000), feeder = createPrintFeeder(ring, { surface: deep, height: flat });
+    const s = { x: 0, z: 0, heading: 0, phase: 0, gait: gaitTarget(a), lift: 0 };
+    const dt = 1 / 60, T = 4;
+    let cycles = 0;
+    for (let t = 0; t < T; t += dt) {
+      const speed = a + (b - a) * Math.min(1, t / (T * .8)), d = speed * dt;
+      s.gait = gaitTarget(speed);
+      s.z -= d; s.phase = advancePhase(s.phase, d, speed); cycles += d / strideLength(speed);
+      feeder.dog(s, t);
+    }
+    assert.ok(Math.abs(ring.count - 4 * cycles) <= 6, `${a} -> ${b} m/s: ${ring.count} prints for ${cycles.toFixed(2)} cycles`);
+  }
+});
+
 test('no prints in the air, standing, on slabs; faint on the road', () => {
   const ring = createPrintRing(100);
   const surface = (x, z) => (z < -2 ? 0 : z < -1 ? .25 : 1);

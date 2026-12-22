@@ -164,3 +164,33 @@ export function ridgeOpen(gates, s, side) {
   }
   return v;
 }
+
+// Is (x, z) in the trodden middle of a footpath or a tyre track (packed snow: live prints there are
+// flat, as on a road)? One query hashes 4 m cells; mid share of the stroke's half width.
+export function strokeMask(strokes, { share = .8, cell = 4 } = {}) {
+  const grid = new Map(), key = (i, j) => i * 73856093 ^ j * 19349663;
+  for (const st of strokes) {
+    if (st.kind !== KINDS.path && st.kind !== KINDS.tyre) continue;
+    const r = st.width * .5 * share;
+    for (let k = 1; k < st.points.length; k++) {
+      const a = st.points[k - 1], b = st.points[k], seg = { ax: a[0], az: a[1], bx: b[0], bz: b[1], r };
+      const i0 = Math.floor((Math.min(a[0], b[0]) - r) / cell), i1 = Math.floor((Math.max(a[0], b[0]) + r) / cell);
+      const j0 = Math.floor((Math.min(a[1], b[1]) - r) / cell), j1 = Math.floor((Math.max(a[1], b[1]) + r) / cell);
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+        const q = key(i, j);
+        if (!grid.has(q)) grid.set(q, []);
+        grid.get(q).push(seg);
+      }
+    }
+  }
+  return (x, z) => {
+    const list = grid.get(key(Math.floor(x / cell), Math.floor(z / cell)));
+    if (!list) return false;
+    for (const s of list) {
+      const dx = s.bx - s.ax, dz = s.bz - s.az, l2 = dx * dx + dz * dz;
+      const t = l2 ? Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / l2)) : 0;
+      if ((x - s.ax - dx * t) ** 2 + (z - s.az - dz * t) ** 2 < s.r * s.r) return true;
+    }
+    return false;
+  };
+}

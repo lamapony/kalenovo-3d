@@ -125,7 +125,7 @@ export function placeHash(x, z) {
 // (they are faded out long before; the ring keeps the near ones).
 // rig: the player dog's rig (quadrupedRig of its size; the default one if not given).
 export function createPrintFeeder(ring, { surface, height, eye = null, reach = 45, rig = quadrupedRig(), villageDog = quadrupedRig() }) {
-  const dogState = { phase: NaN, x: 0, z: 0 }, paw = { f: 0, r: 0 }, boot = { f: 0, r: 0 }, animalGait = { amount: 0, trot: 0, gallop: 0 };
+  const dogState = { phase: NaN, x: 0, z: 0, off: [NaN, NaN, NaN, NaN] }, paw = { f: 0, r: 0 }, boot = { f: 0, r: 0 }, animalGait = { amount: 0, trot: 0, gallop: 0 };
   const rigs = { cow: cowRig(), horse: horseRig(), dog: villageDog };
   const walkers = new WeakMap(), wheels = new WeakMap();
   function put(x, z, yaw, kind, t, scale = 1) {
@@ -141,14 +141,17 @@ export function createPrintFeeder(ring, { surface, height, eye = null, reach = 4
       const prev = dogState.phase, moved = Math.hypot(s.x - dogState.x, s.z - dogState.z);
       dogState.phase = s.phase; dogState.x = s.x; dogState.z = s.z;
       // Not on the first call, not in the air, not after a teleport.
-      if (!Number.isFinite(prev) || (s.lift ?? 0) > .02 || moved > 2 || !(s.gait?.amount > .05)) return;
+      if (!Number.isFinite(prev) || (s.lift ?? 0) > .02 || moved > 2 || !(s.gait?.amount > .05)) { dogState.off.fill(NaN); return; }
       const fx = -Math.sin(s.heading), fz = -Math.cos(s.heading), rx = -fz, rz = fx;
       // The game keeps the phase in [0, 1): a wrap is a step forward.
       let d = s.phase - prev;
       if (d < 0) d += 1;
       for (let i = 0; i < 4; i++) {
-        const off = legOffset(i, s.gait);
-        if (!crossed(prev + off, prev + off + d)) continue;
+        // The leg's offset at both ends of the step: a change of gait moves it (review: crossings
+        // were missed or doubled when the offset of now was put on both ends).
+        const off = legOffset(i, s.gait), was = dogState.off[i];
+        dogState.off[i] = off;
+        if (!crossed(prev + (Number.isFinite(was) ? was : off), prev + off + d)) continue;
         const { f, r } = pawTouchdown(rig, i, s.gait, paw);
         put(s.x + fx * f + rx * r, s.z + fz * f + rz * r, s.heading + Math.PI, PRINT.paw, t);
       }
@@ -158,20 +161,22 @@ export function createPrintFeeder(ring, { surface, height, eye = null, reach = 4
     // (their model faces -z, yaw = heading + pi) and the model's +x side (cos, -sin) for people.
     actor(a, t) {
       let w = walkers.get(a);
-      if (!w) { w = { x: a.x, z: a.z, phase: a.phase }; walkers.set(a, w); return; }
+      if (!w) { w = { x: a.x, z: a.z, phase: a.phase, off: [NaN, NaN, NaN, NaN] }; walkers.set(a, w); return; }
       const step = Math.hypot(a.x - w.x, a.z - w.z), prev = w.phase;
       w.x = a.x; w.z = a.z; w.phase = a.phase;
-      if (step > 2 || !Number.isFinite(prev) || !(a.amount > .05)) return; // placed anew, standing
+      if (step > 2 || !Number.isFinite(prev) || !(a.amount > .05)) { w.off.fill(NaN); return; } // placed anew, standing
       let d = a.phase - prev;
       if (d < 0) d += 1;
-      if (!(d > 0) || d > .5) return;
+      if (!(d > 0) || d > .5) { w.off.fill(NaN); return; }
       const fx = Math.sin(a.heading), fz = Math.cos(a.heading), sc = a.scale ?? 1;
       if (a.kind === 'cow' || a.kind === 'horse' || a.kind === 'dog') {
         const rig = rigs[a.kind], kind = a.kind === 'cow' ? PRINT.cloven : a.kind === 'horse' ? PRINT.hoof : PRINT.paw;
         const gait = animalGait;
         gait.amount = a.amount; gait.trot = a.trot ?? 0; gait.gallop = a.gallop ?? 0;
         for (let i = 0; i < 4; i++) {
-          if (!crossed(prev + legOffset(i, gait), prev + legOffset(i, gait) + d)) continue;
+          const off = legOffset(i, gait), was = w.off[i];
+          w.off[i] = off;
+          if (!crossed(prev + (Number.isFinite(was) ? was : off), prev + off + d)) continue;
           const { f, r } = pawTouchdown(rig, i, gait, paw);
           put(a.x + (fx * f - fz * r) * sc, a.z + (fz * f + fx * r) * sc, a.heading, kind, t);
         }
@@ -207,12 +212,13 @@ export function createPrintFeeder(ring, { surface, height, eye = null, reach = 4
 // off), paws along the dog trails, cloven hooves along the cow trail; tyre strokes take none.
 // Own random stream (seed); no other stream moves. Returns a ring of exactly the prints made.
 export const OLD_FILL = .5;
-export function oldTrailPrints(strokes, { height, kinds = { path: 0, tyre: 1, cow: 2, dog: 3 }, seed = 4093, random, max = 12000 } = {}) {
+// skip(x, z): no print there (verge slabs and boards, vergeSnow.js pieceMask; no random draw).
+export function oldTrailPrints(strokes, { height, kinds = { path: 0, tyre: 1, cow: 2, dog: 3 }, seed = 4093, random, max = 12000, skip = null } = {}) {
   const rnd = random ?? ((s) => () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; })(seed);
   const out = [];
   // Thinned evenly (by a hash of the place, no random draw) to keep at most `max` of the trails.
   let keep = 1;
-  const add = (x, z, yaw, kind, depth) => { if (keep >= 1 || placeHash(x * 1.7, z * 2.3) < keep) out.push(x, height(x, z), z, yaw, kind, 0, depth, OLD_SEED + placeHash(x, z)); };
+  const add = (x, z, yaw, kind, depth) => { if (skip?.(x, z)) return; if (keep >= 1 || placeHash(x * 1.7, z * 2.3) < keep) out.push(x, height(x, z), z, yaw, kind, 0, depth, OLD_SEED + placeHash(x, z)); };
   const total = strokes.reduce((acc, st) => acc + (st.kind === kinds.tyre ? 0 : st.points.reduce((a, p, i) => (i ? a + Math.hypot(p[0] - st.points[i - 1][0], p[1] - st.points[i - 1][1]) : 0), 0) / (st.kind === kinds.cow ? .5 : st.kind === kinds.dog ? .3 : .45)), 0);
   keep = Math.min(1, max / Math.max(1, total));
   for (const st of strokes) {

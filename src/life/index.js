@@ -64,7 +64,7 @@ import { cullInstances, ACTOR_DRAW_DISTANCE, VEHICLE_DRAW_DISTANCE, SHADOW_DISTA
 // turn to it, wave or step aside; cows trot to the far verge; horses run off and look back; village dogs bark back (life.on
 // 'villageBark' {x, z, distance} for main.js's sound) and trot over; a stopped or slow car near the
 // dog gives one short reply beep (sound/horn.js replyPlan). Nothing reacts under lifeFreeze.
-export function createLife({ params = {}, meta, ground = () => 0, surface = null, osm = null, houses, atmosphere, renderer = null, loadDogModel = defaultDogModel, loadVehicleModels = defaultVehicleModels, sound = null } = {}) {
+export function createLife({ params = {}, meta, ground = () => 0, surface = null, trodden = null, osm = null, houses, atmosphere, renderer = null, loadDogModel = defaultDogModel, loadVehicleModels = defaultVehicleModels, sound = null } = {}) {
   const enabled = params.life === 1;
   const group = new THREE.Group();
   group.name = 'life';
@@ -163,7 +163,8 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     const roads = graph ? createRoadIndex(graph) : null, walk = surface ?? ground;
     // The pieces first: a curb or slab top (also flush or inside a road) takes no print.
     const onPiece = walk.onPiece ?? (() => false);
-    const snowAt = (x, z) => (onPiece(x, z) ? 0 : roads && roads.depth(x, z) > .3 ? .25 : walk(x, z) - ground(x, z) > .12 ? 0 : 1);
+    // The trodden middle of a gate path or a tyre track (snow/trodden.js strokeMask) is packed: flat.
+    const snowAt = (x, z) => (onPiece(x, z) ? 0 : roads && roads.depth(x, z) > .3 ? .25 : walk(x, z) - ground(x, z) > .12 ? 0 : trodden?.(x, z) ? .25 : 1);
     const ring = createPrintRing(params.quality === 'low' ? 1200 : 2400);
     // The player dog's paws land where its drawn feet touch down (the rig of its own size).
     const { dog: pd } = validateDog(dogDoc);

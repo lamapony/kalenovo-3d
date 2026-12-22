@@ -156,3 +156,33 @@ test('old trails on the real street: thinned evenly to the budget, never truncat
   const tail = r => Array.from({ length: r.count }, (_, i) => r.array[i * PRINT_STRIDE]).filter((x, i, a) => i > a.length * .8).length / r.count;
   assert.ok(Math.abs(tail(all) - tail(phone)) < .05);
 });
+
+test('old trails keep off the verge pieces (skip), with no random draw moved', async () => {
+  const { street } = await import('./actorsWorld.js');
+  const { streetStrokes } = await import('../src/snow/street.js');
+  const { lyingPieces, pieceMask } = await import('../src/village/kit/vergeSnow.js');
+  const { randomGenerator } = await import('../src/geo.js');
+  const { strokes } = streetStrokes(street, null);
+  const pieces = lyingPieces(street.main.plots, () => 0, randomGenerator), onPiece = pieceMask(pieces);
+  assert.ok(pieces.length > 10);
+  // The middle of every piece is on it.
+  for (const { pose: p } of pieces) assert.ok(onPiece(p.x, p.z));
+  const all = oldTrailPrints(strokes, { height: () => 0, max: 1e6 }), kept = oldTrailPrints(strokes, { height: () => 0, max: 1e6, skip: onPiece });
+  let on = 0;
+  for (let i = 0; i < all.count; i++) if (onPiece(all.array[i * PRINT_STRIDE], all.array[i * PRINT_STRIDE + 2])) on++;
+  for (let i = 0; i < kept.count; i++) assert.ok(!onPiece(kept.array[i * PRINT_STRIDE], kept.array[i * PRINT_STRIDE + 2]), 'an old print on a slab');
+  assert.equal(kept.count, all.count - on, 'only the prints on pieces go, the rest unchanged');
+});
+
+test('live prints: the trodden middle of a gate path or a tyre track is packed (strokeMask)', async () => {
+  const { strokeMask, KINDS } = await import('../src/snow/trodden.js');
+  const mask = strokeMask([
+    { kind: KINDS.path, points: [[0, 0], [0, 10]], width: 1 },
+    { kind: KINDS.tyre, points: [[10, 0], [14, 0]], width: 2.2 },
+    { kind: KINDS.dog, points: [[20, 0], [20, 10]], width: .4 },
+  ]);
+  assert.ok(mask(0, 5) && mask(.3, 9) && !mask(.6, 5), 'path middle');
+  assert.ok(mask(12, .5) && !mask(12, 1.2), 'tyre track');
+  assert.ok(!mask(20, 5), 'animal trails stay loose snow');
+  assert.ok(!mask(-50, -50));
+});

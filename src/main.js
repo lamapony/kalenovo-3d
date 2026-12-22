@@ -5,7 +5,7 @@ import { warmUp } from './warmUp.js';
 import { createTerrain } from './terrain.js';
 import { createPaths, vergeGround } from './paths.js';
 import { createBuildings, mainStreetLayout, laneLayout, villagePlan } from './buildings.js';
-import { vergeTops } from './village/kit/vergeSnow.js';
+import { vergeTops, lyingPieces, pieceMask } from './village/kit/vergeSnow.js';
 import { drapeGeometry } from './village/kit/vergeSnowMesh.js';
 import { groundShapes, maskBounds, rasterizeMask, walkwayStrips } from './village/kit/groundMask.js';
 import { createStreetTrodden } from './snow/street.js';
@@ -122,7 +122,10 @@ async function start() {
   const paths = createPaths(osm.features, meta, ground, { textures, walkway, groundMask, plots: street.main.plots }); scene.add(paths.group);
   // Winter: the snow remembers the village's daily ways (paths to the gates, tyre tracks turning
   // into them, animal trails): one merged mesh on the drawn ground (src/snow/).
-  if (!season.summer) scene.add(createStreetTrodden(street, walkway, { drawn: terrain.drawnGroundHeight, verge: vergeGround(street.lines, ground), quality: params.quality }));
+  // Old prints keep off the verge slabs and boards; live prints in the trodden middle are flat.
+  const trodden = season.summer ? null : createStreetTrodden(street, walkway, { drawn: terrain.drawnGroundHeight, verge: vergeGround(street.lines, ground), quality: params.quality,
+    skip: pieceMask(lyingPieces(street.main.plots, vergeGround(street.lines, ground), randomGenerator)) });
+  if (trodden) scene.add(trodden);
   const houses = createBuildings(osm.features, gba.features, meta, ground, { street, plan, land, lane, quality: params.quality }); scene.add(houses.group);
   // Slabs, kerb beams and boards in the verge: in winter under the same snow as the ground beside
   // them (merged into the near terrain mesh); their tops (snow or bare) join the walk surface.
@@ -146,7 +149,7 @@ async function start() {
   const dogOnBar = dogModelPreload(params);
   const loadDogModel = params.dogModel === 'procedural' ? () => null
     : dog => Promise.all([fetchDogModelBuffer(dogOnBar ? {} : { progress: null }), import('./life/dog/glb.js')]).then(([buffer, glb]) => glb.glbToDogGeometry(buffer, dog));
-  life = createLife({ scene, camera, meta, ground, surface, osm, houses, street, params, atmosphere, renderer, sound, loadDogModel });
+  life = createLife({ scene, camera, meta, ground, surface, trodden: trodden?.userData.onTrodden ?? null, osm, houses, street, params, atmosphere, renderer, sound, loadDogModel });
   scene.add(life.group);
   if (life.prints) scene.add(life.prints);
   // The two parked vehicles of the passports: the old boxes until parked.glb has loaded.
