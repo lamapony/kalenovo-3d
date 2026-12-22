@@ -38,3 +38,4 @@ export const fences = [...fenceColliders(plan.plots), ...main.colliders, ...lane
 export const railings = mainSidewalkRuns(lines, main.plots, doc, meta, MAIN_STREET_WIDTH / 2).railings;
 export const spawn = meta.defaultSpawn;
 export const view = { x: spawn.x, z: spawn.z, fx: -Math.sin(1.75), fz: -Math.cos(1.75) };
+export const street = { lines, main };

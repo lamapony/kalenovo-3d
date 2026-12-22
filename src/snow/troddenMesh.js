@@ -1,0 +1,139 @@
+// The trodden snow of the street (snow/trodden.js strokes) as one merged mesh of thin strips on the
+// drawn ground, one draw, winter only. The shader draws each kind's relief from the strip's own
+// coordinates (s along it in metres, v across it -1..1): a footpath pressed a few centimetres in,
+// greyer in the middle, boot prints along its edges; tyre tracks with a coarse tread; cloven hoof
+// pocks of a cow trail; the paw dots of a dog. The relief bends the normal, so the low sun lights
+// the far wall of a print and leaves the near one blue in the sky's light.
+import * as THREE from 'three/webgpu';
+import {
+  attribute, uv, vec2, vec3, vec4, float, mix, smoothstep, abs, fract, floor, sin, max, min, step, normalize,
+  texture, positionWorld, cameraViewMatrix,
+} from 'three/tsl';
+import { textureSet } from '../textures.js';
+import { KINDS } from './trodden.js';
+
+// Resampled polyline every `step` m: [{ p, t }] with unit tangent t.
+function resample(points, step) {
+  const out = [];
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (!len) continue;
+    const n = Math.max(1, Math.ceil(len / step)), t = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+    for (let k = i === 1 ? 0 : 1; k <= n; k++) out.push({ p: [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n], t });
+  }
+  return out;
+}
+
+// Geometry of all strokes; height(x, z): the drawn surface there.
+export function troddenGeometry(strokes, height, { lift = .02 } = {}) {
+  const pos = [], uvs = [], info = [], tan = [], idx = [];
+  for (const st of strokes) {
+    const step = st.kind === KINDS.cow ? 2 : 1;
+    const pts = resample(st.points, step);
+    if (pts.length < 2) continue;
+    let s = 0;
+    const base = pos.length / 3;
+    pts.forEach(({ p, t }, i) => {
+      if (i) s += Math.hypot(p[0] - pts[i - 1].p[0], p[1] - pts[i - 1].p[1]);
+      const nx = -t[1], nz = t[0];
+      // Two vertices across: the profile is drawn by the shader from v, the strip is flat.
+      for (const v of [-1, 1]) {
+        const x = p[0] + nx * v * st.width / 2, z = p[1] + nz * v * st.width / 2;
+        pos.push(x, height(x, z) + lift, z); uvs.push(s, v); info.push(st.kind, st.seed, st.width); tan.push(t[0], t[1]);
+      }
+      if (i) { const a = base + (i - 1) * 2, b = a + 2; idx.push(a, a + 1, b, a + 1, b + 1, b); } // wound to face up
+    });
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setAttribute('stroke', new THREE.Float32BufferAttribute(info, 3));
+  g.setAttribute('along', new THREE.Float32BufferAttribute(tan, 2));
+  g.setIndex(idx);
+  g.computeBoundingSphere();
+  return g;
+}
+
+// 1 at x <= a, 0 at x >= b (a < b): a falling smoothstep with ascending edges (GLSL needs e0 < e1).
+const fall = (a, b, x) => float(1).sub(smoothstep(a, b, x));
+// Cheap hash of a cell and a seed -> 0..1.
+const hash = (k, seed) => fract(sin(k.mul(12.9898).add(seed.mul(78.233))).mul(43758.5453));
+
+// Relief (m, negative = pressed in) and compaction (0..1) of a stroke at (s, p): p in metres across.
+function relief(kind, seed, W, s, p) {
+  const ap = abs(p);
+  // Footpath: pressed in over its core, boot prints (11 x 29 cm) alternating along its edges.
+  const core = W.mul(.5 * .55);
+  const pathDip = fall(core.sub(.06), core.add(.12), ap);
+  const k = floor(s.div(.36)), side = step(.5, fract(k.mul(.5))).mul(2).sub(1);
+  const pc = side.mul(core.mul(.8).add(hash(k, seed).sub(.5).mul(.1)));
+  const ds = fract(s.div(.36)).sub(.5).mul(.36), dp = p.sub(pc);
+  const q = ds.div(.145).pow(2).add(dp.div(.055).pow(2));
+  const boot = fall(.55, 1, q).mul(step(hash(k.add(17), seed), .75));
+  const pathH = pathDip.mul(-.03).sub(boot.mul(.02));
+  const pathC = max(pathDip, boot.mul(.8));
+  // Tyre: two stripes .2 m wide 1.5 m apart, a coarse chevron tread.
+  const tq = abs(ap.sub(.75));
+  const stripe = fall(.08, .12, tq);
+  const tread = step(.5, fract(s.add(tq.mul(.6)).mul(14))).mul(.006);
+  const tyreH = stripe.mul(float(-.02).sub(tread));
+  // Cow: a trampled middle and cloven hoof pocks (10 cm) in cells along the trail.
+  const kc = floor(s.div(.32)), cs = fract(s.div(.32)).sub(.5).mul(.32), cp = p.sub(hash(kc, seed).sub(.5).mul(.3));
+  const hoof = fall(.035, .055, vec2(cs, cp).length()).mul(smoothstep(.004, .012, abs(cp)));
+  const cowC = fall(.1, .25, ap).mul(.5);
+  const cowH = hoof.mul(-.05).sub(cowC.mul(.02));
+  // Dog: paw prints (6 cm) every .28 m, alternating a little either side of a wandering line.
+  const kd = floor(s.div(.28)), dsd = fract(s.div(.28)).sub(.5).mul(.28), dpd = p.sub(step(.5, fract(kd.mul(.5))).sub(.5).mul(.1));
+  const paw = fall(.022, .035, vec2(dsd, dpd).length()).mul(step(hash(kd, seed), .85));
+  const dogH = paw.mul(-.03);
+  const isPath = step(kind, float(KINDS.path + .5)), isTyre = step(abs(kind.sub(KINDS.tyre)), float(.5));
+  const isCow = step(abs(kind.sub(KINDS.cow)), float(.5)), isDog = step(float(KINDS.dog - .5), kind);
+  const h = pathH.mul(isPath).add(tyreH.mul(isTyre)).add(cowH.mul(isCow)).add(dogH.mul(isDog));
+  const c = pathC.mul(isPath).add(stripe.mul(isTyre)).add(max(cowC, hoof).mul(isCow)).add(paw.mul(isDog));
+  return { h, c };
+}
+
+export function troddenMaterial() {
+  const snow = textureSet('snow');
+  const m = new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
+  const info = attribute('stroke', 'vec3'), kind = info.x, seed = info.y, W = info.z;
+  const along = attribute('along', 'vec2');
+  const s = uv().x, p = uv().y.mul(W).mul(.5);
+  const r0 = relief(kind, seed, W, s, p), rs = relief(kind, seed, W, s.add(.012), p), rp = relief(kind, seed, W, s, p.add(.012));
+  const dhs = rs.h.sub(r0.h).div(.012), dhp = rp.h.sub(r0.h).div(.012);
+  const T = vec3(along.x, 0, along.y), B = vec3(along.y.negate(), 0, along.x);
+  const nWorld = normalize(vec3(0, 1, 0).sub(T.mul(dhs)).sub(B.mul(dhp)));
+  m.normalNode = cameraViewMatrix.mul(vec4(nWorld, 0)).xyz.normalize();
+  const pw = positionWorld.xz;
+  const snowCol = texture(snow.color, pw.div(3.2)).rgb.mul(vec3(.96, .96, .97));
+  // Pressed snow is greyer and a touch brown in the middle of a path (sand, grime).
+  const grey = mix(vec3(1), vec3(.8, .79, .78), r0.c.mul(step(kind, float(KINDS.path + .5))).mul(.8));
+  m.colorNode = snowCol.mul(grey);
+  m.roughnessNode = mix(float(.92), float(.75), r0.c);
+  // Visible where pressed or tilted: the flat untouched snow between stays the ground's own.
+  const tilt = min(dhs.abs().add(dhp.abs()).mul(4), float(1));
+  m.opacityNode = max(r0.c.mul(.85), tilt).mul(fall(.8, 1, abs(uv().y)));
+  m.name = 'trodden snow';
+  return m;
+}
+
+export function createTroddenMesh(strokes, height) {
+  const mesh = new THREE.Mesh(troddenGeometry(strokes, height), troddenMaterial());
+  mesh.name = 'trodden snow (paths, gate tracks, trails)';
+  mesh.receiveShadow = true;
+  mesh.renderOrder = -1.2;
+  return mesh;
+}
+
+// Gates of the main-street plots on each main way (a gate goes to its nearest way).
+export function gatesOnWays(plots, ways, streetGates) {
+  const best = new Map();
+  ways.forEach((points, w) => {
+    for (const g of streetGates(plots, points)) {
+      const key = `${g.plot}:${g.x.toFixed(2)}:${g.z.toFixed(2)}`, old = best.get(key);
+      if (!old || g.dist < old.dist) best.set(key, { ...g, way: w });
+    }
+  });
+  return [...best.values()];
+}

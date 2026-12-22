@@ -8,6 +8,7 @@ import { createBuildings, mainStreetLayout, laneLayout, villagePlan } from './bu
 import { vergeTops } from './village/kit/vergeSnow.js';
 import { drapeGeometry } from './village/kit/vergeSnowMesh.js';
 import { groundShapes, maskBounds, rasterizeMask, walkwayStrips } from './village/kit/groundMask.js';
+import { createStreetTrodden } from './snow/street.js';
 import { landCover, LAND_RES } from './village/kit/landCover.js';
 import { createForest } from './forest.js';
 import { readForestMap, coverTexture } from './forestMap.js';
@@ -115,7 +116,10 @@ async function start() {
   const terrain = createTerrain(meta, dem, nearHeights, farHeights, { textures, lightDirection: keyLightDirection(params.tod), groundMask, landMask, canopy, farCanopy: forestMap ? coverTexture(forestMap.far) : null }); scene.add(terrain.mesh);
   const ground = terrain.getGroundHeight;
   const walkway = passportDoc.sidewalkEnds?.map(([lat, lon]) => toLocal(lon, lat, meta));
-  const paths = createPaths(osm.features, meta, ground, { textures, walkway, groundMask }); scene.add(paths.group);
+  const paths = createPaths(osm.features, meta, ground, { textures, walkway, groundMask, plots: street.main.plots }); scene.add(paths.group);
+  // Winter: the snow remembers the village's daily ways (paths to the gates, tyre tracks turning
+  // into them, animal trails): one merged mesh on the drawn ground (src/snow/).
+  if (!season.summer) scene.add(createStreetTrodden(street, walkway, { drawn: terrain.drawnGroundHeight, verge: vergeGround(street.lines, ground) }));
   const houses = createBuildings(osm.features, gba.features, meta, ground, { street, plan, land, lane, quality: params.quality }); scene.add(houses.group);
   // Slabs, kerb beams and boards in the verge: in winter under the same snow as the ground beside
   // them (merged into the near terrain mesh); their tops (snow or bare) join the walk surface.

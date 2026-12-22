@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
   texture, uv, vec2, vec3, float, mix, smoothstep, exp, abs, max, normalMap, mx_noise_float, positionWorld, attribute,
-  cameraPosition, cos, normalize, sign,
+  cameraPosition, cos, normalize,
 } from 'three/tsl';
 import { wayLines, MAIN_STREET_WIDTH } from './village/plan.js';
 import { textureSet } from './textures.js';
@@ -12,6 +12,8 @@ import { hexTiling } from './hexTile.js';
 import { ribbonProfile, ribbonVertices, smooth01 } from './ribbon.js';
 import { createWalkSurface } from './life/surface.js';
 import { nearestOnLines } from './village/passports.js';
+import { project, ridgeOpen, streetGates } from './snow/trodden.js';
+import { gatesOnWays } from './snow/troddenMesh.js';
 
 // Height of the main street ribbon above the sampled ground at distance a from its centreline
 // (0 outside it), for things that lie on the verge (verge.js): lift + cross-section profile.
@@ -31,11 +33,11 @@ export function vergeGround(lines, ground) {
 // uv = (distance, offset) metres, uv1 = (half width, bank width) so the shader can place ruts and
 // soft edges in metres. fade (0..1) dissolves a free end over fadeStart / fadeEnd metres, so a way
 // that stops (dead end, or a T junction inside another road) has no hard cut across the snow.
-function ribbonGeometry(points, width, bank, ground, { walk = null, bare = null, ...shape } = {}) {
+function ribbonGeometry(points, width, bank, ground, { walk = null, bare = null, open = null, ...shape } = {}) {
   const grid = ribbonVertices(points, width, bank, ground, shape);
   if (!grid) return null;
   const { hw, columns, offsets, rows, pos, dists, txs, fades: rowFades } = grid;
-  const uvs = [], uv1 = [], fades = [], walks = [], bares = [], idx = [];
+  const uvs = [], uv1 = [], fades = [], walks = [], bares = [], opens = [], idx = [];
   // walk: chainage range with a curb and walkway along the south edge (attribute 1 inside).
   const walkAt = d => walk ? smooth01((d - walk[0] + 2) / 4) * smooth01((walk[1] + 2 - d) / 4) : 0;
   for (let i = 0; i < rows; i++) {
@@ -44,6 +46,7 @@ function ribbonGeometry(points, width, bank, ground, { walk = null, bare = null,
       const o = offsets[j], k = (i * (columns + 1) + j) * 3;
       uvs.push(dist, o); uv1.push(hw, bank); fades.push(rowFades[i]); walks.push(tx * o > 0 ? walkAt(dist) : 0); // south side only (normal z = tx * o)
       bares.push(bare && Math.abs(o) > hw * .75 ? bare(pos[k], pos[k + 2]) : 0);
+      opens.push(open && Math.abs(o) > hw * .6 ? open(dist, o, pos[k], pos[k + 2]) : 0);
     }
     if (i > 0) for (let j = 0; j < columns; j++) {
       const a = (i - 1) * (columns + 1) + j, b = a + columns + 1;
@@ -57,6 +60,7 @@ function ribbonGeometry(points, width, bank, ground, { walk = null, bare = null,
   g.setAttribute('fade', new THREE.Float32BufferAttribute(fades, 1));
   g.setAttribute('walk', new THREE.Float32BufferAttribute(walks, 1));
   g.setAttribute('bare', new THREE.Float32BufferAttribute(bares, 1));
+  g.setAttribute('open', new THREE.Float32BufferAttribute(opens, 1));
   g.setIndex(idx);
   g.computeVertexNormals();
   // Triangle winding above gives downward normals when offsets run left->right; flip if needed.
@@ -64,6 +68,23 @@ function ribbonGeometry(points, width, bank, ground, { walk = null, bare = null,
   let upSum = 0; for (let i = 0; i < nrm.count; i++) upSum += nrm.getY(i);
   if (upSum < 0) { g.setIndex(idx.map((v, i) => idx[i - (i % 3) + (2 - (i % 3))])); g.computeVertexNormals(); }
   return g;
+}
+
+// Wheel lanes of a road, 0..1 at (offset o, chainage d): per direction (sign of o) two wheel lanes
+// 1.5 m apart round the lane centre `lane`, each a bundle of two tyre paths about .3 m wide that
+// wander on their own (amplitude about .2 m over 20 to 60 m), so they cross now and then.
+// lane = 0: one pair of wheel lanes on the axis (a narrow road driven in the middle).
+function wheelLanes(o, d, lane, { gap = .75, width = .17, spread = .2, centred = false } = {}) {
+  const side = centred ? float(1) : o.sign();
+  const ow = o.mul(side);
+  let best = float(0);
+  for (const [k, c] of [[0, -gap], [1, gap]]) for (const s of [0, 1]) {
+    const wander = mx_noise_float(vec2(d.mul(.021 + s * .013), side.mul(3.1).add(k * 7.3 + s * 2.9))).mul(spread)
+      .add(mx_noise_float(vec2(d.mul(.11), float(k * 4.1 + s * 9.7))).mul(.04));
+    const t = exp(ow.sub(lane.add(c).add(wander)).div(width).pow(2).negate()).mul(s ? .8 : 1);
+    best = max(best, t);
+  }
+  return best;
 }
 
 // Worn village asphalt of улица Толстихина on a base colour (Dima 29.11.2026; Street View
@@ -126,7 +147,6 @@ function roadMaterial(layer, textures = null, { asphalt = false, oneSided = fals
   const bankCol = texture(snow.color, uvS).rgb.mul(vec3(.96, .96, .97));
   // Between the ruts the packed snow is greyed by traffic; ruts are dark, polished and icy.
   const traffic = smoothstep(hw, hw.mul(.3), a).mul(.12).mul(n1.add(1));
-  const roadCol = mix(mix(packed, packed.mul(vec3(.82, .8, .78)), traffic), dirty, rut.mul(.85)).mul(float(1).sub(rutCore.mul(.25)));
   // Relief of the snow roads: the map's tread marks and clods (decimetres) only beside the
   // ruts and full only within about 6 m (it read as rough plaster to the horizon), calm in the
   // polished ruts.
@@ -263,30 +283,37 @@ function roadMaterial(layer, textures = null, { asphalt = false, oneSided = fals
     const pick = smoothstep(-.25, .25, mx_noise_float(pw.mul(.09)).add(mx_noise_float(pw.mul(.4)).mul(.3)));
     const drift = mx_noise_float(pw.mul(.045)).mul(.05).add(mx_noise_float(pw.mul(.19)).mul(.04)).add(1);
     const snowPacked = neutral(mix(texture(road.color, uvR).rgb, texture(road.color, uvB).rgb, pick), [.95, .97, 1]).mul(drift);
-    // Wheel paths: lane centre hw * .38 off the axis, tyres .8 m either side of it, wobbling slowly.
-    // Continuous lanes: the wear profile only breathes slowly along the street, it never closes
-    // into islands.
-    const ow = abs(o.add(mx_noise_float(vec2(d.mul(.03), float(1.7))).mul(.3))), lane = hw.mul(.38);
-    const tyre = c => exp(ow.sub(c).div(.5).pow(2).negate());
-    const along = mx_noise_float(vec2(d.mul(.06), o.sign().mul(3.3))).mul(.18).add(.9);
-    const track = max(tyre(lane.sub(.8)), tyre(lane.add(.8))).mul(along).clamp(0, 1);
+    // Wheel lanes (owner 22.12.2026: at the end of November the asphalt shows in the wheel tracks):
+    // right-hand traffic, per direction two wheel lanes 1.5 m apart (lane centre hw * .38 off the
+    // axis), each lane a bundle of two tyre paths .3 m wide that wander on their own, so they cross
+    // now and then (wheelLanes).
+    const lane = hw.mul(.38), ow = abs(o);
+    const track = wheelLanes(o, d, lane);
+    // The asphalt shows along about two thirds of a lane's length, broken by stretches of thin grey
+    // packed snow and ice.
+    const show = smoothstep(-.42, -.18, mx_noise_float(vec2(d.mul(.045), o.sign().mul(5.1).add(ow.sub(lane).sign().mul(2.3)))).add(mx_noise_float(pw.mul(.21)).mul(.25)));
     // Snow coverage at the scale of the snow grain: the packed-snow map is the height (its mean
-    // linear luminance .4, deviation .062, .386 and .06 after the tint), plus a 30 cm clump noise. Tyres scrape the high spots
-    // bare first; snow stays in the grooves and tyre prints. The threshold falls with the wear, so
-    // about 55 % is bare in the path cores and nothing beside them. Where the map's grain is below
-    // a pixel (mip averaged), the expected share is drawn as a soft blend instead.
+    // linear luminance .4, deviation .062, .386 and .06 after the tint), plus clump noise. Tyres
+    // scrape the high spots bare first; snow stays in the grooves, so the bare edge is ragged.
     const lum = snowPacked.dot(vec3(.2126, .7152, .0722)).div(drift);
     const h = lum.sub(.386).div(.06).mul(.75).add(mx_noise_float(pw.mul(3.3)).mul(.7)).add(mx_noise_float(pw.mul(9.1)).mul(.4));
-    const thr = mix(float(3.2), float(-.5), track);
+    const wear = track.mul(show);
+    const thr = mix(float(3.2), float(-1.6), wear);
     const grainVis = smoothstep(38, 10, positionWorld.distance(cameraPosition));
     const bareFine = smoothstep(thr.sub(.35), thr.add(.35), h);
-    const bareMean = smoothstep(1.9, -1.9, thr).mul(.92);
-    // Wind-blown powder: long streaks along the street lay a thin veil back over the paths.
-    const streak = smoothstep(-.1, .6, mx_noise_float(vec2(o.mul(1.9), d.mul(.22))).add(mx_noise_float(pw.mul(5.5)).mul(.3)));
-    const bare = mix(bareMean, bareFine, grainVis).mul(float(1).sub(streak.mul(.35)));
+    const bareMean = smoothstep(1.9, -1.9, thr);
+    const bare = mix(bareMean, bareFine, grainVis);
+    // Wet-dark where the snow thins out over the asphalt (the lane's edge and its gaps).
+    const wetRim = smoothstep(.12, .5, wear).mul(float(1).sub(smoothstep(.55, .95, bare)));
+    // Grime: sand and dirt carried along by the wheels; brown-grey spray along the lanes' edges.
+    const grimeN = mx_noise_float(pw.mul(1.7)).add(mx_noise_float(pw.mul(6.3)).mul(.5));
+    const spray = smoothstep(.05, .35, track).mul(float(1).sub(smoothstep(.45, .8, track))).mul(smoothstep(-.2, .5, grimeN));
     // Packed snow greyed a little by traffic towards and in the paths (no wet rim).
-    const greyed = float(1).sub(smoothstep(hw.mul(.2), hw, a)).mul(.08).add(track.mul(.12)).mul(n1.mul(.5).add(1));
-    const snowCol = mix(snowPacked, snowPacked.mul(vec3(.8, .8, .8)), greyed);
+    // Between the lanes and at the sides: packed snow with sand and grime in it, greyer in the lanes
+    // (thin packed snow and ice where the asphalt does not show).
+    const greyed = float(1).sub(smoothstep(hw.mul(.2), hw, a)).mul(.4).add(.6).mul(.75).add(track.mul(.25)).add(smoothstep(0, 1, grimeN).mul(.2)).mul(n1.mul(.4).add(1));
+    const grime = vec3(.42, .39, .35);
+    const snowCol = mix(mix(snowPacked, snowPacked.mul(grime), greyed.clamp(0, 1)), snowPacked.mul(vec3(.5, .46, .42)), spray.mul(.45));
     // Pale, neutral, dusty asphalt with its own aggregate grain (the snow map read at another
     // scale as brightness), almost the value of the dusty sand beside it in summer.
     const grain = mx_noise_float(pw.mul(11)).add(mx_noise_float(pw.mul(29))).mul(.5);
@@ -298,22 +325,20 @@ function roadMaterial(layer, textures = null, { asphalt = false, oneSided = fals
     // Snow caught in the sealed cracks: a white line with a dark lip, not a black seam.
     const cracked = mix(worn.col, snowPacked.mul(.92), worn.sealed.mul(.8));
     // A dusting of snow over the bare asphalt, soft smudges where it is thicker.
-    const dust = smoothstep(-.4, .6, mx_noise_float(pw.mul(.8)).add(mx_noise_float(pw.mul(2.7)).mul(.4))).mul(.16).add(.04);
-    const asphCol = mix(cracked, snowCol, dust);
+    const dust = smoothstep(-.4, .6, mx_noise_float(pw.mul(.8)).add(mx_noise_float(pw.mul(2.7)).mul(.4))).mul(.1).add(.03);
+    const asphCol = mix(cracked, snowCol, dust).mul(float(1).sub(wetRim.mul(.42)));
     // Snow polished by tyres along the tracks: smooth and glossy (roughness down to .4), a soft
     // sheen of the sky and the low sun, not a mirror; long continuous stretches.
-    const polish = track.mul(smoothstep(-.4, .4, mx_noise_float(vec2(o.mul(.5), d.mul(.05))).add(mx_noise_float(pw.mul(.33)).mul(.4))));
+    const polish = track.mul(smoothstep(-.4, .4, mx_noise_float(vec2(o.mul(.5), d.mul(.05))).add(mx_noise_float(pw.mul(.33)).mul(.4)))).max(wetRim);
     m.colorNode = mix(snowCol, asphCol, bare);
-    m.roughnessNode = mix(mix(float(.86), float(.4), polish), mix(float(.84), float(.9), worn.sealed), bare);
+    m.roughnessNode = mix(mix(float(.86), float(.4), polish), mix(mix(float(.84), float(.55), wetRim), float(.9), worn.sealed), bare);
     // Relief at three scales. Metres: long shallow waves along the street and the wheel tracks'
     // grooves (2.5 cm, the slope of the tyre profile across the street), added to the map's
     // tangent normal so the low sun rakes them. Decimetres: the map's tread marks and clods
     // beside the tracks, calm in the polished cores. Its fine grain only within about 6 m.
     const wavePhase = d.mul(.85).add(mx_noise_float(vec2(d.mul(.04), o.mul(.15))).mul(4));
     const waveSlope = cos(wavePhase).mul(.85 * .014);
-    const gq = c => ow.sub(c).div(.5);
-    const tyreSlope = c => gq(c).mul(-4).mul(tyre(c));
-    const grooveSlope = tyreSlope(lane.sub(.8)).add(tyreSlope(lane.add(.8))).mul(along).mul(-.025).mul(sign(o));
+    const grooveSlope = wheelLanes(o.add(.06), d, lane).sub(track).div(.06).mul(-.012);
     const relief = mix(float(.72), float(.22), polish).mul(nearGrain).mul(float(1).sub(bare.mul(.35)));
     const mapN = mix(texture(road.normal, uvR), texture(road.normal, uvB), pick).rgb.mul(2).sub(1);
     const tn = normalize(vec3(mapN.x.mul(relief).sub(waveSlope), mapN.y.mul(relief).sub(grooveSlope), mapN.z));
@@ -324,18 +349,58 @@ function roadMaterial(layer, textures = null, { asphalt = false, oneSided = fals
     m.name = 'winter asphalt street';
     return m;
   }
+  const pw = positionWorld.xz;
   if (layer === 'bank') {
-    m.colorNode = bankCol;
+    // The snow beside the driven surface: its edge uneven and soft over .3 to 1 m (world noise at
+    // three scales; the old edge followed the ribbon and read as a cool strip with a straight edge),
+    // and a low broken ridge of what the cars and the plough pushed aside (10 to 20 cm, the snow is
+    // only about 10 cm deep), open where a gate stands (vertex attribute open).
+    const edgeN = mx_noise_float(pw.mul(.33)).mul(.5).add(mx_noise_float(pw.mul(1.3)).mul(.25)).add(mx_noise_float(pw.mul(4.7)).mul(.1));
+    const open = attribute('open', 'float');
+    const ridgeAt = hw.add(.25).add(mx_noise_float(pw.mul(.4)).mul(.2));
+    const broken = smoothstep(-.35, .1, mx_noise_float(vec2(d.mul(.23), o.sign().mul(4.4)))).mul(float(1).sub(open));
+    const ridgeH = x => exp(x.sub(ridgeAt).div(.38).pow(2).negate()).mul(.12).mul(broken).mul(mx_noise_float(pw.mul(2.2)).mul(.35).add(1));
+    const slope = ridgeH(a.add(.05)).sub(ridgeH(a)).div(.05).mul(o.sign());
+    const mapN = texture(road.normal, uvR).rgb.mul(2).sub(1);
+    m.normalNode = normalMap(normalize(vec3(mapN.x.mul(nearGrain.mul(.5)), mapN.y.mul(nearGrain.mul(.5)).sub(slope), mapN.z)).mul(.5).add(.5), vec2(1, 1));
+    // Grey-brown spray thrown onto the ridge's road side.
+    const spray = float(1).sub(smoothstep(ridgeAt.sub(.5), ridgeAt.add(.1), a)).mul(smoothstep(-.1, .6, mx_noise_float(pw.mul(3.1)).add(mx_noise_float(pw.mul(9)).mul(.4)))).mul(.35);
+    m.colorNode = mix(bankCol, bankCol.mul(vec3(.66, .62, .57)), spray);
     m.roughnessNode = float(.9);
-    m.opacityNode = float(1).sub(smoothstep(hw.add(bank.mul(.45)), hw.add(bank).sub(.05), a.add(n1.mul(.3)))).mul(fade);
+    // The bank layer covers only the ridge beside the driven surface; past it the terrain's own snow
+    // shows (the whole 1.9 m bank in the snow map's colour read as a cool strip). Its fade ends
+    // inside the ribbon for any noise (|edgeN| < .85), so no geometry edge shows.
+    m.opacityNode = float(1).sub(smoothstep(hw.sub(.1), hw.add(bank).sub(.9), a.add(edgeN))).mul(fade);
     m.name = 'road snow bank';
   } else {
-    m.colorNode = roadCol;
-    m.roughnessNode = mix(float(.86), float(.58), max(rut.mul(.7), rutCore));
+    // Dirt side roads: one pair of wheel lanes 1.5 m apart on the axis of a narrow road, two pairs
+    // on a wide one; darker and smoother than the snow between them; the brown of the frozen ground
+    // shows in them now and then (less often than the asphalt of the main street).
+    const lanesN = wheelLanes(o, d, float(0), { centred: true }), lanesW = wheelLanes(o, d, hw.mul(.38));
+    const lanes = mix(lanesN, lanesW, wide);
+    const earthShow = smoothstep(.1, .35, mx_noise_float(vec2(d.mul(.05), float(6.2))).add(mx_noise_float(pw.mul(.3)).mul(.2)));
+    const grainN = mx_noise_float(pw.mul(3.3)).mul(.6).add(mx_noise_float(pw.mul(9.1)).mul(.4));
+    const earth = smoothstep(.55, .8, lanes.mul(earthShow).add(grainN.mul(.25)));
+    const frozen = vec3(.19, .15, .115).mul(grainN.mul(.15).add(1));
+    const laneCol = mix(packed.mul(vec3(.74, .72, .7)), dirty, .35);
+    const sprayD = smoothstep(.05, .35, lanes).mul(float(1).sub(smoothstep(.45, .8, lanes))).mul(smoothstep(-.1, .5, grainN)).mul(.3);
+    const dirtCol = mix(mix(mix(packed.mul(mix(float(1), float(.88), traffic.mul(4).clamp(0, 1))), laneCol, lanes.mul(.85)), packed.mul(vec3(.6, .56, .52)), sprayD), frozen, earth);
+    m.colorNode = dirtCol;
+    m.roughnessNode = mix(mix(float(.86), float(.5), lanes), float(.95), earth);
     m.opacityNode = onRoad.mul(fade);
     m.name = 'packed-snow road';
   }
   return m;
+}
+
+// The ridge's openness at a main-street ribbon vertex (chainage along the same points, offset o):
+// which sign of o is which side of the street is read once from a vertex's world position.
+function ridgeOpenAt(points, gates) {
+  let flip = 0;
+  return (dist, o, x, z) => {
+    if (!flip) flip = Math.sign(project(points, x, z).off) * Math.sign(o) || 1;
+    return ridgeOpen(gates, dist, Math.sign(o) * flip);
+  };
 }
 
 function iceMaterial() {
@@ -361,7 +426,8 @@ function iceMaterial() {
   return m;
 }
 
-export function createPaths(features, meta, ground, { textures = null, walkway = null, groundMask = null } = {}) {
+// gates: street gates (snow/trodden.js streetGates) that open the roadside ridge of the main street.
+export function createPaths(features, meta, ground, { textures = null, walkway = null, groundMask = null, plots = null } = {}) {
   const group = new THREE.Group(), exclusions = [];
   const lines = wayLines(features, meta);
   const bankMat = roadMaterial('bank', textures), surfaceMat = roadMaterial('surface', textures), iceMat = iceMaterial();
@@ -378,6 +444,9 @@ export function createPaths(features, meta, ground, { textures = null, walkway =
   const continued = (line, p) => ends.filter(e => e.kind === line.kind && Math.hypot(e.p[0] - p[0], e.p[1] - p[1]) < 1).length > 1;
   // Trodden ground of the yard mask (R dirt, G gravel drive, A paving drive) under the verge.
   const bareAt = (x, z) => { const m = sampleMask(groundMask, x, z); return Math.max(m[0], m[1], m[3] * .8); };
+  // Gates on the main street (winter): the roadside ridge opens in front of them.
+  const mainLines = lines.filter(l => l.name === 'улица Толстихина');
+  const gates = !season.summer && plots ? gatesOnWays(plots, mainLines.map(l => l.points), streetGates) : [];
   for (const line of lines) {
     const water = line.kind === 'water';
     for (let i = 1; i < line.points.length; i++) exclusions.push({ a: line.points[i - 1], b: line.points[i], radius: line.width / 2 + (water ? 4 : 3) });
@@ -393,6 +462,7 @@ export function createPaths(features, meta, ground, { textures = null, walkway =
       ...shape,
       walk: main && season.summer ? chainageRange(line.points, walkway) : null,
       bare: main && season.summer && groundMask ? bareAt : null,
+      open: main && gates.length ? ridgeOpenAt(line.points, gates.filter(g => g.way === mainLines.indexOf(line))) : null,
     });
     if (!geo) continue;
     ribbons.push({ points: line.points, width: line.width, bank, options: shape, layer: water ? 'ice' : season.summer ? 'verge' : 'bank' });
