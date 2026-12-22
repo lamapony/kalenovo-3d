@@ -2,8 +2,8 @@
 // run of instances.js), idle breathing and look-around, the long coat and the headwear chosen by the
 // instance flags (other variants collapse to a point), children's larger head, the tipsy sway.
 // Joints are constants of model.js (JOINTS, mirrored by x). Plain attribute nodes, WebGPU and WebGL2.
-import { Fn, abs, attribute, cos, float, max, mix, normalGeometry, normalLocal, positionGeometry, sin, step, time, vec3 } from 'three/tsl';
-import { PART, JOINTS } from './model.js';
+import { Fn, abs, attribute, cos, float, max, mix, normalGeometry, normalLocal, positionGeometry, sin, smoothstep, step, time, vec3 } from 'three/tsl';
+import { PART, JOINTS, CLOTHES } from './model.js';
 
 const TAU = Math.PI * 2;
 const rotX = (v, a) => { const c = cos(a), s = sin(a); return vec3(v.x, v.y.mul(c).sub(v.z.mul(s)), v.y.mul(s).add(v.z.mul(c))); };
@@ -60,19 +60,45 @@ export function personPositionNode(clock = time) {
     const p3 = rotX(rotX(p2.sub(kneeJ), knee).add(kneeJ).sub(hipJ), thigh).add(hipJ);
     const n3 = rotX(rotX(rotX(rotZ(n1, out), arm), knee), thigh);
 
-    // Upper body: lean (grandmother's hunch, walking, running), bob, breathing.
+    // Coat below the hips follows the thighs (padded jacket and long coat hems): each side swings
+    // with its leg, the middle with both (opposite in a walk, so it stays).
+    const isTorso = is(part, PART.torso).add(is(part, PART.skirt));
+    const belowHip = max(float(JOINTS.hip[1]).sub(positionGeometry.y), 0).mul(isTorso);
+    const wl = smoothstep(-.06, .12, positionGeometry.x), legL = sw.mul(legAmp).negate(), legR = sw.mul(legAmp);
+    const follow = mix(legR, legL, wl).mul(.85);
+    const p3c = p3.toVar();
+    p3c.z.assign(p3c.z.sub(belowHip.mul(sin(follow))));
+    p3c.y.assign(p3c.y.add(belowHip.mul(cos(follow).sub(1)).negate().mul(.5)));
+
+    // Upper body: running leans the whole upper body about the hips (as before); a stoop (the
+    // grandmother) and the walking lean bend the back instead: no turn at the hip, growing to the
+    // full angle at the shoulder line (rest height), so the coat below the waist hangs plumb; the
+    // arms hang from the moved shoulders, the head turns back by two thirds of the angle (looks
+    // ahead, not at the snow).
     const upper = float(1).sub(isLeg);
-    const lean = body.x.add(amount.mul(.04)).add(run.mul(.2)).mul(upper);
+    const runLean = run.mul(.2).mul(upper);
+    const bend = body.x.add(amount.mul(.04));
+    const isHead = headGroup, isArmP = isArm;
+    const fTorso = smoothstep(CLOTHES.waist, CLOTHES.shoulderLine, positionGeometry.y).mul(is(part, PART.torso));
+    const fBack = bend.mul(fTorso);
+    const shoulderC = vec3(0, CLOTHES.shoulderLine, 0).sub(hip), neckC = neck.sub(hip);
+    const shoulderMove = rotX(shoulderC, bend).sub(shoulderC), neckMove = rotX(neckC, bend).sub(neckC);
+    const q = p3c.sub(hip).toVar();
+    const bent = rotX(q, fBack);
+    const headQ = rotX(q.sub(neckC), bend.div(3)).add(neckC).add(neckMove);
+    const armQ = q.add(shoulderMove);
+    const q2 = mix(mix(bent, headQ, isHead), armQ, isArmP);
     const bob = abs(cw).mul(mix(float(.02), float(.05), run)).mul(amount).mul(upper);
     const breath = sin(clock.mul(1.7).add(seed.mul(9))).mul(.012).mul(idle).mul(is(part, PART.torso)).add(1);
-    const p4 = rotX(p3.sub(hip), lean).add(hip).toVar();
+    const p4 = rotX(q2, runLean).add(hip).toVar();
     p4.x.assign(p4.x.mul(breath)); p4.z.assign(p4.z.mul(breath));
     p4.y.addAssign(bob);
+    const nBend = fBack.add(isHead.mul(bend.div(3)));
 
     // Whole body: tipsy sway about the feet, scale, yaw, place.
     const sway = sin(clock.mul(1.3).add(seed.mul(10))).add(sin(clock.mul(2.9).add(seed)).mul(.4)).mul(hat.w);
     const p5 = rotY(rotZ(p4, sway).mul(gait.w), xf.w).add(xf.xyz);
-    normalLocal.assign(rotY(rotZ(rotX(n3, lean), sway), xf.w));
+    normalLocal.assign(rotY(rotZ(rotX(rotX(n3, nBend), runLean), sway), xf.w));
     return p5;
   })();
 }

@@ -97,7 +97,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   const eye = { x: meta?.defaultSpawn?.x ?? 0, z: meta?.defaultSpawn?.z ?? 0 }, culled = { list: [], casters: 0 };
   const draw = (mesh, states, distance) => {
     cullInstances(states, eye, { draw: distance, shadow: SHADOW_DISTANCE, visible: ctx.visible }, culled);
-    mesh.update(culled.list, culled.casters);
+    mesh.update(culled.list, culled.casters, eye);
   };
   function drawVehicles() {
     for (const m of vehicles) {
@@ -117,7 +117,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       graph, rects: houses?.rects ?? [], fences: houses?.fenceColliders ?? [], rails: houses?.railings ?? [], ground: surface ?? ground, seed: params.lifeSeed ?? 1,
       counts, view, cars: traffic?.vehicles ?? [], limit: (meta.halfSizeM ?? 1e4) - 12,
     });
-    if (counts.people) { people = createPeopleMesh({ capacity: counts.people, clock: simTime, ...look }); group.add(people.mesh); }
+    if (counts.people) { people = createPeopleMesh({ capacity: counts.people, clock: simTime, quality: params.quality === 'low' ? 'low' : 'high', ...look }); group.add(people.mesh); }
     if (counts.cows) {
       cows = createAnimalMesh({ name: 'life cows', data: buildCowGeometry(), rig: cowRig(), coats: COW_COATS, capacity: counts.cows, radius: 1.6, lift: .7, clock: simTime, ...look });
       group.add(cows.mesh);
