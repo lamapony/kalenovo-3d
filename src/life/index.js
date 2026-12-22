@@ -328,7 +328,10 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       if (vehicleLoad) return vehicleLoad;
       const loading = vehicles && !disposed ? loadVehicleModels(traffic.types, params.quality === 'low' ? ['mid', 'far'] : ['near', 'far']) : null;
       vehicleLoad = Promise.resolve(loading)
-        .then(models => (disposed || !models ? 0 : vehicles.filter(m => models[m.type] && m.setModels(models[m.type])).length))
+        .then(models => (disposed || !models ? 0 : vehicles.filter(m => {
+          // A type that cannot switch keeps its procedural model; the others still switch.
+          try { return Boolean(models[m.type]) && m.setModels(models[m.type]); } catch (error) { console.warn(`life: ${m.type} model unusable (${error?.message ?? error}), keeping the procedural one`); return false; }
+        }).length))
         .catch(error => { if (!disposed) console.warn(`life: vehicle models unusable (${error?.message ?? error}), keeping the procedural vehicles`); return 0; });
       return vehicleLoad;
     },

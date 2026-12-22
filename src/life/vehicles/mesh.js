@@ -8,7 +8,7 @@
 // slow download leaves the old vehicles driving. The world transform lives in the instance
 // attributes: the instance matrices stay identity and the bounding spheres follow the instances.
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, clamp, dot, float, max, mix, mx_noise_float, normalGeometry, normalize, normalWorld, positionGeometry, positionWorld, reflect, smoothstep, step, vec2, vec3 } from 'three/tsl';
+import { attribute, cameraPosition, clamp, dot, float, max, mix, mx_noise_float, normalGeometry, normalWorld, positionGeometry, positionWorld, reflect, smoothstep, step, vec2, vec3 } from 'three/tsl';
 import { reflectedSky } from '../../village/glass.js';
 import { season } from '../../season.js';
 import { SHADOW_LAYER } from '../../village/shadowMerge.js';
@@ -34,7 +34,6 @@ export function splitByDistance(states, eye, { distance, enabled = true, was, ne
     was.set(s, isNear);
     (isNear ? near : far).push(s);
   }
-  return { near, far };
 }
 
 // albedo: direct-light scale of the paint (the dog's coatAlbedoScale of the scene look), so the
@@ -49,6 +48,8 @@ export function createVehicleMesh({ type = VEHICLE_TYPES[0], capacity = 6, albed
   // One vertex buffer per model, shared by the levels that draw it (far mesh and shadow twin).
   const vertexBuffers = new WeakMap();
   function makeGeometry(data, instanceBuffer) {
+    const vertices = data?.interleaved?.length / VERTEX_STRIDE;
+    if (!(data?.interleaved instanceof Float32Array) || !(vertices > 0) || vertices % 3 || !Number.isInteger(vertices)) throw new Error(`${type.name}: no usable vertex data`);
     const geometry = new THREE.BufferGeometry();
     let vertexBuffer = vertexBuffers.get(data);
     if (!vertexBuffer) { vertexBuffer = new THREE.InterleavedBuffer(data.interleaved, VERTEX_STRIDE); vertexBuffers.set(data, vertexBuffer); }
@@ -80,6 +81,7 @@ export function createVehicleMesh({ type = VEHICLE_TYPES[0], capacity = 6, albed
   let models = null, triangles = { near: 0, far: fallback.triangles };
   const nearDistance = NEAR_DISTANCE[quality] ?? NEAR_DISTANCE.high, nearLevel = quality === 'low' ? 'mid' : 'near';
   const was = new WeakMap(), lists = { near: [], far: [] };
+  const split = { distance: nearDistance, enabled: false, was, ...lists }, noEye = { x: Infinity, z: Infinity };
   const box = new THREE.Box3(), point = new THREE.Vector3();
   function fit(level, states, n) {
     for (let i = 0; i < n; i++) writeVehicleInstance(level.array, i, states[i]);
@@ -92,10 +94,11 @@ export function createVehicleMesh({ type = VEHICLE_TYPES[0], capacity = 6, albed
     level.mesh.boundingSphere.radius = radius + box.getSize(point).length() / 2;
     level.instanceBuffer.needsUpdate = true;
   }
-  function swap(level, data) {
+  // Puts prepared geometries in place; the instance buffers live on in them: release only the
+  // old vertex data.
+  function commit(level, geometry) {
     const old = level.mesh.geometry;
-    level.mesh.geometry = makeGeometry(data, level.instanceBuffer);
-    // The instance buffer lives on in the new geometry: release only the old vertex data.
+    level.mesh.geometry = geometry;
     for (const name of Object.keys(VEHICLE_INSTANCE_OFFSETS)) old.deleteAttribute(name);
     old.dispose();
   }
@@ -108,10 +111,19 @@ export function createVehicleMesh({ type = VEHICLE_TYPES[0], capacity = 6, albed
     get triangles() { return triangles; },
     get loaded() { return models !== null; },
     // Blender levels {near, mid, far} (glb.js); the near mesh takes near (high) or mid (low).
+    // All three levels switch or none: the geometries are made first, and a failure disposes
+    // them, leaves the procedural model in place and throws.
     setModels(levels) {
       if (models || !levels?.far || !levels[nearLevel]) return false;
+      const made = [];
+      try {
+        for (const [level, data] of [[far, levels.far], [caster, levels.far], [near, levels[nearLevel]]]) made.push([level, makeGeometry(data, level.instanceBuffer)]);
+      } catch (error) {
+        for (const [, geometry] of made) { for (const name of Object.keys(VEHICLE_INSTANCE_OFFSETS)) geometry.deleteAttribute(name); geometry.dispose(); }
+        throw error;
+      }
+      for (const [level, geometry] of made) commit(level, geometry);
       models = levels;
-      swap(far, levels.far); swap(caster, levels.far); swap(near, levels[nearLevel]);
       triangles = { near: levels[nearLevel].triangles, far: levels.far.triangles };
       return true;
     },
@@ -119,7 +131,8 @@ export function createVehicleMesh({ type = VEHICLE_TYPES[0], capacity = 6, albed
     update(states, casters = states.length, eye = null) {
       const n = Math.min(states.length, capacity), c = Math.min(casters, n);
       const list = states.length > capacity ? states.slice(0, capacity) : states;
-      splitByDistance(list, eye ?? { x: Infinity, z: Infinity }, { distance: nearDistance, enabled: models !== null && eye !== null, was, ...lists });
+      split.enabled = models !== null && eye !== null;
+      splitByDistance(list, eye ?? noEye, split);
       fit(near, lists.near, lists.near.length);
       fit(far, lists.far, lists.far.length);
       fit(caster, list, c);
@@ -198,7 +211,7 @@ export function createVehicleMaterial(type, { albedo = 1, snowFill = 0, lights =
   let emissive = vec3(...BRAKE_GLOW).mul(is(PART.lamp)).mul(attribute('carTilt', 'vec4').w);
   if (lights > 0) emissive = emissive.add(vec3(...HEAD_GLOW).mul(3 * lights).mul(is(PART.head))).add(vec3(...TAIL_GLOW).mul(lights).mul(is(PART.lamp)));
   // Glass: the room is dark; the pane reflects the scene's sky and the snow (village/glass.js).
-  const view = normalize(positionWorld.sub(cameraPosition));
+  const toFrag = positionWorld.sub(cameraPosition), view = toFrag.div(max(toFrag.length(), 1e-4));
   const k = float(1).sub(clamp(dot(view.negate(), normalWorld), 0, 1));
   const fresnel = k.mul(k).mul(k).mul(k).mul(.6).add(.06);
   emissive = emissive.add(reflectedSky(reflect(view, normalWorld)).mul(fresnel).mul(.75).mul(glass));
