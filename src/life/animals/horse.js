@@ -86,7 +86,11 @@ const X = [1, 0, 0];
 const add = (p, d, k) => [p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k];
 const norm = d => { const l = Math.hypot(...d); return d.map(v => v / l); };
 
-export function buildHorseGeometry() {
+// Summer coat (season summer): the lower legs without the winter hair, the cannon and the fetlock
+// this share of the winter rings (the fetlock had the long hair), still inside the hoof's lid.
+export const HORSE_SUMMER_LEG = Object.freeze({ cannon: .85, fetlock: .72 });
+
+export function buildHorseGeometry({ summer = false } = {}) {
   const b = createPartBuilder();
   const sec = (x, y, z, hw, hh, o = {}) => ({ c: [x, y, z], hw, hh, right: X, ...o });
   // Section by top and bottom line heights (trunk).
@@ -195,6 +199,7 @@ export function buildHorseGeometry() {
   // folds through it. The dark of the lower leg (mask 1) fades into the coat between the joint ring
   // and the fade ring. The hock ring is deeper at the back (its point).
   const FADE = .18;
+  const { cannon, fetlock } = summer ? HORSE_SUMMER_LEG : { cannon: 1, fetlock: 1 };
   const leg = (rings, upperPart, lowerPart) => b.loft(rings.map(r => r.s), {
     sides: 7, caps: [false, false], ringParts: rings.map(r => (r.low ? lowerPart : upperPart)),
     color: t => { const r = rings[Math.round(t * (rings.length - 1))]; return coat(r.shade, r.mask); },
@@ -209,9 +214,9 @@ export function buildHorseGeometry() {
     leg([
       { s: sec(x, FRONT.top, z, .11, .14), shade: .95, mask: 0 },
       { s: sec(x, FRONT.joint + FADE, z, .085, .1), shade: .95, mask: 0 },
-      { s: sec(x, FRONT.joint, z, .075, .085), shade: .9, mask: .9, low: true },
-      { s: sec(x, .1, z - .013, .085, .095), shade: .9, mask: 1, low: true },
-      { s: sec(x, .06, z - .015, .08, .088), shade: .9, mask: 1, low: true },
+      { s: sec(x, FRONT.joint, z, .075 * cannon, .085 * cannon), shade: .9, mask: .9, low: true },
+      { s: sec(x, .1, z - .013, .085 * fetlock, .095 * fetlock), shade: .9, mask: 1, low: true },
+      { s: sec(x, .06, z - .015, .08 * fetlock, .088 * fetlock), shade: .9, mask: 1, low: true },
     ], upperPart, lowerPart);
     b.setPart(low, lowerPart.pivot, lowerPart.pivot2);
     hoof(x, z - .015);
@@ -226,9 +231,9 @@ export function buildHorseGeometry() {
       { s: sec(x, HIND.top + .04, HIND.z - .02, .13, .23), shade: .95, mask: 0 },
       { s: sec(x, .93, HIND.z + .03, .115, .18), shade: .95, mask: 0 },
       { s: sec(x, HIND.joint + FADE, hz - .045, .085, .115), shade: .95, mask: 0 },
-      { s: sec(x, HIND.joint, hz + .005, .066, .08, { hhUp: .08, hhDown: .1 }), shade: .9, mask: .9, low: true },
-      { s: sec(x, .1, hz - .048, .085, .095), shade: .9, mask: 1, low: true },
-      { s: sec(x, .06, hz - .055, .08, .088), shade: .9, mask: 1, low: true },
+      { s: sec(x, HIND.joint, hz + .005, .066 * cannon, .08 * cannon, { hhUp: .08 * cannon, hhDown: .1 * cannon }), shade: .9, mask: .9, low: true },
+      { s: sec(x, .1, hz - .048, .085 * fetlock, .095 * fetlock), shade: .9, mask: 1, low: true },
+      { s: sec(x, .06, hz - .055, .08 * fetlock, .088 * fetlock), shade: .9, mask: 1, low: true },
     ], upperPart, lowerPart);
     b.setPart(low, lowerPart.pivot, lowerPart.pivot2);
     hoof(x, hz - .055);

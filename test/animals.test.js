@@ -108,3 +108,9 @@ test('village dogs: the player dog model with one ear folded forward and down, e
   }
   assert.ok(moved > 0 && tipAfter < tipBefore - .03, `ear tip ${tipBefore.toFixed(3)} -> ${tipAfter.toFixed(3)}`);
 });
+
+test('cow winter nap only in winter', async () => {
+  const { cowNap } = await import('../src/life/animals/mesh.js');
+  assert.deepEqual(cowNap(false), [.04, .09]);
+  assert.equal(cowNap(true), null);
+});

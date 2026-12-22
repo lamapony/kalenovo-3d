@@ -129,7 +129,7 @@ function createLifeLevels({ geometry, material, capacity, name, radius, lift, ar
       const list = states.length > capacity ? states.slice(0, capacity) : states;
       if (eye) splitLevels(list, eye, distances, was, lists);
       else { for (const l of lists) l.length = 0; lists[lists.length - 1].push(...list); }
-      all.forEach((level, k) => fill(level, lists[k], lists[k].length));
+      for (let k = 0; k < all.length; k++) fill(all[k], lists[k], lists[k].length);
       fill(caster, list, c);
       root.visible = n > 0;
       if (lists[lists.length - 1].length) root.layers.set(0); else root.layers.disableAll();

@@ -41,9 +41,14 @@ export function cowCoat(coats, paint) {
   const under = sharp(float(.74).add(fine.mul(.2)).sub(rest.y));
   const blaze = sharp(float(.035).add(fine.mul(.05)).sub(abs(rest.x))).mul(step(rest.z, -.98)).mul(step(.85, rest.y));
   const white = max(under, blaze).mul(belly);
-  const nap = mx_noise_float(rest.mul(vec3(40, 14, 40)).add(off)).mul(mix(float(.04), float(.09), smoothstep(1.15, 1.3, rest.y)));
+  const napAmp = cowNap(season.summer);
+  if (!napAmp) return mix(a, b, max(patch, white));
+  const nap = mx_noise_float(rest.mul(vec3(40, 14, 40)).add(off)).mul(mix(float(napAmp[0]), float(napAmp[1]), smoothstep(1.15, 1.3, rest.y)));
   return mix(a, b, max(patch, white)).mul(nap.add(1));
 }
+// Pure: amplitude of the cow's winter nap [flank, along the spine and neck]; none in summer (a short,
+// smooth coat).
+export const cowNap = summer => (summer ? null : [.04, .09]);
 const pickScalar = (list, index) => { let c = float(list[0]); list.slice(1).forEach((v, k) => { c = mix(c, float(v), step(k + .5, index)); }); return c; };
 
 function vertexGeometry(data, lift, radius) {

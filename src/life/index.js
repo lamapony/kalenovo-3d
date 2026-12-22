@@ -16,6 +16,7 @@ import { actorCounts } from './actors/kinds.js';
 import { createPeopleMesh } from './people/mesh.js';
 import { personInstance } from './people/instances.js';
 import { createAnimalMesh, foldEar } from './animals/mesh.js';
+import { season } from '../season.js';
 import { animalInstance } from './animals/instances.js';
 import { buildCowGeometry, cowRig, COW_COATS } from './animals/model.js';
 import { buildHorseGeometry, horseRig, HORSE_COATS, HORSE_SHADE } from './animals/horse.js';
@@ -127,7 +128,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       group.add(cows.mesh);
     }
     if (counts.horses) {
-      horses = createAnimalMesh({ name: 'life horses', data: buildHorseGeometry(), rig: horseRig(), coats: HORSE_COATS, shade: HORSE_SHADE, capacity: counts.horses, radius: 1.9, lift: .95, clock: simTime, ...look });
+      horses = createAnimalMesh({ name: 'life horses', data: buildHorseGeometry({ summer: season.summer }), rig: horseRig(), coats: HORSE_COATS, shade: HORSE_SHADE, capacity: counts.horses, radius: 1.9, lift: .95, clock: simTime, ...look });
       group.add(horses.mesh);
     }
     if (counts.dogs) {

@@ -349,3 +349,19 @@ test('horse winter shape: body length and depth, shares of the withers height (m
   assert.ok(Math.abs((z1 - z0) / H - HORSE_MEASURE.length) <= .03, `length ${((z1 - z0) / H).toFixed(3)}`);
   assert.ok(Math.abs((y1 - y0) / H - HORSE_MEASURE.depth) <= .03, `depth ${((y1 - y0) / H).toFixed(3)}`);
 });
+
+test('summer horse: no winter hair on the lower legs, same mesh otherwise', () => {
+  const w = buildHorseGeometry(), s = buildHorseGeometry({ summer: true });
+  assert.equal(s.triangles, w.triangles);
+  assert.equal(markerViolations(s), 0);
+  // Widest lower-leg vertex below 0.2 m (fetlock) about the leg's own axis, front left leg.
+  const width = g => {
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < g.vertices; i++) {
+      if (g.part[i] !== PART.legFLl || g.position[i * 3 + 1] > .2 || g.position[i * 3 + 1] < .05) continue;
+      lo = Math.min(lo, g.position[i * 3]); hi = Math.max(hi, g.position[i * 3]);
+    }
+    return hi - lo;
+  };
+  assert.ok(width(s) < width(w) * .8, `summer fetlock ${width(s).toFixed(3)} vs winter ${width(w).toFixed(3)}`);
+});
