@@ -12,8 +12,8 @@ import { MAIN_STREET_WIDTH } from './village/plan.js';
 import { LineSegments2 } from 'three/addons/lines/webgpu/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { createSmoke } from './village/smoke.js';
-import { loadPassports, streetLines, nearestOnLines } from './village/passports.js';
-import { mainStreetLift } from './paths.js';
+import { loadPassports, streetLines } from './village/passports.js';
+import { vergeGround } from './paths.js';
 import { layoutMainStreet } from './village/kit/layout.js';
 import { buildKitHouse, buildKitOutbuilding } from './village/kit/house.js';
 import { buildKitFences } from './village/kit/fences.js';
@@ -150,8 +150,7 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
   const kitFences = buildKitFences(B, ground, main.plots);
   const cars = buildCars(B, ground, main.plots);
   // Verge items lie on the main street ribbon where it overlaps the verge (it floats up to 18 cm).
-  const mainWays = lines.filter(l => l.name === 'улица Толстихина').map(l => l.points);
-  const vergeItems = buildVerge(B, (x, z) => ground(x, z) + mainStreetLift(nearestOnLines(x, z, mainWays).distance), main.plots);
+  const vergeItems = buildVerge(B, vergeGround(lines, ground), main.plots);
   // Power line of the main street: poles in the verge in front of the fences, both sides.
   let sidewalkPieces = 0, railings = [];
   if (options.poles !== false) {

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { ROW_DELTA, createGroundSampler, encodeRowDelta, footprintRange, parseHeightmap, VERTICAL_EXAGGERATION } from '../src/heightfield.js';
+import { ROW_DELTA, createGroundSampler, createMeshGroundSampler, encodeRowDelta, footprintRange, parseHeightmap, VERTICAL_EXAGGERATION } from '../src/heightfield.js';
 
 const toBuffer = values => new Float32Array(values).buffer;
 const dataFile = name => { const b = readFileSync(new URL(`../public/data/${name}`, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
@@ -120,4 +120,13 @@ test('row-delta encoding: round trip, wraps negative steps, rejects bad sizes an
   assert.throws(() => parseHeightmap(buffer, n, { ...encoding, type: 'other' }), /Invalid heightmap encoding/);
   const flat = encodeRowDelta(new Float32Array(4).fill(7), 2);
   assert.deepEqual([...parseHeightmap(flat.buffer, 2, flat.encoding)], [7, 7, 7, 7]);
+});
+
+test('mesh ground sampler: the drawn triangles of the near grid (exact at the vertices, linear on the cell diagonal)', () => {
+  const e = new Float32Array([0, 4, 2, 10]), cfg = { gridSize: 2, halfSizeM: 1, centerElev: 0, exaggeration: 1 };
+  const m = createMeshGroundSampler(cfg, e), b = createGroundSampler(cfg, e);
+  for (const [x, z, h] of [[-1, -1, 0], [1, -1, 4], [-1, 1, 2], [1, 1, 10]]) assert.equal(m(x, z), h);
+  // Diagonal (x1 z0)-(x0 z1): the mean of 4 and 2; the bilinear sampler bulges by the twist / 4.
+  assert.equal(m(0, 0), 3);
+  assert.equal(b(0, 0), 4);
 });

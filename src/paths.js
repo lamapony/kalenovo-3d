@@ -11,12 +11,20 @@ import { sampleMask } from './village/kit/groundMask.js';
 import { hexTiling } from './hexTile.js';
 import { ribbonProfile, ribbonVertices, smooth01 } from './ribbon.js';
 import { createWalkSurface } from './life/surface.js';
+import { nearestOnLines } from './village/passports.js';
 
 // Height of the main street ribbon above the sampled ground at distance a from its centreline
 // (0 outside it), for things that lie on the verge (verge.js): lift + cross-section profile.
 export function mainStreetLift(a, width = MAIN_STREET_WIDTH) {
   const hw = width / 2, bank = season.summer ? 2 : 1.9;
   return a < hw + bank ? .1 + ribbonProfile(a, hw, bank, false) : 0;
+}
+
+// Height verge items lie on (village/kit/verge.js, vergeSnow.js): the ground plus the main street
+// ribbon where it overlaps the verge.
+export function vergeGround(lines, ground) {
+  const mainWays = lines.filter(l => l.name === 'улица Толстихина').map(l => l.points);
+  return (x, z) => ground(x, z) + mainStreetLift(nearestOnLines(x, z, mainWays).distance);
 }
 
 // Continuous ribbon along a polyline, resampled to follow the terrain (vertex grid: ribbonVertices).

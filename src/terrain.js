@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { VERTICAL_EXAGGERATION, createGroundSampler, parseHeightmap } from './heightfield.js';
+import { VERTICAL_EXAGGERATION, createGroundSampler, createMeshGroundSampler, parseHeightmap } from './heightfield.js';
 import { createTerrainMaterial } from './terrainMaterial.js';
 import { createMounds, moundMeshData } from './mounds.js';
 
@@ -60,6 +60,9 @@ export function createTerrain(meta, dem, nearBuffer, farBuffer, { textures, ligh
   // Pit mounds below the 2013 photo spot (src/mounds.js) ride on top of the DEM ground.
   const mounds = createMounds();
   activeGroundHeight = (x, z) => dem30(x, z) + mounds.liftAt(x, z);
+  // The drawn near mesh (its triangles), for meshes that must meet it exactly (verge snow).
+  const meshDem = createMeshGroundSampler({ gridSize: nearN, halfSizeM: nearHalf, centerElev }, near);
+  const drawnGroundHeight = (x, z) => meshDem(x, z) + mounds.liftAt(x, z);
   const material = createTerrainMaterial(textures, { lightDirection, groundMask, landMask, canopy });
   const group = new THREE.Group();
   group.name = 'Copernicus DEM GLO-30 terrain';
@@ -119,5 +122,23 @@ export function createTerrain(meta, dem, nearBuffer, farBuffer, { textures, ligh
     group.add(farMesh);
   }
 
-  return { mesh: group, getGroundHeight, elevations: near, farElevations: far, mounds };
+  // addToNear(geometry): merges an indexed geometry with position and normal (verge snow:
+  // village/kit/vergeSnow.js) into the near terrain mesh: its material, no draw call of its own.
+  function addToNear(extra) {
+    const g = nearMesh.geometry, n0 = g.attributes.position.count, n1 = extra.attributes.position.count;
+    const pos = new Float32Array((n0 + n1) * 3), nor = new Float32Array((n0 + n1) * 3);
+    pos.set(g.attributes.position.array); pos.set(extra.attributes.position.array, n0 * 3);
+    nor.set(g.attributes.normal.array); nor.set(extra.attributes.normal.array, n0 * 3);
+    const i0 = g.index.array, i1 = extra.index.array, idx = new Uint32Array(i0.length + i1.length);
+    idx.set(i0);
+    for (let k = 0; k < i1.length; k++) idx[i0.length + k] = i1[k] + n0;
+    const merged = new THREE.BufferGeometry();
+    merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    merged.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    merged.setIndex(new THREE.BufferAttribute(idx, 1));
+    merged.computeBoundingSphere();
+    g.dispose();
+    nearMesh.geometry = merged;
+  }
+  return { mesh: group, getGroundHeight, elevations: near, farElevations: far, mounds, drawnGroundHeight, addToNear };
 }

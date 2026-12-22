@@ -20,9 +20,12 @@ export const RIBBON_OPACITY = Object.freeze({
 });
 
 // specs: [{ points, width, bank, options (ribbonVertices), layer (RIBBON_OPACITY key) }];
-// curbs: [{ pts }] curb lines (village/street.js sidewalkRuns). Returns height(x, z) (the
-// surface), lift(x, z) (height above the terrain) and sample(x, z) for inspection.
-export function createWalkSurface(specs, ground, { curbs = [], cell = 4 } = {}) {
+// curbs: [{ pts }] curb lines (village/street.js sidewalkRuns); tops: [{ positions, indices,
+// bounds }] triangles drawn on top of the ground (village/kit/vergeSnow.js: slabs, kerb beams and
+// boards, under their snow in winter), their height interpolated in the triangle that holds the
+// point. Returns height(x, z) (the surface), lift(x, z) (height above the terrain) and
+// sample(x, z) for inspection.
+export function createWalkSurface(specs, ground, { curbs = [], tops = [], cell = 4 } = {}) {
   const grid = new Map();
   const add = (x0, z0, x1, z1, item) => {
     for (let gx = Math.floor(x0 / cell); gx <= Math.floor(x1 / cell); gx++)
@@ -57,6 +60,10 @@ export function createWalkSurface(specs, ground, { curbs = [], cell = 4 } = {}) 
     add(p.mx - r, p.mz - r, p.mx + r, p.mz + r, { curb: true, piece: p, mx: p.mx, mz: p.mz, ux: p.ux, uz: p.uz, half: (p.len + CURB.overlap) / 2 });
     pieces++;
   }
+  for (const t of tops) {
+    const { x0, z0, x1, z1 } = t.bounds;
+    add(x0, z0, x1, z1, { top: t });
+  }
 
   // Height at (x, z) inside triangle p, q, r of a ribbon (vertex offsets o*, fades f*), eased by
   // the layer opacity; -Infinity outside it.
@@ -72,6 +79,24 @@ export function createWalkSurface(specs, ground, { curbs = [], cell = 4 } = {}) 
     // its opacity (1 on the track and the lip, 0 at the outline).
     return g + rb.opacity(o, rb.hw, rb.bank) * fade * (y - g);
   }
+  // Height of a top mesh at (x, z) (highest triangle holding it), or -Infinity outside it.
+  function topHeight(t, x, z) {
+    const { x0, z0, x1, z1 } = t.bounds;
+    if (x < x0 || x > x1 || z < z0 || z > z1) return -Infinity;
+    const P = t.positions, I = t.indices;
+    let best = -Infinity;
+    for (let k = 0; k < I.length; k += 3) {
+      const a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3;
+      const ax = P[a], az = P[a + 2], bx = P[b], bz = P[b + 2], cx = P[c], cz = P[c + 2];
+      const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+      if (Math.abs(d) < 1e-12) continue;
+      const l1 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, l2 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d, l3 = 1 - l1 - l2;
+      if (l1 < -1e-9 || l2 < -1e-9 || l3 < -1e-9) continue;
+      const y = l1 * P[a + 1] + l2 * P[b + 1] + l3 * P[c + 1];
+      if (y > best) best = y;
+    }
+    return best;
+  }
   // Height of one ribbon slab (rows row-1..row) at (x, z), or -Infinity outside it.
   function slabHeight(s, x, z, g) {
     if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) return -Infinity;
@@ -86,13 +111,16 @@ export function createWalkSurface(specs, ground, { curbs = [], cell = 4 } = {}) 
   }
   // Highest drawn top at (x, z); the parts of the last call stay in `last` (no allocation, the
   // dog, cars, actors and contact shadows call this many times a frame).
-  const last = { ground: 0, ribbon: -Infinity, curb: -Infinity };
+  const last = { ground: 0, ribbon: -Infinity, curb: -Infinity, top: -Infinity };
   function height(x, z) {
     const g = ground(x, z);
-    let y = g, ribbon = -Infinity, curb = -Infinity;
+    let y = g, ribbon = -Infinity, curb = -Infinity, top = -Infinity;
     const list = grid.get(Math.floor(x / cell) * 65536 + Math.floor(z / cell));
     if (list) for (const s of list) {
-      if (s.curb) {
+      if (s.top) {
+        const h = topHeight(s.top, x, z);
+        if (h > top) top = h;
+      } else if (s.curb) {
         const px = x - s.mx, pz = z - s.mz, along = px * s.ux + pz * s.uz;
         if (Math.abs(along) <= s.half && Math.abs(-px * s.uz + pz * s.ux) <= CURB.width / 2) {
           const top = pieceTop(s.piece, along);
@@ -105,9 +133,10 @@ export function createWalkSurface(specs, ground, { curbs = [], cell = 4 } = {}) 
     }
     if (ribbon > y) y = ribbon;
     if (curb > y) y = curb;
-    last.ground = g; last.ribbon = ribbon; last.curb = curb;
+    if (top > y) y = top;
+    last.ground = g; last.ribbon = ribbon; last.curb = curb; last.top = top;
     return y;
   }
-  const sample = (x, z) => { const y = height(x, z); return { y, ground: last.ground, ribbon: last.ribbon, curb: last.curb }; };
-  return { height, lift: (x, z) => height(x, z) - ground(x, z), sample, stats: () => ({ slabs, pieces, cells: grid.size }) };
+  const sample = (x, z) => { const y = height(x, z); return { y, ground: last.ground, ribbon: last.ribbon, curb: last.curb, top: last.top }; };
+  return { height, lift: (x, z) => height(x, z) - ground(x, z), sample, stats: () => ({ slabs, pieces, tops: tops.length, cells: grid.size }) };
 }

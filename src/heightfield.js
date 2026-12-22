@@ -86,6 +86,21 @@ export function createGroundSampler({ gridSize: n, halfSizeM: half, centerElev, 
   };
 }
 
+// Height of the drawn near terrain mesh (terrain.js gridGeometry: each grid cell split into the
+// triangles (x0 z0, x0 z1, x1 z0) and (x1 z0, x0 z1, x1 z1)), which differs from the bilinear
+// sampler by a few centimetres inside a cell: for meshes that must meet the drawn ground exactly.
+export function createMeshGroundSampler({ gridSize: n, halfSizeM: half, centerElev, exaggeration = VERTICAL_EXAGGERATION }, elevations) {
+  const scale = (n - 1) / (half * 2);
+  return (x, z) => {
+    const gx = clamp((x + half) * scale, 0, n - 1), gz = clamp((z + half) * scale, 0, n - 1);
+    const x0 = Math.min(Math.floor(gx), n - 2), z0 = Math.min(Math.floor(gz), n - 2);
+    const tx = gx - x0, tz = gz - z0, i = z0 * n + x0;
+    const e00 = elevations[i], e10 = elevations[i + 1], e01 = elevations[i + n], e11 = elevations[i + n + 1];
+    const h = tx + tz <= 1 ? e00 + (e10 - e00) * tx + (e01 - e00) * tz : e11 + (e01 - e11) * (1 - tx) + (e10 - e11) * (1 - tz);
+    return (h - centerElev) * exaggeration;
+  };
+}
+
 // Lowest and highest ground under an oriented rectangle footprint, sampled on
 // a grid no coarser than `spacing` metres (corners, edges and interior).
 export function footprintRange(ground, rect, spacing = 1.5) {

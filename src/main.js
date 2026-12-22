@@ -3,8 +3,10 @@ import { fetchData, fetchDogModelBuffer, settleDogModelTask } from './prefetch.j
 import { loadProgress } from './loadProgress.js';
 import { warmUp } from './warmUp.js';
 import { createTerrain } from './terrain.js';
-import { createPaths } from './paths.js';
+import { createPaths, vergeGround } from './paths.js';
 import { createBuildings, mainStreetLayout, laneLayout, villagePlan } from './buildings.js';
+import { vergeTops } from './village/kit/vergeSnow.js';
+import { drapeGeometry } from './village/kit/vergeSnowMesh.js';
 import { groundShapes, maskBounds, rasterizeMask, walkwayStrips } from './village/kit/groundMask.js';
 import { landCover, LAND_RES } from './village/kit/landCover.js';
 import { createForest } from './forest.js';
@@ -27,7 +29,7 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { setSeason } from './season.js';
 import { alignStreet, alignWayEnd, sidewalkRuns } from './village/street.js';
 import { MAIN_STREET_WIDTH } from './village/plan.js';
-import { toLocal } from './geo.js';
+import { toLocal, randomGenerator } from './geo.js';
 import passportDoc from '../data/main-street-houses.json';
 
 const canvas = document.querySelector('#scene');
@@ -110,6 +112,10 @@ async function start() {
   const walkway = passportDoc.sidewalkEnds?.map(([lat, lon]) => toLocal(lon, lat, meta));
   const paths = createPaths(osm.features, meta, ground, { textures, walkway, groundMask }); scene.add(paths.group);
   const houses = createBuildings(osm.features, gba.features, meta, ground, { street, plan, land, lane }); scene.add(houses.group);
+  // Slabs, kerb beams and boards in the verge: in winter under the same snow as the ground beside
+  // them (merged into the near terrain mesh); their tops (snow or bare) join the walk surface.
+  const verge = vergeTops(street.main.plots, vergeGround(street.lines, ground), randomGenerator, { winter: !season.summer, drawn: terrain.drawnGroundHeight });
+  if (!season.summer && verge.length) terrain.addToNear(drapeGeometry(verge));
   const forest = createForest(osm.features, meta, ground, paths.exclusions, houses.rects, { plots: houses.plots, trees: houses.gardenBirches, fieldTrees: houses.fieldTrees, groundMask, canopy });
   scene.add(forest);
   const family = createFamilyMarker(houses.family);
@@ -117,7 +123,7 @@ async function start() {
   // The player dog stands on the drawn roads and the curbs (the same curb lines as
   // buildings.js), not on the bare terrain under them; so do the life vehicles (also with the walker).
   const surface = params.life === 1 && (params.player === 'dog' || params.lifeDensity > 0)
-    ? paths.walkSurface({ curbs: sidewalkRuns(street.lines, walkway, { roadHalf: MAIN_STREET_WIDTH / 2, corner }).curbs }).height : null;
+    ? paths.walkSurface({ curbs: sidewalkRuns(street.lines, walkway, { roadHalf: MAIN_STREET_WIDTH / 2, corner }).curbs, tops: verge }).height : null;
   // The player dog's glb: the download entry.js started (one fetch), converted in the life chunk;
   // ?dogModel=procedural keeps the procedural dog.
   // The hidden idle dog (?player=dog with a ?view= preset) loads it off the loading bar.

@@ -5,6 +5,7 @@ import * as THREE from 'three/webgpu';
 import { context, groundStats } from '../house.js';
 import { lin } from '../materials.js';
 import { randomGenerator } from '../../geo.js';
+import { slabPose } from './vergeSnow.js';
 
 // Tints on the procedural concrete (base ~.57 linear grey): pale weathered slabs (ref ~175,172,165
 // sRGB), stones a little warmer, gravel heap warm grey-brown (east/015 ~150,140,120).
@@ -50,14 +51,13 @@ export function buildVerge(B, ground, plots) {
     } else {
       // Slabs and boards lie on the ground, sunk by a third so no edge floats on the verge slope;
       // long pieces tilt with the ground along their length.
-      const [ax, az] = pre.world(-v.l / 2, 0), [bx, bz] = pre.world(v.l / 2, 0);
-      const ha = ground(ax, az), hb = ground(bx, bz), tilt = Math.atan2(hb - ha, v.l);
-      const ctx = context(B, v.x, v.z, (ha + hb) / 2 + Math.max(0, (gs.max - gs.min) * .25), v.angle);
-      const local = new THREE.Matrix4().makeRotationZ(tilt).multiply(new THREE.Matrix4().makeRotationX((rnd() - .5) * .08));
-      const board = v.kind === 'board';
+      // The pose is shared with their snow and the walk surface (vergeSnow.js slabPose).
+      const pose = slabPose(v, ground, rnd), board = pose.board;
+      const ctx = context(B, v.x, v.z, pose.base, v.angle);
+      const local = new THREE.Matrix4().makeRotationZ(pose.tilt).multiply(new THREE.Matrix4().makeRotationX(pose.roll));
       const b = ctx.b(board ? 'planks' : 'concrete', local);
       b.setColor((board ? BOARD : CONCRETE).map(c => c * (.88 + rnd() * .2)));
-      const y0 = -v.h * (board ? .2 : .35), col = b.color;
+      const y0 = pose.y0, col = b.color;
       if (board) b.box(v.l, v.h, v.w, 0, y0 + v.h / 2, 0, { shadeBottom: .7 });
       else {
         // Soil-stained lower half of the sides, clean weathered top.
