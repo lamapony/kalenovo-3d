@@ -15,6 +15,7 @@ import { readForestMap, coverTexture } from './forestMap.js';
 import { createCanopyGrid } from './canopy.js';
 import { createAtmosphere } from './atmosphere.js';
 import { setSnowFill } from './village/snowFill.js';
+import { setDecalShadow } from './snow/decal.js';
 import { setGlassSky } from './village/glass.js';
 import { createWalkControls } from './controls.js';
 import { createPost } from './post.js';
@@ -121,7 +122,7 @@ async function start() {
   const paths = createPaths(osm.features, meta, ground, { textures, walkway, groundMask, plots: street.main.plots }); scene.add(paths.group);
   // Winter: the snow remembers the village's daily ways (paths to the gates, tyre tracks turning
   // into them, animal trails): one merged mesh on the drawn ground (src/snow/).
-  if (!season.summer) scene.add(createStreetTrodden(street, walkway, { drawn: terrain.drawnGroundHeight, verge: vergeGround(street.lines, ground) }));
+  if (!season.summer) scene.add(createStreetTrodden(street, walkway, { drawn: terrain.drawnGroundHeight, verge: vergeGround(street.lines, ground), quality: params.quality }));
   const houses = createBuildings(osm.features, gba.features, meta, ground, { street, plan, land, lane, quality: params.quality }); scene.add(houses.group);
   // Slabs, kerb beams and boards in the verge: in winter under the same snow as the ground beside
   // them (merged into the near terrain mesh); their tops (snow or bare) join the walk surface.
@@ -133,6 +134,7 @@ async function start() {
   const atmosphere = createAtmosphere(scene, camera, { quality: params.quality, tod: params.tod, environment, ground, toneMapping: params.toneMapping });
   renderer.toneMapping = { agx: THREE.AgXToneMapping, neutral: THREE.NeutralToneMapping, aces: THREE.ACESFilmicToneMapping }[atmosphere.toneMapping];
   setSnowFill({ elevation: atmosphere.sun.elevation, look: atmosphere.look, sunDirection: atmosphere.lightDirection, exposure: atmosphere.acesExposure });
+  setDecalShadow(atmosphere.csm);
   setGlassSky({ skyGradient: atmosphere.skyGradient, look: atmosphere.look, elevation: atmosphere.sun.elevation, exposure: atmosphere.acesExposure, sunDirection: atmosphere.lightDirection });
   // The player dog stands on the drawn roads and the curbs (the same curb lines as
   // buildings.js), not on the bare terrain under them; so do the life vehicles (also with the walker).

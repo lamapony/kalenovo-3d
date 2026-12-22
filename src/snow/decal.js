@@ -4,7 +4,7 @@
 // direct sunlight the relief makes: the wall of a print facing the sun lit, the wall turned away
 // blue in the sky's light, nothing at night or in the flat snow between.
 import * as THREE from 'three/webgpu';
-import { vec3, float, max, min, mix, dot, clamp, normalize } from 'three/tsl';
+import { vec3, float, max, min, mix, dot, clamp, normalize, Fn, nodeObject } from 'three/tsl';
 import { fillSunDirection, fillStrength } from '../village/snowFill.js';
 
 // nWorld: the relief's world normal; grey: vec3 factor of the pressed snow (1 = untouched).
@@ -20,6 +20,14 @@ export function relight(nWorld, grey, lift = 1.1) {
   const shaded = mix(vec3(1), vec3(.86, .93, 1.06), clamp(float(1).sub(ratio).mul(2), 0, 1));
   return grey.mul(mix(vec3(1), shaded.mul(ratio), day));
 }
+
+// The sun's shadow map as a node (atmosphere.js: the CSM node on high quality), set once by main.js
+// before the first compile; read when a decal's shader is built. 1 in the sun, 0 in shade. Without
+// it (low quality: the light builds its own shadow node) a fixed share: prints are then a little
+// too dark in a house's shade and a little too light in the sun.
+const sunShadow = { node: null, fallback: .6 };
+export function setDecalShadow(node) { sunShadow.node = node ?? null; }
+export const sunShadowed = Fn(() => (sunShadow.node ? float(nodeObject(sunShadow.node).x) : float(sunShadow.fallback)));
 
 export function decalMaterial(name) {
   const m = new THREE.MeshBasicNodeMaterial({

@@ -2,10 +2,16 @@
 // where the snow is not, same input same prints, no extra random draws.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPrintRing, createPrintFeeder, crossed, pawTouchdown, ANIMAL_FEET, PRINT, PRINT_STRIDE, TYRE_STEP } from '../src/snow/prints.js';
+import { createPrintRing, createPrintFeeder, crossed, pawTouchdown, ANIMAL_FEET, PRINT, PRINT_STRIDE, PRINT_DEPTH, TYRE_STEP } from '../src/snow/prints.js';
 import { advancePhase, gaitTarget, strideLength, quadrupedRig } from '../src/life/rig.js';
 
 const flat = () => 0, deep = () => 1;
+// An actor walking: position and gait phase as actors.js advances them (stride per kind).
+const STRIDE = { adult: .95 + .45 * .67, cow: 1.5, horse: 1.6, dog: .45 + .2 * .67 };
+function walk(a, d) {
+  a.phase = ((a.phase ?? 0) + d / (STRIDE[a.kind] * (a.scale ?? 1))) % 1;
+  a.amount = 1; a.x += Math.sin(a.heading) * d; a.z += Math.cos(a.heading) * d;
+}
 const prints = ring => Array.from({ length: ring.count }, (_, i) => Array.from(ring.array.subarray(i * PRINT_STRIDE, (i + 1) * PRINT_STRIDE)));
 
 test('crossed: a cycle phase passing the touchdown point', () => {
@@ -42,7 +48,7 @@ test('every paw prints once a stride, under the feet, at walk, trot and gallop',
       // Within a reach of the body (a galloping front foot lands about .5 m ahead).
       assert.ok(z <= .3 && z >= s.z - .55);
       assert.ok(Math.abs(Math.sin(yaw)) < 1e-6 && Math.cos(yaw) < 0, 'paw points the way the dog walked (-z)');
-      assert.ok(Math.abs(depth - .04) < 1e-6);
+      assert.ok(Math.abs(depth - PRINT_DEPTH[PRINT.paw]) < 1e-6);
     }
   }
   // advancePhase is the game's own phase step; the test above uses the same rule.
@@ -66,7 +72,7 @@ test('no prints in the air, standing, on slabs; faint on the road', () => {
   assert.ok(all.length > 4);
   for (const [, , z, , , , depth] of all) {
     assert.ok(z > -2.1, 'none on the slab');
-    if (z < -1.1 && z > -1.9) assert.ok(Math.abs(depth - .01) < 1e-6, 'faint on the road');
+    if (z < -1.1 && z > -1.9) assert.ok(Math.abs(depth - PRINT_DEPTH[PRINT.paw] * .25) < 1e-6, 'faint on the road');
   }
 });
 
@@ -86,7 +92,7 @@ test('people, cows, horses, village dogs and cars: true kinds, alternating sides
     const actors = ['adult', 'cow', 'horse', 'dog'].map((kind, i) => ({ kind, x: i * 10, z: 0, heading: 0 }));
     const car = {}, cs = { x: 50, z: 0, heading: 0 };
     for (let t = 0; t < 300; t++) {
-      for (const a of actors) { a.z += .02; feeder.actor(a, t); }
+      for (const a of actors) { walk(a, .02); feeder.actor(a, t); }
       cs.z += .1; feeder.vehicle(car, cs, { wheelbase: 2.38, track: 1.44 }, t);
     }
     return { ring, actors };
@@ -94,9 +100,9 @@ test('people, cows, horses, village dogs and cars: true kinds, alternating sides
   const { ring } = run();
   const all = prints(ring);
   const of = k => all.filter(p => p[4] === k);
-  // A person: a boot every .36 m, left and right of the way.
+  // A person: two boots a gait cycle, left and right of the way.
   const boots = of(PRINT.boot);
-  assert.ok(Math.abs(boots.length - Math.floor(6 / .36)) <= 1, `boots ${boots.length}`);
+  assert.ok(Math.abs(boots.length - Math.floor(2 * 6 / STRIDE.adult)) <= 1, `boots ${boots.length}`);
   assert.ok(boots.some(p => p[0] > 0) && boots.some(p => p[0] < 0));
   assert.ok(of(PRINT.cloven).length > 10 && of(PRINT.hoof).length > 10 && of(PRINT.paw).length > 10);
   // Four wheels, a tyre segment each every .45 m.
@@ -113,7 +119,7 @@ test('the feeders read no random stream', () => {
     const ring = createPrintRing(50), feeder = createPrintFeeder(ring, { surface: deep, height: flat });
     walkDog(3, 1, feeder);
     const a = { kind: 'cow', x: 0, z: 0, heading: 0 };
-    for (let t = 0; t < 60; t++) { a.z += .05; feeder.actor(a, t); }
+    for (let t = 0; t < 60; t++) { walk(a, .05); feeder.actor(a, t); }
   } finally { Math.random = random; }
   assert.equal(calls, 0);
 });
@@ -122,7 +128,7 @@ test('no prints beyond the reach from the eye', () => {
   const ring = createPrintRing(100), eye = { x: 0, z: 0 };
   const feeder = createPrintFeeder(ring, { surface: deep, height: flat, eye, reach: 10 });
   const a = { kind: 'adult', x: 0, z: 0, heading: 0 }, b = { kind: 'adult', x: 30, z: 0, heading: 0 };
-  for (let t = 0; t < 100; t++) { a.z += .05; b.z += .05; feeder.actor(a, t); feeder.actor(b, t); }
+  for (let t = 0; t < 100; t++) { walk(a, .05); walk(b, .05); feeder.actor(a, t); feeder.actor(b, t); }
   assert.ok(ring.count > 5);
   for (const p of prints(ring)) assert.ok(Math.abs(p[0]) < 1);
 });
@@ -177,9 +183,10 @@ test('cow, horse and village dog prints lie under the drawn feet (merge with the
   // A walking cow of scale 1.05: every print on one of its four drawn feet (heading 0: forward +z).
   const ring = createPrintRing(200), feeder = createPrintFeeder(ring, { surface: deep, height: flat });
   const a = { kind: 'cow', x: 0, z: 0, heading: 0, scale: 1.05 };
-  for (let t = 0; t < 100; t++) { a.z += .05; feeder.actor(a, t); }
+  for (let t = 0; t < 100; t++) { walk(a, .05); feeder.actor(a, t); }
   const f = ANIMAL_FEET.cow;
+  assert.ok(ring.count > 8);
   for (const p of prints(ring)) {
-    assert.ok(Math.abs(Math.abs(p[0]) - f.wide * 1.05) < 1e-4, `across ${p[0]}`);
+    assert.ok(Math.abs(Math.abs(p[0]) - f.wide * 1.05) < .03, `across ${p[0]}`);
   }
 });

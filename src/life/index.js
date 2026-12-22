@@ -161,7 +161,9 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     const ring = createPrintRing(params.quality === 'low' ? 1200 : 2400);
     // The player dog's paws land where its drawn feet touch down (the rig of its own size).
     const { dog: pd } = validateDog(dogDoc);
-    feeder = createPrintFeeder(ring, { surface: snowAt, height: walk, eye, rig: quadrupedRig({ height: pd.heightM, length: pd.lengthM }) });
+    // Village dogs are drawn with the same rig (the player dog's size).
+    const dogRig = quadrupedRig({ height: pd.heightM, length: pd.lengthM });
+    feeder = createPrintFeeder(ring, { surface: snowAt, height: walk, eye, rig: dogRig, villageDog: dogRig });
     // Not a child of the life group (main.js adds it to the scene): the group keeps one mesh per kind.
     prints = createPrintMesh(ring);
   }

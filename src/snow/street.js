@@ -4,6 +4,8 @@ import { MAIN_STREET_WIDTH } from '../village/plan.js';
 import { chainageRange } from '../village/street.js';
 import { streetGates, troddenStrokes, project } from './trodden.js';
 import { createTroddenMesh, gatesOnWays } from './troddenMesh.js';
+import { oldTrailPrints } from './prints.js';
+import { createPrintMesh } from './printsMesh.js';
 
 // Trodden patches where people stand, from the passport notes (street imagery): the bench in front
 // of s-2501 (east/004 S), the shops s-2144 (east/022 S, east/024 S) and n-1361 (west/009 N). In
@@ -94,7 +96,18 @@ export function streetStrokes(street, walkway) {
   return { gates, strokes: clearOfCars(strokes, street.main.plots.flatMap(p => p.cars ?? [])) };
 }
 
-export function createStreetTrodden(street, walkway, { drawn, verge }) {
+// The trodden strokes' mesh, with the old prints along them (made before the visitor came, half
+// filled: snow/prints.js oldTrailPrints) as a child: one more instanced draw, never updated.
+export function createStreetTrodden(street, walkway, { drawn, verge, quality = 'high' }) {
   const { strokes } = streetStrokes(street, walkway);
-  return createTroddenMesh(strokes, (x, z) => Math.max(drawn(x, z), verge(x, z)));
+  const height = (x, z) => Math.max(drawn(x, z), verge(x, z));
+  const mesh = createTroddenMesh(strokes, height);
+  const ring = oldTrailPrints(strokes, { height, max: quality === 'low' ? 2500 : 6000 });
+  if (ring.count) {
+    const old = createPrintMesh(ring, { name: 'old prints (trails before the visitor)', fade: [45, 65] });
+    old.sync();
+    old.mesh.renderOrder = -1.15;
+    mesh.add(old.mesh);
+  }
+  return mesh;
 }

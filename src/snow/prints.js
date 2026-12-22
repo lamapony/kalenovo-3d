@@ -1,24 +1,53 @@
 // Live prints in the snow (winter), pure: a ring buffer of prints and the feeders that put them
-// under the feet and wheels. Paws of the player dog from its gait phases (rig.js: a foot touches
-// down when (phase + offset) mod 1 passes .25, the end of its swing); people, cows, horses and the
-// village dogs by stride along the way they walked (people one boot a step, left and right; the
-// animals a diagonal pair every half stride); vehicles a tyre segment under each wheel every .45 m.
-// Every print takes the depth of the snow where it lands (surface(x, z): 1 deep beside the roads,
-// a faint fraction on packed roads, 0 on slabs, curbs, bare ground: no print). No random stream of
-// the game is read; a print's own look comes from a hash of its place.
+// under the feet and wheels. Every foot prints at its touchdown in the gait phase the GPU rig draws
+// with (one formula, gaitTouchdowns): the quadrupeds (player dog, village dogs, cows, horses) when
+// (phase + leg offset) mod 1 passes .25, the end of its swing (rig.js legAngles), where the rig
+// puts that foot (pawTouchdown); people when the phase passes .25 (left boot, model +x) and .75
+// (right), the leg swung forward by the rig's thigh amplitude (people/rigNode.js). Vehicles a tyre
+// segment under each wheel every .45 m. Every print takes the depth of the snow where it lands
+// (surface(x, z): 1 deep beside the roads, a faint fraction on packed roads, 0 on slabs, curbs,
+// bare ground: no print). No random stream of the game is read; a print's own look comes from a
+// hash of its place.
 import { GAIT_OFFSETS, quadrupedRig } from '../life/rig.js';
+import { cowRig } from '../life/animals/model.js';
+import { horseRig } from '../life/animals/horse.js';
+import { JOINTS } from '../life/people/model.js';
 
 export const PRINT = Object.freeze({ paw: 0, boot: 1, cloven: 2, hoof: 3, tyre: 4 });
-// Quad size per kind (m, along x across), a little larger than the print for its rim.
-export const PRINT_SIZE = Object.freeze([[.1, .09], [.36, .16], [.15, .14], [.17, .17], [.62, .27]]);
-// Depth in deep snow (m): the snow beside the roads is 4..6 cm (first snow).
-export const PRINT_DEPTH = Object.freeze([.04, .05, .055, .06, .05]);
+// Half sizes [across, along] (m) of the hole a foot leaves in the loose first snow beside the roads
+// (8 to 10 cm of it): a dog 11 x 9 cm, a boot 32 x 13, a cow 15, a horse 17 (H/refs-prints).
+export const PRINT_HOLE = Object.freeze([[.045, .055], [.065, .16], [.075, .075], [.083, .088], [.095, .25]]);
+// The same feet on packed snow (roads, paths): flat prints true to size (paw 7 x 6, boot 29 x 11,
+// cloven 11 x 10, hoof 13 x 12, tyre 19 cm wide).
+export const PRINT_FLAT = Object.freeze([[.03, .035], [.055, .145], [.05, .055], [.06, .065], [.095, .25]]);
+// The quad round a print (multiples of its half size [across, along]): room for the drag marks,
+// the crumbs thrown forward and the broken rim; a tyre segment only its overlap.
+export const PRINT_QUAD = Object.freeze([4, 4.8]);
+export const TYRE_QUAD = Object.freeze([2.9, 2.5]);
+// Depth in deep snow (m): a foot breaks 5 to 8 cm into the 8 to 10 cm of loose first snow.
+export const PRINT_DEPTH = Object.freeze([.055, .07, .065, .075, .05]);
+// Depth (m) from which a print is a hole in loose snow, below it a flat print on packed snow
+// (smoothstep between, the shader mixes the sizes the same way).
+export const DEEP = Object.freeze([.022, .04]);
+// A print is never drawn narrower than this many pixels; further off its contrast falls instead.
+export const MIN_PIXELS = 1.5;
+// Old prints (made before the visitor came) carry seed + OLD_SEED: half filled with new snow.
+export const OLD_SEED = 2;
 export const PRINT_STRIDE = 8; // x, y, z, yaw | kind, born, depth, seed
 export const TOUCHDOWN = .25;
 export const TYRE_STEP = .45;
 
-// Half a walking stride (m): a diagonal pair of feet lands this often.
-const HALF_STRIDE = { dog: .32, cow: .65, horse: .8 };
+const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+// Half size [across, along] of a print of `kind` at `depth` (m): the hole in loose snow, the flat
+// print on packed snow, mixed over DEEP (as the shader does).
+export function printHole(kind, depth) {
+  const k = smooth(DEEP[0], DEEP[1], depth), a = PRINT_FLAT[kind], b = PRINT_HOLE[kind];
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+}
+// How much a print grows so it stays MIN_PIXELS wide: pixel = metres a pixel covers there.
+export function printGrow(kind, depth, pixel) {
+  return Math.max(1, MIN_PIXELS * pixel / (2 * printHole(kind, depth)[0]));
+}
 // Where the drawn animals stand (m, at scale 1, measured off the rest pose's soles: village dog
 // dog/model.js, cow animals/model.js, horse animals/horse.js): front and hind feet along the
 // heading, the feet's half spacing across.
@@ -44,6 +73,19 @@ export function pawTouchdown(rig, leg, { amount, trot, gallop }, out = { f: 0, r
   const u = front ? rig.frontUpper : rig.hindUpper, l = front ? rig.frontLower : rig.hindLower;
   out.f = -pivot.z + u * Math.sin(upper) + l * Math.sin(upper + lower);
   out.r = (leg % 2 ? 1 : -1) * pivot.x;
+  return out;
+}
+// The gait's blended footfall offset of leg i (rig.js blendOffsets, without an array a frame).
+export const legOffset = (i, { trot = 0, gallop = 0 }) => mix(mix(GAIT_OFFSETS.walk[i], GAIT_OFFSETS.trot[i], trot), GAIT_OFFSETS.gallop[i], gallop);
+
+// Where a person's boot lands (people/rigNode.js): the leg of `side` (+1 the model's +x) touches
+// down at phase .25 (+x) or .75 (-x), the end of its swing, the thigh swung forward by the rig's
+// amplitude (straight leg from the hip joint). { f, r }: metres forward and toward the model's +x
+// side at scale 1.
+export function bootTouchdown(side, amount, run = 0, skirt = 0, out = { f: 0, r: 0 }) {
+  const amp = mix(.42, .78, run) * amount * mix(1, .4, skirt);
+  out.f = JOINTS.hipJoint[1] * Math.sin(amp);
+  out.r = side * JOINTS.hipJoint[0];
   return out;
 }
 // Ring buffer of prints. add() writes over the oldest once full; nothing is allocated after start.
@@ -82,8 +124,9 @@ export function placeHash(x, z) {
 // eye {x, z} (optional, read on each print): prints further than reach (m) from it are not made
 // (they are faded out long before; the ring keeps the near ones).
 // rig: the player dog's rig (quadrupedRig of its size; the default one if not given).
-export function createPrintFeeder(ring, { surface, height, eye = null, reach = 45, rig = quadrupedRig() }) {
-  const dogState = { phase: NaN, x: 0, z: 0 }, paw = { f: 0, r: 0 };
+export function createPrintFeeder(ring, { surface, height, eye = null, reach = 45, rig = quadrupedRig(), villageDog = quadrupedRig() }) {
+  const dogState = { phase: NaN, x: 0, z: 0 }, paw = { f: 0, r: 0 }, boot = { f: 0, r: 0 }, animalGait = { amount: 0, trot: 0, gallop: 0 };
+  const rigs = { cow: cowRig(), horse: horseRig(), dog: villageDog };
   const walkers = new WeakMap(), wheels = new WeakMap();
   function put(x, z, yaw, kind, t, scale = 1) {
     if (eye && (x - eye.x) ** 2 + (z - eye.z) ** 2 > reach * reach) return false;
@@ -104,33 +147,42 @@ export function createPrintFeeder(ring, { surface, height, eye = null, reach = 4
       let d = s.phase - prev;
       if (d < 0) d += 1;
       for (let i = 0; i < 4; i++) {
-        // The gait's blended offset of this leg (rig.js blendOffsets, without an array a frame).
-        const off = mix(mix(GAIT_OFFSETS.walk[i], GAIT_OFFSETS.trot[i], s.gait.trot), GAIT_OFFSETS.gallop[i], s.gait.gallop);
+        const off = legOffset(i, s.gait);
         if (!crossed(prev + off, prev + off + d)) continue;
         const { f, r } = pawTouchdown(rig, i, s.gait, paw);
         put(s.x + fx * f + rx * r, s.z + fz * f + rz * r, s.heading + Math.PI, PRINT.paw, t);
       }
     },
-    // A person or animal of the actors: {kind, x, z, heading}; forward is (sin, cos) of heading.
+    // A person or animal of the actors: {kind, x, z, heading, phase, amount, trot, gallop, run,
+    // scale, look}; forward is (sin, cos) of heading, the drawn right (-cos, sin) for the animals
+    // (their model faces -z, yaw = heading + pi) and the model's +x side (cos, -sin) for people.
     actor(a, t) {
       let w = walkers.get(a);
-      if (!w) { w = { x: a.x, z: a.z, d: 0, side: 1 }; walkers.set(a, w); return; }
-      const step = Math.hypot(a.x - w.x, a.z - w.z);
-      w.x = a.x; w.z = a.z;
-      if (step > 2) { w.d = 0; return; } // placed anew
-      w.d += step;
-      const animal = a.kind === 'cow' || a.kind === 'horse' || a.kind === 'dog';
-      const kind = a.kind === 'cow' ? PRINT.cloven : a.kind === 'horse' ? PRINT.hoof : a.kind === 'dog' ? PRINT.paw : PRINT.boot;
-      // People: about .36 m a step (children shorter); animals: a diagonal pair every half stride.
-      const len = animal ? HALF_STRIDE[a.kind] : a.look?.head > 1 ? .26 : .36;
-      if (w.d < len) return;
-      w.d -= len; w.side = -w.side;
-      const fx = Math.sin(a.heading), fz = Math.cos(a.heading), rx = fz, rz = -fx;
-      const sc = a.scale ?? 1;
-      if (!animal) { const b = BOOT_WIDE * sc * w.side; put(a.x + rx * b, a.z + rz * b, a.heading, kind, t); return; }
-      const f = ANIMAL_FEET[a.kind], front = f.front * sc, hind = f.hind * sc, wide = f.wide * sc * w.side;
-      put(a.x + fx * front + rx * wide, a.z + fz * front + rz * wide, a.heading, kind, t);
-      put(a.x + fx * hind - rx * wide, a.z + fz * hind - rz * wide, a.heading, kind, t);
+      if (!w) { w = { x: a.x, z: a.z, phase: a.phase }; walkers.set(a, w); return; }
+      const step = Math.hypot(a.x - w.x, a.z - w.z), prev = w.phase;
+      w.x = a.x; w.z = a.z; w.phase = a.phase;
+      if (step > 2 || !Number.isFinite(prev) || !(a.amount > .05)) return; // placed anew, standing
+      let d = a.phase - prev;
+      if (d < 0) d += 1;
+      if (!(d > 0) || d > .5) return;
+      const fx = Math.sin(a.heading), fz = Math.cos(a.heading), sc = a.scale ?? 1;
+      if (a.kind === 'cow' || a.kind === 'horse' || a.kind === 'dog') {
+        const rig = rigs[a.kind], kind = a.kind === 'cow' ? PRINT.cloven : a.kind === 'horse' ? PRINT.hoof : PRINT.paw;
+        const gait = animalGait;
+        gait.amount = a.amount; gait.trot = a.trot ?? 0; gait.gallop = a.gallop ?? 0;
+        for (let i = 0; i < 4; i++) {
+          if (!crossed(prev + legOffset(i, gait), prev + legOffset(i, gait) + d)) continue;
+          const { f, r } = pawTouchdown(rig, i, gait, paw);
+          put(a.x + (fx * f - fz * r) * sc, a.z + (fz * f + fx * r) * sc, a.heading, kind, t);
+        }
+        return;
+      }
+      for (let side = 1; side >= -1; side -= 2) {
+        const at = side > 0 ? TOUCHDOWN : TOUCHDOWN + .5;
+        if (!crossed(prev, prev + d, at)) continue;
+        const { f, r } = bootTouchdown(side, a.amount, a.run ?? 0, a.look?.skirt ?? 0, boot);
+        put(a.x + (fx * f + fz * r) * sc, a.z + (fz * f - fx * r) * sc, a.heading, PRINT.boot, t);
+      }
     },
     // A vehicle: pilot state {x, z, heading} at its middle, dims {wheelbase, track}.
     vehicle(v, s, dims, t) {
@@ -147,4 +199,46 @@ export function createPrintFeeder(ring, { surface, height, eye = null, reach = 4
       for (const [kf, kl] of WHEELS) put(s.x + fx * a * kf + lx * b * kl, s.z + fz * a * kf + lz * b * kl, s.heading, PRINT.tyre, t);
     },
   };
+}
+
+// Trails from before the visitor came (pure): prints along the trodden strokes (snow/trodden.js),
+// half filled with new snow (depth x OLD_FILL, seed + OLD_SEED: the shader softens them). Boots
+// along the footpaths (flat ones in the trodden middle, holes beside it where someone stepped
+// off), paws along the dog trails, cloven hooves along the cow trail; tyre strokes take none.
+// Own random stream (seed); no other stream moves. Returns a ring of exactly the prints made.
+export const OLD_FILL = .5;
+export function oldTrailPrints(strokes, { height, kinds = { path: 0, tyre: 1, cow: 2, dog: 3 }, seed = 4093, random, max = 6000 } = {}) {
+  const rnd = random ?? ((s) => () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; })(seed);
+  const out = [];
+  const add = (x, z, yaw, kind, depth) => { if (out.length < max * PRINT_STRIDE) out.push(x, height(x, z), z, yaw, kind, 0, depth, OLD_SEED + placeHash(x, z)); };
+  for (const st of strokes) {
+    if (st.kind === kinds.tyre) continue;
+    const pts = st.points;
+    const kind = st.kind === kinds.cow ? PRINT.cloven : st.kind === kinds.dog ? PRINT.paw : PRINT.boot;
+    const step = kind === PRINT.boot ? .36 : kind === PRINT.paw ? .3 : .5;
+    let side = 1, acc = rnd() * step;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (!len) continue;
+      const ux = (b[0] - a[0]) / len, uz = (b[1] - a[1]) / len, yaw = Math.atan2(ux, uz);
+      for (; acc < len; acc += step * (.85 + rnd() * .3)) {
+        side = -side;
+        const r = rnd(), cx = a[0] + ux * acc, cz = a[1] + uz * acc;
+        if (kind === PRINT.boot) {
+          // Most steps in the trodden middle (flat), one in four off it, beside the path (a hole).
+          const off = r < .25 ? side * (st.width * .5 + .05 + rnd() * .15) : side * (.08 + rnd() * .06);
+          const deep = r < .25;
+          if (!deep && rnd() < .3) continue; // trodden over
+          add(cx + uz * off, cz - ux * off, yaw, kind, PRINT_DEPTH[kind] * (deep ? OLD_FILL : .3));
+        } else {
+          // Paws and hooves: a pair across the line, a little apart.
+          const off = side * (kind === PRINT.paw ? .05 : .12) + (r - .5) * .08;
+          add(cx + uz * off, cz - ux * off, yaw, kind, PRINT_DEPTH[kind] * OLD_FILL);
+        }
+      }
+      acc -= len;
+    }
+  }
+  const capacity = out.length / PRINT_STRIDE;
+  return { array: new Float32Array(out), capacity, count: capacity, head: 0, version: 1, oldest: 0, newest: 0, fixed: true };
 }
