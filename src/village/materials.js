@@ -116,7 +116,7 @@ export function createVillageMaterials() {
 // (eaves, also above a dormer) and a narrower one along the rakes (beside a dormer). Lines and
 // streaks keep at least a pixel and fade out where their period gets under a few pixels.
 // Other snow (chimney caps, canopies) has vertex colour 1 and stays whole.
-function roofSnowEdge(m) {
+export function roofSnowEdge(m) {
   const vc = vertexColor();
   const sheet = floor(vc.g.mul(.5).add(.1)), kind = vc.g.sub(sheet.mul(2));
   const metal = step(.5, sheet), tile = metal.mul(step(sheet, 1.5)), ribbed = step(1.5, sheet);
@@ -135,10 +135,18 @@ function roofSnowEdge(m) {
   // Plain steep slopes (slip over .8, none on the street today): the cover breaks into patches.
   const patches = smoothstep(.8, 1, slip).mul(float(1).sub(metal))
     .mul(float(1).sub(smoothstep(.36, .44, mx_noise_float(pw.mul(1.4).add(2.7)).mul(.5).add(.5))));
-  const cover = smoothstep(width.sub(.008), width.add(.008), dist).sub(patches).mul(float(1).sub(step(SHED_ALL, shed)));
-
   // What stays on shed metal. px: metres of slope per pixel.
   const px = max(fwidth(v), .001);
+  // Past SHED_ALL the cover narrows along the sheet (each tile course down to its step, each rib's
+  // pan to the streak's side) and is gone at shed 1, so no pitch drops it at once (coverKeep).
+  // Where a course or rib is under a few pixels the same share thins by the edge noise instead.
+  const keep = float(1).sub(smoothstep(SHED_ALL, 1, shed));
+  const nearK = mix(float(1).sub(smoothstep(.2, .4, max(fwidth(u), 1e-4))), smoothstep(3, 7, float(TILE_ROW).div(px)), tile);
+  const keepNear = step(mix(fract(u.sub(.28)), fract(v.div(TILE_ROW)), tile), keep).mul(step(1e-3, keep));
+  const keepFar = step(n1, keep.mul(1.2).sub(.1));
+  const cover = smoothstep(width.sub(.008), width.add(.008), dist).sub(patches)
+    .mul(step(.5, mix(keepFar, keepNear, nearK)));
+
   // Metal tile: broken lines on the step of each course, just above its shadow line, 1 to 3.5 cm
   // thick by a noise along the row (pieces about 1..3 m), so they differ in length and strength.
   const rowsPx = float(TILE_ROW).div(px), row = floor(v.div(TILE_ROW)), up = fract(v.div(TILE_ROW)).mul(TILE_ROW).sub(.045);
@@ -174,6 +182,7 @@ function roofSnowEdge(m) {
   // Cut by a discard in the colour node, not alphaTest: alpha-tested materials took 16 more draws
   // in the start view (their own shadow passes). The roof under the cover casts the same shadow.
   m.colorNode = Fn(() => { max(cover, remains).lessThan(.5).discard(); return col; })();
+  return { cover, remains }; // for tests: the discard's inputs (the Fn body is not walkable)
 }
 
 // Tint helpers: sRGB hex -> linear [r,g,b] for vertex colours.

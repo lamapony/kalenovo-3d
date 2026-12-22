@@ -42,11 +42,15 @@ export function sheetOf(material) {
   return key === 'metal-tile' ? SHEET.tile : SLIPPERY.has(key) ? SHEET.ribbed : SHEET.plain;
 }
 // How much of a metal slope's cover slid off, 0..1, from its slip: 0 up to about 37 degrees,
-// a widening bare edge to about 50, all but thin remains past it (SHED_ALL: the material drops
-// the cover and keeps the lines, streaks and the strip at the foot). Plain sheets never shed.
+// a widening bare edge to about 50, all but thin remains past it (from SHED_ALL, about 48
+// degrees, the material narrows the cover along the courses or ribs, coverKeep, and at shed 1,
+// about 50 degrees, only the lines, streaks and the strip at the foot stay). Plain sheets never shed.
 export const SHED = [.56, .78], SHED_ALL = .95;
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const shedOfSlip = slip => smooth(SHED[0], SHED[1], slip);
+// Share of each course (metal tile) or rib (ribbed sheet) the cover still holds: 1 up to SHED_ALL,
+// falling smoothly to 0 at shed 1 (village/materials.js roofSnowEdge mirrors it).
+export const coverKeep = shed => 1 - smooth(SHED_ALL, 1, shed);
 export const shedOf = (material, ny) => (sheetOf(material) ? shedOfSlip(slipOf(material, ny)) : 0);
 // Course height (m) of the metal tile (kit/materials.js roofMaterial 'metal-tile'), along v.
 export const TILE_ROW = .35;
