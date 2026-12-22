@@ -18,6 +18,10 @@ export const SKYLINE = {
   perCrest: { high: 3, low: 1 },
   height: [16, 25], // m, pines; leafless trees .85 of it
   margin: 30, // m outside the near tile edge
+  // m the base goes under the sampled ground: the far mesh's triangles differ from the bilinear
+  // sampler by up to 1.9 m (review), so no base floats over the drawn ground; the tree is made
+  // that much taller, so its top stays where it was.
+  sink: 3.5,
 };
 
 // Deterministic hash in 0..1 of two integers and a salt.
@@ -67,7 +71,7 @@ export function pickSkylineTrees({ map, ground, origin, nearHalf, quality = 'hig
         if (!v) continue;
         const leafless = h3 < leaflessShare(far, v) ? 1 : 0;
         const height = (S.height[0] + hash2(r, k * 8 + t, 41) * (S.height[1] - S.height[0])) * (leafless ? .85 : 1);
-        out.push(x, ground(x, z) - 1.5, z, height, leafless);
+        out.push(x, ground(x, z) - S.sink, z, height + S.sink - 1.5, leafless);
       }
     }
   }

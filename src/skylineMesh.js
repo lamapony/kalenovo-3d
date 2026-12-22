@@ -40,13 +40,17 @@ export function createSkylineMesh(trees) {
   const shape = Fn(() => {
     const v = uv().y, x = abs(uv().x.sub(.5));
     // Pine: tiers, each wider at its foot, narrowing to a spire; seed shifts the tiers.
+    // The tiers and the oval's ragged rim fade out where the tree is under about 12 pixels tall.
+    const fine = smoothstep(4, 12, height.div(pixel));
     const tiers = fract(float(1).sub(v).mul(4.5).add(kind.y));
-    const pine = float(1).sub(v).pow(.9).mul(.5).mul(tiers.mul(.3).add(.7));
+    const pine = float(1).sub(v).pow(.9).mul(.5).mul(tiers.sub(.5).mul(.3).mul(fine).add(.85));
     // Leafless: an oval crown over the lower third.
     const o = v.sub(.58).div(.42);
-    const oval = sqrt(max(float(1).sub(o.mul(o)), 0)).mul(.48).mul(sin(v.mul(23).add(kind.y.mul(9))).mul(.08).add(.92));
+    const oval = sqrt(max(float(1).sub(o.mul(o)), 0)).mul(.48).mul(sin(v.mul(23).add(kind.y.mul(9))).mul(.08).mul(fine).add(.92));
     const w = mix(pine, oval, kind.x).sub(x);
-    return smoothstep(fwidth(w).negate(), fwidth(w), w);
+    // fwidth can be 0 (flat w over a quad's pixel): keep the edges apart.
+    const e = max(fwidth(w), 1e-4);
+    return smoothstep(e.negate(), e, w);
   });
   // The wood's own mean (crowns with the snow seen between them, hillWood.js), so a crest of trees
   // in front of a further slope is no darker than the wood it stands in.

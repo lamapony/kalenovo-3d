@@ -24,7 +24,10 @@ export const HILL_WOOD = {
 };
 
 // Fades a pattern of wavelength `metres` to its mean below about three pixels a wavelength.
-const keep = (pixel, metres) => smoothstep(.34, .2, pixel.div(metres));
+// Falls from 1 at x <= a to 0 at x >= b (a < b): smoothstep with ascending edges only, as WGSL and
+// GLSL leave descending edges undefined.
+export const fall = (a, b, x) => float(1).sub(smoothstep(a, b, x));
+const keep = (pixel, metres) => fall(.2, .34, pixel.div(metres));
 
 // -> { colour, wood }: colour of the ground at p (world xz, y = world height) where the forest
 // cover there is `cover` (0..1, the map's cells linearly filtered) with leafless share `leafless`;
@@ -48,7 +51,7 @@ export function hillWood({ p, y, cover, leafless, pixel, slope, sunFacing, groun
   const centre = vec2(fract(h.mul(17.3)), fract(h.mul(29.1))).mul(.5).add(.25);
   const chance = smoothstep(-.15, .3, cover.add(edge)).mul(float(1).sub(wood)).mul(.6);
   const dotR = fract(h.mul(41.7)).mul(.05).add(.13); // 2..2.7 m radius
-  const dot = smoothstep(dotR, dotR.mul(.55), local.sub(centre).length()).mul(smoothstep(h, h.add(.02), chance));
+  const dot = fall(dotR.mul(.55), dotR, local.sub(centre).length()).mul(smoothstep(h, h.add(.02), chance));
   const singles = mix(dot, chance.mul(.07), smoothstep(.12, .2, pixel.div(W.single))); // mean: chance x area share
   const trees = clamp(wood.add(singles), 0, 1);
 
@@ -61,7 +64,7 @@ export function hillWood({ p, y, cover, leafless, pixel, slope, sunFacing, groun
   const f1 = mx_worley_noise_float(p3.div(W.crown));
   const t = float(1).sub(patchy).mul(.85).add(.08); // crown radius in cell units by the snow share
   const gap = smoothstep(t.sub(.06), t.add(.06), f1);
-  const snow = mix(patchy, gap, smoothstep(1.1, .55, pixel.div(W.crown)));
+  const snow = mix(patchy, gap, fall(.55, 1.1, pixel.div(W.crown)));
   const crowns = mix(vec3(...W.pine), vec3(...W.leafless), leafless).mul(mx_noise_float(p3.div(32).add(5.5)).mul(.3).mul(keep(pixel, 32)).add(1));
   const woodColour = mix(crowns, vec3(...W.snow), snow);
   return { colour: mix(ground, woodColour, trees), wood: trees };
