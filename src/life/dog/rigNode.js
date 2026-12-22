@@ -20,7 +20,11 @@ export const SQUASH = Object.freeze({ y: .2, xz: .06 });
 export function quadrupedPositionNode(rig, clock = time, { displace } = {}) {
   const amp = key => ['walk', 'trot', 'gallop'].map(g => rig.amps[g][key]);
   return Fn(() => {
-    const part = attribute('part', 'float'), pivot = attribute('pivot', 'vec3'), pivot2 = attribute('pivot2', 'vec3');
+    // The part id, and a joint blend (the horse's Blender model, animals/horseGlb.js): the fraction of
+    // the part value, 0.4 x (1 - weight), turns the vertex by weight x its own joint angles, so the
+    // skin bends over a band at the joint. Whole part values (dog, cow, procedural horse): weight 1.
+    const rawPart = attribute('part', 'float'), part = floor(rawPart.add(.5)), bend = float(1).sub(rawPart.sub(part).mul(2.5));
+    const pivot = attribute('pivot', 'vec3'), pivot2 = attribute('pivot2', 'vec3');
     const xf = attribute('lifeXform', 'vec4'), tilt = attribute('lifeTilt', 'vec4');
     const gait = attribute('lifeGait', 'vec4'), act = attribute('lifeAct', 'vec4'), pose = attribute('lifePose', 'vec4');
     const tuck = pose.x, squash = pose.y;
@@ -54,8 +58,8 @@ export function quadrupedPositionNode(rig, clock = time, { displace } = {}) {
     const isHead = is(part, PART.head), isJaw = is(part, PART.jaw), isEarL = is(part, PART.earL), isEarR = is(part, PART.earR);
     const isEar = isEarL.add(isEarR), isTail = is(part, PART.tail), headChild = isJaw.add(isEar);
     const ownX = isLeg.mul(mix(upperAngle, lowerAngle, lower)).add(isHead.mul(headPitch)).add(isJaw.mul(act.y.mul(-.5)))
-      .add(isEar.mul(earBack)).add(isTail.mul(tailLift));
-    const ownZ = isTail.mul(tailSway).add(isEarR.sub(isEarL).mul(gallop.mul(-.1).add(.04)));
+      .add(isEar.mul(earBack)).add(isTail.mul(tailLift)).mul(bend);
+    const ownZ = isTail.mul(tailSway).add(isEarR.sub(isEarL).mul(gallop.mul(-.1).add(.04))).mul(bend);
     const parentX = isLeg.mul(lower).mul(upperAngle).add(headChild.mul(headPitch));
 
     // Joint chain: own rotation about pivot, then the parent's about pivot2.

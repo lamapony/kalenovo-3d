@@ -64,7 +64,7 @@ import { cullInstances, ACTOR_DRAW_DISTANCE, VEHICLE_DRAW_DISTANCE, SHADOW_DISTA
 // turn to it, wave or step aside; cows trot to the far verge; horses run off and look back; village dogs bark back (life.on
 // 'villageBark' {x, z, distance} for main.js's sound) and trot over; a stopped or slow car near the
 // dog gives one short reply beep (sound/horn.js replyPlan). Nothing reacts under lifeFreeze.
-export function createLife({ params = {}, meta, ground = () => 0, surface = null, osm = null, houses, atmosphere, renderer = null, loadDogModel = defaultDogModel, loadVehicleModels = defaultVehicleModels, sound = null } = {}) {
+export function createLife({ params = {}, meta, ground = () => 0, surface = null, osm = null, houses, atmosphere, renderer = null, loadDogModel = defaultDogModel, loadVehicleModels = defaultVehicleModels, loadHorseModel = defaultHorseModel, sound = null } = {}) {
   const enabled = params.life === 1;
   const group = new THREE.Group();
   group.name = 'life';
@@ -109,8 +109,19 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       m.update(culled.list, culled.casters, eye);
     }
   }
-  let vehicleLoad = null;
+  let vehicleLoad = null, horseLoad = null;
   if (vehicles) drawVehicles();
+  // The Blender horse (animals/horseGlb.js) replaces the near and mid levels once fetched (with the
+  // vehicles, after the first frame); until then, and on any failure, the procedural levels draw.
+  function loadHorses() {
+    if (horseLoad || !horses || disposed) return;
+    const loading = loadHorseModel();
+    if (!loading) return;
+    const quality = params.quality === 'low' ? ['mid'] : ['near', 'mid'];
+    horseLoad = Promise.resolve(loading)
+      .then(levels => !disposed && quality.every((level, k) => horses.setLevelData(k, levels[level])))
+      .catch(error => { if (!disposed) console.warn(`life: horse model unusable (${error?.message ?? error}), keeping the procedural horse`); return false; });
+  }
   // Actors need the house and fence colliders (main.js passes houses); without them, cars only.
   if (live && houses?.rects) {
     const spawn = meta.defaultSpawn;
@@ -384,6 +395,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     // number of types switched (0 on failure, the procedural ones keep driving).
     loadVehicles() {
       if (vehicleLoad) return vehicleLoad;
+      loadHorses();
       const loading = vehicles && !disposed ? loadVehicleModels(traffic.types, params.quality === 'low' ? ['mid', 'far'] : ['near', 'far']) : null;
       vehicleLoad = Promise.resolve(loading)
         .then(models => (disposed || !models ? 0 : vehicles.filter(m => {
@@ -393,6 +405,8 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
         .catch(error => { if (!disposed) console.warn(`life: vehicle models unusable (${error?.message ?? error}), keeping the procedural vehicles`); return 0; });
       return vehicleLoad;
     },
+    // The Blender horse (horse.glb): settles to true once its levels drew, false on failure (or none).
+    get horseModel() { return horseLoad ?? Promise.resolve(false); },
     dispose() {
       if (disposed) return;
       disposed = true;
@@ -440,6 +454,13 @@ function defaultVehicleModels(types, lods) {
   if (new URLSearchParams(location.search).get('vehicleModel') === 'procedural') return null;
   const onError = (error, type) => console.warn(`life: ${type} model unusable (${error?.message ?? error}), keeping the procedural one`);
   return import('./vehicles/glb.js').then(m => m.fetchVehicleModels(`${import.meta.env.BASE_URL}models/vehicles.glb`, types, { lods, onError }));
+}
+
+// Browser only; ?horseModel=procedural keeps the procedural horse.
+function defaultHorseModel() {
+  if (typeof document === 'undefined' || typeof location === 'undefined') return null;
+  if (new URLSearchParams(location.search).get('horseModel') === 'procedural') return null;
+  return import('./animals/horseGlb.js').then(m => m.fetchHorseModel(`${import.meta.env.BASE_URL}models/horse.glb`));
 }
 
 // Browser only; ?dogModel=procedural keeps the procedural dog.

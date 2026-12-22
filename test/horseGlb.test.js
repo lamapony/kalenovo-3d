@@ -1,0 +1,128 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, statSync } from 'node:fs';
+import { buildHorseGeometry, HORSE_DIMS, HORSE_MEASURE, HORSE_LEVELS } from '../src/life/animals/horse.js';
+import { glbToHorseLevels, horsePivots, HORSE_GLB_LIMITS, validateHorseLevel } from '../src/life/animals/horseGlb.js';
+import { PART, PART_COUNT } from '../src/life/dog/model.js';
+import { createLife } from '../src/life/index.js';
+import { markerViolations } from './markerRule.js';
+import { horsePoses, posedVertex, skinTopology, flippedTriangles } from './horsePose.js';
+import { osm, meta, rects, fences, railings } from './actorsWorld.js';
+
+// The Blender horse (tools/blender/horse.py -> public/models/horse.glb, animals/horseGlb.js).
+const FILE = new URL('../public/models/horse.glb', import.meta.url);
+const levels = glbToHorseLevels(readFileSync(FILE));
+const H = HORSE_DIMS.height;
+const id = (g, i) => Math.floor(g.part[i] + .5);
+const extent = (g, keep) => {
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < g.vertices; i++) {
+    if (!keep(i)) continue;
+    for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], g.position[i * 3 + k]); hi[k] = Math.max(hi[k], g.position[i * 3 + k]); }
+  }
+  return { lo, hi };
+};
+
+test('horse.glb: at most 150 KB, near <= 7,000 triangles, mid no more than the procedural mid (the phone draws no more)', () => {
+  assert.ok(statSync(FILE).size <= 150 * 1024, `${statSync(FILE).size} bytes`);
+  assert.ok(levels.near.triangles <= 7000 && levels.near.triangles > 4 * levels.mid.triangles, `near ${levels.near.triangles}`);
+  assert.ok(levels.mid.triangles <= buildHorseGeometry({ level: 'mid' }).triangles, `mid ${levels.mid.triangles}`);
+  assert.ok(levels.mid.triangles <= HORSE_LEVELS.mid.triangles && HORSE_GLB_LIMITS.near <= 7000);
+});
+
+test('horse.glb: every part, every vertex a part and the procedural pivots of that part, finite, marker rule', () => {
+  const pivots = horsePivots();
+  for (const [level, g] of Object.entries(levels)) {
+    assert.equal(new Set(Array.from(g.part, p => Math.floor(p + .5))).size, PART_COUNT, level);
+    for (let i = 0; i < g.vertices; i++) {
+      const p = id(g, i), w = g.part[i] - p;
+      assert.ok(p >= 0 && p < PART_COUNT && w >= -1e-6 && w <= .4 + 1e-6, `${level} vertex ${i} part ${g.part[i]}`);
+      const [a, b] = pivots.get(p);
+      for (let k = 0; k < 3; k++) assert.ok(Math.abs(g.pivot[i * 3 + k] - a[k]) < 1e-6 && Math.abs(g.pivot2[i * 3 + k] - b[k]) < 1e-6, `${level} pivot of part ${p}`);
+    }
+    assert.ok(g.interleaved.every(Number.isFinite));
+    assert.equal(markerViolations(g), 0, `${level} marker rule`);
+  }
+});
+
+test('horse.glb: proportions as HORSE_MEASURE (withers, body length, depth, hooves .07 of the height, on the ground)', () => {
+  for (const [level, g] of Object.entries(levels)) {
+    const body = extent(g, i => id(g, i) === PART.body), all = extent(g, () => true);
+    assert.ok(Math.abs(body.hi[1] - H) < .05, `${level} withers ${body.hi[1].toFixed(3)}`);
+    assert.ok(Math.abs(all.lo[1]) < .005, `${level} ground ${all.lo[1]}`);
+    const length = (body.hi[2] - body.lo[2]) / H;
+    assert.ok(Math.abs(length - HORSE_MEASURE.length) < .1, `${level} body length ${length.toFixed(3)}`);
+    // Depth: withers to the bottom of the chest between the forelegs.
+    const chest = extent(g, i => id(g, i) === PART.body && Math.abs(g.position[i * 3]) < .03 && Math.abs(g.position[i * 3 + 2] + .3) < .1);
+    assert.ok(Math.abs((H - chest.lo[1]) / H - HORSE_MEASURE.depth) < .06, `${level} depth ${((H - chest.lo[1]) / H).toFixed(3)}`);
+    // Hooves: real colours, top at .07 of the height.
+    const hoof = extent(g, i => g.color[i * 3] >= 0 && g.position[i * 3 + 1] < .2);
+    assert.ok(Math.abs(hoof.hi[1] / H - .07) < .005, `${level} hoof top ${hoof.hi[1].toFixed(3)}`);
+    // Tail reaches .26 of the height, no lower than .25.
+    const tail = extent(g, i => id(g, i) === PART.tail);
+    assert.ok(tail.lo[1] / H > .25 && tail.lo[1] / H < .32, `${level} tail ${(tail.lo[1] / H).toFixed(3)}`);
+  }
+});
+
+test('horse.glb skin: closed in every gait and the grazing pose, and (near) no fold that turns the skin inside out', () => {
+  // Over stand, walk, trot, canter (20 phases each) and grazing (standing and walking): the open
+  // edges of the welded skin stay the rest ones (a few round the nostril pits) in every pose, as
+  // each skin vertex has one part and one weight. Inverted triangles: at most the share below per
+  // pose (the shoulder and hip pivots of the rig sit ~.35 m inside the trunk, horse.py rig_of).
+  const poses = horsePoses();
+  for (const [level, g] of Object.entries(levels)) {
+    const topo = skinTopology(g);
+    assert.ok(topo.open <= 12, `${level} open edges at rest ${topo.open}`);
+    // Every copy of a welded skin vertex lands on the same place in every pose (no gap opens).
+    const copies = new Map();
+    for (const tri of topo.tris) for (const i of tri) {
+      const k = [0, 1, 2].map(c => Math.round(g.position[i * 3 + c] * 1e4)).join();
+      (copies.get(k) ?? copies.set(k, []).get(k)).push(i);
+    }
+    for (const pose of poses) {
+      let gap = 0;
+      for (const list of copies.values()) {
+        const p0 = posedVertex(g, list[0], pose);
+        for (const i of list.slice(1)) gap = Math.max(gap, Math.hypot(...posedVertex(g, i, pose).map((v, c) => v - p0[c])));
+      }
+      assert.ok(gap < 1e-3, `${level} ${pose.name}: gap ${gap.toFixed(4)} m`);
+    }
+    if (level !== 'near') continue;
+    let worst = 0, total = 0;
+    for (const pose of poses) { const f = flippedTriangles(g, topo, pose); worst = Math.max(worst, f); total += f; }
+    assert.ok(worst <= .01 * topo.tris.length, `near: ${worst} of ${topo.tris.length} skin triangles inverted in one pose`);
+    assert.ok(total <= 200, `near: ${total} inverted over ${poses.length} poses`);
+  }
+});
+
+test('horse.glb: unusable files throw (the procedural levels stay)', () => {
+  const bytes = readFileSync(FILE);
+  assert.throws(() => glbToHorseLevels(bytes.subarray(0, 100)));
+  assert.throws(() => glbToHorseLevels(new Uint8Array(40)));
+  const g = levels.mid, bad = { ...g, position: g.position.map((v, i) => (i % 3 === 1 ? v + .2 : v)) };
+  assert.throws(() => validateHorseLevel(bad, 'mid'), /hooves/);
+});
+
+test('life: the Blender horse replaces near and mid after loading; a failed load keeps the procedural horse with one warning', async () => {
+  const houses = { rects, fenceColliders: fences, railings };
+  const make = loadHorseModel => createLife({ params: { life: 1, lifeDensity: 1, lifeSeed: 1, lifeFreeze: null }, meta, osm, houses, ground: () => 0, loadDogModel: () => null, loadVehicleModels: () => null, loadHorseModel });
+  const lods = life => { let mesh = null; life.group.traverse(o => { if (o.name === 'life horses') mesh = o; }); return mesh.children.filter(c => c.name.includes(' lod')).map(c => c.geometry.attributes.position.count / 3); };
+  const ok = make(() => Promise.resolve(levels));
+  const before = lods(ok);
+  ok.loadVehicles();
+  assert.equal(await ok.horseModel, true);
+  assert.deepEqual(lods(ok), [levels.near.triangles, levels.mid.triangles]);
+  assert.notDeepEqual(before, lods(ok));
+  ok.dispose();
+  const warn = console.warn, warnings = [];
+  console.warn = m => warnings.push(m);
+  try {
+    const bad = make(() => Promise.reject(new Error('HTTP 404')));
+    const procedural = lods(bad);
+    bad.loadVehicles();
+    assert.equal(await bad.horseModel, false);
+    assert.deepEqual(lods(bad), procedural);
+    bad.dispose();
+  } finally { console.warn = warn; }
+  assert.equal(warnings.filter(w => /horse model unusable/.test(w)).length, 1);
+});
