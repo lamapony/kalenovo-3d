@@ -196,6 +196,27 @@ test('pediment types: one bent moulding over one field, nothing above it, fretwo
 
 // LOOK-FIXES part 4: under the eaves the crown keeps 5 cm of wall above its apex; frieze and
 // gable shrink together, the window stays, the fretwork stays on the field.
+// Second round: east-027's gull wings meet in the middle under a four-petal flower, rosettes have
+// petals; west-002 has dentils under its moulding, up the gable too; east-004 rises in S-curves.
+test('second round crowns: gull wings and flower, petal rosettes, dentils up the gable, ogee gable', () => {
+  const W = .92 + .2, e27 = nalichnikParts('east-027', .92, 1.22).parts;
+  const wings = e27.filter(p => p.tag === 'wings');
+  assert.equal(wings.length, 6, 'two wings, three steps each');
+  for (const w of wings.slice(0, 2)) {
+    const xs = w.pts.map(q => q[0]), ys = w.pts.map(q => q[1]);
+    assert.ok(Math.min(...xs.map(Math.abs)) < .01, 'each wing reaches the middle');
+    assert.ok(Math.max(...xs.map(Math.abs)) > .75 * W, 'and its tip is outside');
+    const tipY = ys[xs.map(Math.abs).indexOf(Math.max(...xs.map(Math.abs)))], midY = Math.max(...ys);
+    assert.ok(tipY < midY - .1 * W, 'the tip lies below the middle');
+  }
+  assert.ok(e27.filter(p => p.kind === 'shape' && p.lod === 'detail' && p.role === 'insert').length >= 14, 'flower and petal rosettes');
+  const w2 = nalichnikParts('west-002', .92, 1.22), d = w2.parts.filter(p => p.tag === 'dentil'), ml = w2.parts.find(p => p.tag === 'moulding').ml;
+  assert.ok(d.length > 15, 'a row of dentils');
+  assert.ok(d.some(p => Math.max(...p.pts.map(q => q[1])) > ml[0][1] + .1 * W), 'dentils up the gable');
+  const m4 = nalichnikMeasure('east-004'), side = nalichnikParts('east-004', .92, 1.22).parts.find(p => p.tag === 'moulding').ml;
+  assert.ok(m4.rise > .2 && side.length > 12, 'east-004: a curved gable');
+});
+
 test('crown under the eaves: 5 cm free above the apex, frieze and gable shrink together', () => {
   for (const name of NALICHNIK_TYPE_NAMES) for (const extra of [.12, .2, .3, .45, 2]) {
     const ww = .92, wh = 1.22, room = wh + .06 + extra, full = nalichnikParts(name, ww, wh), got = nalichnikParts(name, ww, wh, room);

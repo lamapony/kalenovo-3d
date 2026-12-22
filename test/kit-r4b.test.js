@@ -34,7 +34,8 @@ test('every type has a crown in the proportions of the ref windows', () => {
   // and the arches have no gable.
   const ped = n => nalichnikParts(n, .92, 1.22).parts.some(p => p.tag === 'moulding');
   assert.ok(ped('east-005') && ped('east-016') && ped('east-030') && !ped('east-007') && !ped('east-012'));
-  assert.ok(nalichnikParts('east-004', .92, 1.22).parts.some(p => p.arch));
+  // east-004 (LOOK-FIXES table): two S-curves rise to a knob (it was a round arch board).
+  assert.ok(ped('east-004') && nalichnikParts('east-004', .92, 1.22).parts.some(p => p.tag === 'finial'));
 });
 
 test('types resolve from the passport, the crown shape or the id; plain trims stay plain', () => {
