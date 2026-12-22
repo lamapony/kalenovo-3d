@@ -246,33 +246,47 @@ function roadMaterial(layer, textures = null, { asphalt = false, oneSided = fals
     const drift = mx_noise_float(pw.mul(.045)).mul(.05).add(mx_noise_float(pw.mul(.19)).mul(.04)).add(1);
     const snowPacked = mix(texture(road.color, uvR).rgb, texture(road.color, uvB).rgb, pick).mul(vec3(.93, .91, .89)).mul(drift);
     // Wheel paths: lane centre hw * .38 off the axis, tyres .8 m either side of it, wobbling slowly.
+    // Continuous lanes: the wear profile only breathes slowly along the street, it never closes
+    // into islands.
     const ow = abs(o.add(mx_noise_float(vec2(d.mul(.03), float(1.7))).mul(.3))), lane = hw.mul(.38);
-    const tyre = c => exp(ow.sub(c).div(.46).pow(2).negate());
-    const track = max(tyre(lane.sub(.8)), tyre(lane.add(.8))).mul(n2.mul(.15).add(.92));
-    const blot = mx_noise_float(pw.mul(.16)).add(mx_noise_float(pw.mul(.7)).mul(.45)).add(mx_noise_float(pw.mul(2.6)).mul(.2));
-    const bare = smoothstep(.7, .8, track.add(blot.mul(.42)).add(mx_noise_float(pw.mul(6.5)).mul(.06)));
-    // Packed snow greyed by traffic towards the paths.
-    const greyed = smoothstep(hw, hw.mul(.2), a).mul(.1).add(track.mul(.16)).mul(n1.mul(.5).add(1));
-    const snowCol = mix(snowPacked, snowPacked.mul(vec3(.74, .73, .72)), greyed);
-    // Light-grey asphalt, a little darker and damp where it meets the snow.
+    const tyre = c => exp(ow.sub(c).div(.5).pow(2).negate());
+    const along = mx_noise_float(vec2(d.mul(.06), o.sign().mul(3.3))).mul(.18).add(.9);
+    const track = max(tyre(lane.sub(.8)), tyre(lane.add(.8))).mul(along).clamp(0, 1);
+    // Snow coverage at the scale of the snow grain: the packed-snow map is the height (its mean
+    // linear luminance .4, deviation .062, .363 and .057 after the tint), plus a 30 cm clump noise. Tyres scrape the high spots
+    // bare first; snow stays in the grooves and tyre prints. The threshold falls with the wear, so
+    // about 55 % is bare in the path cores and nothing beside them. Where the map's grain is below
+    // a pixel (mip averaged), the expected share is drawn as a soft blend instead.
+    const lum = snowPacked.dot(vec3(.2126, .7152, .0722)).div(drift);
+    const h = lum.sub(.363).div(.057).mul(.75).add(mx_noise_float(pw.mul(3.3)).mul(.7)).add(mx_noise_float(pw.mul(9.1)).mul(.4));
+    const thr = mix(float(3.2), float(-.5), track);
+    const grainVis = smoothstep(38, 10, positionWorld.distance(cameraPosition));
+    const bareFine = smoothstep(thr.sub(.35), thr.add(.35), h);
+    const bareMean = smoothstep(1.9, -1.9, thr).mul(.92);
+    // Wind-blown powder: long streaks along the street lay a thin veil back over the paths.
+    const streak = smoothstep(-.1, .6, mx_noise_float(vec2(o.mul(1.9), d.mul(.22))).add(mx_noise_float(pw.mul(5.5)).mul(.3)));
+    const bare = mix(bareMean, bareFine, grainVis).mul(float(1).sub(streak.mul(.35)));
+    // Packed snow greyed a little by traffic towards and in the paths (no wet rim).
+    const greyed = smoothstep(hw, hw.mul(.2), a).mul(.08).add(track.mul(.2)).mul(n1.mul(.5).add(1));
+    const snowCol = mix(snowPacked, snowPacked.mul(vec3(.8, .8, .8)), greyed);
+    // Pale, neutral, dusty asphalt with its own aggregate grain (the snow map read at another
+    // scale as brightness), almost the value of the dusty sand beside it in summer.
     const grain = mx_noise_float(pw.mul(11)).add(mx_noise_float(pw.mul(29))).mul(.5);
     const tone = mx_noise_float(pw.mul(.13)).add(mx_noise_float(pw.mul(.55)).mul(.5));
-    const base = vec3(.235, .24, .245).mul(grain.mul(near.mul(.07)).add(1)).mul(tone.mul(.08).add(1));
+    const agg = texture(road.color, uvR.mul(3.7).add(vec2(.21, .63))).rgb.dot(vec3(.2126, .7152, .0722)).sub(.4).div(.062);
+    const base = vec3(.2, .205, .212).mul(grain.mul(near.mul(.08)).add(1)).mul(tone.mul(.07).add(1))
+      .mul(agg.mul(near.mul(.07).add(.02)).add(1));
     const worn = asphaltWear(base, { pw, d, o, near });
-    const damp = smoothstep(.62, 1.05, track.add(blot.mul(.42)));
-    // Aggregate: the packed-snow map's grain read as brightness, near the camera.
-    const aggregate = mix(float(1), snowPacked.dot(vec3(.2126, .7152, .0722)).div(.55).clamp(.55, 1.45), near.mul(.4).add(.15));
-    const asphCol = worn.col.mul(mix(float(.84), float(1), damp)).mul(aggregate);
-    // Wind-blown snow: streaks along the street and fine powder, thicker away from the path cores.
-    const streak = smoothstep(-.15, .55, mx_noise_float(vec2(o.mul(1.9), d.mul(.22))).add(mx_noise_float(pw.mul(5.5)).mul(.3)))
-      .mul(float(1).sub(damp.mul(.55)));
-    const thin = mix(asphCol, snowPacked.mul(1.02), streak.mul(.7));
-    // Polished ice at the rim of the bare patches and on the path edges.
-    const ice = smoothstep(.25, .6, track).mul(float(1).sub(bare)).mul(smoothstep(-.2, .4, mx_noise_float(pw.mul(.33))));
-    const iced = mix(snowCol, snowCol.mul(vec3(.8, .84, .9)), ice.mul(.55));
-    m.colorNode = mix(iced, thin, bare);
-    m.roughnessNode = mix(mix(float(.86), float(.3), ice), mix(float(.82), float(.88), worn.sealed), bare.mul(float(1).sub(streak.mul(.5))));
-    m.normalNode = normalMap(mix(texture(road.normal, uvR), texture(road.normal, uvB), pick), vec2(float(.9).mul(float(1).sub(bare.mul(.75)))));
+    // Snow caught in the sealed cracks: a white line with a dark lip, not a black seam.
+    const cracked = mix(worn.col, snowPacked.mul(.92), worn.sealed.mul(.8));
+    // A dusting of snow over the bare asphalt, soft smudges where it is thicker.
+    const dust = smoothstep(-.4, .6, mx_noise_float(pw.mul(.8)).add(mx_noise_float(pw.mul(2.7)).mul(.4))).mul(.16).add(.04);
+    const asphCol = mix(cracked, snowCol, dust);
+    // Snow polished by tyres in the path cores: a touch smoother, very little shine.
+    const polish = track.mul(smoothstep(-.3, .5, mx_noise_float(pw.mul(.33)))).mul(.5);
+    m.colorNode = mix(snowCol, asphCol, bare);
+    m.roughnessNode = mix(mix(float(.88), float(.62), polish), mix(float(.84), float(.9), worn.sealed), bare);
+    m.normalNode = normalMap(mix(texture(road.normal, uvR), texture(road.normal, uvB), pick), vec2(float(.9).mul(float(1).sub(bare.mul(.35)))));
     // Soft, irregular edge into the snow bank.
     const edgeW = hw.sub(.45).add(n1.mul(.45)).add(mx_noise_float(pw.mul(.8)).mul(.22));
     m.opacityNode = float(1).sub(smoothstep(edgeW.sub(.6), edgeW.add(.35), a)).mul(fade);
