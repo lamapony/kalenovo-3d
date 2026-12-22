@@ -4,6 +4,7 @@ import * as THREE from 'three/webgpu';
 import { texture, vec2, vec3, positionWorld, normalWorld, attribute, float, clamp } from 'three/tsl';
 import { textureSet } from './textures.js';
 import { snowCap, lin, jitter, TEXTURE_MEAN } from './village/materials.js';
+import { addSnowFill } from './village/snowFill.js';
 import { randomGenerator } from './geo.js';
 import { season } from './season.js';
 
@@ -20,6 +21,7 @@ function instancedWoodMaterial() {
   m.roughnessNode = clamp(texture(t.rough, uvW).r.add(.1), .3, 1);
   m.metalnessNode = float(0);
   m.name = 'fence wood (instanced)';
+  addSnowFill(m);
   return m;
 }
 

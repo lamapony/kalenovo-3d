@@ -3,6 +3,7 @@ import { attribute, cameraPosition, smoothstep } from 'three/tsl';
 import { collectFootprints, wayLines, planVillage, fitRectangle, inRect, fenceColliders } from './village/plan.js';
 import { TiledBuilders } from './village/builder.js';
 import { createVillageMaterials } from './village/materials.js';
+import { addSnowFill } from './village/snowFill.js';
 import { buildHouse, buildOutbuilding } from './village/house.js';
 import { createFences } from './fences.js';
 import { buildPoles, buildStreetPoles, buildSidewalks } from './village/poles.js';
@@ -107,6 +108,8 @@ export function villagePlan(osm, gba, meta, street, seed = 83, lane = laneLayout
   });
 }
 
+const NO_SNOW_FILL = new Set(['glass', 'kitGlass', 'snow', 'dark', 'greenhouseCover']);
+
 export function createBuildings(osm, gba, meta, ground, options = {}) {
   const t0 = performance.now();
   const lines = wayLines(osm, meta);
@@ -117,6 +120,8 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
   const { mats, lights } = createVillageMaterials();
   const kit = createKitMaterials();
   Object.assign(mats, kit.mats);
+  // Winter snow-bounce fill on every opaque village surface (not glass, roof snow, dark openings).
+  for (const [key, m] of Object.entries(mats)) if (!NO_SNOW_FILL.has(key)) addSnowFill(m);
   const B = new TiledBuilders(TILE, NEAR_TILE);
 
   const chimneys = [];
