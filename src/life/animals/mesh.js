@@ -62,8 +62,9 @@ function vertexGeometry(data, lift, radius) {
 // (paint markers, blue the mask), [[base, second, patches, belly]] for 'cow' (cowCoat) or
 // [[dark, light]] for 'luma' (remap of real colours between luma[0] and luma[1]); horns: fold the
 // horn vertices (pivot2 off the head pivot) into the skull where the instance's lifePaint.y is 0;
-// radius: bounding radius of one animal; lift: centre height above its feet.
-export function createAnimalMesh({ name, data, levels = [], rig, coats, coatMode = 'markers', luma = [0, 1], horns = false, capacity = 4, radius = 1.5, lift = .6, albedo = 1, snowFill = 0, gloss = 1, clock } = {}) {
+// shade: [light, dark] body colour factor by the animal ('markers'); radius: bounding radius of one
+// animal; lift: centre height above its feet.
+export function createAnimalMesh({ name, data, levels = [], rig, coats, coatMode = 'markers', luma = [0, 1], horns = false, shade = null, capacity = 4, radius = 1.5, lift = .6, albedo = 1, snowFill = 0, gloss = 1, clock } = {}) {
   const array = createAnimalInstanceArray(capacity);
   const instanceBuffer = new THREE.InstancedInterleavedBuffer(array, ANIMAL_INSTANCE_STRIDE).setUsage(THREE.DynamicDrawUsage);
   const geometry = vertexGeometry(data, lift, radius);
@@ -74,7 +75,10 @@ export function createAnimalMesh({ name, data, levels = [], rig, coats, coatMode
   let baseColor;
   if (coatMode === 'cow') baseColor = mix(vc, cowCoat(coats, paintV).mul(vc.y), step(vc.x, -.5));
   else if (coatMode === 'markers') {
-    const a = pick(coats.map(c => c[0]), paint), b = pick(coats.map(c => c[1]), paint);
+    let a = pick(coats.map(c => c[0]), paint);
+    const b = pick(coats.map(c => c[1]), paint);
+    // shade: [light, dark] factor of the body colour by the animal (lifePaint.w, its look seed).
+    if (shade) a = a.mul(mix(float(shade[0]), float(shade[1]), paintV.w));
     baseColor = mix(vc, mix(a, b, vc.z).mul(vc.y), step(vc.x, -.5));
   } else {
     const a = pick(coats.map(c => c[0]), paint), b = pick(coats.map(c => c[1]), paint);
