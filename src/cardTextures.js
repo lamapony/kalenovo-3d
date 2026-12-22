@@ -155,8 +155,8 @@ export function drawBirch(g, S, random) {
 // Garden twig (winter apple and bird-cherry crowns, village/kit/bareTree.js): a card of about
 // 1.1 x 1.1 m, S texels high, the picture on u 1/8..1 (u < 1/16 solid wood for the tubes). One side
 // branch 6..8 mm thick from the bottom centre (v = 0, where the card sits on its branch) to the top,
-// 10..16 shoots along its whole length at 35..60 degrees, alternating, each with 3..8 twigs of
-// 8..30 cm; nearly straight with a small kink at every bud, 2..4 mm at the base, 1.5 mm at the tip;
+// 14..20 shoots along its whole length at 25..70 degrees, mostly alternating, each with 5..9 twigs of
+// 10..32 cm and twiglets; a small kink at every bud and a slow turn up, 2.4..4 mm at the base, 1.5 mm at the tip;
 // short fruit spurs; a crumb of snow on the upper side of the flatter ones. Pure: -> { strokes,
 // groups } in texels of S with rows bottom-up (y = 0 at the base), for strokeLevels.
 export function gardenTwigStrokes(S, random) {
@@ -166,7 +166,7 @@ export function gardenTwigStrokes(S, random) {
   const inside = (x, y) => x > x0 && x < x1 && y > 2 && y < y1;
   // A piece of wood from (x, y) along angle a: length l (mm), width w0 -> w1 (mm), a bud every
   // `bud` mm with a small kink; calls onBud(x, y, a, t) at each. Stops at the card edge.
-  const wood = (x, y, a, l, w0, w1, bud, kink, shade, onBud) => {
+  const wood = (x, y, a, l, w0, w1, bud, kink, shade, onBud, up = 0) => {
     const id = groups.length, parent = cur;
     groups.push({ size: 0, id, parent });
     cur = id;
@@ -187,6 +187,8 @@ export function gardenTwigStrokes(S, random) {
       x = nx; y = ny;
       if (onBud) onBud(x, y, a, d / l, n, w0 + (w1 - w0) * d / l);
       a += (random() - .5) * kink;
+      // Apple wood turns up towards the light: a little at every bud (up: share of the way).
+      if (up) a += Math.atan2(Math.cos(a), Math.sin(a)) * up;
     }
     cur = parent;
     return id;
@@ -197,38 +199,38 @@ export function gardenTwigStrokes(S, random) {
     wood(x, y, sa, l, w, Math.min(w, 2.2), l, .2, 150 + random() * 40, null);
   };
   // Twig: buds every 2.5..4 cm; at a bud a spur, or (on longer twigs) a twiglet of its own.
+  // Mostly alternating, now and then two on one side; the angle off the parent 25..70 degrees.
+  let lastSide = 1;
+  const nextSide = () => (lastSide = random() < .75 ? -lastSide : lastSide);
   const twig = (x, y, a, l, wp, depth = 0) => {
-    const w0 = Math.max(1.5, Math.min(wp, depth ? 1.8 + random() * .5 : 2.2 + random() * 1.6));
-    wood(x, y, a, l, w0, 1.5, 25 + random() * 15, .16, 150 + random() * 50, (bx, by, ba, t, n, w) => {
+    const w0 = Math.max(1.5, Math.min(wp, depth ? 1.8 + random() * .6 : 2.4 + random() * 1.6));
+    wood(x, y, a, l, w0, 1.5, 22 + random() * 14, .22, 150 + random() * 50, (bx, by, ba, t, n, w) => {
       if (t > .95) return;
-      const side = n % 2 ? 1 : -1;
-      if (!depth && l > 110 && t > .15 && random() < .65) twig(bx, by, ba + side * (.55 + random() * .4), l * (.3 + random() * .3) * (1 - t * .5), w, 1);
-      else if (random() < .7) spur(bx, by, ba, side, w);
-    });
+      const side = nextSide();
+      if (!depth && l > 100 && t > .12 && random() < .75) twig(bx, by, ba + side * (.45 + random() * .6), l * (.3 + random() * .35) * (1 - t * .5), w, 1);
+      else if (random() < .8) spur(bx, by, ba, side, w);
+    }, .04);
   };
-  const shoot = (x, y, a, l) => {
-    const nt = 4 + Math.floor(random() * 5);
-    let k = 0;
-    const w0 = 3 + random();
-    wood(x, y, a, l, w0, 1.6, l / (nt + 1), .12, 140 + random() * 40, (bx, by, ba, t, n, w) => {
+  const shoot = (x, y, a, l, wp) => {
+    const nt = 5 + Math.floor(random() * 5);
+    const w0 = Math.min(wp, 3 + random());
+    wood(x, y, a, l, w0, 1.6, l / (nt + 1), .2, 140 + random() * 40, (bx, by, ba, t, n, w) => {
       if (t > .98) return;
-      const side = n % 2 ? 1 : -1, ta = ba + side * (.61 + random() * .44); // 35..60 degrees
-      twig(bx, by, ta, (100 + random() * 200) * (1 - t * .4), w);
-      k++;
-      if (random() < .3) spur(bx, by, ba, -side, w);
-    });
-    return k;
+      const side = nextSide(), ta = ba + side * (.44 + random() * .78);
+      twig(bx, by, ta, (100 + random() * 220) * (1 - t * .4), w);
+      if (random() < .35) spur(bx, by, ba, -side, w);
+    }, .05);
   };
-  // The side branch: from the bottom centre up, a gentle lean.
-  const bx = S * (9 / 16) + (random() - .5) * 20 * MM, ns = 10 + Math.floor(random() * 7);
+  // The side branch: from the bottom centre up, crooked, a lean of its own.
+  const bx = S * (9 / 16) + (random() - .5) * 20 * MM, ns = 14 + Math.floor(random() * 7);
   const len = 1050;
-  wood(bx, 3, Math.PI / 2 + (random() - .5) * .12, len, 6 + random() * 2, 3.2, len / (ns + 1), .1, 130, (x, y, a, t, n) => {
-    if (t > .97) { shoot(x, y, a + (random() - .5) * .3, 120 + random() * 100); return; }
-    const side = n % 2 ? 1 : -1, sa = a + side * (.61 + random() * .44);
+  wood(bx, 3, Math.PI / 2 + (random() - .5) * .25, len, 6 + random() * 2, 3.2, len / (ns + 1), .26, 130, (x, y, a, t, n, w) => {
+    if (t > .97) { shoot(x, y, a + (random() - .5) * .3, 120 + random() * 100, w); return; }
+    const side = nextSide(), sa = a + side * (.44 + random() * .78);
     // Longest a third up, shorter at the base and the tip; the card edge stops them too.
     const env = t < .33 ? .6 + .4 * t / .33 : 1 - .6 * (t - .33) / .67;
-    shoot(x, y, sa, (380 + random() * 260) * env);
-  });
+    shoot(x, y, sa, (300 + random() * 340) * env, w);
+  }, .03);
   return { strokes, groups };
 }
 
