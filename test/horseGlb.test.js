@@ -93,7 +93,31 @@ test('horse.glb skin: closed in every gait and the grazing pose, and (near) no f
     let worst = 0, total = 0;
     for (const pose of poses) { const f = flippedTriangles(g, topo, pose); worst = Math.max(worst, f); total += f; }
     assert.ok(worst <= .01 * topo.tris.length, `near: ${worst} of ${topo.tris.length} skin triangles inverted in one pose`);
-    assert.ok(total <= 200, `near: ${total} inverted over ${poses.length} poses`);
+    // 260: since the chin turns with the head (rig_of), the nine grazing poses fold 14 small
+    // triangles each in the jowl crease where the throat closes by 1.8 rad (8 before).
+    assert.ok(total <= 260, `near: ${total} inverted over ${poses.length} poses`);
+  }
+});
+
+test('horse.glb grazing: the head beyond the poll turns as one piece, the chin with it (near and mid)', () => {
+  // horse.py rig_of: past .2 m along the head every vertex takes the head's full weight, so grazing
+  // bends no part of it (the chin used to stay behind by up to 46 cm). Head axis: poll -> muzzle.
+  const graze = horsePoses().find(p => p.name === 'graze');
+  for (const [level, g] of Object.entries(levels)) {
+    const head = [];
+    for (let i = 0; i < g.vertices; i++) if (id(g, i) === PART.jaw && g.color[i * 3] > -1.5) head.push(i);
+    const pv = [0, 1, 2].map(k => g.pivot[head[0] * 3 + k]);
+    const tip = head.reduce((a, i) => (g.position[i * 3 + 2] < g.position[a * 3 + 2] ? i : a), head[0]);
+    const axis = [0, 1, 2].map(k => g.position[tip * 3 + k] - pv[k]);
+    const len = Math.hypot(...axis);
+    const far = head.filter(i => [0, 1, 2].reduce((s, k) => s + (g.position[i * 3 + k] - pv[k]) * axis[k] / len, 0) > .22);
+    assert.ok(far.length > 50, `${level}: ${far.length} head vertices`);
+    const P = far.map(i => posedVertex(g, i, graze)), R = far.map(i => [0, 1, 2].map(k => g.position[i * 3 + k]));
+    let worst = 0;
+    for (let a = 0; a < far.length; a += 3) for (let b = a + 1; b < far.length; b += 7) {
+      worst = Math.max(worst, Math.abs(Math.hypot(...P[a].map((v, k) => v - P[b][k])) - Math.hypot(...R[a].map((v, k) => v - R[b][k]))));
+    }
+    assert.ok(worst < .01, `${level}: the grazing head bends by ${(worst * 100).toFixed(1)} cm`);
   }
 });
 

@@ -324,7 +324,10 @@ def rig_of(V):
     # (THROAT_BAND), or the jaw's edge at the throat stretches into one flat wedge.
     inhead = neck & (sh > -BAND / 2) & (sp > -.12 - THROAT_BAND)
     part[inhead] = PART['jaw']
-    w[inhead] = smooth(-BAND / 2, BAND / 2, sh[inhead]) * smooth(-.12 - THROAT_BAND, -.06, sp[inhead])
+    # The lower jaw and the chin lie below that throat line too: past .04 m along the head they turn
+    # with it in full, or the grazing head leaves its chin behind (a boot shape).
+    w[inhead] = smooth(-BAND / 2, BAND / 2, sh[inhead]) * np.maximum(
+        smooth(-.12 - THROAT_BAND, -.06, sp[inhead]), smooth(.04, .20, sh[inhead]))
     # Legs. Upper parts: the shoulder and the haunch turn about pivots ~.35 m inside the trunk, so
     # their weight rises from 0 at the pivot's height to 1 where the leg leaves the trunk (a band
     # of ~.35 m, the skin over shoulder and thigh moves with the leg a little); the territory fades
