@@ -390,6 +390,8 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
     for (const side of [-1, 1]) {
       const cx = closed ? side * ww / 4 : side * (ww / 2 + .13 + pw / 2 + .005);
       leaf.box(pw - .01, ph, .035, cx, wh / 2, 0);
+      // Closed: the joint between the leaves is dark (nothing of the white sash shows through it).
+      if (closed && side > 0) { const j = ctx.b('painted', at(x, y0, zz - .006)); j.setColor(JOINT_DARK); j.box(.014, ph, .03, 0, wh / 2, 0); }
       if (panels === 'plain') {
         const seam = ctx.b('painted', at(x, y0, zz + .019), 'detail');
         seam.setColor(brighten(shC, .7));
@@ -520,6 +522,7 @@ function roleOf(p) {
 // plain: boards with two battens. Open leaves are as high as the sash and cover the side
 // boards of the casing; closed ones meet in a 4 mm joint, an iron bar across (not on raised).
 const OUTLINE_ROWS = [.36, .16, .33];
+export const JOINT_DARK = [.006, .005, .004];
 function typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, rows, surf, wear, border, lr = [Infinity, Infinity]) {
   const UV = casingU(wear, false), UH = casingU(wear, true);
   const shC = paintTint(sh.color), closed = !!sh.closed, pw = ww / 2 - (closed ? .002 : 0), ph = wh, fd = .035;
@@ -600,6 +603,13 @@ function typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, rows, surf, wear, 
     dd.setColor(brighten(shC, .7));
     const hx = closed ? side * (ww / 2 - .07) : side * (pw - .07);
     for (const hy of [ph * .16, ph * .84]) emitTris(dd, shapeTris([[hx - .06, hy - .011], [hx + .06, hy - .011], [hx + .06, hy + .011], [hx - .06, hy + .011]], fd, .003, { sides: false }), UH);
+  }
+  if (closed) {
+    // The joint between the closed leaves is dark: a near-black strip right behind it, so the
+    // white sash no longer shows through it as a bright line.
+    const j = ctx.b('painted', at(x, y0, zz));
+    j.setColor(JOINT_DARK);
+    emitTris(j, boxTris({ x: 0, y: 0, w: .008, h: ph, d: fd - .006, z: -.004 }), UV);
   }
   if (closed && panels !== 'plain' && panels !== 'raised') {
     // Iron bar across the closed leaves, painted over darker.
