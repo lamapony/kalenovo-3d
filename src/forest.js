@@ -21,7 +21,7 @@ import { addStandCover } from './canopy.js';
 import { createVillageWoods } from './villageWoods.js';
 import { fillCanopy } from './canopy.js';
 import { PHOTO_2013, createMounds } from './mounds.js';
-import { hangingSprays } from './spruceSprays.js';
+import { spruceCards, SPRUCE } from './spruceSprays.js';
 
 // Where the owner's 2013 meadow photo was taken, and the pit mounds seen in it (src/mounds.js).
 const pit = createMounds();
@@ -95,18 +95,6 @@ function needleCluster(random, c, a, size, n, top = false, lift = 0, tuft = fals
 
 // Upright spray cards (src/spruceSprays.js) as one non-indexed geometry; the spray picture's stem
 // (u) runs down the card from its top edge.
-function sprayGeometry(cards) {
-  const pos = [], nor = [], uvs = [];
-  for (const { corners, normal } of cards) {
-    const uv = [[0, 0], [0, 1], [1, 1], [1, 0]];
-    for (const i of [0, 1, 2, 0, 2, 3]) { pos.push(...corners[i]); nor.push(...normal); uvs.push(...uv[i]); }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  return g;
-}
 
 // Tree card pictures (src/cardTextures.js) as data textures with their own mip chain: every level
 // keeps level 0's covered share at the material's alpha threshold, so thin strokes neither vanish
@@ -343,49 +331,29 @@ function youngPineVariant(seed) {
   return { bark, crown, far: null, H };
 }
 
-// Siberian spruce in a front garden (Street View east/033): ~12 m, a narrow dense cone
-// (base width ~0.4 of the height) of dark drooping tiers from ~1 m up to a thin spire; the trunk
-// only shows at the foot. Each bough a sagging tier: a wide card fan at the
-// tip turned up 15..25 degrees, smaller ones along it like tiles (whorls every 0.45 m; same places
-// and sizes).
-// width: crown reach factor (passport tree.crownWidth; the east/033 spruce is narrower than the cone).
-function spruceVariant(seed, crownBase = .5, width = 1) {
-  const random = randomGenerator(seed);
-  const H = 12;
+// Siberian spruce in a front garden (Street View east/033): 12 m, a closed cone .5..0.6 as wide
+// at its foot as it is high, of boughs built as bodies (src/spruceSprays.js spruceCards: a roof of
+// bough-end cards over every bough, twigs hanging from it, a dark inner curtain); the trunk only
+// shows at the foot. Vertex colour: r tone (.35 at the trunk .. 1 at the tips), g snow allowed
+// (upper side of the outer boughs), b a hash per card.
+// width: crown reach factor (passport tree.crownWidth). lite: the phone (fewer, larger cards).
+function spruceVariant(seed, crownBase = .5, width = 1, lite = false) {
+  const H = SPRUCE.H;
   // The trunk runs on as a thin leader above the top tier.
   const trunk = new THREE.CylinderGeometry(.012, .16, H - .15, 6, 2);
   trunk.translate(0, (H - .15) / 2, 0);
-  const clumps = [], limbs = [], rings = [];
-  // Winter: whorls every .42 m (a dense garden spruce; .45 left the sky showing between the
-  // tiers) and dark sprays near the trunk. Summer keeps the old tree exactly.
-  const winter = !season.summer;
-  const whorls = Math.round((H - crownBase) / (winter ? .42 : .45));
-  for (let i = 0; i < whorls; i++) {
-    const t = i / (whorls - 1), y = crownBase + t * (H - crownBase - .6) + (random() - .5) * .15;
-    const nb = t > .85 ? 4 : 5 + Math.floor(random() * 2), spin = random() * Math.PI * 2;
-    rings.push({ y, reach: ((1 - t) ** 1.1 * 3.4 * .975 + .3) * width });
-    for (let k = 0; k < nb; k++) {
-      const a = spin + k / nb * Math.PI * 2 + (random() - .5) * .5;
-      // Cone outline, ragged: now and then a bough sticks out, one in ten is short (a gap where
-      // the trunk shows). Boughs sag, the tip turns up again; side twigs hang along the bough.
-      const odd = random(), stick = odd < .1 ? 1.35 : odd > .9 ? .55 : 1;
-      const reach = ((1 - t) ** 1.1 * 3.4 * (.75 + random() * .45) + .3) * width * stick;
-      const ca = Math.cos(a), sa = Math.sin(a), size = .64 + reach * .21;
-      const sag = f => reach * (.34 * f - .16 * f * f * f);
-      // Winter: the innermost clump is a dark old spray close to the trunk instead (the shader
-      // darkens it by its distance to the axis); as many cards as before.
-      // Winter: no flat clump at .3 (the hanging sprays below take the inside of the tier).
-      for (const [f, n, lift] of winter ? [[.92, 2, .32], [.7, 1, -.1], [.5, 2, -.35]] : [[.92, 2, .32], [.7, 1, -.1], [.5, 2, -.35], [.3, 1, -.3]]) {
-        clumps.push(needleCluster(random, [ca * reach * f, y - sag(f), sa * reach * f], a + (random() - .5) * .5, size * (.8 + f * .35), n, false, lift));
-      }
-      if (reach > 1.2) limbs.push(stripTo(limb(new THREE.Vector3(0, y, 0), new THREE.Vector3(ca * reach * .75, y - sag(.75), sa * reach * .75), .04, .015, 3), ['position', 'normal', 'uv']));
-    }
+  const cards = spruceCards(randomGenerator(seed), { crownBase, width, lite });
+  const pos = [], nor = [], uvs = [], col = [];
+  const uv = [[0, 0], [0, 1], [1, 1], [1, 0]];
+  for (const { corners, normal, tone, snow, hash } of cards) {
+    for (const i of [0, 1, 2, 0, 2, 3]) { pos.push(...corners[i]); nor.push(...normal); uvs.push(...uv[i]); col.push(tone[i], snow, hash); }
   }
-  clumps.push(needleCluster(random, [0, H - .75, 0], random() * 6.28, .5, 4, true));
-  // Winter: curtains of twigs hanging from the boughs all the way round (src/spruceSprays.js), so
-  // the trunk shows only at the foot. Own random stream: the boughs keep their places.
-  if (winter) clumps.push(sprayGeometry(hangingSprays(rings, randomGenerator(seed + 7), (r, f) => r * (.34 * f - .16 * f * f * f))));
-  return { bark: mergeGeometries([stripTo(trunk, ['position', 'normal', 'uv']), ...limbs]), crown: mergeGeometries(clumps), H };
+  const crown = new THREE.BufferGeometry();
+  crown.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  crown.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  crown.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  crown.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return { bark: stripTo(trunk, ['position', 'normal', 'uv']), crown, H };
 }
 
 // Summer crown of a main-street garden tree (apple-like), also used squashed for the
@@ -547,20 +515,19 @@ function materials() {
   if (!season.summer) spruceNeedles.specularIntensityNode = float(.2);
   const stex = texture(spruceTexture(), uv());
   spruceNeedles.opacityNode = stex.a;
-  // Dark: a real spruce in a sunny village photo is about L 14, C 8, h 104; the tiers' lower
-  // side darker still. First snow dusts only the upper side of the tier tips (at most ~15 % from
-  // the side).
-  // Measured in the round before: sunlit tiers L 40, C 7, hue 124..145 (grey-cyan). Now a deeper,
-  // yellower green (L 18..30 in the sun, hue 100..125) and the inside near the trunk dark
-  // (L 8..15): by the distance to the axis against the cone's own radius at that height.
-  const pg = positionGeometry, coneR = max(float(.4), float(1).sub(pg.y.div(12)).clamp(0, 1).pow(1.1).mul(3.4).add(.3));
-  const inner = smoothstep(.12, .6, pg.xz.length().div(coneR));
-  const spruceDark = mix(float(.7), float(1), smoothstep(-.2, .6, normalWorld.y)).mul(mix(float(.55), float(1), inner));
-  const spruceCol = stex.rgb.dot(vec3(.3, .59, .11)).mul(vec3(.08, .128, .019)).add(vec3(.01, .017, .005)).mul(spruceDark).mul(variation);
-  // Snow: thin broken lines on the upturned upper side of the outer boughs only (no patches).
-  const snowLine = smoothstep(.6, .78, mx_noise_float(positionWorld.mul(vec3(5, 34, 5))));
-  const spruceSnow = smoothstep(.95, .995, normalWorld.y).mul(snowLine);
-  spruceNeedles.colorNode = season.summer ? stex.rgb.mul(tint).mul(.85).mul(vec3(.62, .7, .78)) : mix(spruceCol, color(SNOW_COLOR), spruceSnow.mul(.35));
+  // The panorama's spruce (east/033) is about L 14, C 11..16 in the crown. The card's own
+  // blue-green to brown-green needles (cardTextures.js drawSpruce), the tone of the card corner
+  // (.35 at the trunk .. 1 at the tips: the hollows between the tiers dark), darker on the
+  // lower side, one card in four a little browner (hash).
+  const sv = attribute('color', 'vec3');
+  const brown = mix(vec3(1), vec3(1.12, 1, .78), step(.75, sv.z));
+  const spruceDark = mix(float(.6), float(1), smoothstep(-.3, .6, normalWorld.y)).mul(sv.x);
+  const spruceCol = stex.rgb.mul(vec3(.36, .46, .38)).mul(brown).mul(spruceDark).mul(variation);
+  // Snow pads on the roof of the outer boughs only (g), where the face looks up, broken by a
+  // world-fixed noise with soft edges (15..25 % of the crown seen from the side).
+  const padNoise = mx_noise_float(positionWorld.mul(vec3(1.3, 2.2, 1.3))).mul(.5).add(.5).add(mx_noise_float(positionWorld.mul(6)).mul(.1));
+  const spruceSnow = smoothstep(.36, .6, padNoise.add(normalWorld.y.sub(.6).mul(.3))).mul(sv.y).mul(smoothstep(.25, .6, normalWorld.y));
+  spruceNeedles.colorNode = season.summer ? stex.rgb.mul(tint).mul(vec3(.85, 1.05, .95)).mul(sv.x.mul(.5).add(.5)) : mix(spruceCol, color(SNOW_COLOR), spruceSnow.mul(.85));
   spruceNeedles.name = 'spruce needles + snow';
   // Young pines on the hillocks are a fresh mid green, a touch yellower than the old street
   // pines (owner photo 2013).
@@ -1036,7 +1003,7 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     }
     for (const [key, list] of byBase) {
       const [base, width] = key.split('|').map(Number);
-      const v = spruceVariant(5100, base, width);
+      const v = spruceVariant(5100, base, width, cardScale < 1);
       group.add(makeMesh(v.bark, mats.spruceBark, list, o), makeMesh(v.crown, mats.spruceNeedles, list, o));
     }
   }

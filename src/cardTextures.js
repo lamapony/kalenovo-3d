@@ -20,48 +20,83 @@ function strokeAll(g, buckets, styles, width) {
   }
 }
 
-// Spruce: the flat spray of a bough. A stem along u (left to right), 14..18 side twigs on each side
-// at 45..60 degrees forward, the longest at a third of the stem, each with 2..5 shorter twigs of its
-// own; needles 1.5..2.5 cm close on both sides of every twig. Sky between the side twigs.
-export function drawSpruce(g, W, H, random) {
-  const k = W / 1024; // texel scale (512 wide on the phone)
-  const needles = [[], [], [], []], wood = [[], []];
-  const NEEDLE = 15 * k, GAP = 2.6 * k;
-  const twig = (x0, y0, a, len, bucket) => {
-    const ca = Math.cos(a), sa = Math.sin(a);
-    const x1 = x0 + ca * len, y1 = y0 + sa * len;
-    wood[bucket].push(x0, y0, x1, y1);
-    for (let d = GAP; d < len; d += GAP * (.8 + random() * .4)) {
-      const px = x0 + ca * d, py = y0 + sa * d, taper = 1 - .45 * (d / len) ** 2;
-      for (const s of [-1, 1]) {
-        const na = a + s * (.95 + random() * .35), nl = NEEDLE * (.75 + random() * .5) * taper;
-        needles[(random() * 4) | 0].push(px, py, px + Math.cos(na) * nl, py + Math.sin(na) * nl);
+// Spruce: the end of a bough, seen from above, base at u = 0 (left), tip at u = 1. A hidden axis
+// that wanders a little; twigs of .12..0.45 m leave it on each side on their own (3..9 cm apart by
+// chance, 25..70 degrees forward, no mirror), bend a little and carry twigs of the second order
+// that overlap; every twig is a dark core of needle mass under a fringe of needles 1.5..2.5 cm
+// standing out over its edges, so the inner two thirds close (no gap over 2 cm) and only the
+// outer third frays into single twig ends. Darker towards the base and the axis, a few brown old
+// twigs. Pure: -> { needles: [[x0, y0, x1, y1, ...] per colour], cores, wood } in texels of W x H.
+export const SPRUCE_NEEDLES = ['rgb(30,46,38)', 'rgb(38,56,44)', 'rgb(48,66,50)', 'rgb(58,76,56)', 'rgb(66,70,46)', 'rgb(78,64,44)'];
+export const SPRUCE_CORES = ['rgb(16,24,20)', 'rgb(24,34,28)'];
+export function spruceStrokes(W, H, random) {
+  const MM = W / 1200; // texels per mm (card about 1.2 m x 0.6 m)
+  const needles = SPRUCE_NEEDLES.map(() => []), cores = [[], []], wood = [];
+  const NEEDLE = 20 * MM;
+  // One twig: a bent line from (x, y) at angle a, length len; shade 0..3 (dark .. light), old: brown.
+  const twig = (x, y, a, len, shade, old, order) => {
+    const segs = Math.max(2, Math.round(len / (60 * MM))), bend = (random() - .5) * .5 / segs;
+    const pts = [[x, y]];
+    for (let s = 0; s < segs; s++) { a += bend + (random() - .5) * .12; x += Math.cos(a) * len / segs; y += Math.sin(a) * len / segs; pts.push([x, y]); }
+    for (let s = 0; s < segs; s++) {
+      const [ax, ay] = pts[s], [bx, by] = pts[s + 1];
+      wood.push(ax, ay, bx, by);
+      // The needle mass under the fringe: wide near the base, thinner to the tip.
+      const taper = 1 - .5 * (s + 1) / segs;
+      cores[order ? 1 : 0].push(ax, ay, bx, by, NEEDLE * (order > 1 ? 1.2 : 1.7) * taper);
+      const ca = (bx - ax), sa = (by - ay), sl = Math.hypot(ca, sa) || 1, dir = Math.atan2(sa, ca);
+      for (let d = 0; d < sl; d += 2.4 * MM * (.8 + random() * .4)) {
+        const px = ax + ca / sl * d, py = ay + sa / sl * d, f = (s + d / sl) / segs;
+        for (const side of [-1, 1]) {
+          const na = dir + side * (.75 + random() * .55), nl = NEEDLE * (.75 + random() * .5) * (1 - .3 * f);
+          const c = old ? 5 : Math.min(4, Math.max(0, shade + Math.round(f * 1.6 + random() * 1.4 - .7)));
+          needles[c].push(px, py, px + Math.cos(na) * nl, py + Math.sin(na) * nl);
+        }
       }
     }
-    // Needles round the tip.
-    for (let i = 0; i < 3; i++) { const na = a + (i - 1) * .5; needles[(random() * 4) | 0].push(x1, y1, x1 + Math.cos(na) * NEEDLE * .7, y1 + Math.sin(na) * NEEDLE * .7); }
+    for (let i = 0; i < 4; i++) { const na = a + (i - 1.5) * .4; needles[old ? 5 : Math.min(4, shade + 1)].push(x, y, x + Math.cos(na) * NEEDLE * .75, y + Math.sin(na) * NEEDLE * .75); }
+    return pts;
   };
-  const x0 = 30 * k, x1 = W - 40 * k, yc = H * .5, L = x1 - x0;
-  wood[0].push(x0, yc, x1, yc + 6 * k);
-  twig(x1 - 8 * k, yc + 6 * k, 0, 36 * k, 1);
-  const per = 14 + Math.floor(random() * 5);
-  for (const side of [-1, 1]) for (let i = 0; i < per; i++) {
-    const t = (i + .3 + random() * .5) / per, px = x0 + L * t, py = yc + 6 * k * t;
-    // Longest at a third of the stem, short at the base and the tip; reach limited by the card.
-    const env = t < 1 / 3 ? .45 + .55 * t * 3 : 1 - .75 * (t - 1 / 3) * 1.5;
-    const len = Math.min(H * .46, 250 * k * env * (.8 + random() * .35));
-    const a = side * (.8 + random() * .25); // 45..60 degrees forward
-    twig(px, py, a, len, 1);
-    // 2..5 shorter twigs of its own, forward again.
-    const subs = 2 + Math.floor(random() * 4);
-    for (let j = 0; j < subs; j++) {
-      const f = .2 + .6 * (j + random() * .6) / subs, sx = px + Math.cos(a) * len * f, sy = py + Math.sin(a) * len * f;
-      const sa = a + (random() < .5 ? -1 : 1) * (.7 + random() * .25) * (j % 2 ? 1 : -1);
-      twig(sx, sy, sa, len * (.28 + random() * .2) * (1 - f * .5), 1);
+  // The axis: from the base to 92 % of the card, wandering a little.
+  const x0 = 10 * MM, x1 = W - 30 * MM, steps = 8, axis = [];
+  let ay = H * (.47 + random() * .06), slope = (random() - .5) * .08;
+  for (let s = 0; s <= steps; s++) { axis.push([x0 + (x1 - x0) * s / steps, ay]); slope += (random() - .5) * .06; ay += slope * (x1 - x0) / steps; }
+  const at = t => { const fi = Math.min(steps - 1e-6, t * steps), i = Math.floor(fi), w = fi - i; return [axis[i][0] + (axis[i + 1][0] - axis[i][0]) * w, axis[i][1] + (axis[i + 1][1] - axis[i][1]) * w]; };
+  twig(...at(.0), 0, (x1 - x0), 1, false, 1);
+  const L = x1 - x0, half = H / 2 - NEEDLE * 1.2;
+  for (const side of [-1, 1]) {
+    for (let d = 15 * MM + random() * 40 * MM; d < L - 25 * MM; d += (30 + random() * 45) * MM) {
+      const t = d / L, [px, py] = at(t);
+      // Longest at .3..0.55 of the axis, short at the base and the tip.
+      const env = t < .4 ? .45 + .55 * t / .4 : 1 - .8 * ((t - .4) / .6) ** 1.3;
+      const a = side * (25 + random() * 45) * Math.PI / 180;
+      const len = Math.min(half / Math.max(.4, Math.sin(Math.abs(a))), (120 + random() * 330) * MM * env + 40 * MM);
+      const old = random() < .03;
+      const pts = twig(px, py, a, len, 1 + Math.floor(random() * 2), old, 0);
+      // Second order: 2..5 twigs off it on both sides, forward, overlapping the next twigs.
+      const subs = 3 + Math.floor(random() * 4);
+      for (let j = 0; j < subs; j++) {
+        const f = .1 + .75 * (j + random()) / subs, i = Math.min(pts.length - 2, Math.floor(f * (pts.length - 1)));
+        const [sx, sy] = pts[i], [tx, ty] = pts[i + 1], dir = Math.atan2(ty - sy, tx - sx);
+        const sa = dir + (j % 2 ? -1 : 1) * (random() < .2 ? -1 : 1) * (.45 + random() * .55);
+        const sl = len * (.3 + random() * .3) * (1 - f * .4);
+        const sp = twig(sx, sy, sa, sl, 2, random() < .02, 1);
+        // Third order on the longer ones, back towards the gaps.
+        if (sl > 90 * MM) { const [qx, qy] = sp[1], q = sa + (random() < .5 ? -1 : 1) * (.6 + random() * .4); twig(qx, qy, q, sl * (.35 + random() * .25), 2, false, 2); }
+      }
     }
   }
-  strokeAll(g, needles, ['rgb(52,92,48)', 'rgb(64,108,58)', 'rgb(44,80,44)', 'rgb(76,118,66)'], 1.7 * k);
-  strokeAll(g, wood, ['rgb(84,62,44)', 'rgb(70,56,42)'], i => (i ? 1.6 : 4) * k);
+  return { needles, cores, wood };
+}
+export function drawSpruce(g, W, H, random) {
+  const { needles, cores, wood } = spruceStrokes(W, H, random), MM = W / 1200;
+  g.lineCap = 'round';
+  cores.forEach((c, k) => {
+    g.strokeStyle = SPRUCE_CORES[k];
+    for (let i = 0; i < c.length; i += 5) { g.lineWidth = c[i + 4]; g.beginPath(); g.moveTo(c[i], c[i + 1]); g.lineTo(c[i + 2], c[i + 3]); g.stroke(); }
+  });
+  strokeAll(g, [wood], ['rgb(40,32,26)'], 2.2 * MM);
+  strokeAll(g, needles, SPRUCE_NEEDLES, 1.6 * MM);
 }
 
 // Scots pine: 7..9 shoots fork from the stem and turn up (towards v = 1, the card's upper edge),
