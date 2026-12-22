@@ -11,7 +11,7 @@ const bytes = readFileSync(FILE);
 const errors = [];
 const models = glbToVehicleGeometries(bytes, VEHICLE_TYPES, { onError: (e, type) => errors.push(`${type}: ${e.message}`) });
 // Types modelled in Blender so far (tools/blender/vehicles.py TYPES); the rest keep the procedural model.
-const MODELLED = ['uaz', 'bukhanka'];
+const MODELLED = ['uaz', 'bukhanka', 'niva'];
 
 test('vehicles.glb: every modelled type loads at every level, within 400 KB', () => {
   assert.deepEqual(errors, []);
@@ -114,7 +114,8 @@ test('vehicles.glb: parts and surfaces (paint, glass, tail and head lamps, tyres
     assert.deepEqual([...of.get(PART.glass)], [SURFACE.glass], name);
     assert.deepEqual([...of.get(PART.lamp)], [SURFACE.tail], name);
     assert.deepEqual([...of.get(PART.head)], [SURFACE.head], name);
-    assert.ok(of.get(PART.wheelRR).has(SURFACE.rubber) && of.get(PART.wheelRR).has(SURFACE.rim), name);
+    // Rims: painted steel (UAZ, van) or the Niva's light steel wheels (plate white).
+    assert.ok(of.get(PART.wheelRR).has(SURFACE.rubber) && (of.get(PART.wheelRR).has(SURFACE.rim) || of.get(PART.wheelRR).has(SURFACE.plate)), name);
     assert.ok(!of.get(PART.body).has(SURFACE.paint) && !of.get(PART.body).has(SURFACE.glass), name);
   }
 });

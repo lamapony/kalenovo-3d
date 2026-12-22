@@ -551,7 +551,102 @@ def van(L):
     return d, [shell], [parts], wheel_profile(r, d['wheelWidth'], L, r_rim=.19), RIM
 
 
-def wheel_profile(r, w, L, r_rim=.19, holes=5, lug=.012, spare=False):
+# --- the VAZ-2121-like Niva ----------------------------------------------------------------------
+
+NIVA = dict(length=3.74, width=1.68, height=1.64, wheelbase=2.2, track=1.43, wheelRadius=.34, wheelWidth=.2, clearance=.22)
+
+
+def niva(L):
+    d = NIVA
+    st, det = L['round'], L['detail']
+    zf, r = d['wheelbase'] / 2, d['wheelRadius']
+    hw, zF, zB, belt = .82, 1.82, -1.82, .99
+    shell, parts = Mesh('shell'), Mesh('parts')
+    R = .42
+
+    # Lower body: the hood wraps over the wings to the belt line, both arches cut in.
+    zs = [zF - .08, zF - .3, .78, .74]
+    for cz in (zf, -zf):
+        zs += [cz + R * math.cos(math.radians(a)) for a in range(0, 181, 180 // (4 + 2 * st if det else 3))]
+    zs += [zB + .25, zB + .08]
+    zs = sorted(set(round(z, 4) for z in zs), reverse=True)
+
+    def lo(z):
+        return max(arch_y(z, zf, R, r - .03, .36), arch_y(z, -zf, R, r - .03, .36))
+
+    def hood(z):
+        return belt - .06 * max(0.0, min(1.0, (z - .78) / (zF - .78)))
+    side = [.6, (.93, .008)] if det else [.6]
+
+    def sec(z, k=1.0):
+        y0 = lo(z)
+        sd = [q for q in side if (q[0] if isinstance(q, tuple) else q) > y0 + .06]
+        while len(sd) < len(side):
+            sd.insert(0, y0 + .05 + .01 * len(sd))
+        return dict(z=z, hw=hw * k, y0=y0 if k == 1 else .42, y1=hood(z) - (1 - k) * .03, rb=.05, rt=.07, crown=.015, roof=.012, side=sd)
+    secs = [sec(zF, .95)] + [sec(z) for z in zs] + [sec(zB, .96)]
+
+    def lower(c, n):
+        if n.y < -.6:
+            return UNDER if det or c.y > .4 else None
+        return PAINT
+    loft(shell, secs, st, lower)
+
+    # Greenhouse: raked windshield, long door window, quarter window, upright tailgate.
+    gh = []
+    prof = [(.8, belt + .005), (.62, 1.2), (.42, 1.42), (.22, 1.6), (.12, 1.64), (-.45, 1.64), (-.55, 1.64), (-1.4, 1.64), (-1.62, 1.635), (-1.74, 1.61), (-1.76, belt + .005)]
+    if not det:
+        prof = [(.8, belt + .005), (.5, 1.33), (.17, 1.63), (-.5, 1.64), (-1.4, 1.64), (-1.72, 1.62), (-1.76, belt + .005)]
+    for z, y1 in prof:
+        h = max(y1 - belt, .02)
+        gh.append(dict(z=z, hw=.79 - .06 * (h / .65), y0=belt, y1=belt + max(h, .03), rb=.005, rt=min(.06, h * .3), tumble=.05, side=[belt + .05, min(belt + .55, belt + h - .03)] if h > .2 else [belt + .01, belt + .02]))
+
+    def green(c, n):
+        if n.y < -.5:
+            return None
+        if n.z > .35 and abs(c.x) < .66 and c.y < 1.6:
+            return GLASS
+        if abs(n.x) > .55 and belt + .05 < c.y < 1.56:
+            if -.42 < c.z < .7 or -1.34 < c.z < -.62:
+                return GLASS
+        return PAINT
+    loft(shell, gh, st, green, cap_cls=(PAINT, PAINT))
+    # Tailgate window on the back, black grille and round headlights with indicators above them.
+    pane(parts, V(0, 1.3, -1.765 - (.004 if det else .012)), V(-1, 0, 0), V(0, 1, 0), 1.1, .45, .06, max(1, st), GLASS, ring_w=.02 if det else 0, lift=.006)
+    box(parts, (-.42, .62, zF - .01), (.42, .84, zF + .006), DARK, 'pz')
+    for s in (1, -1):
+        lamp(parts, (s * .6, .73, zF - .02), 1, .08, .05, L['lamp'], HEAD, bezel=.015 if det else 0, bezel_cls=DARK, simple=not det)
+        if det:
+            box(parts, (s * .6 - .07, .84, zF - .02), (s * .6 + .07, .88, zF + .004), AMBER, 'pz py ny px nx', classes={'py': DARK, 'ny': DARK, 'px': DARK, 'nx': DARK})
+        box(parts, (s * .64 - .12, .62, zB - .015), (s * .64 + .12, .76, zB + .02), TAIL, 'nz px nx py ny' if det else 'nz', classes={'px': DARK, 'nx': DARK, 'py': DARK, 'ny': DARK})
+    if det:
+        for k in range(3):
+            box(parts, (-.4, .66 + k * .06, zF + .006), (.4, .68 + k * .06, zF + .014), DARK, 'pz py ny')
+    bf = 'px nx py ny pz nz' if det else 'px nx py pz nz'
+    box(shell, (-.84, .4, zF - .02), (.84, .54, zF + .05), DARK, bf)
+    box(shell, (-.84, .4, zB - .05), (.84, .54, zB + .02), DARK, bf)
+    xs = hw + .006
+    for s in (1, -1):
+        if det:
+            box(parts, (-.25, .42, zF + .05), (.25, .53, zF + .058), PLATE, 'pz px nx py ny', classes={'px': DARK, 'nx': DARK, 'py': DARK, 'ny': DARK}) if s > 0 else None
+            box(parts, (-.2, .82, zB - .012), (.2, .92, zB), PLATE, 'nz px nx py ny', classes={'px': DARK, 'nx': DARK, 'py': DARK, 'ny': DARK}) if s > 0 else None
+            for zz in (.76, -.5):
+                box(parts, (min(s * hw, s * xs), .42, zz - .004), (max(s * hw, s * xs), belt, zz + .004), DARK, 'px nx')
+            box(parts, (min(s * hw, s * (hw + .025)), .9, -.4), (max(s * hw, s * (hw + .025)), .925, -.28), CHROME)
+            # Vents on the rear pillar.
+            for k in range(4):
+                box(parts, (min(s * .74, s * .755), 1.1 + k * .07, -1.6), (max(s * .74, s * .755), 1.13 + k * .07, -1.45), DARK, 'px nx')
+        box(parts, (min(s * .78, s * .97), 1.08, .58), (max(s * .78, s * .97), 1.2, .64), DARK, 'px nx py ny pz nz' if det else 'pz px nx')
+    if not det:
+        return d, [shell], [parts], wheel_profile(r, d['wheelWidth'], L, r_rim=.17, rim=PLATE), PLATE
+    for s in (1, -1):
+        box(shell, (min(s * .34, s * .46), .23, -1.6), (max(s * .34, s * .46), .4, 1.6), UNDER)
+    for z in (-zf, zf):
+        box(parts, (-.66, r - .05, z - .05), (.66, r + .05, z + .05), UNDER, 'py ny pz nz')
+    return d, [shell], [parts], wheel_profile(r, d['wheelWidth'], L, r_rim=.17, rim=PLATE), PLATE
+
+
+def wheel_profile(r, w, L, r_rim=.19, holes=5, lug=.012, spare=False, rim=RIM):
     """Tyre with sidewall, shoulders and a coarse tread; steel rim with holes; axial + is the outer side."""
     h = w / 2
     det = L['detail']
@@ -563,8 +658,8 @@ def wheel_profile(r, w, L, r_rim=.19, holes=5, lug=.012, spare=False):
         prof = [(r_rim, -h), (r - .04, -h), (r, -h * .5), (r, h * .5), (r - .04, h), (r_rim + .02, h * .85), (r_rim * .6, h * .5), (0.0, h * .7)]
         tyre, tread, band = 5, None, -1
     else:
-        prof = [(r * .75, -h), (r, -h * .5), (r, h * .5), (0.0, h * .6)] if not spare else [(r * .8, -h), (r, -h * .5), (r, h * .5), (r - .04, h), (0.0, h * .7)]
-        tyre, tread, band = 2, None, -1
+        prof = [(r, -h * .5), (r, h * .5), (r_rim + .02, h * .85), (0.0, h * .6)] if not spare else [(r * .8, -h), (r, -h * .5), (r, h * .5), (r - .04, h), (0.0, h * .7)]
+        tyre, tread, band = (2 if not spare else 3), None, -1
     segs = L['wheel']
 
     def classify(i, j):
@@ -572,7 +667,7 @@ def wheel_profile(r, w, L, r_rim=.19, holes=5, lug=.012, spare=False):
             return RUBBER
         if i == band and j % (segs // holes) == 0:
             return UNDER
-        return RIM
+        return rim
 
     def bump(i, j):
         if not tread or not (tread[0] <= i <= tread[1]):
@@ -678,7 +773,7 @@ def occlusion(bvh, p, n, reach=.55):
 
 def build(type_name, lod):
     L = LOD[lod]
-    maker = {'uaz': uaz, 'bukhanka': van}[type_name]
+    maker = {'uaz': uaz, 'bukhanka': van, 'niva': niva}[type_name]
     dims, shells, details, wheel, rim_cls = maker(L)
     objs = [to_object(m, L['bevel']) for m in shells] + [to_object(m, None) for m in details]
     wm = Mesh('wheel')
@@ -788,6 +883,7 @@ def shade(tris, bvh, offset):
     verts, index, seen = [], [], {}
     ao_cache = {}
     for p, n, c in tris:
+        tri = []
         for q, m in zip(p, n):
             key = (round(q[0], 4), round(q[1], 4), round(q[2], 4), round(m[0], 2), round(m[1], 2), round(m[2], 2), c)
             k = seen.get(key)
@@ -800,7 +896,10 @@ def shade(tris, bvh, offset):
                 rgb = tuple(min(1.0, v * a) for v in BASE[c])
                 k = seen[key] = len(verts)
                 verts.append((q, m, rgb, c))
-            index.append(k)
+            tri.append(k)
+        # Corners merged by the quantized key: a sliver, dropped.
+        if len(set(tri)) == 3:
+            index.extend(tri)
     return dict(verts=verts, index=index)
 
 
@@ -883,7 +982,7 @@ class GlbWriter:
             f.write(struct.pack('<II', len(self.bin), 0x004E4942) + bytes(self.bin))
 
 
-TYPES = ('uaz', 'bukhanka')
+TYPES = ('uaz', 'bukhanka', 'niva')
 
 
 def main():
