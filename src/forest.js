@@ -18,6 +18,7 @@ import { createStands } from './forestStands.js';
 import { hash01, KIND, STAND } from './forestPlace.js';
 import { drawSpruce, drawPine, drawBirch, coverageMips, gardenTwigStrokes, strokeLevels } from './cardTextures.js';
 import { addStandCover } from './canopy.js';
+import { createVillageWoods } from './villageWoods.js';
 import { fillCanopy } from './canopy.js';
 import { PHOTO_2013, createMounds } from './mounds.js';
 
@@ -687,11 +688,15 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
   };
   // The real forest's stands (src/forestStands.js): planted chunk by chunk from the map near the
   // camera, a tree every 5 to 6 m. Nothing stands on roads, plots, buildings, within 40 m of the
-  // start point, in the foreground of the 2013 photo or on the pit mounds; within 45 m of the
+  // start point, in the foreground of the 2013 photo, on the pit mounds or in the village; within 45 m of the
   // street only about a third of the trees (by a hash of the place, so any order gives the same).
+  // Inside the village (within 90 m of a building or plot) the map marks gardens: no stands there,
+  // except in a real wood of 1.5 ha in one piece more than 40 m from every building (villageWoods.js).
   const inTile = (x, z) => Math.abs(x) < meta.halfSizeM && Math.abs(z) < meta.halfSizeM;
+  const villageWoods = map ? createVillageWoods(map.near, buildings, plots.filter(p => p.rect).map(p => p.rect)) : null;
   const standKeep = (x, z, pad = 2.2) => {
     if (!inTile(x, z)) return true;
+    if (villageWoods && !villageWoods.keep(x, z)) return false;
     if (nearPath(x, z, pad) || Math.hypot(x - meta.defaultSpawn.x, z - meta.defaultSpawn.z) < 40) return false;
     const v = villageAt(x, z);
     if (v.blocked || v.inPlot || photoForeground(x, z) || pit.coverAt(x, z) > .15) return false;
