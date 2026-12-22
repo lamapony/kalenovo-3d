@@ -66,5 +66,12 @@ test('the canopy surface rises behind the edge, not at it; small stands get none
     if (g.edge.dist[i] <= EDGE_RAMP.start) { edgeCells++; assert.equal(g.data[i * 4 + 3], 0); }
     if (g.edge.dist[i] >= EDGE_RAMP.start + EDGE_RAMP.length) { deep++; assert.equal(g.data[i * 4 + 3], 255); }
   }
-  assert.ok(edgeCells > 100 && deep > 100 && smallCells >= 0, `${edgeCells} ${deep} ${smallCells}`);
+  assert.ok(edgeCells > 100 && deep > 100 && smallCells > 0, `${edgeCells} ${deep} ${smallCells}`);
+  // A lone 100 x 100 m block (1 ha) in an empty grid has no surface, a 130 x 130 m one (1.69 ha) has.
+  for (const [side, any] of [[10, false], [13, true]]) {
+    const lone = createCanopyGrid({ halfSizeM: 300 });
+    for (let z = 10; z < 10 + side; z++) for (let x = 10; x < 10 + side; x++) lone.data[(z * lone.width + x) * 4 + 2] = 255;
+    addStandRamp(lone);
+    assert.equal(lone.data.some((v, i) => i % 4 === 3 && v > 0), any);
+  }
 });

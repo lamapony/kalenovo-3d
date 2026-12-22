@@ -48,7 +48,7 @@ export function addStandCover(grid, layer, keep = () => true) {
 // Winter canopy surface of the near tile: it rises over EDGE_RAMP metres behind a stand's edge, not
 // at it (A channel, 0 at the edge cell, 255 deep inside; terrainMaterial.js), and a stand smaller
 // than `minArea` gets no surface at all (its trees are the edge trees, skyline.js pickEdgeTrees).
-export const EDGE_RAMP = { start: 10, length: 40, minArea: 0 };
+export const EDGE_RAMP = { start: 10, length: 40, minArea: 15000 }; // m², 1.5 ha
 
 // Pure: after addStandCover. -> grid.edge = { dist, small }: dist (m) from each stand cell's centre
 // to the nearest cell centre outside the stands (chamfer 10 / 14 m; the tile border is no edge),
