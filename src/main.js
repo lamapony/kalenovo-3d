@@ -10,6 +10,7 @@ import { drapeGeometry } from './village/kit/vergeSnowMesh.js';
 import { groundShapes, maskBounds, rasterizeMask, walkwayStrips } from './village/kit/groundMask.js';
 import { landCover, LAND_RES } from './village/kit/landCover.js';
 import { createForest } from './forest.js';
+import { inflateForestMap, parseForestMap } from './forestMap.js';
 import { createCanopyGrid } from './canopy.js';
 import { createAtmosphere } from './atmosphere.js';
 import { setSnowFill } from './village/snowFill.js';
@@ -80,11 +81,13 @@ async function createRenderer() {
 
 async function start() {
   const base = import.meta.env.BASE_URL;
-  const [backend, meta, dem, nearHeights, farHeights, osm, gba, textures, environment] = await Promise.all([
+  const [backend, meta, dem, nearHeights, farHeights, osm, gba, forestMap, textures, environment] = await Promise.all([
     createRenderer(),
     fetchData('meta.json'), fetchData('dem-info.json'),
     fetchData('heightmap-513.u16', 'binary'), fetchData('heightmap-far-7500m-257.f32', 'binary'),
     fetchData('osm.geojson'), fetchData('buildings-gba.geojson'),
+    // The real forest map (ESA WorldCover 2021, Copernicus Sentinel-2), src/forestMap.js.
+    fetchData('forest-map.bin', 'binary').then(inflateForestMap).then(parseForestMap),
     // Ground maps prefetched by entry.js; their bytes fill the bar's textures task (prefetch.js).
     loadTerrainTextures(),
     // CC0 HDRI (public/env/CREDITS.md, 512x256: lighting only), float data so the sun can be clamped out.
@@ -118,7 +121,7 @@ async function start() {
   // them (merged into the near terrain mesh); their tops (snow or bare) join the walk surface.
   const verge = vergeTops(street.main.plots, vergeGround(street.lines, ground), randomGenerator, { winter: !season.summer, drawn: terrain.drawnGroundHeight });
   if (!season.summer && verge.length) terrain.addToNear(drapeGeometry(verge));
-  const forest = createForest(osm.features, meta, ground, paths.exclusions, houses.rects, { plots: houses.plots, trees: houses.gardenBirches, bare: houses.gardenBare, fieldTrees: houses.fieldTrees, groundMask, canopy });
+  const forest = createForest(osm.features, meta, ground, paths.exclusions, houses.rects, { plots: houses.plots, trees: houses.gardenBirches, bare: houses.gardenBare, fieldTrees: houses.fieldTrees, groundMask, canopy, forestMap });
   scene.add(forest);
   const family = createFamilyMarker(houses.family);
   const atmosphere = createAtmosphere(scene, camera, { quality: params.quality, tod: params.tod, environment, ground, toneMapping: params.toneMapping });

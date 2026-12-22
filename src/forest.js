@@ -6,14 +6,14 @@ import {
   fwidth, clamp, vertexColor,
 } from 'three/tsl';
 import { addSnowFill } from './village/snowFill.js';
-import { polygons, toLocal, segmentDistanceSq, randomGenerator } from './geo.js';
+import { segmentDistanceSq, randomGenerator } from './geo.js';
 import { inBuilding } from './buildings.js';
 import { inRect, wayLines } from './village/plan.js';
 import { textureSet } from './textures.js';
 import { snowCap, SNOW_COLOR } from './village/materials.js';
 import { createGrass } from './grass.js';
 import { season } from './season.js';
-import { REF_WOODS, REF_WOOD_BIRCH } from './refWoods.js';
+import { forestAt } from './forestMap.js';
 import { fillCanopy } from './canopy.js';
 import { PHOTO_2013, createMounds } from './mounds.js';
 
@@ -711,9 +711,11 @@ function materials() {
 
 // --------------------------------------------------------------- forest ----
 
+// options.forestMap (src/forestMap.js): where the real forest stands (ESA WorldCover 2021, Copernicus
+// Sentinel-2), and the share of leafless trees in it.
 export function createForest(features, meta, ground, exclusions, buildings, options = {}) {
   const plots = options.plots || [];
-  const woods = features.filter(f => f.properties.layer === 'wood').flatMap(f => polygons(f.geometry)).map(poly => poly.map(r => r.map(p => toLocal(...p, meta))));
+  const map = options.forestMap;
   const random = randomGenerator(918), trees = [], half = meta.halfSizeM - 15;
   const cells = new Map(), cellSize = 80;
   for (const e of exclusions) {
@@ -743,41 +745,9 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     return { inPlot, blocked: nearB === 0 };
   };
 
-  // Wood polygon rasterised once (scanline, 10 m cells): dense jittered-grid forest inside it.
-  const mcell = 10, mn = Math.ceil(2 * meta.halfSizeM / mcell), mask = new Uint8Array(mn * mn);
-  for (const poly of woods) for (let gz = 0; gz < mn; gz++) {
-    const z = -meta.halfSizeM + (gz + .5) * mcell, xs = [];
-    for (const ring of poly) for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [ax, az] = ring[i], [bx, bz] = ring[j];
-      if ((az > z) !== (bz > z)) xs.push(ax + (z - az) / (bz - az) * (bx - ax));
-    }
-    xs.sort((a, b) => a - b);
-    for (let k = 0; k + 1 < xs.length; k += 2) {
-      const g0 = Math.max(0, Math.ceil((xs[k] + meta.halfSizeM) / mcell - .5)), g1 = Math.min(mn - 1, Math.floor((xs[k + 1] + meta.halfSizeM) / mcell - .5));
-      for (let gx = g0; gx <= g1; gx++) mask[gz * mn + gx] ^= 1;
-    }
-  }
-  // Woods seen in the aerial refs but missing from OSM (src/refWoods.js): filled on top,
-  // 2 = pine, 3 = deciduous (birch stand-in).
-  const refKinds = ['pine', 'deciduous'];
-  for (const wood of REF_WOODS) for (let gz = 0; gz < mn; gz++) {
-    const z = -meta.halfSizeM + (gz + .5) * mcell, xs = [], ring = wood.ring;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [ax, az] = ring[i], [bx, bz] = ring[j];
-      if ((az > z) !== (bz > z)) xs.push(ax + (z - az) / (bz - az) * (bx - ax));
-    }
-    xs.sort((a, b) => a - b);
-    for (let k = 0; k + 1 < xs.length; k += 2) {
-      const g0 = Math.max(0, Math.ceil((xs[k] + meta.halfSizeM) / mcell - .5)), g1 = Math.min(mn - 1, Math.floor((xs[k + 1] + meta.halfSizeM) / mcell - .5));
-      for (let gx = g0; gx <= g1; gx++) mask[gz * mn + gx] = 2 + refKinds.indexOf(wood.kind);
-    }
-  }
-  const woodBirch = [0, .1, REF_WOOD_BIRCH.pine, REF_WOOD_BIRCH.deciduous];
-  const woodAt = (x, z) => {
-    const gx = Math.floor((x + meta.halfSizeM) / mcell), gz = Math.floor((z + meta.halfSizeM) / mcell);
-    return gx >= 0 && gz >= 0 && gx < mn && gz < mn ? mask[gz * mn + gx] : 0;
-  };
-  const inWood = (x, z) => woodAt(x, z) > 0;
+  // The real forest map: trees where the satellite sees tree cover, leafless (birch) by its share.
+  const woodAt = (x, z) => (map ? forestAt(map, x, z) : { trees: false, leafless: 0 });
+  const inWood = (x, z) => woodAt(x, z).trees;
   // Keep the street itself clear of wood-polygon forest (the first 45 m), otherwise plant it as
   // mapped: the street imagery shows a green corridor of yard and garden trees, not open steppe.
   const streetPts = new Map(), scell = 100;
@@ -791,11 +761,6 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
       }
     }
   }
-  const streetDist = (x, z) => {
-    let best = Infinity; const gx = Math.floor(x / scell), gz = Math.floor(z / scell);
-    for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) for (const [px, pz] of streetPts.get(`${gx + i},${gz + j}`) || []) best = Math.min(best, Math.hypot(px - x, pz - z));
-    return best;
-  };
   // Coarse 25 m grid of the nearest street point (distance and its z), for the far groves.
   const allStreet = [...streetPts.values()].flat(), ncell = 25, nn = Math.ceil(2 * meta.halfSizeM / ncell);
   let nearGrid = null;
@@ -812,49 +777,22 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     const gx = Math.min(nn - 1, Math.max(0, Math.floor((x + meta.halfSizeM) / ncell))), gz = Math.min(nn - 1, Math.max(0, Math.floor((z + meta.halfSizeM) / ncell)));
     return { d: nearGrid[(gz * nn + gx) * 2], z: nearGrid[(gz * nn + gx) * 2 + 1] };
   };
-  // Same as streetDist(x, z) <= 45: a point that close lies in the 3x3 cells around (x, z).
+  // Within 45 m of the street: a point that close lies in the 3x3 cells around (x, z).
   const streetWithin45 = (x, z) => {
     const gx = Math.floor(x / scell), gz = Math.floor(z / scell);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [px, pz] of streetPts.get(`${gx + i},${gz + j}`) || []) if (Math.hypot(px - x, pz - z) <= 45) return true;
     return false;
   };
   const keepNearStreet = (x, z) => !streetWithin45(x, z) || random() < .35;
-  const clearingAt = (x, z) => Math.sin(x * .011 + Math.sin(z * .007) * 2) + Math.cos(z * .013 - x * .004);
   const spacing = 10.5;
   for (let z = -half; z < half; z += spacing) for (let x = -half; x < half; x += spacing) {
     const px = x + random() * spacing, pz = z + random() * spacing, wood = woodAt(px, pz);
-    if (!wood) continue;
-    // Ref woods are closed stands in the aerial shots: no procedural clearings there.
-    const clearing = wood >= 2 ? 0 : clearingAt(px, pz);
-    if (random() > .88 + clearing * .12 || (clearing < -1.2 && random() < .8)) continue;
+    if (!wood.trees) continue;
+    if (random() > .9) continue;
     if (nearPath(px, pz, 2.2) || Math.hypot(px - meta.defaultSpawn.x, pz - meta.defaultSpawn.z) < 40) continue;
     const v = villageAt(px, pz);
-    if (v.blocked || v.inPlot || !keepNearStreet(px, pz)) continue;
-    trees.push({ x: px, y: ground(px, pz), z: pz, scale: .7 + random() * .55, angle: random() * Math.PI * 2, birch: random() < woodBirch[wood] });
-  }
-  // Sparser trees on the slopes above the village.
-  for (let i = 0; i < 40000; i++) {
-    const x = (random() * 2 - 1) * half, z = (random() * 2 - 1) * half;
-    if (inWood(x, z)) continue;
-    const y = ground(x, z), slope = Math.hypot(ground(x + 8, z) - ground(x - 8, z), ground(x, z + 8) - ground(x, z - 8)) / 16;
-    if (!(y > 25 && slope > .06 && slope < .55 && random() < .3 + clearingAt(x, z) * .1)) continue;
-    if (Math.hypot(x - meta.defaultSpawn.x, z - meta.defaultSpawn.z) < 40 || nearPath(x, z, 2.2)) continue;
-    const v = villageAt(x, z);
-    if (v.blocked || v.inPlot || !keepNearStreet(x, z)) continue;
-    trees.push({ x, y, z, scale: .65 + random() * .6, angle: random() * Math.PI * 2, birch: random() < .38 });
-  }
-  // Young pine belts in the middle ground, 220-480 m off the street in patchy clumps (the owner's
-  // 2013 photo: pasture, a dense band of young pines, then the village and the hazy hills).
-  const belt = randomGenerator(2711);
-  const clump = (x, z) => Math.sin(x * .0062 + Math.sin(z * .0047) * 1.7) + Math.cos(z * .0081 - x * .0023) + Math.sin((x + z) * .019) * .35;
-  for (let z = -half; z < half; z += 8) for (let x = -half; x < half; x += 8) {
-    const c = clump(x, z) + Math.sin(x * .0021 - z * .0017) * .9;
-    if (c < 1.4 || belt() > .5 + (c - 1.4) * .6) continue;
-    const px = x + belt() * 8, pz = z + belt() * 8, d = streetDist(px, pz);
-    if (d < 200 + Math.sin(x * .004) * 60 || d > 480 || inWood(px, pz) || nearPath(px, pz, 3)) continue;
-    const v = villageAt(px, pz);
-    if (v.blocked || v.inPlot) continue;
-    trees.push({ x: px, y: ground(px, pz), z: pz, scale: .45 + belt() * .4, angle: belt() * Math.PI * 2, birch: belt() < .06, belt: true });
+    if (v.blocked || v.inPlot || !keepNearStreet(px, pz) || photoForeground(px, pz) || pit.coverAt(px, pz) > .15) continue;
+    trees.push({ x: px, y: ground(px, pz), z: pz, scale: .7 + random() * .55, angle: random() * Math.PI * 2, birch: random() < wood.leafless });
   }
   // Young pine groves on the sandy hillocks south of the village, 480-1300 m off the street
   // (the owner's 2013 photo from those hills: dense young pines on the mounds in front, open
@@ -1022,7 +960,7 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
   // one leaf draw per chunk and shadow cascade.
   const gardenCrown = trees.some(t => t.garden) ? gardenCrownVariant(4000) : null;
   const gardenImpostor = impostorGeometry(3.6, 4.4, .7, 3);
-  const chunks = new Map(), beltChunks = new Map(), groveChunks = new Map(), gardenChunks = new Map();
+  const chunks = new Map(), groveChunks = new Map(), gardenChunks = new Map();
   const spruces = [];
   trees.forEach((t, i) => {
     if (t.spruce) { spruces.push(t); return; }
@@ -1037,12 +975,6 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
       const key = `${Math.floor(t.x / CHUNK)},${Math.floor(t.z / CHUNK)}`;
       let list = groveChunks.get(key); if (!list) groveChunks.set(key, list = []);
       t.variant = i % youngPines.length; list.push(t); return;
-    }
-    if (t.belt) {
-      // Belt trees stand 200+ m off the street: impostors only, in large chunks (few draws).
-      const key = `${Math.floor(t.x / 800)},${Math.floor(t.z / 800)}`;
-      let list = beltChunks.get(key); if (!list) beltChunks.set(key, list = []);
-      list.push(t); return;
     }
     const key = `${Math.floor(t.x / CHUNK)},${Math.floor(t.z / CHUNK)}`;
     let list = chunks.get(key); if (!list) chunks.set(key, list = []);
@@ -1195,15 +1127,6 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
       const v = spruceVariant(5100, base, width);
       group.add(makeMesh(v.bark, mats.youngBark, list, o), makeMesh(v.crown, mats.spruceNeedles, list, o));
     }
-  }
-  for (const [key, list] of beltChunks) {
-    const [cx, cz] = key.split(',').map(Number);
-    const centre = new THREE.Vector3((cx + .5) * 800, 0, (cz + .5) * 800);
-    const holder = new THREE.Group(); holder.position.copy(centre);
-    const bp = list.filter(t => !t.birch), bb = list.filter(t => t.birch);
-    if (bp.length) holder.add(makeMesh(pineImpostor, imp.pine, bp, centre, false));
-    if (bb.length) holder.add(makeMesh(birchImpostor, imp.birch, bb, centre, false));
-    group.add(holder);
   }
   if (options.grass !== false) group.add(createGrass({ plots, buildings, ground, lines: wayLines(features, meta), nearPath, meadow, groundMask: options.groundMask }));
   const pineCount = trees.filter(t => !t.birch).length;

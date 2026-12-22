@@ -14,7 +14,7 @@ export function fillCanopy(grid, trees) {
     if (t.garden || t.spruce) continue;
     const gx = Math.floor((t.x - x0) / cell), gz = Math.floor((t.z - z0) / cell);
     if (gx < 0 || gz < 0 || gx >= n || gz >= n) continue;
-    sum[gz * n + gx] += (t.grove ? .45 : t.belt ? .6 : 1) * t.scale * t.scale;
+    sum[gz * n + gx] += (t.grove ? .45 : 1) * t.scale * t.scale;
   }
   for (let gz = 0; gz < n; gz++) for (let gx = 0; gx < n; gx++) {
     let acc = 0;

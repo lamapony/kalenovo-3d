@@ -55,6 +55,20 @@ unnamed `highway: "service"` LineString (`lane: true`, `source: "lane-layout"`)
 was added locally for the unmapped N–S dirt lane between Таёжная and Школьная
 (lon 107.12256, lat 51.76041–51.75920, ~135 m).
 
+## Forest: ESA WorldCover 2021 and Copernicus Sentinel-2
+
+`forest-map.bin` (gzip, read by `src/forestMap.js`, packed by `tools/make_forest_map.py`):
+where trees stand and the share of leafless trees (birch, larch) among them, on 10 m cells over
+the walkable tile (+-1.8 km) and 30 m cells out to +-7.5 km, local metres as in the game.
+- Tree cover: ESA WorldCover 10 m 2021 v200 (class 10, tree cover), © ESA WorldCover project
+  2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover
+  consortium, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+- Leafless share: Copernicus Sentinel-2 L2A late-autumn scenes (27 Oct 2022, 23 Nov 2022,
+  5 Nov 2024, 26 Oct 2025, tile 48UXC, read from the public Element 84 Earth Search catalogue):
+  where the pines are still green and birch and larch are bare. Contains modified Copernicus
+  Sentinel data 2022-2025.
+The OSM wood polygon is no longer used for trees.
+
 ## Building footprints: GlobalBuildingAtlas
 
 `buildings-gba.geojson`. GlobalBuildingAtlas (Technical University of Munich),

@@ -117,6 +117,7 @@ export const DATA_FILES = [
   ['meta.json', 'json', 600], ['dem-info.json', 'json', 800],
   ['heightmap-513.u16', 'binary', 526e3], ['heightmap-far-7500m-257.f32', 'binary', 264e3],
   ['osm.geojson', 'json', 51e3], ['buildings-gba.geojson', 'json', 140e3],
+  ['forest-map.bin', 'binary', 50e3],
 ];
 
 // Other downloads before the first frame, approximate bytes as loading bar weights: the app
