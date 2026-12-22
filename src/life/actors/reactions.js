@@ -9,18 +9,27 @@
 //   dog a little, stopping a few metres short.
 // - Horses within REACT.horse.hear m lift their heads, then run off (trot into canter) away from the
 //   dog to the far verge 15..25 m away, stop, look back at the dog for a few seconds and graze.
+// - Cows and horses never run at the dog and are never pinned by it (REACT.herd, actors.js).
 // All choices come from the actor's own seeded random (lifeSeed), so the same input gives the same
 // reaction. Nothing ever touches the dog: reactions are turning, gestures and moves through the
 // usual collision step.
 
 export const REACT = Object.freeze({
   person: Object.freeze({ hear: 12, look: [2.5, 4.5], wave: .35, step: .3, stepDist: [1, 2], attendIn: 2.5, attendOut: 3.5, attendMax: 10, attendCool: 20, maxLook: 1.1 }),
-  cow: Object.freeze({ hear: 15, verge: 3.5, ahead: 3, time: 8, speed: 1.7, away: 8, rest: [6, 15] }),
+  // spooked: trot speed (m/s) while the dog is within REACT.herd.lookFrom m.
+  cow: Object.freeze({ hear: 15, verge: 3.5, ahead: 3, time: 8, speed: 1.7, spooked: 2.3, away: 8, rest: [6, 15] }),
   dog: Object.freeze({ hear: 25, delay: [.2, .7], approach: [3, 5], stop: 3, bark: .5 }),
   // alert: head-up pause (s) before running; speed: top run speed (m/s); dist: metres to the target;
   // verge: metres beyond the far road edge; accel, decel: m/s^2; time: longest run (s); look: look
   // back (s); rest: grazing after (s).
   horse: Object.freeze({ hear: 18, alert: [.3, .6], speed: [3, 5], dist: [15, 25], verge: [3, 5], accel: 3, decel: 3, time: 10, look: [2, 4], rest: [10, 25] }),
+  // Cows and horses and the player dog (actors.js): wary: seconds after a bark they keep at least
+  // keep m (centre to centre) from the dog and steer apart from it; clear: a flight path keeps
+  // min(now, clear) m from the dog (else another way); end: a new flight target is at least that far
+  // from the dog; lookFrom: they stop and look back only this far from it (closer: run on); stuck:
+  // seconds without headway near the dog before another way; push: seconds the dog presses against
+  // a calm animal (contact: within r + contact m) before it steps aside by aside m at the walk speed.
+  herd: Object.freeze({ wary: 20, keep: 2, clear: 3, end: 6.5, lookFrom: 6, stuck: .3, push: .3, contact: .5, aside: [2, 3], asideSpeed: Object.freeze({ cow: .9, horse: 1.2 }) }),
 });
 
 const range = (r, [a, b]) => a + (b - a) * r();
