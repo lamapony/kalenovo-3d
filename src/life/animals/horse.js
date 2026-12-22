@@ -10,9 +10,12 @@
 // - Ears sit at the poll on the ear parts (they follow the neck, and the head's poll hinge is only
 //   a few centimetres from them).
 // Coat vertices carry the cow's paint markers: red -1, green the shade, blue 0 for the body coat
-// and 1 for the second colour (mane, forelock, tail, lower legs). Hooves, eyes and the muzzle are
+// and 1 for the second colour (mane, forelock, tail, lower legs). Normals are smooth over each part
+// (and the neck base takes the chest's normal, so it grows out of the shoulder without a ridge);
+// the shade models the body (modelCoat): lighter flank and belly line, darker groin, elbow and
+// throat, soft shoulder and thigh muscle, a paler muzzle ring. Hooves, eyes and the muzzle are
 // real colours in their own closed pieces, so no triangle mixes a marker with a real colour.
-import { createPartBuilder, PART } from '../dog/model.js';
+import { createPartBuilder, packGeometry, PART } from '../dog/model.js';
 import { quadrupedRig } from '../rig.js';
 import { hexToLinear } from '../vehicles/model.js';
 
@@ -21,8 +24,8 @@ export const HORSE_DIMS = Object.freeze({ height: 1.4, length: 1.6 });
 // Winter coats [body, mane / tail / lower legs] (linear): bay, chestnut, dark brown, light grey.
 export const HORSE_COATS = Object.freeze([
   ['#5e3a25', '#181513'],
-  ['#744a30', '#56331f'],
-  ['#35261c', '#191411'],
+  ['#744a30', '#3a2316'],
+  ['#45301f', '#14100d'],
   ['#9d9a94', '#5f5c58'],
 ].map(c => Object.freeze(c.map(hexToLinear))));
 // Grazing pose (rig inputs): sniff lowers the neck by 0.7 rad each, jaw -1 lifts the head 0.5 rad.
@@ -101,16 +104,29 @@ export function buildHorseGeometry() {
   const up = [0, -dir[2], dir[1]];
   b.setPart(PART.head, neckPivot);
   // [along the axis, half width, crest side, throat side]: deep at the base, the crest arched.
-  const neck = [[0, .19, .27, .3], [.25, .17, .24, .26], [.5, .135, .2, .18], [.72, .105, .155, .13], [.86, .09, .13, .11]];
+  const neck = [[-.06, .24, .3, .33], [0, .2, .27, .3], [.25, .17, .24, .26], [.5, .135, .2, .18], [.72, .105, .155, .13], [.86, .09, .13, .11]];
   b.loft(neck.map(([s, hw, hhUp, hhDown]) => sec(...add(neckPivot, dir, s), hw, hhUp, { hhUp, hhDown })), {
     sides: 8, color: (t, u) => coat(u < -.5 ? .9 : .97), caps: [false, false],
   });
-  // Mane: a ridge along the crest from the withers to the poll.
+  // Mane: a ridge along the crest from the withers to the poll, and a full fall of hair hanging on
+  // the left side of the neck (the side the start view sees) with an uneven lower edge.
   const crest = [[.36, .215], [.5, .2], [.72, .155], [.86, .13]].map(([s, hh]) => add(add(neckPivot, dir, s), up, hh + .015));
   crest.push(add(add(neckPivot, dir, .95), up, .1));
-  b.loft(crest.map((c, i) => ({ c, hw: .032 - i * .003, hh: .055, right: X, up })), {
-    sides: 3, color: () => coat(1, 1), caps: [true, true],
+  b.loft(crest.map((c, i) => ({ c, hw: .036 - i * .003, hh: .06, right: X, up })), {
+    sides: 4, color: () => coat(1, 1), caps: [true, true],
   });
+  const neckAt = sv => {
+    const k = neck.findIndex(r => r[0] >= sv), r1 = neck[Math.max(1, k)], r0 = neck[Math.max(0, k - 1)];
+    const t = (sv - r0[0]) / (r1[0] - r0[0] || 1);
+    return [1, 2].map(j => r0[j] + (r1[j] - r0[j]) * t);
+  };
+  const fall = [[.3, .13], [.4, .19], [.5, .15], [.6, .2], [.7, .14], [.8, .17], [.88, .11]].map(([sv, depth]) => {
+    const [hw, hhUp] = neckAt(sv), mid = hhUp + .02 - depth / 2;
+    const sin = Math.min(.98, Math.max(0, mid / hhUp));
+    const x = hw * Math.sqrt(1 - sin * sin) + .012;
+    return { c: add(add(add(neckPivot, dir, sv), up, mid), X, -x), hw: .03, hh: depth / 2 + .025, right: norm([1, 0, 0]), up };
+  });
+  b.loft(fall, { sides: 6, color: () => coat(1, 1), caps: [true, true] });
 
   // Head (PART.jaw): a long wedge from the poll forward and down at ~50 degrees, straight profile,
   // deep round jowl, the muzzle a little wider; hinged at the poll.
@@ -136,7 +152,7 @@ export function buildHorseGeometry() {
   }
   // Forelock over the forehead.
   const fl0 = add(add(h0, hDir, -.02), hUp, .1), fl1 = add(add(h0, hDir, .16), hUp, .1);
-  b.loft([{ c: fl0, hw: .045, hh: .02, right: X, up: hUp }, { c: fl1, hw: .03, hh: .012, right: X, up: hUp }], {
+  b.loft([{ c: fl0, hw: .06, hh: .028, right: X, up: hUp }, { c: fl1, hw: .045, hh: .016, right: X, up: hUp }], {
     sides: 4, color: () => coat(1, 1), caps: [false, true],
   });
 
@@ -181,11 +197,81 @@ export function buildHorseGeometry() {
   b.loft([
     sec(0, 1.3, .8, .05, .05),
     sec(0, 1.25, .9, .075, .06),
-    sec(0, 1.0, .95, .1, .065),
-    sec(0, .74, .965, .095, .06),
-    sec(0, .55, .95, .06, .04),
+    sec(0, 1.0, .95, .12, .075),
+    sec(0, .74, .965, .115, .07),
+    sec(0, .55, .95, .075, .05),
   ], { sides: 5, color: () => coat(1, 1), caps: [false, true], capTip: [null, [0, .48, .94]] });
 
-  return b.build();
+  return modelCoat(b.build(), { neckPivot, neckDir: dir, neckUp: up, muzzle: add(h0, hDir, .55) });
+}
+
+const gauss = (v, c, w) => Math.exp(-(((v - c) / w) ** 2));
+const COAT_PARTS = new Set([PART.body, PART.head, PART.jaw, PART.tail, PART.legFLu, PART.legFRu, PART.legHLu, PART.legHRu, PART.legFLl, PART.legFRl, PART.legHLl, PART.legHRl]);
+const UPPER = new Set([PART.legFLu, PART.legFRu, PART.legHLu, PART.legHRu]);
+
+// Smooth normals per part (summed over every vertex of the part at one place), the neck base bent
+// to the chest's normal, and the coat shade modelled by place and normal. Real colours (hooves,
+// eyes, muzzle cap) keep their colour; the mask channel is unchanged.
+function modelCoat(g, { neckPivot, neckDir, neckUp, muzzle }) {
+  const { position: P, normal: N, color: C, part: T, vertices } = g;
+  const key = i => `${T[i]}|${Math.round(P[i * 3] * 1e3)},${Math.round(P[i * 3 + 1] * 1e3)},${Math.round(P[i * 3 + 2] * 1e3)}`;
+  const sums = new Map();
+  for (let i = 0; i < vertices; i++) {
+    if (!COAT_PARTS.has(T[i])) continue;
+    const id = key(i), s = sums.get(id) ?? [0, 0, 0];
+    for (let c = 0; c < 3; c++) s[c] += N[i * 3 + c];
+    sums.set(id, s);
+  }
+  const normal = new Float32Array(N), color = new Float32Array(C);
+  for (let i = 0; i < vertices; i++) {
+    const p = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
+    let n = [N[i * 3], N[i * 3 + 1], N[i * 3 + 2]];
+    if (COAT_PARTS.has(T[i])) n = norm(sums.get(key(i)));
+    if (T[i] === PART.head) {
+      // Neck base: the normal of the chest's ellipse (centre y 1.11, half width .25, half height
+      // .31) near the base, blending to the neck's own over its first 40 cm.
+      const along = (p[0] - neckPivot[0]) * neckDir[0] + (p[1] - neckPivot[1]) * neckDir[1] + (p[2] - neckPivot[2]) * neckDir[2];
+      const chest = norm([p[0] / (.25 * .25), (p[1] - 1.11) / (.31 * .31), -.25]);
+      const w = smooth(.42, .08, along);
+      n = norm(n.map((v, c) => v + (chest[c] - v) * w));
+    }
+    normal.set(n, i * 3);
+    if (C[i * 3] !== -1) continue;
+    const [x, y, z] = p, side = Math.abs(n[0]);
+    let shade = 1;
+    if (T[i] === PART.body) {
+      // Flank and shoulder/thigh muscle catch the light; a paler line along the lower barrel.
+      shade += .1 * smooth(.35, .85, side) * gauss(y, 1.08, .16) * gauss(z, .05, .35);
+      shade += .06 * smooth(.4, .8, side) * gauss(y, 1.12, .12) * (gauss(z, -.52, .12) + gauss(z, .58, .13));
+      shade -= .05 * smooth(.4, .8, side) * gauss(z, -.36, .06) * gauss(y, 1.06, .16);
+      shade += .07 * gauss(n[1], -.42, .16) * gauss(z, 0, .4);
+      // Dark groin under the rear belly, dark elbow behind the forearm, dark underside.
+      shade -= .26 * smooth(-.35, -.75, n[1]) * gauss(z, .4, .16);
+      shade -= .16 * smooth(-.25, -.65, n[1]) * gauss(z, -.42, .1);
+      shade -= .08 * smooth(-.6, -.95, n[1]);
+      // Top line a touch darker (dorsal shading of a winter coat).
+      shade -= .04 * smooth(.6, .95, n[1]);
+    } else if (T[i] === PART.head) {
+      // Neck: dark throat latch and underside, lighter crest side.
+      const u = n[0] * neckUp[0] + n[1] * neckUp[1] + n[2] * neckUp[2];
+      shade -= .2 * smooth(-.15, -.7, u);
+      shade += .04 * smooth(.3, .8, side) * smooth(-.2, .4, u);
+    } else if (T[i] === PART.jaw) {
+      // Head: a paler muzzle ring, a darker jowl.
+      const dm = Math.hypot(x - muzzle[0], y - muzzle[1], z - muzzle[2]);
+      shade += .16 * smooth(.16, .05, dm);
+      shade -= .08 * smooth(-.2, -.7, n[1]) * smooth(.12, .3, dm);
+    } else if (UPPER.has(T[i])) {
+      // Upper legs: darker inside, the forearm and gaskin muscle a bit lighter outside.
+      const inward = -Math.sign(x) * n[0];
+      shade -= .12 * smooth(.2, .7, inward);
+      shade += .04 * smooth(.3, .8, -inward);
+    } else if (T[i] !== PART.tail) {
+      shade = C[i * 3 + 1];
+    }
+    if (T[i] === PART.tail || C[i * 3 + 2] > .99) shade = 1;
+    color[i * 3 + 1] = Math.max(.6, Math.min(1.2, shade));
+  }
+  return packGeometry({ ...g, normal, color });
 }
 
