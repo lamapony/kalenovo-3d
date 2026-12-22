@@ -74,7 +74,7 @@ export function createRails(runs = [], roads = null) {
     const path = runDistance(run, x, z, tx, tz, r + .1);
     return path < r + .05 && path < runDistance(run, x, z, x, z, 1e9) - .02;
   }
-  const hitsAny = (x, z, tx, tz, r) => list.some(R => hits(R, x, z, tx, tz, r));
+  const hitsAny = (x, z, tx, tz, r) => { for (const R of list) if (hits(R, x, z, tx, tz, r)) return true; return false; };
 
   return {
     runs: list,
@@ -138,8 +138,8 @@ export function createRails(runs = [], roads = null) {
 }
 
 // Distance between segments ab and cd (0 when they cross).
+const cr = (px, pz, qx, qz, rx, rz) => (qx - px) * (rz - pz) - (qz - pz) * (rx - px);
 function segSegDist(ax, az, bx, bz, cx, cz, dx, dz) {
-  const cr = (px, pz, qx, qz, rx, rz) => (qx - px) * (rz - pz) - (qz - pz) * (rx - px);
   const d1 = cr(ax, az, bx, bz, cx, cz), d2 = cr(ax, az, bx, bz, dx, dz), d3 = cr(cx, cz, dx, dz, ax, az), d4 = cr(cx, cz, dx, dz, bx, bz);
   if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return 0;
   return Math.sqrt(Math.min(pointSeg(ax, az, cx, cz, dx, dz), pointSeg(bx, bz, cx, cz, dx, dz), pointSeg(cx, cz, ax, az, bx, bz), pointSeg(dx, dz, ax, az, bx, bz)));

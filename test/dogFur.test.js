@@ -148,8 +148,27 @@ test('player coat: lock shading on the dog mesh, no shell mesh (FUR_SHELLS 0 on 
   assert.equal(dogs.shells, null);
   assert.equal(dogs.mesh.children.length, 0);
   assert.ok(dogs.mesh.geometry.getAttribute('furTone') && dogs.mesh.geometry.getAttribute('furComb'));
+  // The coat shading reaches the material: colour and snow fill read the lock noise and the zone tone.
+  const { colorNode, emissiveNode } = dogs.mesh.material;
+  assert.ok(readsLockNoise(colorNode), 'colour reads the lock noise');
+  assert.ok(readsLockNoise(emissiveNode), 'snow fill reads the lock noise');
+  assert.ok(readsAttribute(colorNode, 'furTone'), 'colour reads the zone tone');
   dogs.dispose();
+  // Without the coat: the smooth village look, no noise.
+  const plain = createDogMesh(dog, rig);
+  assert.ok(!readsLockNoise(plain.mesh.material.colorNode));
+  plain.dispose();
 });
+
+function someNode(node, test, seen = new Set()) {
+  if (!node || seen.has(node)) return false;
+  seen.add(node);
+  if (test(node)) return true;
+  for (const child of node.getChildren?.() ?? []) if (someNode(child, test, seen)) return true;
+  return false;
+}
+const readsLockNoise = node => someNode(node, n => n.value?.isData3DTexture === true);
+const readsAttribute = (node, name) => someNode(node, n => n._attributeName === name);
 
 test('lock noise: even spread per channel, smooth (locks span several voxels), tiles, independent channels', () => {
   const n = LOCK_NOISE_SIZE, a = buildLockNoise(n), count = n * n * n;

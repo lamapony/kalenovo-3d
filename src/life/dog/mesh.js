@@ -149,7 +149,7 @@ export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1
       displace: pose => fur.xyz.mul(pose.z).add(comb.mul(furComb.w.mul(pose.z).mul(pose.z))).mul(fur.w),
     });
     shellMaterial.name = 'life dog coat shells';
-  } else {
+  } else if (!furry) {
     material.colorNode = lit;
     if (fill) material.emissiveNode = fill(baseColor);
   }
