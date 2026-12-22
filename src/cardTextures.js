@@ -248,3 +248,94 @@ export function drawHairLocks(g, W, H, random) {
   strokeAll(g, buckets, styles, width);
   return counts;
 }
+
+// Winter coat tile of the horse (animals/mesh.js horseCoatTexture): COAT_TILE metres (across x along
+// the hair) on W x H texels, seamless on all sides (every write wraps). Locks of 10..30 hairs of
+// 3..5 cm that run together into a tip, .8..2 cm wide at the root, in rows half a hair apart and
+// overlapping like shingles (tips over the roots of the row below: rows drawn from the last up).
+// Hair runs towards increasing row index (the texture's +v). Pure, no DOM: -> RGBA bytes,
+//   R light: the factor on the coat colour / COAT_SCALE (dark gaps .45, roots .6, light tips 1.4),
+//   G height for the normal (0 in the gaps, rising from root to tip),
+//   B the lock's tone / COAT_SCALE,
+// R and B rescaled so their mean is exactly 1 / COAT_SCALE (the coat keeps its colour far off).
+export const COAT_TILE = Object.freeze([.5, .25]);
+export const COAT_SCALE = 1.6;
+export function drawCoatTile(W, H, random) {
+  const steps = coatTileSteps(W, H, random);
+  let r = steps.next();
+  while (!r.done) r = steps.next();
+  return r.value;
+}
+// The same drawing 8 locks a step (a generator: the game draws it over a few frames).
+export function* coatTileSteps(W, H, random) {
+  const k = W / COAT_TILE[0] / 1000; // texels a millimetre
+  const R = new Float32Array(W * H).fill(.45), G = new Float32Array(W * H), B = new Float32Array(W * H).fill(1);
+  const spacing = 14 * k, rows = Math.max(2, Math.round(H / spacing)), dy = H / rows;
+  let hairs = 0, drawn = 0;
+  for (let row = rows - 1; row >= 0; row--) {
+    const locks = [];
+    for (let x = random() * 10 * k; x < W; x += (7 + random() * 7) * k) locks.push(x);
+    // Shuffle so neighbours overlap in no fixed order (no row of equal teeth).
+    for (let i = locks.length - 1; i > 0; i--) { const j = (random() * (i + 1)) | 0; [locks[i], locks[j]] = [locks[j], locks[i]]; }
+    for (const lx of locks) {
+      const ly = row * dy + (random() - .5) * dy * .8;
+      const len = (30 + random() * 20) * k, wide = (8 + random() * 12) * k;
+      const lean = (random() - .5) * .35, tone = .7 + random() * .6, bend = (random() - .5) * 6 * k;
+      const tx = lx + lean * len, ty = ly + len;
+      const n = 10 + ((random() * 13) | 0);
+      hairs += n;
+      if (++drawn % 8 === 0) yield drawn;
+      for (let h = 0; h < n; h++) {
+        const rx = lx + (random() - .5) * wide, ry = ly + random() * 3 * k;
+        const hl = .8 + random() * .2, own = .88 + random() * .24;
+        const ex = tx + (random() - .5) * 2 * k, ey = ly + (ty - ly) * hl;
+        const steps = Math.ceil(Math.hypot(ex - rx, ey - ry)), ax = ex - rx, ay = ey - ry;
+        for (let s = 0; s <= steps; s++) {
+          const t = s / steps, x = rx + ax * t + 4 * t * (1 - t) * bend, y = ry + ay * t;
+          let xi = Math.floor(x);
+          const fx = x - xi, light = (.6 + .8 * t * t) * own, ht = .3 + .7 * t;
+          let yi = Math.round(y) % H;
+          if (yi < 0) yi += H;
+          xi %= W;
+          if (xi < 0) xi += W;
+          const row = yi * W, i0 = row + xi, i1 = row + (xi + 1 === W ? 0 : xi + 1), f0 = 1 - fx;
+          R[i0] += (light - R[i0]) * f0; G[i0] += (ht - G[i0]) * f0; B[i0] += (tone - B[i0]) * f0;
+          R[i1] += (light - R[i1]) * fx; G[i1] += (ht - G[i1]) * fx; B[i1] += (tone - B[i1]) * fx;
+        }
+      }
+    }
+  }
+  let mr = 0, mb = 0;
+  for (let i = 0; i < W * H; i++) { mr += R[i]; mb += B[i]; }
+  mr /= W * H; mb /= W * H;
+  const out = new Uint8Array(W * H * 4), q = 255 / COAT_SCALE;
+  for (let i = 0; i < W * H; i++) {
+    out[i * 4] = Math.min(255, Math.round(R[i] / mr * q));
+    out[i * 4 + 1] = Math.round(G[i] * 255);
+    out[i * 4 + 2] = Math.min(255, Math.round(B[i] / mb * q));
+    out[i * 4 + 3] = 255;
+  }
+  return { data: out, hairs };
+}
+
+// Mip chain of an opaque tile: the plain box mean of each 2 x 2 (keeps the mean on every level, so
+// the contrast fades with distance and nothing flickers). -> [{ data, width, height }] from level 0.
+export function meanMips(data, width, height) {
+  const out = [{ data, width, height }];
+  let cur = out[0];
+  while (cur.width > 1 || cur.height > 1) {
+    const W = Math.max(1, cur.width >> 1), H = Math.max(1, cur.height >> 1);
+    cur = { data: halveMean(cur.data, cur.width, cur.height, new Uint8Array(W * H * 4)), width: W, height: H };
+    out.push(cur);
+  }
+  return out;
+}
+// One mean mip step of RGBA bytes w x h into dst (half size).
+export function halveMean(src, w, h, dst) {
+  const W = Math.max(1, w >> 1), H = Math.max(1, h >> 1), sx = w > 1 ? 4 : 0, sy = h > 1 ? w * 4 : 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const a = ((y * 2) * w + x * 2) * 4, b = a + sx, c = a + sy, d = c + sx, o = (y * W + x) * 4;
+    for (let k = 0; k < 4; k++) dst[o + k] = (src[a + k] + src[b + k] + src[c + k] + src[d + k] + 2) >> 2;
+  }
+  return dst;
+}

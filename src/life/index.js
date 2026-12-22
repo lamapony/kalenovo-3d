@@ -15,7 +15,7 @@ import { createActors, lerpPose } from './actors/actors.js';
 import { actorCounts } from './actors/kinds.js';
 import { createPeopleMesh } from './people/mesh.js';
 import { personInstance } from './people/instances.js';
-import { createAnimalMesh, foldEar, HORSE_HAIR } from './animals/mesh.js';
+import { createAnimalMesh, drawHorseCoat, foldEar, HORSE_HAIR } from './animals/mesh.js';
 import { season } from '../season.js';
 import { animalInstance } from './animals/instances.js';
 import { buildCowGeometry, cowRig, COW_COATS } from './animals/model.js';
@@ -109,7 +109,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       m.update(culled.list, culled.casters, eye);
     }
   }
-  let vehicleLoad = null, horseLoad = null;
+  let vehicleLoad = null, horseLoad = null, coatMs = null;
   if (vehicles) drawVehicles();
   // The Blender horse (animals/horseGlb.js) replaces the near and mid levels once fetched (with the
   // vehicles, after the first frame); until then, and on any failure, the procedural levels draw.
@@ -147,7 +147,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       const summer = season.summer, levels = params.quality === 'low' ? [['mid', 20]] : [['near', HORSE_LEVELS.near.distance], ['mid', HORSE_LEVELS.mid.distance]];
       horses = createAnimalMesh({
         name: 'life horses', data: buildHorseGeometry({ summer }), levels: levels.map(([level, distance]) => ({ data: buildHorseGeometry({ summer, level }), distance })),
-        rig: horseRig(), coats: HORSE_COATS, shade: HORSE_SHADE, hair: HORSE_HAIR, capacity: counts.horses, radius: 1.9, lift: .95, clock: simTime, ...look,
+        rig: horseRig(), coats: HORSE_COATS, shade: HORSE_SHADE, hair: HORSE_HAIR, coatQuality: params.quality === 'low' ? 'low' : 'high', capacity: counts.horses, radius: 1.9, lift: .95, clock: simTime, ...look,
       });
       group.add(horses.mesh);
     }
@@ -396,6 +396,8 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     loadVehicles() {
       if (vehicleLoad) return vehicleLoad;
       loadHorses();
+      // The horses' coat tile: drawn after the first frame, a few ms a step (animals/mesh.js).
+      if (horses && typeof document !== 'undefined') drawHorseCoat(params.quality === 'low' ? 'low' : 'high').then(ms => { coatMs = ms; });
       const loading = vehicles && !disposed ? loadVehicleModels(traffic.types, params.quality === 'low' ? ['mid', 'far'] : ['near', 'far']) : null;
       vehicleLoad = Promise.resolve(loading)
         .then(models => (disposed || !models ? 0 : vehicles.filter(m => {
@@ -407,6 +409,8 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     },
     // The Blender horse (horse.glb): settles to true once its levels drew, false on failure (or none).
     get horseModel() { return horseLoad ?? Promise.resolve(false); },
+    // Milliseconds the horses' coat tile took to draw (null until drawn).
+    get coatMs() { return coatMs; },
     dispose() {
       if (disposed) return;
       disposed = true;

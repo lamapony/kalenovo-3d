@@ -3,8 +3,8 @@
 // dog/model.js, its coat remapped from dark to light by luminance into the instance's two colours).
 // Instances and the shadow twin as in ../instanced.js; hidden with no instance.
 import * as THREE from 'three/webgpu';
-import { abs, attribute, clamp, cross, dot, float, floor, fwidth, length, max, mix, mx_noise_float, normalize, normalWorld, positionGeometry, sign, smoothstep, step, texture, vec2, vec3 } from 'three/tsl';
-import { coverageMips, drawHairLocks, HAIR_LOCKS, HAIR_TONE_SCALE } from '../../cardTextures.js';
+import { abs, attribute, clamp, cross, dot, float, floor, fwidth, length, max, mix, mx_noise_float, normalize, normalView, normalWorld, positionGeometry, positionView, sign, smoothstep, step, texture, vec2, vec3 } from 'three/tsl';
+import { COAT_SCALE, COAT_TILE, coatTileSteps, coverageMips, drawHairLocks, HAIR_LOCKS, HAIR_TONE_SCALE, halveMean, meanMips } from '../../cardTextures.js';
 import { randomGenerator } from '../../geo.js';
 import { PART, packGeometry } from '../dog/model.js';
 import { season } from '../../season.js';
@@ -70,11 +70,21 @@ const pickScalar = (list, index) => { let c = float(list[0]); list.slice(1).forE
 // show one of the drawn locks (cardTextures.js drawHairLocks, horseHairTexture): its tone, and its
 // coverage as opacity (alpha test .5 with alpha to coverage; the shadow pass cuts the same picture).
 export const HORSE_HAIR = Object.freeze({
-  length: .04, width: .012, tuft: .12, tuftSize: .07, streak: .1, threshold: .5,
+  tuft: .2, tuftSize: .1, threshold: .5,
   whorl: Object.freeze([.2, 1.02, .28]), whorlRadius: .13,
+  // The drawn coat tile (horseCoatTexture): the gain on its contrast in winter and summer (the
+  // short summer coat: a quarter), the height of its hair for the normal (m of bump per unit of
+  // the height channel). Over 1: the tile's .45..1.4 is what is left after the light and AgX.
+  coat: Object.freeze({ winter: 1.8, summer: .45, bump: .003 }),
 });
 const isPart = (part, id) => step(id - .5, part).sub(step(id + .5, part));
-export function horseHair(base, vc, hair = HORSE_HAIR, map = horseHairTexture()) {
+// Coordinates of the coat tile in one plane: a, b the rest position in it, fa, fb the flow in it;
+// the tile's v (its hair, root -> tip) along the flow, u across it.
+function planeUv(a, b, fa, fb) {
+  const d = normalize(vec2(fa, fb).add(vec2(0, 1e-3)));
+  return vec2(a.mul(d.y).sub(b.mul(d.x)).div(COAT_TILE[0]), a.mul(d.x).add(b.mul(d.y)).div(COAT_TILE[1]));
+}
+export function horseHair(base, vc, hair = HORSE_HAIR, map = horseHairTexture(), coatMap = horseCoatTexture()) {
   const rest = attribute('restPosition', 'vec3'), n0 = attribute('normal', 'vec3');
   const part = floor(attribute('part', 'float').add(.5));
   const card = step(vc.x, -1.5), v = clamp(vc.x.negate().sub(2), 0, 1);
@@ -88,20 +98,97 @@ export function horseHair(base, vc, hair = HORSE_HAIR, map = horseHairTexture())
   let flow = mix(body, normalize(vec3(0, -1.05, .66)), neck);
   flow = mix(flow, normalize(vec3(0, -.77, -.64)), face);
   flow = mix(flow, vec3(0, -1, 0), max(leg, tail));
-  const along = dot(rest, flow), across = rest.sub(flow.mul(along));
   const pix = length(fwidth(rest));
-  // Coat: streaks (across the flow, hair-long along it) and tufts.
-  const streak = mx_noise_float(across.div(hair.width).add(flow.mul(along.div(hair.length))));
+  // Tufts of 8..15 cm lighter and darker (mx_noise_float swings about +-.35: scaled to +-1), faded
+  // to the mean once under a few pixels.
   const tuft = mx_noise_float(rest.div(hair.tuftSize).add(vec3(3.1, 7.7, 1.3)));
-  const fadeS = float(1).sub(smoothstep(hair.width * .3, hair.width * .6, pix));
   const fadeT = float(1).sub(smoothstep(hair.tuftSize * .15, hair.tuftSize * .35, pix));
-  // mx_noise_float swings about +-.35: scaled to +-1 so tufts are lighter and darker by `tuft`.
-  const coat = float(1).add(clamp(tuft.mul(3), -1, 1).mul(hair.tuft).mul(fadeT)).add(clamp(streak.mul(3), -1, 1).mul(hair.streak).mul(fadeS));
+  // The drawn coat (horseCoatTexture) in three planes along the flow (no coordinates on the skin:
+  // the weights of the planes by the rest normal, sharpened), the origin at the whorl, so the tile
+  // turns round it; its mips keep the mean, so the hair fades by itself with distance.
+  const o = rest.sub(vec3(clamp(rest.x.div(.15), -1, 1).mul(hair.whorl[0]), hair.whorl[1], hair.whorl[2]));
+  // (The boundary between two planes jittered by the tuft noise, so it is no straight line.)
+  const nj = abs(n0).add(vec3(tuft.mul(.5), tuft.mul(-.5), 0)).max(vec3(0));
+  const nw = nj.pow(vec3(8)), wsum = nw.x.add(nw.y).add(nw.z).max(1e-4);
+  const tx = texture(coatMap, planeUv(o.z, o.y, flow.z, flow.y));
+  const ty = texture(coatMap, planeUv(o.x, o.z, flow.x, flow.z));
+  const tz = texture(coatMap, planeUv(o.x, o.y, flow.x, flow.y));
+  const tile = tx.mul(nw.x).add(ty.mul(nw.y)).add(tz.mul(nw.z)).div(wsum);
+  const amount = season.summer ? hair.coat.summer : hair.coat.winter;
+  const drawn = max(mix(float(1), tile.r.mul(tile.b).mul(COAT_SCALE * COAT_SCALE), amount), .2);
+  const coat = float(1).add(clamp(tuft.mul(3), -1, 1).mul(hair.tuft).mul(fadeT)).mul(drawn);
+  // Height of the hair for the normal (skin only): the screen derivative of the tile's height.
+  const height = tile.g.mul(float(1).sub(card)).mul(amount / hair.coat.winter);
   // Cards: the drawn lock (u: lock + across over HAIR_LOCKS; t: root at the top of the picture).
   const lock = texture(map, vec2(clamp(vc.y, .002, HAIR_LOCKS - .002).div(HAIR_LOCKS), float(1).sub(v)));
   const shade = mix(coat, lock.r.mul(HAIR_TONE_SCALE), card);
   const opacity = mix(float(1), lock.a, card);
-  return { color: base.mul(shade), opacity, keep: opacity.greaterThan(hair.threshold) };
+  return { color: base.mul(shade), opacity, keep: opacity.greaterThan(hair.threshold), normal: bumpNormal(height, hair.coat.bump) };
+}
+
+// Bump from a height node by its screen derivatives (Mikkelsen, as three's BumpMapNode, which needs
+// a texture with uv): the view normal tilted against the slope of the height.
+function bumpNormal(height, scale) {
+  const dx = height.dFdx().mul(scale), dy = height.dFdy().mul(scale);
+  const sx = positionView.dFdx(), sy = positionView.dFdy(), n = normalView;
+  const r1 = cross(sy, n), r2 = cross(n, sx), det = dot(sx, r1);
+  const grad = sign(det).mul(r1.mul(dx).add(r2.mul(dy)));
+  return normalize(abs(det).mul(n).sub(grad));
+}
+
+// The winter coat tile (cardTextures.js coatTileSteps) as a repeating data texture with mean mips.
+// Allocated at its full size with the neutral coat (factor 1, no height), so the material compiles
+// once; drawHorseCoat() fills it in place after the first frame, a row of locks at a time.
+const coatTex = new Map();
+export const COAT_TEXELS = Object.freeze({ high: [1024, 512], low: [512, 256] });
+export function horseCoatTexture(quality = 'high') {
+  if (coatTex.has(quality)) return coatTex.get(quality);
+  const [W, H] = COAT_TEXELS[quality] ?? COAT_TEXELS.high;
+  const neutral = Math.round(255 / COAT_SCALE), data = new Uint8Array(W * H * 4);
+  for (let i = 0; i < data.length; i += 4) { data[i] = neutral; data[i + 2] = neutral; data[i + 3] = 255; }
+  const mips = meanMips(data, W, H);
+  const tex = new THREE.DataTexture(data, W, H, THREE.RGBAFormat);
+  tex.mipmaps = mips; tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  tex.userData.drawn = false;
+  coatTex.set(quality, tex);
+  return tex;
+}
+// Draws the coat into the texture of that quality: steps of 8 locks while 4 ms last (the caller
+// spreads them over frames), then the mips and one upload. Resolves to the milliseconds spent.
+export function drawHorseCoat(quality = 'high', { schedule = f => setTimeout(f, 0), now = () => performance.now() } = {}) {
+  const tex = horseCoatTexture(quality);
+  if (tex.userData.drawing) return tex.userData.drawing;
+  const { width: W, height: H } = tex.image, mips = tex.mipmaps;
+  const steps = coatTileSteps(W, H, randomGenerator(5077));
+  let spent = 0, level = 0;
+  return tex.userData.drawing = new Promise(resolve => {
+    const step = () => {
+      const t0 = now();
+      if (level === 0) {
+        let r = steps.next();
+        while (!r.done && now() - t0 < 4) r = steps.next();
+        if (r.done) { tex.image.data.set(r.value.data); level = 1; }
+      } else {
+        // The mips, from level 1 down, while 4 ms last; then one upload.
+        while (level < mips.length && (level === 1 || now() - t0 < 4)) {
+          const src = mips[level - 1];
+          halveMean(src.data, src.width, src.height, mips[level].data);
+          level++;
+        }
+      }
+      spent += now() - t0;
+      if (level < mips.length) { schedule(step); return; }
+      tex.userData.drawn = true;
+      tex.needsUpdate = true;
+      resolve(spent);
+    };
+    schedule(step);
+  });
 }
 
 // The drawn hair locks as a data texture with a mip chain that keeps the covered share at the
@@ -149,7 +236,7 @@ function vertexGeometry(data, lift, radius) {
 // horn vertices (pivot2 off the head pivot) into the skull where the instance's lifePaint.y is 0;
 // shade: [light, dark] body colour factor by the animal ('markers'); radius: bounding radius of one
 // animal; lift: centre height above its feet.
-export function createAnimalMesh({ name, data, levels = [], rig, coats, coatMode = 'markers', luma = [0, 1], horns = false, shade = null, hair = null, capacity = 4, radius = 1.5, lift = .6, albedo = 1, snowFill = 0, gloss = 1, clock } = {}) {
+export function createAnimalMesh({ name, data, levels = [], rig, coats, coatMode = 'markers', luma = [0, 1], horns = false, shade = null, hair = null, capacity = 4, radius = 1.5, lift = .6, albedo = 1, snowFill = 0, gloss = 1, clock, coatQuality = 'high' } = {}) {
   const array = createAnimalInstanceArray(capacity);
   const instanceBuffer = new THREE.InstancedInterleavedBuffer(array, ANIMAL_INSTANCE_STRIDE).setUsage(THREE.DynamicDrawUsage);
   const geometry = vertexGeometry(data, lift, radius);
@@ -171,12 +258,13 @@ export function createAnimalMesh({ name, data, levels = [], rig, coats, coatMode
     const a = pick(coats.map(c => c[0]), paint), b = pick(coats.map(c => c[1]), paint);
     baseColor = mix(a, b, smoothstep(luma[0], luma[1], dot(vc, vec3(...LUMA))));
   }
-  let opacity = null, keep = null;
-  if (hair) ({ color: baseColor, opacity, keep } = horseHair(baseColor, vc, hair));
+  let opacity = null, keep = null, coatNormal = null;
+  if (hair) ({ color: baseColor, opacity, keep, normal: coatNormal } = horseHair(baseColor, vc, hair, undefined, horseCoatTexture(coatQuality)));
   baseColor = calm(baseColor);
   const material = matteMaterial({ gloss, roughness: .95, metalness: 0 });
   const lit = albedo === 1 ? baseColor : baseColor.mul(albedo);
   material.colorNode = lit;
+  if (coatNormal) material.normalNode = coatNormal;
   // Hair cards (two-sided in the model): the drawn lock's coverage, alpha test with alpha to
   // coverage where there is multisampling; the shadow pass cuts the same picture (maskShadowNode).
   if (opacity) {
