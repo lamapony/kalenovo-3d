@@ -10,7 +10,7 @@ import { VERTEX_OFFSETS, VERTEX_STRIDE } from '../dog/model.js';
 import { quadrupedPositionNode } from '../dog/rigNode.js';
 import { createLifeInstances } from '../instanced.js';
 import { matteMaterial } from '../matte.js';
-import { calm, FILL_CHROMA, PAINT_CHROMA } from '../paint.js';
+import { calm, FILL_CHROMA, keepOwnHue, PAINT_CHROMA } from '../paint.js';
 import { createAnimalInstanceArray, writeAnimalInstance, ANIMAL_INSTANCE_OFFSETS, ANIMAL_INSTANCE_STRIDE } from './instances.js';
 
 const SNOW_FILL = [.62, .66, .74];
@@ -91,6 +91,7 @@ export function createAnimalMesh({ name, data, levels = [], rig, coats, coatMode
     const bounce = float(1).sub(max(normalWorld.y, 0).mul(.35));
     material.emissiveNode = calm(baseColor, FILL_CHROMA / PAINT_CHROMA).mul(vec3(...SNOW_FILL.map(v => v * snowFill))).mul(bounce);
   }
+  keepOwnHue(material, baseColor);
   // Hornless animals: the horn vertices (their base in pivot2, off the head's pivot) fold to the base.
   const displace = horns ? () => {
     const pivot = attribute('pivot', 'vec3'), pivot2 = attribute('pivot2', 'vec3'), part = attribute('part', 'float');

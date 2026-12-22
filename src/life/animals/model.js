@@ -25,8 +25,8 @@ export const COW_MEASURE = Object.freeze({ body: 1.14, chest: .53, head: .34, ud
 // red and white, plain red, brown, black with a white belly and blaze, pale fawn.
 export const COW_COATS = Object.freeze([
   ['#d9d3c9', '#1b1a19', .55, 0],
-  ['#e2dacd', '#8a3c22', .6, 0],
-  ['#8c3c22', '#8c3c22', 0, 0],
+  ['#e2dacd', '#7d4f33', .6, 0],
+  ['#7d4f33', '#7d4f33', 0, 0],
   ['#5b3b25', '#5b3b25', 0, 0],
   ['#1d1b1a', '#e0d8cc', 0, 1],
   ['#b88d68', '#b88d68', 0, 0],
