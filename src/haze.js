@@ -8,3 +8,11 @@ export function hazeDensity(look, heightAboveGround) {
   const t = Math.min(1, Math.max(0, (heightAboveGround - 20) / 230)), k = t * t * (3 - 2 * t);
   return look.fogDensity * (look.fogAloft / look.fogDensity) ** k;
 }
+
+// Share of the aerial in-scatter at a distance d (m), as the fog node of atmosphere.js computes it
+// (without the valley mist and the DEM edge): exponential, or by a power of the optical depth where
+// the look sets fogPower (the winter afternoon: the woods 1 to 3 km off crisp, the far ranges hazed).
+export function aerialAmount(look, d, density = look.fogDensity) {
+  const depth = d * density;
+  return 1 - Math.exp(-(look.fogPower ? depth ** look.fogPower : depth));
+}

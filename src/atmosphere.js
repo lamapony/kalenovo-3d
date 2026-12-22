@@ -25,7 +25,10 @@ export const LOOKS = {
     light: '#ffe4be', intensity: 8, toneMapping: 'agx',
     zenith: [.025, .085, .36], mid: [.2, .34, .8], horizonCool: [.5, .58, .86], horizonWarm: [1.8, 1.32, .72],
     glow: [2.4, 1.72, .9], cloudLit: [1.95, 1.5, 1.15], cloudShade: [.34, .37, .56], coverage: .5,
-    aerial: [.1, .135, .36], fogDensity: 1 / 6500, valleyMist: .1, envIntensity: .5, hemi: ['#a4c6ff', '#e6dccd', .16],
+    // Haze (hills round 1): a clear frosty day (visual range 40 km and more): the woods 1 to 3 km off
+    // crisp and dark, the far ranges stepping back paler (haze grows with the square of the distance,
+    // fogPower), the in-scatter a pale grey-blue near the horizon sky (fogSky), a faint glow towards the sun.
+    aerial: [.3, .36, .52], fogDensity: 1 / 8400, fogPower: 2, fogSky: .35, fogGlow: .22, valleyMist: .025, envIntensity: .5, hemi: ['#a4c6ff', '#e6dccd', .16],
     exposure: 1.7, villageGain: .45, lifeGain: .38, coatGain: .47, coatChroma: 1.7, adaptSun: .2, flakes: [1, .97, .95], sunDisc: 60, smoke: [.24, .25, .28],
   },
   sunset: {
@@ -198,14 +201,16 @@ export function createAtmosphere(scene, camera, { quality = 'high', tod = 'after
   const edge = smoothstep(5600, 7300, max(square.x, square.y));
   const fogFactor = Fn(() => {
     const d = positionWorld.sub(cameraPosition).length();
-    const aerial = float(1).sub(exp(d.mul(fogDensity).negate()));
+    // fogPower (the winter afternoon only): haze by a power of the optical depth; others stay exponential.
+    const depth = look.fogPower ? pow(d.mul(fogDensity), look.fogPower) : d.mul(fogDensity);
+    const aerial = float(1).sub(exp(depth.negate()));
     const valley = smoothstep(60, -15, positionWorld.y).mul(smoothstep(120, 1600, d)).mul(look.valleyMist);
     return aerial.add(valley).add(edge).min(1);
   });
   const fogColor = Fn(() => {
     const dir = normalize(positionWorld.sub(cameraPosition));
     const inscatter = v3(look.aerial).add(glow(dir).mul(look.fogGlow ?? .7));
-    return mix(inscatter, haze(dir), edge);
+    return mix(look.fogSky ? mix(inscatter, haze(dir), look.fogSky) : inscatter, haze(dir), edge);
   });
   scene.fogNode = fog(fogColor(), fogFactor());
 
