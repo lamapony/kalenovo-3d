@@ -40,22 +40,27 @@ export function createPartBuilder() {
   let current = { part: 0, pivot: [0, 0, 0], pivot2: [0, 0, 0] };
   const api = {
     setPart(id, p, p2 = p) { current = { part: id, pivot: p, pivot2: p2 }; return api; },
-    // Triangle facing away from `inside`.
-    tri(a, b, c, ca, cb, cc, inside) {
+    // Triangle facing away from `inside`; pa, pb, pc: optional per-vertex parts ({part, pivot,
+    // pivot2}, default the current part).
+    tri(a, b, c, ca, cb, cc, inside, pa = current, pb = current, pc = current) {
       let n = cross(sub(b, a), sub(c, a));
       const centre = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3];
-      if (dot(n, sub(centre, inside)) < 0) { [b, c] = [c, b]; [cb, cc] = [cc, cb]; n = n.map(v => -v); }
+      if (dot(n, sub(centre, inside)) < 0) { [b, c] = [c, b]; [cb, cc] = [cc, cb]; [pb, pc] = [pc, pb]; n = n.map(v => -v); }
       n = norm(n);
-      for (const [p, k] of [[a, ca], [b, cb], [c, cc]]) {
+      for (const [p, k, q] of [[a, ca, pa], [b, cb, pb], [c, cc, pc]]) {
         pos.push(...p); nor.push(...n); col.push(...k);
-        part.push(current.part); pivot.push(...current.pivot); pivot2.push(...current.pivot2);
+        part.push(q.part); pivot.push(...q.pivot); pivot2.push(...q.pivot2);
       }
     },
-    quad(a, b, c, d, ca, cb, cc, cd, inside) { api.tri(a, b, c, ca, cb, cc, inside); api.tri(a, c, d, ca, cc, cd, inside); },
+    quad(a, b, c, d, ca, cb, cc, cd, inside, pa, pb, pc, pd) { api.tri(a, b, c, ca, cb, cc, inside, pa, pb, pc); api.tri(a, c, d, ca, cc, cd, inside, pa, pc, pd); },
+    vertexCount: () => pos.length / 3,
     // Lofted tube through sections { c, hw, hh, hhUp?, hhDown?, pear?, right?, up? };
     // color(t, up, side) per vertex, t along the tube 0..1, up/side in (-1..1).
     // capTip: optional [startApex, endApex] points for rounded 3D dome caps.
-    loft(sections, { sides = 8, color, caps = [true, true], capColor = [null, null], capTip = [null, null], halfPhase = false }) {
+    // ringParts: optional part per section ({part, pivot, pivot2}; default the current part), so
+    // the triangles between rings of two parts stretch like skin when the rig turns one of them.
+    loft(sections, { sides = 8, color, caps = [true, true], capColor = [null, null], capTip = [null, null], halfPhase = false, ringParts = null }) {
+      const rp = i => ringParts?.[i] ?? current;
       const n = sections.length, phase = halfPhase ? Math.PI / sides : 0;
       const rings = [];
       for (let i = 0; i < n; i++) {
@@ -77,7 +82,7 @@ export function createPartBuilder() {
         const inside = lerp3(sections[i].c, sections[i + 1].c, .5);
         for (let j = 0; j < sides; j++) {
           const a = rings[i][j], b = rings[i][(j + 1) % sides], c = rings[i + 1][(j + 1) % sides], d = rings[i + 1][j];
-          api.quad(a.p, b.p, c.p, d.p, a.c, b.c, c.c, d.c, inside);
+          api.quad(a.p, b.p, c.p, d.p, a.c, b.c, c.c, d.c, inside, rp(i), rp(i), rp(i + 1), rp(i + 1));
         }
       }
       [[0, 1], [n - 1, n - 2]].forEach(([i, other], e) => {
@@ -86,7 +91,7 @@ export function createPartBuilder() {
         const cc = capColor[e] ?? color(i / (n - 1), 0, 0);
         for (let j = 0; j < sides; j++) {
           const a = ring[j], b = ring[(j + 1) % sides];
-          api.tri(centre, a.p, b.p, cc, capColor[e] ?? a.c, capColor[e] ?? b.c, inside);
+          api.tri(centre, a.p, b.p, cc, capColor[e] ?? a.c, capColor[e] ?? b.c, inside, rp(i), rp(i), rp(i));
         }
       });
       return api;

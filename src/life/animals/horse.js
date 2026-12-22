@@ -1,4 +1,4 @@
-// Procedural low-poly village horse (785 triangles) for the life layer (free-roaming, no tack), drawn like the cow
+// Procedural low-poly village horse (945 triangles) for the life layer (free-roaming, no tack), drawn like the cow
 // (model.js) through createAnimalMesh with the dog's quadruped rig (dog/rigNode.js): the same parts,
 // joint pivots and vertex layout. Pure, no three.js. Frame: facing -Z, +X right, ground y = 0.
 // Parts used differently from the dog and the cow:
@@ -86,28 +86,40 @@ export function buildHorseGeometry() {
 
   // Trunk rear -> front: buttock, croup, flank, barrel, girth, withers, shoulder, chest. High
   // withers, nearly level back, deep chest, the belly line rising to the flank.
-  b.setPart(PART.body, [0, 1.1, 0]);
+  // Twelve sides and extra rings over the croup and the buttock (round, no facet edges there), a
+  // fuller shoulder and a rounder chest that cover the neck base.
+  const bodyPart = { part: PART.body, pivot: [0, 1.1, 0], pivot2: [0, 1.1, 0] };
+  b.setPart(PART.body, bodyPart.pivot);
   b.loft([
-    band(.84, 1.28, 1.04, .13),
-    band(.7, 1.37, .95, .23),
-    band(.42, 1.37, .9, .28),
+    band(.86, 1.25, 1.06, .1),
+    band(.8, 1.32, .99, .19),
+    band(.7, 1.37, .95, .245),
+    band(.57, 1.38, .92, .275),
+    band(.42, 1.37, .9, .285),
     band(.08, 1.34, .82, .3),
     band(-.28, 1.38, .77, .29),
-    band(-.5, 1.42, .8, .25),
-    band(-.68, 1.33, .9, .21),
-    band(-.79, 1.2, .99, .14),
-  ], { sides: 10, color: (t, up) => coat(up < -.55 ? .85 : 1), capTip: [[0, 1.18, .88], [0, 1.1, -.84]] });
+    band(-.5, 1.42, .79, .27),
+    band(-.66, 1.36, .86, .245),
+    band(-.77, 1.26, .94, .19),
+    band(-.83, 1.17, 1.0, .12),
+  ], { sides: 12, color: (t, up) => coat(up < -.55 ? .85 : 1), capTip: [[0, 1.16, .9], [0, 1.1, -.87]] });
 
   // Neck (PART.head): from inside the chest up and forward at ~48 degrees to the poll; the crest
   // meets the withers. Pivot at the neck base, so lowering it keeps the base inside the chest.
   const neckPivot = [0, 1.12, -.52], dir = norm([0, .74, -.67]);
   const up = [0, -dir[2], dir[1]];
   b.setPart(PART.head, neckPivot);
-  // [along the axis, half width, crest side, throat side]: deep at the base, the crest arched.
+  const headPart = { part: PART.head, pivot: neckPivot, pivot2: neckPivot };
+  // [along the axis, half width, crest side, throat side]: deep at the base, the crest arched. The
+  // first two rings belong to the body (they stay with the chest and the shoulders), the rest to
+  // the neck: the triangles between them stretch like skin when the neck is raised or lowered, so
+  // it grows out of the chest in every pose.
   const neck = [[-.06, .24, .3, .33], [0, .2, .27, .3], [.25, .17, .24, .26], [.5, .135, .2, .18], [.72, .105, .155, .13], [.86, .09, .13, .11]];
+  const neckFrom = b.vertexCount();
   b.loft(neck.map(([s, hw, hhUp, hhDown]) => sec(...add(neckPivot, dir, s), hw, hhUp, { hhUp, hhDown })), {
-    sides: 8, color: (t, u) => coat(u < -.5 ? .9 : .97), caps: [false, false],
+    sides: 8, color: (t, u) => coat(u < -.5 ? .9 : .97), caps: [false, false], ringParts: neck.map((r, i) => (i < 2 ? bodyPart : headPart)),
   });
+  const neckTo = b.vertexCount();
   // Mane: a ridge along the crest from the withers to the poll, and a full fall of hair hanging on
   // the left side of the neck (the side the start view sees) with an uneven lower edge.
   const crest = [[.36, .215], [.5, .2], [.72, .155], [.86, .13]].map(([s, hh]) => add(add(neckPivot, dir, s), up, hh + .015));
@@ -176,7 +188,7 @@ export function buildHorseGeometry() {
     const x = s * FRONT.x, z = FRONT.z;
     b.setPart(up, [x, FRONT.top, z]);
     b.loft([sec(x, FRONT.top, z, .095, .12), sec(x, FRONT.joint + .02, z, .055, .06)], {
-      sides: 6, color: t => coat(.95, t > .7 ? .5 : 0), caps: [false, false],
+      sides: 8, color: t => coat(.95, t > .7 ? .5 : 0), caps: [false, false],
     });
     b.setPart(low, [x, FRONT.joint, z], [x, FRONT.top, z]);
     lower(x, z, [[FRONT.joint + .03, 0, .058, .064], [.16, .005, .052, .06], [.08, -.012, .044, .05]]);
@@ -185,8 +197,9 @@ export function buildHorseGeometry() {
   for (const [up, low, s] of [[PART.legHLu, PART.legHLl, -1], [PART.legHRu, PART.legHRl, 1]]) {
     const x = s * HIND.x;
     b.setPart(up, [x, HIND.top, HIND.z]);
-    b.loft([sec(x, HIND.top + .04, HIND.z - .02, .11, .2), sec(x, .82, HIND.z + .08, .085, .12), sec(x, HIND.joint + .02, HIND.hockZ, .05, .075)], {
-      sides: 6, color: t => coat(.95, t > .7 ? .5 : 0), caps: [false, false],
+    // Thigh: round (8 sides), the stifle and the gaskin a ring each.
+    b.loft([sec(x, HIND.top + .04, HIND.z - .02, .115, .21), sec(x, .93, HIND.z + .03, .1, .16), sec(x, .82, HIND.z + .08, .085, .12), sec(x, HIND.joint + .02, HIND.hockZ, .05, .075)], {
+      sides: 8, color: t => coat(.95, t > .75 ? .5 : 0), caps: [false, false],
     });
     b.setPart(low, [x, HIND.joint, HIND.hockZ], [x, HIND.top, HIND.z]);
     lower(x, HIND.hockZ, [[HIND.joint + .03, .015, .05, .08], [.16, -.035, .052, .06], [.08, -.05, .044, .05]]);
@@ -204,7 +217,7 @@ export function buildHorseGeometry() {
     sec(0, .55, .95, .075, .05),
   ], { sides: 5, color: () => coat(1, 1), caps: [false, true], capTip: [null, [0, .48, .94]] });
 
-  return modelCoat(b.build(), { neckPivot, neckDir: dir, neckUp: up, muzzle: add(h0, hDir, .55) });
+  return modelCoat(b.build(), { neckPivot, neckDir: dir, neckUp: up, muzzle: add(h0, hDir, .55), neck: [neckFrom, neckTo] });
 }
 
 const gauss = (v, c, w) => Math.exp(-(((v - c) / w) ** 2));
@@ -214,7 +227,7 @@ const UPPER = new Set([PART.legFLu, PART.legFRu, PART.legHLu, PART.legHRu]);
 // Smooth normals per part (summed over every vertex of the part at one place), the neck base bent
 // to the chest's normal, and the coat shade modelled by place and normal. Real colours (hooves,
 // eyes, muzzle cap) keep their colour; the mask channel is unchanged.
-function modelCoat(g, { neckPivot, neckDir, neckUp, muzzle }) {
+function modelCoat(g, { neckPivot, neckDir, neckUp, muzzle, neck: [neckFrom, neckTo] }) {
   const { position: P, normal: N, color: C, part: T, vertices } = g;
   const key = i => `${T[i]}|${Math.round(P[i * 3] * 1e3)},${Math.round(P[i * 3 + 1] * 1e3)},${Math.round(P[i * 3 + 2] * 1e3)}`;
   const sums = new Map();
@@ -229,7 +242,8 @@ function modelCoat(g, { neckPivot, neckDir, neckUp, muzzle }) {
     const p = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
     let n = [N[i * 3], N[i * 3 + 1], N[i * 3 + 2]];
     if (COAT_PARTS.has(T[i])) n = norm(sums.get(key(i)));
-    if (T[i] === PART.head) {
+    const isNeck = i >= neckFrom && i < neckTo;
+    if (T[i] === PART.head || isNeck) {
       // Neck base: the normal of the chest's ellipse (centre y 1.11, half width .25, half height
       // .31) near the base, blending to the neck's own over its first 40 cm.
       const along = (p[0] - neckPivot[0]) * neckDir[0] + (p[1] - neckPivot[1]) * neckDir[1] + (p[2] - neckPivot[2]) * neckDir[2];
@@ -241,7 +255,7 @@ function modelCoat(g, { neckPivot, neckDir, neckUp, muzzle }) {
     if (C[i * 3] !== -1) continue;
     const [x, y, z] = p, side = Math.abs(n[0]);
     let shade = 1;
-    if (T[i] === PART.body) {
+    if (T[i] === PART.body && !isNeck) {
       // Flank and shoulder/thigh muscle catch the light; a paler line along the lower barrel.
       shade += .1 * smooth(.35, .85, side) * gauss(y, 1.08, .16) * gauss(z, .05, .35);
       shade += .06 * smooth(.4, .8, side) * gauss(y, 1.12, .12) * (gauss(z, -.52, .12) + gauss(z, .58, .13));
@@ -253,7 +267,7 @@ function modelCoat(g, { neckPivot, neckDir, neckUp, muzzle }) {
       shade -= .08 * smooth(-.6, -.95, n[1]);
       // Top line a touch darker (dorsal shading of a winter coat).
       shade -= .04 * smooth(.6, .95, n[1]);
-    } else if (T[i] === PART.head) {
+    } else if (T[i] === PART.head || isNeck) {
       // Neck: dark throat latch and underside, lighter crest side.
       const u = n[0] * neckUp[0] + n[1] * neckUp[1] + n[2] * neckUp[2];
       shade -= .2 * smooth(-.15, -.7, u);

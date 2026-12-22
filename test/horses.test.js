@@ -22,9 +22,9 @@ const H = ACTORS.step;
 const fenceIndex = createFenceIndex(fences);
 const inHouse = (x, z) => rects.some(h => Math.abs(h.x - x) < 40 && Math.abs(h.z - z) < 40 && inRect(x, z, h, 0));
 
-test('horse geometry: every part, at most 900 triangles, finite, hooves on y = 0, horse sized, marker rule', () => {
+test('horse geometry: every part, at most 1,000 triangles (round trunk and thighs, skin neck base), finite, hooves on y = 0, horse sized, marker rule', () => {
   const g = buildHorseGeometry();
-  assert.ok(g.triangles <= 900 && g.triangles > 500, `${g.triangles} triangles`);
+  assert.ok(g.triangles <= 1000 && g.triangles > 500, `${g.triangles} triangles`);
   assert.equal(g.interleaved.length, g.vertices * VERTEX_STRIDE);
   assert.ok(g.interleaved.every(Number.isFinite));
   assert.equal(new Set(g.part).size, PART_COUNT);
