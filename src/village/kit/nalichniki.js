@@ -44,7 +44,7 @@ export const NALICHNIK_TYPES = {
   'east-012': { cornice: 1.20, flare: true, frieze: .19, carve: 'herringbone', apron: 'none', drops: false, panels: 'outlined', border: .17 },
   'east-016': { cornice: 1.36, frieze: .29, ped: { foot: .43, rise: .19, hollow: 0 }, line: 'top', carve: 'darts', apron: 'none', drops: true, dropRole: 'insert', panels: 'outlined' },
   'east-019': { cornice: 1.22, frieze: .15, line: 'top', carve: 'bars', apron: 'none', drops: false, panels: 'outlined' },
-  'east-027': { cornice: 1.60, frieze: .30, wings: { rise: .2 }, archHead: .06, carve: 'rosettes', apron: 'board', drops: false, panels: 'inset', rows: 2 },
+  'east-027': { cornice: 1.60, frieze: .30, wings: { rise: .2 }, archHead: .06, carve: 'rosettes', apron: 'board', drops: false, panels: 'inset', rows: 2, leafFrame: .2 },
   'east-030': { cornice: 1.25, frieze: .18, ped: { foot: .30, rise: .17, hollow: .55 }, line: 'under', carve: 'vase', apron: 'scallop', drops: true, panels: 'outlined', border: .17 },
   'west-002': { cornice: 1.13, frieze: .22, ped: { foot: .34, rise: .24, hollow: .6 }, straight: true, dentils: true, carve: 'band', apron: 'ogee', drops: true, dropL: .2, panels: 'raised' },
   'west-024': { cornice: 1.28, frieze: .25, ped: { foot: .45, rise: .13, hollow: 0 }, steps: 2, carve: 'diamond-ped', apron: 'legs', drops: false, panels: 'outlined' },

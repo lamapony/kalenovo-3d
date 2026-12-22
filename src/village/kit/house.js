@@ -377,7 +377,7 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
   const sh = W.shutters;
   const panels = sh?.panels ?? (typed ? NALICHNIK_TYPES[typed].panels : 'raised');
   if (sh && shutters && sh.type === 'wooden' && typed) {
-    typedShutters(ctx, at, x, y0, z, ww, wh, nal.roles ? { ...sh, color: nal.roles.leaf ?? sh.color, panelColor: (panels === 'inset' ? nal.roles.panelField : nal.roles.panelFrame) ?? sh.panelColor } : sh, panels, NALICHNIK_TYPES[typed].rows ?? 3, surf, wear, NALICHNIK_TYPES[typed].border, lr);
+    typedShutters(ctx, at, x, y0, z, ww, wh, nal.roles ? { ...sh, color: nal.roles.leaf ?? sh.color, panelColor: (panels === 'inset' ? nal.roles.panelField : nal.roles.panelFrame) ?? sh.panelColor } : sh, panels, NALICHNIK_TYPES[typed].rows ?? 3, surf, wear, NALICHNIK_TYPES[typed].border, lr, NALICHNIK_TYPES[typed].leafFrame);
   } else if (sh && shutters && sh.type === 'wooden' && panels !== 'raised') {
     // Shutters of plain casings: plain boarded leaves, leaves with three outlined
     // panels (white or a second colour), or leaves with three filled inset panels.
@@ -523,15 +523,17 @@ function roleOf(p) {
 // boards of the casing; closed ones meet in a 4 mm joint, an iron bar across (not on raised).
 const OUTLINE_ROWS = [.36, .16, .33];
 export const JOINT_DARK = [.006, .005, .004];
-function typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, rows, surf, wear, border, lr = [Infinity, Infinity]) {
+function typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, rows, surf, wear, border, lr = [Infinity, Infinity], leafFrame = 0) {
   const UV = casingU(wear, false), UH = casingU(wear, true);
   const shC = paintTint(sh.color), closed = !!sh.closed, pw = ww / 2 - (closed ? .002 : 0), ph = wh, fd = .035;
   const pc = paintTint(sh.panelColor ?? (panels === 'inset' ? '#e6d4b4' : '#e6e5df'));
   // Raised: no line at all, the recessed panel shows by its shadow.
   const mould = panels === 'raised' ? shC : pc;
   const zz = closed ? surf + .004 : z + .004 + CASING.depth + .004;
-  const share = rows === 2 ? [1, 1] : [3, 2, 3], sum = share.reduce((a, v) => a + v, 0);
-  const sw = .055, rh = .055, inner = ph - rh * (share.length + 1);
+  // leafFrame (east-027): stiles and rails that share of the leaf's width, two fields, the upper
+  // one a little longer (from the bottom: lower, upper).
+  const share = rows === 2 ? (leafFrame ? [1, 1.12] : [1, 1]) : [3, 2, 3], sum = share.reduce((a, v) => a + v, 0);
+  const sw = leafFrame ? leafFrame * pw : .055, rh = sw, inner = ph - rh * (share.length + 1);
   for (const side of [-1, 1]) {
     // An open leaf is drawn in its own frame, hinged at the casing's edge; where the next
     // window leaves less wall than the leaf is wide it stands half open, turned out on its

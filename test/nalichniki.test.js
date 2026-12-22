@@ -247,3 +247,10 @@ test('crown under the eaves: 5 cm free above the apex, frieze and gable shrink t
     }
   }
 });
+
+test('east-027 leaves: the frame round the fields is .18 to .22 of the leaf width', async () => {
+  const { NALICHNIK_TYPES } = await import('../src/village/kit/nalichniki.js');
+  const t = NALICHNIK_TYPES['east-027'];
+  assert.equal(t.rows, 2);
+  assert.ok(t.leafFrame >= .18 && t.leafFrame <= .22);
+});
