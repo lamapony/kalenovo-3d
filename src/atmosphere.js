@@ -26,7 +26,7 @@ export const LOOKS = {
     zenith: [.025, .085, .36], mid: [.2, .34, .8], horizonCool: [.5, .58, .86], horizonWarm: [1.8, 1.32, .72],
     glow: [2.4, 1.72, .9], cloudLit: [1.95, 1.5, 1.15], cloudShade: [.34, .37, .56], coverage: .5,
     aerial: [.1, .135, .36], fogDensity: 1 / 6500, valleyMist: .1, envIntensity: .5, hemi: ['#a4c6ff', '#e6dccd', .16],
-    exposure: 1.7, villageGain: .45, lifeGain: .38, adaptSun: .2, flakes: [1, .97, .95], sunDisc: 60, smoke: [.24, .25, .28],
+    exposure: 1.7, villageGain: .45, lifeGain: .38, coatGain: .47, coatChroma: 1.7, adaptSun: .2, flakes: [1, .97, .95], sunDisc: 60, smoke: [.24, .25, .28],
   },
   sunset: {
     light: '#ffb27c', intensity: 6.5,

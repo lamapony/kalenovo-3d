@@ -110,6 +110,8 @@ test('only the winter afternoon carries the AgX exposure and its village, life a
     assert.equal(look.toneMapping, undefined, key);
     assert.equal(look.villageGain, undefined, key);
     assert.equal(look.lifeGain, undefined, key);
+    assert.equal(look.coatGain, undefined, key);
+    assert.equal(look.coatChroma, undefined, key);
     assert.equal(look.adaptSun, undefined, key);
   }
 });

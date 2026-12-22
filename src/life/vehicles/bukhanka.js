@@ -53,7 +53,9 @@ export function buildBukhankaGeometry(dims = BUKHANKA_DIMS) {
   }
   // Snout: grille slots, round-ish headlights at the corners, indicators; bumpers; rear door seam.
   b.box([-.3, .6, zb - .005], [.3, .98, zb + .004], K.grille, 'pz');
+  b.set(PART.head);
   for (const s of [-1, 1]) b.box([s * .6 - .1, .72, zb - .02], [s * .6 + .1, .92, zb + .006], K.lamp, 'pz');
+  b.set(PART.body);
   b.box([-hw + .06, .34, zb - .02], [hw - .06, .48, hl], K.dark, 'px nx py ny pz nz');
   b.box([-hw + .06, .34, -hl], [hw - .06, .48, -zb + .02], K.dark, 'px nx py ny pz nz');
   b.box([-.012, .5, -zb - .008], [.012, 1.82, -zb - .004], K.dark, 'nz');

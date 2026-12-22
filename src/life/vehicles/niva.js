@@ -53,7 +53,9 @@ export function buildNivaGeometry(dims = NIVA_DIMS) {
   }
   // Front: grille between round-ish headlights, bumpers, mirrors; rear: tail lamps.
   b.box([-.36, .56, hl - .07], [.36, .74, hl - .055], K.grille, 'pz');
+  b.set(PART.head);
   for (const s of [-1, 1]) b.box([s * .6 - .09, .58, hl - .07], [s * .6 + .09, .76, hl - .05], K.lamp, 'pz');
+  b.set(PART.body);
   b.box([-hw + .02, .3, hl - .08], [hw - .02, .42, hl], K.dark, 'px nx py ny pz nz');
   b.box([-hw + .02, .3, -hl], [hw - .02, .42, -hl + .08], K.dark, 'px nx py ny pz nz');
   for (const s of [-1, 1]) b.box([s > 0 ? gw : -gw - .1, 1.0, .58], [s > 0 ? gw + .1 : -gw, 1.08, .64], K.dark, 'px nx py pz nz');

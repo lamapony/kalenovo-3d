@@ -316,3 +316,52 @@ test('hooves are closed at the top: a lid at the coronet over every hoof, the lo
     assert.ok(low < .085, `leg ${p} ends at ${low.toFixed(3)} m, above the lid`);
   }
 });
+
+test('horse coats: about 70 % bay over 200 seeds, at least two bay of the three at density 1, grey at most one in twenty', async () => {
+  const { horseCoat, herdLook, HORSE_BAY } = await import('../src/life/actors/kinds.js');
+  const rnd = seed => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  let bay = 0, grey = 0, all = 0;
+  for (let s = 1; s <= 200; s++) {
+    const r = rnd(s * 7919), group = [];
+    for (let k = 0; k < 3; k++) {
+      const a = { kind: 'horse' };
+      a.look = herdLook(a, { paint: horseCoat(r()), seed: r() }, group);
+      group.push(a);
+    }
+    const b = group.filter(a => a.look.paint === HORSE_BAY).length;
+    assert.ok(b >= 2, `seed ${s}: ${b} bay`);
+    bay += b; grey += group.filter(a => a.look.paint === 3).length; all += 3;
+  }
+  assert.ok(bay / all > .62 && bay / all < .8, `bay ${(bay / all).toFixed(2)}`);
+  assert.ok(grey / all <= .05, `grey ${(grey / all).toFixed(3)}`);
+});
+
+test('horse winter shape: body length and depth, shares of the withers height (measured), within 3 %', async () => {
+  const { HORSE_MEASURE } = await import('../src/life/animals/horse.js');
+  const g = buildHorseGeometry(), H = HORSE_DIMS.height;
+  let z0 = Infinity, z1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let i = 0; i < g.vertices; i++) {
+    if (g.part[i] !== PART.body) continue;
+    const x = g.position[i * 3], y = g.position[i * 3 + 1], z = g.position[i * 3 + 2];
+    if (Math.abs(x) > .12 && y > .9 && y < 1.2) { z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    if (Math.abs(z + .2) < .12) { y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  }
+  assert.ok(Math.abs((z1 - z0) / H - HORSE_MEASURE.length) <= .03, `length ${((z1 - z0) / H).toFixed(3)}`);
+  assert.ok(Math.abs((y1 - y0) / H - HORSE_MEASURE.depth) <= .03, `depth ${((y1 - y0) / H).toFixed(3)}`);
+});
+
+test('summer horse: no winter hair on the lower legs, same mesh otherwise', () => {
+  const w = buildHorseGeometry(), s = buildHorseGeometry({ summer: true });
+  assert.equal(s.triangles, w.triangles);
+  assert.equal(markerViolations(s), 0);
+  // Widest lower-leg vertex below 0.2 m (fetlock) about the leg's own axis, front left leg.
+  const width = g => {
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < g.vertices; i++) {
+      if (g.part[i] !== PART.legFLl || g.position[i * 3 + 1] > .2 || g.position[i * 3 + 1] < .05) continue;
+      lo = Math.min(lo, g.position[i * 3]); hi = Math.max(hi, g.position[i * 3]);
+    }
+    return hi - lo;
+  };
+  assert.ok(width(s) < width(w) * .8, `summer fetlock ${width(s).toFixed(3)} vs winter ${width(w).toFixed(3)}`);
+});

@@ -22,12 +22,20 @@ import { hexToLinear } from '../vehicles/model.js';
 // Withers height and body length (point of shoulder to buttock), metres: a sturdy village horse.
 export const HORSE_DIMS = Object.freeze({ height: 1.4, length: 1.6 });
 // Winter coats [body, mane / tail / lower legs] (linear): bay, chestnut, dark brown, light grey.
+// Bay: a warm brown body (hue about 60, measured off winter photographs) with black mane, forelock,
+// tail, ear rims and legs to the knee and hock; each animal lighter or darker (mesh.js shade, the
+// look's seed: HORSE_SHADE).
 export const HORSE_COATS = Object.freeze([
-  ['#5e3a25', '#181513'],
-  ['#744a30', '#3a2316'],
+  ['#7d5a3c', '#1d1a18'],
+  ['#7a4a2c', '#5a3420'],
   ['#45301f', '#14100d'],
   ['#9d9a94', '#5f5c58'],
 ].map(c => Object.freeze(c.map(hexToLinear))));
+// Light to dark by the animal: the body colour times HORSE_SHADE[0] .. [1].
+export const HORSE_SHADE = Object.freeze([1.18, .78]);
+// Winter coat, shares of the withers height (measured): body length 1.05, depth .58, neck at its
+// base .46 and at the throat .26, head .42, cannon with its coat .115, hoof .15, the tail down to .26.
+export const HORSE_MEASURE = Object.freeze({ length: 1.05, depth: .58, neckBase: .46, throat: .26, head: .42, cannon: .115, hoof: .15, tail: .26 });
 // Grazing pose (rig inputs): sniff lowers the neck by 0.7 rad each, jaw -1 lifts the head 0.5 rad.
 export const HORSE_GRAZE = Object.freeze({ sniff: 2.08, jaw: -1.8 });
 // Distance from the leg pivots to the hoof soles (m), for the stride.
@@ -78,11 +86,16 @@ const X = [1, 0, 0];
 const add = (p, d, k) => [p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k];
 const norm = d => { const l = Math.hypot(...d); return d.map(v => v / l); };
 
-export function buildHorseGeometry() {
+// Summer coat (season summer): the lower legs without the winter hair, the cannon and the fetlock
+// this share of the winter rings (the fetlock had the long hair), still inside the hoof's lid.
+export const HORSE_SUMMER_LEG = Object.freeze({ cannon: .85, fetlock: .72 });
+
+export function buildHorseGeometry({ summer = false } = {}) {
   const b = createPartBuilder();
   const sec = (x, y, z, hw, hh, o = {}) => ({ c: [x, y, z], hw, hh, right: X, ...o });
   // Section by top and bottom line heights (trunk).
-  const band = (z, top, bottom, hw) => sec(0, (top + bottom) / 2, z, hw, (top - bottom) / 2);
+  // Winter shape: the trunk shorter (.88 of the old length) and deeper (1.33 x).
+  const band = (z, top, bottom, hw) => { const b2 = top - (top - bottom) * 1.33; return sec(0, (top + b2) / 2, z * .88, hw * 1.08, (top - b2) / 2); };
 
   // Trunk rear -> front: buttock, croup, flank, barrel, girth, withers, shoulder, chest. High
   // withers, nearly level back, deep chest, the belly line rising to the flank.
@@ -102,7 +115,7 @@ export function buildHorseGeometry() {
     band(-.66, 1.36, .86, .245),
     band(-.77, 1.26, .94, .19),
     band(-.83, 1.17, 1.0, .12),
-  ], { sides: 12, color: (t, up) => coat(up < -.55 ? .85 : 1), capTip: [[0, 1.16, .9], [0, 1.1, -.87]] });
+  ], { sides: 12, color: (t, up) => coat(up < -.55 ? .85 : 1), capTip: [[0, 1.1, .8], [0, 1.0, -.77]] });
 
   // Neck (PART.head): from inside the chest up and forward at ~48 degrees to the poll; the crest
   // meets the withers. Pivot at the neck base, so lowering it keeps the base inside the chest.
@@ -114,7 +127,7 @@ export function buildHorseGeometry() {
   // first two rings belong to the body (they stay with the chest and the shoulders), the rest to
   // the neck: the triangles between them stretch like skin when the neck is raised or lowered, so
   // it grows out of the chest in every pose.
-  const neck = [[-.06, .24, .3, .33], [0, .2, .27, .3], [.25, .17, .24, .26], [.5, .135, .2, .18], [.72, .105, .155, .13], [.86, .09, .13, .11]];
+  const neck = [[-.06, .26, .32, .36], [0, .22, .3, .33], [.25, .19, .27, .29], [.5, .15, .23, .22], [.72, .115, .19, .17], [.86, .095, .15, .13]];
   const neckFrom = b.vertexCount();
   b.loft(neck.map(([s, hw, hhUp, hhDown]) => sec(...add(neckPivot, dir, s), hw, hhUp, { hhUp, hhDown })), {
     sides: 8, color: (t, u) => coat(u < -.5 ? .9 : .97), caps: [false, false], ringParts: neck.map((r, i) => (i < 2 ? bodyPart : headPart)),
@@ -122,9 +135,9 @@ export function buildHorseGeometry() {
   const neckTo = b.vertexCount();
   // Mane: a ridge along the crest from the withers to the poll, and a full fall of hair hanging on
   // the left side of the neck (the side the start view sees) with an uneven lower edge.
-  const crest = [[.36, .215], [.5, .2], [.72, .155], [.86, .13]].map(([s, hh]) => add(add(neckPivot, dir, s), up, hh + .015));
+  const crest = [[.36, .245], [.5, .23], [.72, .19], [.86, .15]].map(([s, hh]) => add(add(neckPivot, dir, s), up, hh + .04));
   crest.push(add(add(neckPivot, dir, .95), up, .1));
-  b.loft(crest.map((c, i) => ({ c, hw: .036 - i * .003, hh: .06, right: X, up })), {
+  b.loft(crest.map((c, i) => ({ c, hw: .045 - i * .004, hh: .1, right: X, up })), {
     sides: 4, color: () => coat(1, 1), caps: [true, true],
   });
   const neckAt = sv => {
@@ -132,11 +145,11 @@ export function buildHorseGeometry() {
     const t = (sv - r0[0]) / (r1[0] - r0[0] || 1);
     return [1, 2].map(j => r0[j] + (r1[j] - r0[j]) * t);
   };
-  const fall = [[.3, .13], [.4, .19], [.5, .15], [.6, .2], [.7, .14], [.8, .17], [.88, .11]].map(([sv, depth]) => {
+  const fall = [[.3, .16], [.4, .24], [.5, .19], [.6, .25], [.7, .18], [.8, .21], [.88, .14]].map(([sv, depth]) => {
     const [hw, hhUp] = neckAt(sv), mid = hhUp + .02 - depth / 2;
     const sin = Math.min(.98, Math.max(0, mid / hhUp));
     const x = hw * Math.sqrt(1 - sin * sin) + .012;
-    return { c: add(add(add(neckPivot, dir, sv), up, mid), X, -x), hw: .03, hh: depth / 2 + .025, right: norm([1, 0, 0]), up };
+    return { c: add(add(add(neckPivot, dir, sv), up, mid), X, -x), hw: .045, hh: depth / 2 + .035, right: norm([1, 0, 0]), up };
   });
   b.loft(fall, { sides: 6, color: () => coat(1, 1), caps: [true, true] });
 
@@ -164,7 +177,7 @@ export function buildHorseGeometry() {
   }
   // Forelock over the forehead.
   const fl0 = add(add(h0, hDir, -.02), hUp, .1), fl1 = add(add(h0, hDir, .16), hUp, .1);
-  b.loft([{ c: fl0, hw: .06, hh: .028, right: X, up: hUp }, { c: fl1, hw: .045, hh: .016, right: X, up: hUp }], {
+  b.loft([{ c: fl0, hw: .07, hh: .04, right: X, up: hUp }, { c: fl1, hw: .055, hh: .022, right: X, up: hUp }], {
     sides: 4, color: () => coat(1, 1), caps: [false, true],
   });
 
@@ -186,22 +199,24 @@ export function buildHorseGeometry() {
   // folds through it. The dark of the lower leg (mask 1) fades into the coat between the joint ring
   // and the fade ring. The hock ring is deeper at the back (its point).
   const FADE = .18;
+  const { cannon, fetlock } = summer ? HORSE_SUMMER_LEG : { cannon: 1, fetlock: 1 };
   const leg = (rings, upperPart, lowerPart) => b.loft(rings.map(r => r.s), {
-    sides: 8, caps: [false, false], ringParts: rings.map(r => (r.low ? lowerPart : upperPart)),
+    sides: 7, caps: [false, false], ringParts: rings.map(r => (r.low ? lowerPart : upperPart)),
     color: t => { const r = rings[Math.round(t * (rings.length - 1))]; return coat(r.shade, r.mask); },
   });
   // Hoof: closed at the top (a lid at the coronet, the lower leg's open end inside it), so the
   // culled back faces never show the snow through a gap between leg and hoof.
-  const hoof = (x, z) => b.loft([sec(x, .085, z, .05, .055), sec(x, 0, z, .062, .07)], { sides: 6, color: () => C.hoof, caps: [true, true] });
+  const hoof = (x, z) => b.loft([sec(x, .085, z, .07, .072), sec(x, 0, z, .095, .088)], { sides: 6, color: () => C.hoof, caps: [true, true] });
   for (const [up, low, s] of [[PART.legFLu, PART.legFLl, -1], [PART.legFRu, PART.legFRl, 1]]) {
     const x = s * FRONT.x, z = FRONT.z;
     const upperPart = { part: up, pivot: [x, FRONT.top, z], pivot2: [x, FRONT.top, z] };
     const lowerPart = { part: low, pivot: [x, FRONT.joint, z], pivot2: [x, FRONT.top, z] };
     leg([
-      { s: sec(x, FRONT.top, z, .095, .12), shade: .95, mask: 0 },
-      { s: sec(x, FRONT.joint + FADE, z, .067, .078), shade: .95, mask: 0 },
-      { s: sec(x, FRONT.joint, z, .058, .066), shade: .9, mask: .9, low: true },
-      { s: sec(x, .07, z - .013, .044, .05), shade: .9, mask: 1, low: true },
+      { s: sec(x, FRONT.top, z, .11, .14), shade: .95, mask: 0 },
+      { s: sec(x, FRONT.joint + FADE, z, .085, .1), shade: .95, mask: 0 },
+      { s: sec(x, FRONT.joint, z, .075 * cannon, .085 * cannon), shade: .9, mask: .9, low: true },
+      { s: sec(x, .1, z - .013, .085 * fetlock, .095 * fetlock), shade: .9, mask: 1, low: true },
+      { s: sec(x, .06, z - .015, .08 * fetlock, .088 * fetlock), shade: .9, mask: 1, low: true },
     ], upperPart, lowerPart);
     b.setPart(low, lowerPart.pivot, lowerPart.pivot2);
     hoof(x, z - .015);
@@ -213,27 +228,27 @@ export function buildHorseGeometry() {
     // Thigh: round, the stifle and the gaskin a ring each, then the hock (its point at the back:
     // the ring's +Z half is deeper), the cannon and the pastern sloping forward into the hoof.
     leg([
-      { s: sec(x, HIND.top + .04, HIND.z - .02, .115, .21), shade: .95, mask: 0 },
-      { s: sec(x, .93, HIND.z + .03, .1, .16), shade: .95, mask: 0 },
-      { s: sec(x, HIND.joint + FADE, hz - .045, .07, .1), shade: .95, mask: 0 },
-      { s: sec(x, HIND.joint, hz + .005, .05, .065, { hhUp: .065, hhDown: .085 }), shade: .9, mask: .9, low: true },
-      { s: sec(x, .16, hz - .035, .052, .06), shade: .9, mask: 1, low: true },
-      { s: sec(x, .07, hz - .052, .044, .05), shade: .9, mask: 1, low: true },
+      { s: sec(x, HIND.top + .04, HIND.z - .02, .13, .23), shade: .95, mask: 0 },
+      { s: sec(x, .93, HIND.z + .03, .115, .18), shade: .95, mask: 0 },
+      { s: sec(x, HIND.joint + FADE, hz - .045, .085, .115), shade: .95, mask: 0 },
+      { s: sec(x, HIND.joint, hz + .005, .066 * cannon, .08 * cannon, { hhUp: .08 * cannon, hhDown: .1 * cannon }), shade: .9, mask: .9, low: true },
+      { s: sec(x, .1, hz - .048, .085 * fetlock, .095 * fetlock), shade: .9, mask: 1, low: true },
+      { s: sec(x, .06, hz - .055, .08 * fetlock, .088 * fetlock), shade: .9, mask: 1, low: true },
     ], upperPart, lowerPart);
     b.setPart(low, lowerPart.pivot, lowerPart.pivot2);
     hoof(x, hz - .055);
   }
 
   // Tail: from the top of the croup, a full fall of hair down to the hocks.
-  const root = [0, 1.3, .82];
+  const root = [0, 1.3, .74];
   b.setPart(PART.tail, root);
   b.loft([
-    sec(0, 1.3, .8, .05, .05),
-    sec(0, 1.25, .9, .075, .06),
-    sec(0, 1.0, .95, .12, .075),
-    sec(0, .74, .965, .115, .07),
-    sec(0, .55, .95, .075, .05),
-  ], { sides: 5, color: () => coat(1, 1), caps: [false, true], capTip: [null, [0, .48, .94]] });
+    sec(0, 1.3, .72, .06, .06),
+    sec(0, 1.24, .8, .09, .075),
+    sec(0, 1.0, .85, .15, .1),
+    sec(0, .7, .865, .15, .095),
+    sec(0, .45, .85, .1, .07),
+  ], { sides: 5, color: () => coat(1, 1), caps: [false, true], capTip: [null, [0, HORSE_MEASURE.tail * HORSE_DIMS.height, .84]] });
 
   return modelCoat(b.build(), { neckPivot, neckDir: dir, neckUp: up, muzzle: add(h0, hDir, .55), neck: [neckFrom, neckTo] });
 }

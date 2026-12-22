@@ -97,3 +97,18 @@ test('a disabled live layer registers no pagehide listener; release stays safe',
   assert.equal(disposals(), 1);
   assert.doesNotThrow(() => releaseOnUnload(null, new FakeWindow())());
 });
+
+test('others (the parked vehicles) are released with life, once, also without a live layer', () => {
+  let n = 0;
+  const other = { dispose: () => n++ };
+  const win = new FakeWindow();
+  const life = createLife({ params, meta, osm, ground: () => 0, loadDogModel: () => null });
+  const release = releaseOnUnload(life, win, [other]);
+  win.dispatchEvent(pagehide(false));
+  release();
+  assert.equal(n, 1);
+  let m = 0;
+  const alone = releaseOnUnload(null, win, [{ dispose: () => m++ }]);
+  alone(); alone();
+  assert.equal(m, 1);
+});

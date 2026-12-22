@@ -449,7 +449,7 @@ export function pillarStations(spans, gates, step = 3) {
 // Vehicles from passport.cars ({ kind: 'car' | 'truck', color, yawDeg }): centred on the first
 // vehicle gate (else the plot centre), nose toward the yard, rear toward the street, half a
 // metre outside the fence line. Local frame; w/l are the footprint across/along the vehicle.
-export const CAR_SIZE = { car: [1.75, 4.4], truck: [2.35, 6.4] };
+export const CAR_SIZE = { car: [1.75, 4.4], truck: [2.04, 4.46] }; // truck: UAZ-3303 (parked.js PARKED_DIMS)
 export function carPlacements(p, runs, zLine) {
   const gate = runs.flatMap(r => r.gates).find(g => g.type !== 'wicket' && g.lx !== undefined);
   return (p.cars || []).map((c, k) => {

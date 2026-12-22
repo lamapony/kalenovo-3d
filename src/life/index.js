@@ -2,30 +2,30 @@ import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import dogDoc from '../../data/player-dog.json' with { type: 'json' };
 import { quadrupedRig } from './rig.js';
-import { validateDog, snowFillFactor, coatAlbedoScale, lifeGain } from './dog/params.js';
+import { validateDog, coatLook, lifeGain, lifeLook } from './dog/params.js';
 import { createDogPlayer, createEmitter, dogIntent } from './dog/player.js';
 import { createDogMesh } from './dog/mesh.js';
 import { FUR_SCALE, FUR_SHELLS } from './dog/fur.js';
 import { createDogControls } from './dog/controller.js';
 import { buildLaneGraph, roadWays } from './graph/laneGraph.js';
 import { createTraffic, fleetSize } from './traffic/traffic.js';
-import { createVehicleMesh } from './vehicles/mesh.js';
+import { createVehicleMesh, headlightGlow } from './vehicles/mesh.js';
 import { createHorn, hornPlan, replyPlan } from './sound/horn.js';
 import { createActors, lerpPose } from './actors/actors.js';
 import { actorCounts } from './actors/kinds.js';
 import { createPeopleMesh } from './people/mesh.js';
 import { personInstance } from './people/instances.js';
-import { createAnimalMesh } from './animals/mesh.js';
+import { createAnimalMesh, foldEar } from './animals/mesh.js';
+import { season } from '../season.js';
 import { animalInstance } from './animals/instances.js';
 import { buildCowGeometry, cowRig, COW_COATS } from './animals/model.js';
-import { buildHorseGeometry, horseRig, HORSE_COATS } from './animals/horse.js';
+import { buildHorseGeometry, horseRig, HORSE_COATS, HORSE_SHADE } from './animals/horse.js';
 import { buildDogGeometry } from './dog/model.js';
 import { DOG_PAINTS } from './actors/kinds.js';
 import { createContactShadows, CONTACT } from './contactShadow.js';
 import { createRoadIndex } from './actors/space.js';
 import { createPrintRing, createPrintFeeder } from '../snow/prints.js';
 import { createPrintMesh } from '../snow/printsMesh.js';
-import { season } from '../season.js';
 import { cullInstances, ACTOR_DRAW_DISTANCE, VEHICLE_DRAW_DISTANCE, SHADOW_DISTANCE } from './cull.js';
 
 // The live layer is a separate sibling, never frozen by freezeMatrices or merged into TiledBuilders.
@@ -34,6 +34,10 @@ import { cullInstances, ACTOR_DRAW_DISTANCE, VEHICLE_DRAW_DISTANCE, SHADOW_DISTA
 // The player dog is the Blender model (public/models/player-dog.glb) once it has loaded and
 // validated; until then it draws at scale 0, and on any failure it is the procedural model.
 // loadDogModel(dog) -> Promise<geometry> | null (null: procedural) is injectable for tests.
+// The vehicles are the Blender models (public/models/vehicles.glb, vehicles/glb.js) once
+// life.loadVehicles() (main.js, after the first frame) has fetched and validated them; until then,
+// and for any type that fails, the procedural ones drive. loadVehicleModels(types, lods) ->
+// Promise<{[type]: levels}> | null (null: procedural) is injectable for tests.
 // surface(x, z): the drawn walk surface (roads, verge lips, curbs; paths.walkSurface) the dog
 // stands on and its camera keeps clear of; the terrain ground without it.
 // Lane graph (graph/laneGraph.js) of the drawn roads: built from osm (features already aligned as in
@@ -60,7 +64,7 @@ import { cullInstances, ACTOR_DRAW_DISTANCE, VEHICLE_DRAW_DISTANCE, SHADOW_DISTA
 // turn to it, wave or step aside; cows trot to the far verge; horses run off and look back; village dogs bark back (life.on
 // 'villageBark' {x, z, distance} for main.js's sound) and trot over; a stopped or slow car near the
 // dog gives one short reply beep (sound/horn.js replyPlan). Nothing reacts under lifeFreeze.
-export function createLife({ params = {}, meta, ground = () => 0, surface = null, osm = null, houses, atmosphere, renderer = null, loadDogModel = defaultDogModel, sound = null } = {}) {
+export function createLife({ params = {}, meta, ground = () => 0, surface = null, osm = null, houses, atmosphere, renderer = null, loadDogModel = defaultDogModel, loadVehicleModels = defaultVehicleModels, sound = null } = {}) {
   const enabled = params.life === 1;
   const group = new THREE.Group();
   group.name = 'life';
@@ -70,10 +74,10 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   const graph = (enabled || params.lifeDebug === 'lanes') && osm?.features && meta
     ? buildLaneGraph(roadWays(osm.features, meta), { halfSize: meta.halfSizeM }) : null;
   let traffic = null, vehicles = null; // vehicles: one mesh per type
-  let actors = null, people = null, cows = null, villageDogs = null, horses = null;
+  let actors = null, people = null, cows = null, villageDogs = null, horses = null, villageDogModel = null;
   const simTime = uniform(0);
   const gain = lifeGain(atmosphere?.look);
-  const look = { albedo: coatAlbedoScale(atmosphere?.look) * gain, snowFill: snowFillFactor(atmosphere?.sun?.elevation) * gain };
+  const look = lifeLook(atmosphere?.look, atmosphere?.sun?.elevation);
   const freeze = params.lifeFreeze ?? null;
   // lifeDensity > 0 brings the live layer; vehicles only for a fleet of at least one car
   // (fleetSize rounds densities under 0.125 to none), the actors either way.
@@ -85,7 +89,8 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     // Cars and actors step together (freeze is handled here, so both hold at the same time).
     traffic = createTraffic({ graph, ground: surface ?? ground, seed: params.lifeSeed ?? 1, max, view });
     // One InstancedMesh per vehicle type the fleet can spawn, capacity the fleet (hidden at count 0).
-    vehicles = traffic.types.map(type => createVehicleMesh({ type, capacity: max, ...look }));
+    const lights = headlightGlow(atmosphere?.sun?.elevation);
+    vehicles = traffic.types.map(type => createVehicleMesh({ type, capacity: max, quality: params.quality === 'low' ? 'low' : 'high', lights, ...look }));
     for (const m of vehicles) group.add(m.mesh);
   }
   // Eye and visibility of distance culling: the camera once known, the start spawn before.
@@ -96,9 +101,15 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   const eye = { x: meta?.defaultSpawn?.x ?? 0, z: meta?.defaultSpawn?.z ?? 0 }, culled = { list: [], casters: 0 };
   const draw = (mesh, states, distance) => {
     cullInstances(states, eye, { draw: distance, shadow: SHADOW_DISTANCE, visible: ctx.visible }, culled);
-    mesh.update(culled.list, culled.casters);
+    mesh.update(culled.list, culled.casters, eye);
   };
-  function drawVehicles() { for (const m of vehicles) draw(m, traffic.instancesOf(m.type), VEHICLE_DRAW_DISTANCE); }
+  function drawVehicles() {
+    for (const m of vehicles) {
+      cullInstances(traffic.instancesOf(m.type), eye, { draw: VEHICLE_DRAW_DISTANCE, shadow: SHADOW_DISTANCE, visible: ctx.visible }, culled);
+      m.update(culled.list, culled.casters, eye);
+    }
+  }
+  let vehicleLoad = null;
   if (vehicles) drawVehicles();
   // Actors need the house and fence colliders (main.js passes houses); without them, cars only.
   if (live && houses?.rects) {
@@ -110,20 +121,29 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       graph, rects: houses?.rects ?? [], fences: houses?.fenceColliders ?? [], rails: houses?.railings ?? [], ground: surface ?? ground, seed: params.lifeSeed ?? 1,
       counts, view, cars: traffic?.vehicles ?? [], limit: (meta.halfSizeM ?? 1e4) - 12,
     });
-    if (counts.people) { people = createPeopleMesh({ capacity: counts.people, clock: simTime, ...look }); group.add(people.mesh); }
+    if (counts.people) { people = createPeopleMesh({ capacity: counts.people, clock: simTime, quality: params.quality === 'low' ? 'low' : 'high', ...look }); group.add(people.mesh); }
     if (counts.cows) {
-      cows = createAnimalMesh({ name: 'life cows', data: buildCowGeometry(), rig: cowRig(), coats: COW_COATS, capacity: counts.cows, radius: 1.6, lift: .7, clock: simTime, ...look });
+      const levels = params.quality === 'low' ? [['mid', 20]] : [['near', 12], ['mid', 35]];
+      cows = createAnimalMesh({
+        name: 'life cows', data: buildCowGeometry({ level: 'far' }), levels: levels.map(([level, distance]) => ({ data: buildCowGeometry({ level }), distance })),
+        rig: cowRig(), coats: COW_COATS, coatMode: 'cow', horns: true, capacity: counts.cows, radius: 1.6, lift: .7, clock: simTime, ...look,
+      });
       group.add(cows.mesh);
     }
     if (counts.horses) {
-      horses = createAnimalMesh({ name: 'life horses', data: buildHorseGeometry(), rig: horseRig(), coats: HORSE_COATS, capacity: counts.horses, radius: 1.9, lift: .95, clock: simTime, ...look });
+      horses = createAnimalMesh({ name: 'life horses', data: buildHorseGeometry({ summer: season.summer }), rig: horseRig(), coats: HORSE_COATS, shade: HORSE_SHADE, capacity: counts.horses, radius: 1.9, lift: .95, clock: simTime, ...look });
       group.add(horses.mesh);
     }
     if (counts.dogs) {
       // Village dogs: the procedural dog (not the player's glb), coats remapped per instance.
       const { dog } = validateDog(dogDoc), rig = quadrupedRig({ height: dog.heightM, length: dog.lengthM }), data = buildDogGeometry(dog, rig);
-      villageDogs = createAnimalMesh({ name: 'life village dogs', data, rig, coats: DOG_PAINTS, coatMode: 'luma', luma: lumaRange(data.color), capacity: counts.dogs, radius: .9, lift: .3, clock: simTime, ...look });
+      // Within 12 m on high quality: the player's Blender model (one ear folded, foldEar) once
+      // loaded, the procedural dog until then, on any failure and beyond; the phone keeps the
+      // procedural dog (the glb is over the mid budget).
+      const near = params.quality === 'low' ? [] : [{ data, distance: 12 }];
+      villageDogs = createAnimalMesh({ name: 'life village dogs', data, levels: near, rig, coats: DOG_PAINTS, coatMode: 'luma', luma: lumaRange(data.color), capacity: counts.dogs, radius: .9, lift: .3, clock: simTime, ...look });
       group.add(villageDogs.mesh);
+      if (near.length) villageDogModel = { dog };
     }
   }
   // Contact shadows under every actor, car and the player dog (contactShadow.js): one draw.
@@ -145,8 +165,8 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     // Not a child of the life group (main.js adds it to the scene): the group keeps one mesh per kind.
     prints = createPrintMesh(ring);
   }
-  const contactOpts = { scale: 1, sx: 1, sz: 1, lift: 0 };
-  const resetOpts = () => { contactOpts.scale = 1; contactOpts.sx = 1; contactOpts.sz = 1; contactOpts.lift = 0; return contactOpts; };
+  const contactOpts = { scale: 1, sx: 1, sz: 1, lift: 0, wheelZ: 0, wheelX: 0 };
+  const resetOpts = () => { contactOpts.scale = 1; contactOpts.sx = 1; contactOpts.sz = 1; contactOpts.lift = 0; contactOpts.wheelZ = 0; contactOpts.wheelX = 0; return contactOpts; };
   // Instance states of the actors at their drawn pose (arrays reused frame to frame).
   const pose = {}, personStates = [], cowStates = [], dogStates = [], horseStates = [], pool = { person: [], cow: [], dog: [], horse: [] };
   function drawActors() {
@@ -181,19 +201,32 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       const o = resetOpts(), f = v.type.footprint, i = v.instance;
       if (!i) continue;
       o.sz = f.halfLength * .97; o.sx = f.halfWidth * .98;
+      o.wheelZ = v.type.dims.wheelbase / 2; o.wheelX = v.type.dims.track / 2;
       contacts.add(i.x, i.z, i.yaw, CONTACT.car, height, eye, o);
     }
   }
   drawContacts(false);
   if (actors) drawActors();
   if (contacts) contacts.end();
+  // Village dogs take the player's model (one ear folded) once it is loaded; without the player dog
+  // it is fetched for them alone (not awaited: the first frame never waits for it).
+  function villageDogsTake(data) {
+    if (disposed || !villageDogs || !data) return;
+    try { villageDogs.setLevelData(0, foldEar(data)); } catch (error) { console.warn(`life: village dog model unusable (${error?.message ?? error})`); }
+  }
   const states = [{}];
+  if (villageDogModel && !(enabled && params.player === 'dog')) {
+    const own = loadDogModel(villageDogModel.dog);
+    if (own) own.then(villageDogsTake, () => {});
+  }
   if (enabled && params.player === 'dog') {
     const { dog } = validateDog(dogDoc);
     const rig = quadrupedRig({ height: dog.heightM, length: dog.lengthM });
     const coatQuality = params.quality === 'low' ? 'low' : 'high';
+    const coat = coatLook(atmosphere?.look);
+    // The reflection keeps the lower life gain, not the coat's: it is what greys the dark saddle.
     dogs = createDogMesh(dog, rig, {
-      snowFill: look.snowFill, albedo: look.albedo,
+      snowFill: look.snowFill * coat.gain / gain, albedo: look.albedo * coat.gain / gain, gloss: look.gloss, chroma: coat.chroma,
       coat: true, furShells: FUR_SHELLS[coatQuality], furScale: FUR_SCALE[coatQuality],
     });
     group.add(dogs.mesh);
@@ -202,7 +235,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       dogs.setPending(true);
       const timeout = new Promise((_, reject) => { dogTimer = setTimeout(() => reject(new Error('timeout')), MODEL_TIMEOUT_MS); });
       ready = Promise.race([loading, timeout])
-        .then(data => { if (!disposed) dogs.setModel(data); })
+        .then(data => { if (!disposed) { dogs.setModel(data); villageDogsTake(data); } })
         .catch(error => { if (!disposed) console.warn(`life: player dog model unusable (${error?.message ?? error}), using the procedural dog`); })
         .finally(() => { if (!disposed) dogs.setPending(false); clearTimeout(dogTimer); dogTimer = null; });
     }
@@ -339,6 +372,19 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     blockers,
     // Settles once the player dog model is final (glb or procedural fallback).
     get ready() { return ready; },
+    // Fetches the Blender vehicles once (main.js calls it after the first frame); resolves to the
+    // number of types switched (0 on failure, the procedural ones keep driving).
+    loadVehicles() {
+      if (vehicleLoad) return vehicleLoad;
+      const loading = vehicles && !disposed ? loadVehicleModels(traffic.types, params.quality === 'low' ? ['mid', 'far'] : ['near', 'far']) : null;
+      vehicleLoad = Promise.resolve(loading)
+        .then(models => (disposed || !models ? 0 : vehicles.filter(m => {
+          // A type that cannot switch keeps its procedural model; the others still switch.
+          try { return Boolean(models[m.type]) && m.setModels(models[m.type]); } catch (error) { console.warn(`life: ${m.type} model unusable (${error?.message ?? error}), keeping the procedural one`); return false; }
+        }).length))
+        .catch(error => { if (!disposed) console.warn(`life: vehicle models unusable (${error?.message ?? error}), keeping the procedural vehicles`); return 0; });
+      return vehicleLoad;
+    },
     dispose() {
       if (disposed) return;
       disposed = true;
@@ -378,6 +424,15 @@ function lumaRange(color) {
 const START_YAW = 1.75;
 // Player radii as vehicle obstacles, and the margin of the vehicle footprint for the player's centre.
 const DOG_RADIUS = .3, WALKER_RADIUS = .35, BLOCK_MARGIN = .3;
+
+// Browser only; ?vehicleModel=procedural keeps the procedural vehicles. A type whose levels fail
+// validation keeps its procedural model (one warning).
+function defaultVehicleModels(types, lods) {
+  if (typeof document === 'undefined' || typeof location === 'undefined') return null;
+  if (new URLSearchParams(location.search).get('vehicleModel') === 'procedural') return null;
+  const onError = (error, type) => console.warn(`life: ${type} model unusable (${error?.message ?? error}), keeping the procedural one`);
+  return import('./vehicles/glb.js').then(m => m.fetchVehicleModels(`${import.meta.env.BASE_URL}models/vehicles.glb`, types, { lods, onError }));
+}
 
 // Browser only; ?dogModel=procedural keeps the procedural dog.
 function defaultDogModel(dog) {

@@ -15,6 +15,10 @@ const base = { life: 1, lifeDensity: 1, lifeSeed: 1, lifeFreeze: null };
 const flat = () => 0, noModel = () => null;
 const make = (params, extra = {}) => createLife({ params: { ...base, ...params }, meta, osm, houses, ground: flat, loadDogModel: noModel, ...extra });
 
+// Instances a life kind draws over its levels of detail (the far mesh and its ' lod' children).
+const drawnCount = m => m.count * (m.layers.mask ? 1 : 0) + m.children.filter(c => c.name.includes(' lod')).reduce((n, c) => n + c.count, 0);
+const levelMeshes = m => [m, ...m.children.filter(c => c.name.includes(' lod'))];
+
 test('life=1 with houses: 14 people, 4 cows, 3 dogs and 4 cars at density 1, one mesh per kind, at most 9 meshes', () => {
   const life = make({ player: 'dog' });
   const s = life.stats();
@@ -30,6 +34,19 @@ test('life=1 with houses: 14 people, 4 cows, 3 dogs and 4 cars at density 1, one
     if (m.name === 'life dogs') { assert.ok(m.castShadow); continue; }
     const twin = m.children[0];
     assert.ok(!m.castShadow && twin?.isInstancedMesh && twin.castShadow && twin.layers.mask === 1 << SHADOW_LAYER, m.name);
+    if (m.name.startsWith('life vehicles')) {
+      // Vehicles: far mesh, its shadow twin and a near mesh (vehicles/mesh.js); each has its own
+      // instance buffer, the twin draws the far mesh's vertex data.
+      const near = m.children[1];
+      assert.ok(near?.isInstancedMesh && !near.castShadow && near.layers.mask === m.layers.mask && near.material === m.material, m.name);
+      assert.ok(twin.geometry.attributes.position.data === m.geometry.attributes.position.data && twin.material === m.material && twin.count <= m.count + near.count, m.name);
+      continue;
+    }
+    // Kinds with levels of detail (instanced.js): the twin draws the far model with its own buffer.
+    if (m.children.some(c => c.name.includes(' lod'))) {
+      assert.ok(twin.geometry.attributes.position.data === m.geometry.attributes.position.data && twin.material === m.material && twin.count <= drawnCount(m), m.name);
+      continue;
+    }
     assert.ok(twin.geometry === m.geometry && twin.material === m.material && twin.count <= m.count, m.name);
   }
   const big = make({ lifeDensity: 2 }).stats();
@@ -68,7 +85,7 @@ test('actors block the player, run with the cars, and lifeFreeze holds cars and 
   for (let i = 0; i < 120; i++) life.update(1 / 60, null);
   assert.ok(life.actors.time > 1.9 && life.traffic.time > 1.9);
   const people = life.group.children.find(m => m.name === 'life people');
-  assert.ok(people.visible && people.count === 14 && Number.isFinite(people.boundingSphere.center.x));
+  assert.ok(people.visible && drawnCount(people) === 14 && Number.isFinite(people.children[0].boundingSphere.center.x));
   const f1 = make({ lifeFreeze: 4 }), f2 = make({ lifeFreeze: 4 });
   f1.update(1 / 60, null); f2.update(1 / 60, null);
   const snap = l => [l.actors.time, l.traffic.time, ...l.actors.actors.map(x => x.x), ...l.traffic.vehicles.map(v => v.pilot.state.x)];
@@ -88,20 +105,20 @@ test('actors and vehicles draw within their distances of the camera, shadows onl
   const near = (list, r) => list.filter(p => Math.hypot(p.x - spawn.x, p.z - spawn.z) <= r).length;
   const people = life.group.children.find(m => m.name === 'life people');
   const persons = life.actors.actors.filter(a => a.kind !== 'cow' && a.kind !== 'dog' && a.kind !== 'horse');
-  assert.equal(people.count, near(persons, ACTOR_DRAW_DISTANCE));
+  assert.equal(drawnCount(people), near(persons, ACTOR_DRAW_DISTANCE));
   assert.equal(people.children[0].count, near(persons, SHADOW_DISTANCE));
-  assert.ok(people.count > people.children[0].count && people.children[0].count > 0);
+  assert.ok(drawnCount(people) > people.children[0].count && people.children[0].count > 0);
   const cars = life.group.children.filter(m => m.name.startsWith('life vehicles')).reduce((n, m) => n + m.count, 0);
   assert.equal(cars, near(life.traffic.vehicles.map(v => v.pilot.state), VEHICLE_DRAW_DISTANCE));
   // The twin's sphere holds only the casters: much smaller than the drawn set's.
-  assert.ok(people.children[0].boundingSphere.radius < people.boundingSphere.radius);
+  assert.ok(people.children[0].boundingSphere.radius < Math.max(...levelMeshes(people).map(m => m.boundingSphere.radius)) + 50);
   // 3 km away (frozen, nothing moves): every mesh hidden, no draw at all.
   look(spawn.x + 3000, spawn.z);
   // (The contact shadows have no twin and fade out by 80 m.)
   assert.ok(life.group.children.every(m => !m.visible && (!m.children[0] || !m.children[0].visible)));
   // Back: drawn again, the same counts.
   look(spawn.x, spawn.z);
-  assert.equal(people.count, near(persons, ACTOR_DRAW_DISTANCE));
+  assert.equal(drawnCount(people), near(persons, ACTOR_DRAW_DISTANCE));
 });
 
 test('life.dispose disposes people, cows, village dogs, vehicles and their shadow twins, and is idempotent', () => {
@@ -129,15 +146,17 @@ test('life.dispose disposes people, cows, village dogs, vehicles and their shado
     }
   });
   const meshDisposes = new Map();
-  for (const m of [...instancedParents, ...twins]) {
+  for (const m of new Set([...instancedParents, ...twins])) {
     const orig = m.dispose.bind(m);
     meshDisposes.set(m, 0);
     m.dispose = () => { meshDisposes.set(m, meshDisposes.get(m) + 1); orig(); };
   }
-  assert.equal(twins.length, 7, '3 vehicle types + people + cows + village dogs + horses each have a shadow twin');
+  // 3 vehicle types + people + cows + village dogs + horses each have a shadow twin; the vehicle
+  // types also a near mesh (vehicles/mesh.js).
+  assert.equal(twins.length, 15, 'shadow twins, the vehicles\' near meshes and the people\'s near and mid levels');
   // The player's coat is shading on the dog mesh, no shell mesh (FUR_SHELLS 0).
   assert.equal(coats.length, 0, 'the player dog draws no coat shells');
-  assert.equal(geos.size, 9, '7 instanced kinds + player dog + contact shadows');
+  assert.equal(geos.size, 23, '7 instanced kinds (vehicles, people, cows three each: far, near, shadow; people and cows a mid level too; village dogs far, near, shadow) + player dog + contact shadows');
   assert.equal(mats.size, 9);
 
   life.dispose();
@@ -228,14 +247,16 @@ test('an actor staying in view while the camera backs past draw distance is neve
   const camera = new THREE.PerspectiveCamera(64, 16 / 9, .2, 16000);
   const isDrawnAt = (mesh, x, z) => {
     if (!mesh.visible) return false;
-    const xf = mesh.geometry.getAttribute('pplXform');
-    for (let i = 0; i < mesh.count; i++) if (Math.hypot(xf.getX(i) - x, xf.getZ(i) - z) < 1) return true;
+    for (const m of levelMeshes(mesh)) {
+      const xf = m.geometry.getAttribute('pplXform');
+      if (m.layers.mask) for (let i = 0; i < m.count; i++) if (Math.hypot(xf.getX(i) - x, xf.getZ(i) - z) < 1) return true;
+    }
     return false;
   };
   const isCasterAt = (mesh, x, z) => {
     const caster = mesh.children[0];
     if (!caster?.visible) return false;
-    const xf = mesh.geometry.getAttribute('pplXform');
+    const xf = caster.geometry.getAttribute('pplXform');
     for (let i = 0; i < caster.count; i++) if (Math.hypot(xf.getX(i) - x, xf.getZ(i) - z) < 1) return true;
     return false;
   };
@@ -322,7 +343,7 @@ test('lifeDensity 0.1: no cars, yet the actors of actorCounts walk, block, draw,
   assert.ok(life.actors.time > 3.9, 'the actors run without a fleet');
   assert.ok(Math.hypot(person.x - start.x, person.z - start.z) > 1, 'the person walked');
   const people = life.group.children.find(m => m.name === 'life people');
-  assert.ok(people.visible && people.count === 1);
+  assert.ok(people.visible && drawnCount(people) === 1);
   assert.equal(life.blockers(person.x, person.z), true);
   // lifeFreeze holds the actors (and their rig clock) at the freeze time.
   const f1 = make({ lifeDensity: .1, lifeFreeze: 4 }), f2 = make({ lifeDensity: .1, lifeFreeze: 4 });

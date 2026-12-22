@@ -22,7 +22,6 @@ import { createKitMaterials } from './village/kit/materials.js';
 import { buildYards, buildPavedDrives } from './village/kit/yardBuild.js';
 import { pavedDrives } from './village/kit/groundMask.js';
 import { season } from './season.js';
-import { buildCars } from './village/kit/cars.js';
 import { buildVerge } from './village/kit/verge.js';
 import { clearFences, FIELD_FENCE_COLOR } from './village/kit/landCover.js';
 import { buildStacks } from './village/kit/yardBuild.js';
@@ -153,7 +152,8 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
   if (season.summer) buildPavedDrives(B, ground, pavedDrives(main.plots, mainLines));
   if (!options.noYardSmoke) chimneys.push(...yards.chimneys);
   const kitFences = buildKitFences(B, ground, main.plots);
-  const cars = buildCars(B, ground, main.plots);
+  // Parked vehicles: village/parked.js (main.js); their rects stay in the plots.
+  const cars = main.plots.reduce((n, p) => n + (p.cars?.length ?? 0), 0);
   // Verge items lie on the main street ribbon where it overlaps the verge (it floats up to 18 cm).
   const vergeItems = buildVerge(B, vergeGround(lines, ground), main.plots);
   // Power line of the main street: poles in the verge in front of the fences, both sides.
