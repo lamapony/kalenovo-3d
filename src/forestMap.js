@@ -33,6 +33,17 @@ export function parseForestMap(bytes) {
   return { near: layers[0], far: layers[1] };
 }
 
+// buffer -> the parsed map, or null (with one warning) when it is missing, corrupt or cannot be
+// inflated: the game then opens without the real forest instead of not at all.
+export async function readForestMap(buffer) {
+  try {
+    return parseForestMap(await inflateForestMap(buffer));
+  } catch (error) {
+    console.warn('forest-map.bin could not be read, no forest stands:', error?.message ?? error);
+    return null;
+  }
+}
+
 // Cell value of a layer at (x, z), 0 outside it.
 export function layerValue(layer, x, z) {
   const col = Math.floor((x + layer.half) / layer.cell), row = Math.floor((z + layer.half) / layer.cell);

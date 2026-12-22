@@ -47,3 +47,13 @@ test('forest map: lookups use the near layer inside the tile and the far layer b
     assert.equal(c.data[i * 4] === 255, n.cells[i] > 0 && keep);
   }
 });
+
+test('review: a missing, corrupt or truncated forest map reads as null, not a failed start', async () => {
+  const { readForestMap } = await import('../src/forestMap.js');
+  const warn = console.warn; console.warn = () => {};
+  try {
+    assert.equal(await readForestMap(new ArrayBuffer(0)), null);
+    assert.equal(await readForestMap(new TextEncoder().encode('<!doctype html>').buffer), null);
+    assert.equal(await readForestMap(new Uint8Array([0x1f, 0x8b, 1, 2, 3]).buffer), null);
+  } finally { console.warn = warn; }
+});

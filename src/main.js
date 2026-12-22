@@ -10,7 +10,7 @@ import { drapeGeometry } from './village/kit/vergeSnowMesh.js';
 import { groundShapes, maskBounds, rasterizeMask, walkwayStrips } from './village/kit/groundMask.js';
 import { landCover, LAND_RES } from './village/kit/landCover.js';
 import { createForest } from './forest.js';
-import { inflateForestMap, parseForestMap, coverTexture } from './forestMap.js';
+import { readForestMap, coverTexture } from './forestMap.js';
 import { createCanopyGrid } from './canopy.js';
 import { createAtmosphere } from './atmosphere.js';
 import { setSnowFill } from './village/snowFill.js';
@@ -87,7 +87,7 @@ async function start() {
     fetchData('heightmap-513.u16', 'binary'), fetchData('heightmap-far-7500m-257.f32', 'binary'),
     fetchData('osm.geojson'), fetchData('buildings-gba.geojson'),
     // The real forest map (ESA WorldCover 2021, Copernicus Sentinel-2), src/forestMap.js.
-    fetchData('forest-map.bin', 'binary').then(inflateForestMap).then(parseForestMap),
+    fetchData('forest-map.bin', 'binary').then(readForestMap, error => { console.warn('forest-map.bin not loaded, no forest stands:', error?.message ?? error); return null; }),
     // Ground maps prefetched by entry.js; their bytes fill the bar's textures task (prefetch.js).
     loadTerrainTextures(),
     // CC0 HDRI (public/env/CREDITS.md, 512x256: lighting only), float data so the sun can be clamped out.
@@ -112,7 +112,7 @@ async function start() {
   const land = landCover(street.main.plots, street.lines, { plan, halfSize: meta.halfSizeM, extraShapes: lane.groundTracks });
   const landMask = rasterizeMask(land.shapes, maskBounds(land.shapes), LAND_RES);
   const canopy = createCanopyGrid(meta); // filled by createForest before the first frame
-  const terrain = createTerrain(meta, dem, nearHeights, farHeights, { textures, lightDirection: keyLightDirection(params.tod), groundMask, landMask, canopy, farCanopy: coverTexture(forestMap.far) }); scene.add(terrain.mesh);
+  const terrain = createTerrain(meta, dem, nearHeights, farHeights, { textures, lightDirection: keyLightDirection(params.tod), groundMask, landMask, canopy, farCanopy: forestMap ? coverTexture(forestMap.far) : null }); scene.add(terrain.mesh);
   const ground = terrain.getGroundHeight;
   const walkway = passportDoc.sidewalkEnds?.map(([lat, lon]) => toLocal(lon, lat, meta));
   const paths = createPaths(osm.features, meta, ground, { textures, walkway, groundMask }); scene.add(paths.group);

@@ -285,7 +285,7 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
     const crownDetail = float(1).sub(smoothstep(.7, 1.6, pixel));
     const cell = p.div(5.5);
     const f1 = mx_worley_noise_float(cell);
-    const sunStep = vec2(glintLight.x, glintLight.z).normalize().mul(.18);
+    const sunStepXZ = vec2(glintLight.x, glintLight.z), sunStep = sunStepXZ.div(sunStepXZ.length().max(1e-3)).mul(.18);
     const lit = smoothstep(-.06, .12, mx_worley_noise_float(cell.add(sunStep)).sub(f1));
     const crown = mix(float(.55), float(1).sub(smoothstep(.4, .95, f1)).mul(lit.mul(.6).add(.55)).add(.12), crownDetail);
     const needles = summer ? vec3(.024, .045, .019) : vec3(.011, .017, .009);

@@ -94,3 +94,14 @@ test('canopy: stand cover marks the map cells that keep their trees', () => {
     if (grid.data[k]) assert.equal(grid.data[k + 2], 255);
   }
 });
+
+test('review: the nearest bound counts the crowns, and chunks far behind are stale', async () => {
+  const { chunkStale } = await import('../src/forestPlace.js');
+  // A camera 20 m above the ground band is within the crowns (up to 22 m), not 20 m off.
+  assert.equal(chunkDistance(0, 0, 50, 20, 50, 0, 0).near, 0);
+  assert.equal(chunkDistance(0, 0, 50, 30, 50, 0, 0).near, 8);
+  const c = { cx: 0, cz: 0, y0: 0, y1: 0 };
+  assert.equal(chunkStale(c, 50, 0, 50), false);
+  assert.equal(chunkStale(c, 100 + LEVELS.impostor[1] + STAND.evict - 1, 0, 50), false);
+  assert.equal(chunkStale(c, 100 + LEVELS.impostor[1] + STAND.evict + 1, 0, 50), true);
+});

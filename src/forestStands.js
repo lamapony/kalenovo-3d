@@ -11,7 +11,7 @@ import {
   screenCoordinate, smoothstep, step, texture, uv, vec2, vec3, varying, vertexColor, max, clamp, abs, cameraViewMatrix, vec4,
 } from 'three/tsl';
 import { randomGenerator } from './geo.js';
-import { KIND, LEVELS, STAND, plantChunk, chunkDistance, chunkLevels } from './forestPlace.js';
+import { KIND, LEVELS, STAND, plantChunk, chunkDistance, chunkLevels, chunkStale } from './forestPlace.js';
 import { SNOW_COLOR } from './village/materials.js';
 import { addSnowFill } from './village/snowFill.js';
 
@@ -464,7 +464,23 @@ export function createStands({ map, keep, ground, needleTex, twigTex, leafTex, s
         if (c.levels[level]) c.levels[level].visible = want[level];
       }
     }
+    // Chunks left far behind are dropped, so memory does not grow with the walk.
+    for (const [key, c] of chunks) if (!c.group.visible && chunkStale(c, x, y, z)) { disposeChunk(c); chunks.delete(key); }
     stats.chunks = chunks.size;
+  }
+  // A chunk's own geometry: merged meshes own all their buffers; an instanced impostor shares the
+  // model's attributes (kept) and owns only its `tree` attribute and instance matrices.
+  function disposeChunk(c) {
+    c.group.traverse(o => {
+      if (!o.isMesh) return;
+      if (o.isInstancedMesh) {
+        for (const k of Object.keys(o.geometry.attributes)) if (k !== 'tree') o.geometry.deleteAttribute(k);
+        o.geometry.setIndex(null);
+        o.dispose();
+      }
+      o.geometry.dispose();
+    });
+    group.remove(c.group);
   }
   return { group, update, chunks, stats, mats };
 }

@@ -11,6 +11,7 @@ export const STAND = {
   keep: .84, // share of candidates planted: mean spacing about 5.5 m
   chunk: 100, // chunk side, m (built and drawn as a unit)
   reach: 2300, // trees are planted out to this half size (the far layer past the tile edge)
+  evict: 300, // a chunk this far past the impostor reach is dropped and its geometry disposed
 };
 export const KIND = { pine: 0, birch: 1, larch: 2 };
 
@@ -73,10 +74,13 @@ export function plantChunk(map, cx, cz, { keep = () => true, ground = () => 0 } 
 // Distances from (x, y, z) to a chunk's box (ground band y0..y1): nearest and farthest point.
 export function chunkDistance(cx, cz, x, y, z, y0 = 0, y1 = 0) {
   const s = STAND.chunk, ax = cx * s, az = cz * s;
-  const nx = Math.max(ax - x, 0, x - ax - s), nz = Math.max(az - z, 0, z - az - s), ny = Math.max(y0 - y, 0, y - y1);
+  const nx = Math.max(ax - x, 0, x - ax - s), nz = Math.max(az - z, 0, z - az - s), ny = Math.max(y0 - y, 0, y - y1 - 22);
   const fx = Math.max(Math.abs(x - ax), Math.abs(x - ax - s)), fz = Math.max(Math.abs(z - az), Math.abs(z - az - s)), fy = Math.max(Math.abs(y - y0), Math.abs(y - y1 - 22));
   return { near: Math.hypot(nx, ny, nz), far: Math.hypot(fx, fy, fz) };
 }
+
+// A built chunk the camera has left behind: dropped (and rebuilt the same if it comes back).
+export const chunkStale = (c, x, y, z) => chunkDistance(c.cx, c.cz, x, y, z, c.y0, c.y1).near > LEVELS.impostor[1] + STAND.evict;
 
 // Levels of detail by distance from the camera to a tree, m. Each pair is the dither band where
 // one level hands over to the next (src/forestStands.js): the full tree, the reduced tree, the
