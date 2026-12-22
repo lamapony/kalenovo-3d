@@ -1,4 +1,4 @@
-// Procedural low-poly village horse (651 triangles) for the life layer (free-roaming, no tack), drawn like the cow
+// Procedural low-poly village horse (785 triangles) for the life layer (free-roaming, no tack), drawn like the cow
 // (model.js) through createAnimalMesh with the dog's quadruped rig (dog/rigNode.js): the same parts,
 // joint pivots and vertex layout. Pure, no three.js. Frame: facing -Z, +X right, ground y = 0.
 // Parts used differently from the dog and the cow:
@@ -169,7 +169,9 @@ export function buildHorseGeometry() {
   // Legs: slim, a knee in front and a hock behind (the gaskin slopes back to it), dark lower legs
   // (mask 1), round hooves.
   const lower = (x, z0, rings) => b.loft(rings.map(([y, dz, hw, hh]) => sec(x, y, z0 + dz, hw, hh)), { sides: 6, color: t => coat(.9, t < .2 ? .85 : 1), caps: [false, false] });
-  const hoof = (x, z) => b.loft([sec(x, .085, z, .05, .055), sec(x, 0, z, .062, .07)], { sides: 6, color: () => C.hoof, caps: [false, true] });
+  // Hoof: closed at the top (a lid at the coronet, the lower leg's open end inside it), so the
+  // culled back faces never show the snow through a gap between leg and hoof.
+  const hoof = (x, z) => b.loft([sec(x, .085, z, .05, .055), sec(x, 0, z, .062, .07)], { sides: 6, color: () => C.hoof, caps: [true, true] });
   for (const [up, low, s] of [[PART.legFLu, PART.legFLl, -1], [PART.legFRu, PART.legFRl, 1]]) {
     const x = s * FRONT.x, z = FRONT.z;
     b.setPart(up, [x, FRONT.top, z]);

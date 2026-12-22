@@ -300,3 +300,19 @@ test('horse instance: gallop and the negative jaw (head lift) reach the rig', ()
   // Cows and dogs (no gallop field) still pack gallop 0.
   assert.equal(animalInstance({ ...a, gallop: undefined }, { x: 0, y: 0, z: 0, heading: 0 }).gallop, 0);
 });
+
+test('hooves are closed at the top: a lid at the coronet over every hoof, the lower leg ends inside it (no gap shows the snow)', () => {
+  const g = buildHorseGeometry();
+  // Lid: hoof colour (a real colour, not a coat marker), facing up, at the coronet height.
+  const lids = new Set();
+  for (let i = 0; i < g.vertices; i++) {
+    if (g.color[i * 3] < 0 || Math.abs(g.position[i * 3 + 1] - .085) > .002 || g.normal[i * 3 + 1] < .9) continue;
+    lids.add(`${g.position[i * 3] > 0 ? 'R' : 'L'}${g.position[i * 3 + 2] < 0 ? 'F' : 'H'}`);
+  }
+  assert.deepEqual([...lids].sort(), ['LF', 'LH', 'RF', 'RH']);
+  for (const p of [PART.legFLl, PART.legFRl, PART.legHLl, PART.legHRl]) {
+    let low = Infinity;
+    for (let i = 0; i < g.vertices; i++) if (g.part[i] === p && g.color[i * 3] < 0) low = Math.min(low, g.position[i * 3 + 1]);
+    assert.ok(low < .085, `leg ${p} ends at ${low.toFixed(3)} m, above the lid`);
+  }
+});
