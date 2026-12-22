@@ -34,7 +34,7 @@ export const LEVELS = Object.freeze({
 });
 
 const C = Object.fromEntries(Object.entries({
-  skin: '#c69d86', frost: '#c98476', lip: '#9a6a62', brow: '#5a4436', eye: '#1c1714', hair: '#3b2d24', mitten: '#34302c',
+  skin: '#b08670', frost: '#c98476', lip: '#9a6a62', brow: '#5a4436', eye: '#1c1714', hair: '#3b2d24', mitten: '#34302c',
   felt: '#4a4640', feltSole: '#262422', boot: '#1f1d1b', sole: '#121110',
 }).map(([k, v]) => [k, hexToLinear(v)]));
 // Paint slot vertex colour: slot in red (negative marks it), shade in green.
@@ -92,11 +92,14 @@ export function buildPersonGeometry({ level = 'near' } = {}) {
   });
   // Raised collar: a band standing from the shoulders, higher at the back, closed down to the neck
   // inside by a dark funnel (no hole, no bare neck).
-  const collarUp = [0, .26, .97];
+  // Tilted so its front edge passes under the chin (the chin stays free, the neck inside), higher at
+  // the back; the top edge rounded by a rim ring 1 cm in (cloth about 1.5 cm thick).
+  const collarUp = [0, -.35, .94];
   if (L.rings) piece([
     { c: [0, 1.47, -.005], hw: .108, hh: .095, hhUp: .092, hhDown: .1, right: X, up: Z },
     { c: [0, 1.535, -.012], hw: .1, hh: .09, hhUp: .084, hhDown: .096, right: X, up: collarUp },
     { c: [0, 1.555, -.016], hw: .104, hh: .094, hhUp: .088, hhDown: .1, right: X, up: collarUp },
+    { c: [0, 1.551, -.016], hw: .094, hh: .084, hhUp: .078, hhDown: .09, right: X, up: collarUp },
   ], { sides: L.torso, caps: [false, true], capTip: [null, [0, 1.47, -.01]], capColor: [null, paint(SLOT.coat, .45)], color: t => paint(SLOT.coat, t > .9 ? .92 : .97) });
 
   // Head: neck, chin, mouth, cheeks, eye line with sockets, brow, forehead, crown. The face is
@@ -120,7 +123,7 @@ export function buildPersonGeometry({ level = 'near' } = {}) {
     const across = Math.abs(side);
     let c = C.skin;
     c = mixC(c, C.frost, .55 * smooth(.25, .55, across) * smooth(.9, .55, across) * Math.exp(-(((y - 1.592) / .025) ** 2)));
-    c = mixC(c, C.lip, .45 * smooth(.35, .05, across) * Math.exp(-(((y - 1.556) / .012) ** 2)));
+    c = mixC(c, C.lip, .6 * smooth(.35, .05, across) * Math.exp(-(((y - 1.556) / .012) ** 2)));
     c = mixC(c, C.brow, .55 * smooth(.15, .3, across) * smooth(.85, .5, across) * Math.exp(-(((y - 1.664) / .01) ** 2)));
     if (y > 1.69 && front < .6) c = C.hair;
     return c;
@@ -145,7 +148,7 @@ export function buildPersonGeometry({ level = 'near' } = {}) {
     // Eyes: small dark lenses a few millimetres proud of the sockets.
     for (const s of [1, -1]) {
       const x = s * .033, z = .092;
-      piece([at(x, 1.637, z - .004, .0105, .006, { up: [0, 1, 0], right: X }), at(x, 1.637, z + .0015, .0085, .0045, { up: [0, 1, 0], right: X })],
+      piece([at(x, 1.637, z - .004, .011, .0035, { up: [0, 1, 0], right: X }), at(x, 1.637, z + .0012, .009, .0025, { up: [0, 1, 0], right: X })],
         { sides: 6, caps: [false, true], color: () => C.eye });
     }
     // Ears: flat ovals at the sides of the head under the hat.
@@ -160,24 +163,30 @@ export function buildPersonGeometry({ level = 'near' } = {}) {
   for (const [part, s] of [[PART.armL, 1], [PART.armR, -1]]) {
     const [sx, sy] = JOINTS.shoulder;
     b.setPart(part, [s * sx, sy, 0]);
+    // The sleeve grows out of the padded shoulder (its first rings inside the torso, so the top
+    // is one falling line from the collar, no cut end), narrows by about a quarter to the wrist and
+    // bends 15 degrees forward at the elbow (FORE: z per metre below it). With a cuff (near, mid)
+    // it ends above it and the cuff, narrower, gathers in under its end.
+    const FORE = .27, fz = y => .008 + (1.1 - y) * FORE, end = L.rings ? .9 : .86;
     const sleeve = keep([
-      at(s * .19, 1.4, 0, .07, .085, { d: 1 }),
+      at(s * .14, 1.44, 0, .04, .06, { d: 2 }),
+      at(s * .2, 1.385, 0, .072, .088, { d: 1 }),
       at(s * .232, 1.31, 0, .088, .094),
       at(s * .25, 1.22, .002, .082, .088, { d: 2 }),
       at(s * .254, 1.1, .008, .078, .084, { hhDown: .092 }),
-      at(s * .255, .98, .02, .072, .076, { d: 2 }),
-      at(s * .255, .86, .03, .068, .072),
-      at(s * .255, .855, .031, .052, .056, { d: 1 }),
+      at(s * .255, .98, fz(.98), .072, .076, { d: 2 }),
+      at(s * .255, end, fz(end), .067, .071),
+      at(s * .255, end - .005, fz(end), .05, .054, { d: 1 }),
     ]);
     piece(sleeve, { sides: L.limb, caps: [false, true], capColor: [null, L.rings ? null : C.mitten], color: (t, up) => paint(SLOT.coat, (t > .95 ? .7 : 1 - .08 * t) * (1 - .05 * Math.max(0, up))) });
     // Cuff band (hard edges) and mitten.
-    if (L.rings) piece([at(s * .255, .9, .03, .079, .083), at(s * .255, .852, .031, .078, .082)], { sides: L.limb, caps: [false, false], color: () => paint(SLOT.coat, .88) });
+    if (L.rings) piece([at(s * .255, .897, fz(.897), .058, .062), at(s * .255, .855, fz(.855), .055, .059)], { sides: L.limb, caps: [false, false], color: () => paint(SLOT.coat, .88) });
     if (L.rings) piece([
-      at(s * .255, .87, .031, .045, .05),
-      at(s * .256, .8, .035, .05, .056),
-      at(s * .255, .74, .036, .044, .05),
-    ], { sides: Math.max(4, L.limb - 2), caps: [false, true], capTip: [null, [s * .255, .71, .036]], color: () => C.mitten }, true);
-    if (L.face) piece([at(s * .234, .82, .07, .016, .018, { right: [0, 1, 0], up: [s, 0, 0] }), at(s * .227, .77, .082, .015, .016, { right: [0, 1, 0], up: [s, 0, 0] })].map(r => ({ ...r, right: X, up: Z })),
+      at(s * .255, .87, fz(.87), .045, .05),
+      at(s * .256, .8, fz(.8) + .004, .05, .056),
+      at(s * .255, .74, fz(.74) + .005, .044, .05),
+    ], { sides: Math.max(4, L.limb - 2), caps: [false, true], capTip: [null, [s * .255, .71, fz(.71) + .005]], color: () => C.mitten }, true);
+    if (L.face) piece([at(s * .234, .82, fz(.82) + .039, .016, .018, { right: [0, 1, 0], up: [s, 0, 0] }), at(s * .227, .77, fz(.77) + .047, .015, .016, { right: [0, 1, 0], up: [s, 0, 0] })].map(r => ({ ...r, right: X, up: Z })),
       { sides: 4, caps: [false, true], color: () => C.mitten }, true);
   }
 
@@ -206,8 +215,8 @@ export function buildPersonGeometry({ level = 'near' } = {}) {
       at(x, top - .012, .004, .066, .07, { d: 1 }),
       at(x, top, .004, .076 + wide, .08 + wide),
       at(x, top - .03, .004, .077, .081, { d: 1 }),
-      at(x, .16, .006, .073, .078, { d: 2 }),
-      at(x, .085, .01, .068 + wide, .074 + wide),
+      at(x, .16, .006, .068, .073, { d: 2 }),
+      at(x, .085, .01, .061 + wide, .067 + wide),
     ]), { sides: L.boot, caps: [L.rings > 0, false], color: (t, up) => C.felt.map(v => v * (t < .2 ? .85 : 1) * (1 - .1 * Math.max(0, -up))) });
     // Foot: heel to a round toe, lying along +Z; its bottom a hand's breadth of sole.
     const foot = keep([
@@ -217,11 +226,15 @@ export function buildPersonGeometry({ level = 'near' } = {}) {
       { c: [x, .054, .11], hw: .054, hh: .044, right: X, up: [0, 1, 0] },
     ]);
     piece(foot, { sides: L.boot, caps: [true, true], capTip: [[x, .08, -.09], [x, .05, .152]], color: (t, up) => (up < -.75 ? C.feltSole : C.felt) });
-    if (L.rings) piece([
-      { c: [x, .011, -.085], hw: .058, hh: .011, right: X, up: [0, 1, 0] },
-      { c: [x, .011, .05], hw: .064, hh: .011, right: X, up: [0, 1, 0] },
-      { c: [x, .012, .14], hw: .05, hh: .012, right: X, up: [0, 1, 0] },
-    ], { sides: Math.max(4, L.boot - 4), caps: [true, true], capTip: [[x, .011, -.098], [x, .013, .158]], color: () => C.sole });
+    // Sole: one solid with the boot, at most 5 mm proud of it, 2.4 cm thick, heel and toe rounded
+    // in plan, the toe bent up a little.
+    if (L.rings) piece(keep([
+      { c: [x, .012, -.08], hw: .04, hh: .011, right: X, up: [0, 1, 0], d: 2 },
+      { c: [x, .012, -.06], hw: .056, hh: .012, right: X, up: [0, 1, 0] },
+      { c: [x, .012, .05], hw: .064, hh: .012, right: X, up: [0, 1, 0] },
+      { c: [x, .016, .12], hw: .048, hh: .011, right: X, up: [0, 1, 0] },
+      { c: [x, .022, .145], hw: .03, hh: .009, right: X, up: [0, 1, 0], d: 2 },
+    ]), { sides: Math.max(4, L.boot - 4), caps: [true, true], capTip: [[x, .012, -.091], [x, .026, .155]], color: () => C.sole });
   }
 
   // Headscarf: a large hood of soft cloth over the crown, the sides and the back, under the chin;
