@@ -102,7 +102,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     const webgl = Boolean(params.forceWebGL || renderer?.backend?.isWebGLBackend === true);
     const counts = actorCounts(params.lifeDensity, { webgl, low: params.quality === 'low' });
     actors = createActors({
-      graph, rects: houses?.rects ?? [], fences: houses?.fenceColliders ?? [], ground: surface ?? ground, seed: params.lifeSeed ?? 1,
+      graph, rects: houses?.rects ?? [], fences: houses?.fenceColliders ?? [], rails: houses?.railings ?? [], ground: surface ?? ground, seed: params.lifeSeed ?? 1,
       counts, view, cars: traffic?.vehicles ?? [], limit: (meta.halfSizeM ?? 1e4) - 12,
     });
     if (counts.people) { people = createPeopleMesh({ capacity: counts.people, clock: simTime, ...look }); group.add(people.mesh); }

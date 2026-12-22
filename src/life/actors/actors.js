@@ -32,6 +32,7 @@ import { mixSeed } from '../traffic/lanePilot.js';
 import { nearestOnGraph } from '../graph/laneGraph.js';
 import { viewCone } from '../traffic/traffic.js';
 import { createPointHash, createRectIndex, createRoadIndex } from './space.js';
+import { createRails } from './rails.js';
 import { KINDS, PEOPLE_ORDER, PAINTS, HEADWEAR, COW_PAINTS, DOG_PAINTS, HORSE_PAINTS } from './kinds.js';
 import { REACT, personHears, attending, lookYaw, waveEnvelope, stepAwayTarget, sideOf, fleeSide, dogHears, barkPose, horseRunSpeed } from './reactions.js';
 import { horseRig, horseGait, horseStride, HORSE_GRAZE } from '../animals/horse.js';
@@ -76,14 +77,28 @@ export function vergeAt(e, s, side, off, out = {}) {
   return out;
 }
 
-// graph: lane graph; rects: house rects; fences: fence segments [{a, b}]; ground(x, z): the drawn
-// surface; counts: actorCounts(); view: {x, z, fx, fz} start view; visible(x, z) before the first
+// graph: lane graph; rects: house rects; fences: fence segments [{a, b}]; rails: the street railing
+// runs [{pts}] (village/street.js sidewalkRuns railings; solid for cows and horses only, rails.js);
+// ground(x, z): the drawn surface; counts: actorCounts(); view: {x, z, fx, fz} start view; visible(x, z) before the first
 // camera (default viewCone(view)); cars: initial vehicles to keep clear of at spawn; limit: half size of the walkable square.
-export function createActors({ graph, rects = [], fences = [], ground = () => 0, seed = 1, counts = { people: 0, dogs: 0, herds: [] }, view = null, visible = null, cars: initialCars = [], limit = 1e4, config = ACTORS } = {}) {
+export function createActors({ graph, rects = [], fences = [], rails = [], ground = () => 0, seed = 1, counts = { people: 0, dogs: 0, herds: [] }, view = null, visible = null, cars: initialCars = [], limit = 1e4, config = ACTORS } = {}) {
   const C = { ...ACTORS, ...config };
   const H = C.step;
   const edges = graph?.edges ?? [], nodes = graph?.nodes ?? [];
   const houses = createRectIndex(rects), fenceIndex = createFenceIndex(fences), roads = createRoadIndex(graph);
+  // Cows and horses also stop at the street railings and choose their targets on the side of a
+  // railing they are on (rails.js guide); people and village dogs pass.
+  const railing = createRails(rails, roads);
+  const herdFences = railing.segments.length ? createFenceIndex([...fences, ...railing.segments]) : fenceIndex;
+  const aimOut = { x: 0, z: 0, mode: 'direct' };
+  // Target of an actor heading for (x, z): railing-aware for the herds. -> aimOut {x, z, mode}
+  function aim(a, x, z) {
+    if (a.K.herd) return railing.guide(a.x, a.z, a.r, x, z, aimOut);
+    aimOut.x = x; aimOut.z = z; aimOut.mode = 'direct';
+    return aimOut;
+  }
+  // Distance left to (x, z) along the aimed target g (round a railing end: via the end).
+  const aimDist = (a, g, x, z) => Math.hypot(g.x - a.x, g.z - a.z) + (g.mode === 'round' ? Math.hypot(x - g.x, z - g.z) : 0);
   const hash = createPointHash(8);
   const random = randomGenerator(mixSeed(seed, 0x5eed7a));
   // Horses place and respawn from their own stream, so the other actors' draws never change.
@@ -210,8 +225,9 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
   function spawnHerd(leader, members) {
     const L = leader, fx = Math.sin(L.heading), fz = Math.cos(L.heading), horse = L.kind === 'horse';
     const okSpot = (f, x, z) => !houses.blocked(x, z, f.r + .1) && !fenceIndex.blockedMove(L.x, L.z, x, z, f.r)
-      && !spawnCarBlocked(x, z, f.K) && Math.abs(x) < limit && Math.abs(z) < limit && (!horse || clearOfActors(f, x, z));
+      && !spawnCarBlocked(x, z, f.K) && Math.abs(x) < limit && Math.abs(z) < limit && (!horse || (clearOfActors(f, x, z) && !railing.blockedMove(L.x, L.z, x, z, f.r + .1)));
     for (const f of members) {
+      f.rejoin = null; f.hold = null;
       f.offset = horse ? { back: range(f.rnd, [3, 7.5]), side: range(f.rnd, [-2, 2]) } : { back: range(f.rnd, [2.5, 7]), side: range(f.rnd, [-3, 3]) };
       if (horse) {
         f.flee = null; f.rejoin = null; f.link = null;
@@ -266,7 +282,7 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
           const p = vergeAt(e, s, side, off, {});
           if (!inCone(p, d0, lead, cos) || !apart(p, cowM)) continue;
           const ax = axisAt(e, s, tmp2);
-          if (houses.blocked(p.x, p.z, K.r + .4) || fenceIndex.blockedMove(ax.x, ax.z, p.x, p.z, K.r) || spawnCarBlocked(p.x, p.z, K)) continue;
+          if (houses.blocked(p.x, p.z, K.r + .4) || fenceIndex.blockedMove(ax.x, ax.z, p.x, p.z, K.r) || railing.blockedMove(ax.x, ax.z, p.x, p.z, K.r + .1) || spawnCarBlocked(p.x, p.z, K)) continue;
           if (!actors.every(b => !b.route || b.kind === 'horse' || (b.x - p.x) ** 2 + (b.z - p.z) ** 2 > clearM ** 2)) continue;
           spots.push({ x: p.x, z: p.z, edge: e.id, s, side, off });
         }
@@ -312,6 +328,15 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
   }
   // Actors without a place (no candidates) are dropped.
   for (let i = actors.length - 1; i >= 0; i--) if (!actors[i].route) actors.splice(i, 1);
+  // Herd animals placed on a railing step off it to their side (after everyone is placed, so the
+  // other actors keep their places).
+  function offRails(group) {
+    for (const a of group) {
+      const p = railing.segments.length && railing.pushOut(a.x, a.z, a.r, tmp);
+      if (p && !houses.blocked(p.x, p.z, a.r)) place(a, p.x, p.z, a.heading);
+    }
+  }
+  offRails(actors.filter(a => a.K.herd));
 
   // --------------------------------------------------------------- driving ----
   // Dynamic blocker of the current mover: car footprints (grown by its radius + 0.15 m) and the
@@ -380,12 +405,13 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
     return carDanger(a.x, a.z, a.K.carNear, a.K.carEta);
   }
 
-  // Turn toward the target and move at speed with the collision step. -> distance moved.
-  function locomote(a, tx, tz, speed) {
+  // Turn toward the target and move at speed with the collision step (apart: steer away from
+  // actors close by). -> distance moved.
+  function locomote(a, tx, tz, speed, apart = true) {
     // Separation from nearby actors and the player.
     let sx = 0, sz = 0;
     hash.query(a.x, a.z, 2.2, near);
-    for (const b of near) {
+    if (apart) for (const b of near) {
       if (b === a) continue;
       const dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz), min = a.r + b.r + .5;
       if (d > 1e-4 && d < min) { sx += dx / d * (min - d) / min; sz += dz / d * (min - d) / min; }
@@ -397,7 +423,7 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
     if (speed <= 0) return 0;
     const d = speed * H * Math.max(.15, Math.cos(Math.min(Math.abs(diff), Math.PI / 2)));
     moverR = a.r; mover = a; moverSolid = a.kind === 'horse'; moverRun = moverSolid && a.flee?.phase === 'run'; moverDepth = dynamicDepth(a.x, a.z);
-    const next = stepMovement(a, Math.sin(a.heading) * d, Math.cos(a.heading) * d, { limit, radius: a.r, houseMargin: a.r, blockedPoint, fenceIndex, dynamicBlocked });
+    const next = stepMovement(a, Math.sin(a.heading) * d, Math.cos(a.heading) * d, { limit, radius: a.r, houseMargin: a.r, blockedPoint, fenceIndex: a.K.herd ? herdFences : fenceIndex, dynamicBlocked });
     const moved = Math.hypot(next.x - a.x, next.z - a.z);
     a.x = next.x; a.z = next.z;
     a.stuck = moved < d * .3 ? a.stuck + H : Math.max(0, a.stuck - H);
@@ -414,7 +440,7 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
       const e = edges[R.edge];
       if (R.s > 12 && R.s < e.length - 12) crossLink(a, 7);
     }
-    const t = routeTarget(a, tmp);
+    const r = routeTarget(a, tmp), t = aim(a, r.x, r.z);
     if (mustWait(a, t.x, t.z)) {
       a.waited += H;
       locomote(a, t.x, t.z, 0);
@@ -425,7 +451,7 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
     a.waited = 0; a.waiting = false;
     const ox = a.x, oz = a.z, moved = locomote(a, t.x, t.z, speed);
     if (a.link) {
-      if (Math.hypot(a.link.x - a.x, a.link.z - a.z) < 1) { Object.assign(R, a.link.route); a.link = null; }
+      if (aimDist(a, t, a.link.x, a.link.z) < 1) { Object.assign(R, a.link.route); a.link = null; }
     } else {
       const ax = axisAt(edges[R.edge], R.s, tmp2);
       R.s = clamp(R.s + (a.x - ox) * ax.tx + (a.z - oz) * ax.tz, 0, edges[R.edge].length);
@@ -434,6 +460,8 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
       a.stuck = 0;
       if (a.link) { a.link = null; R.dir = -R.dir; }
       else if (a.verge > 1.6 && !a.K.herd) { a.verge = Math.max(1.2, a.verge - 1.2); R.off = edges[R.edge].width / 2 + a.verge; }
+      // A follower walking round (rejoin) moves its own line toward the road instead of turning back.
+      else if (a.rejoin && R.off > edges[R.edge].width / 2 - .5) R.off -= 1.2;
       else R.dir = -R.dir;
     }
     return moved;
@@ -447,6 +475,8 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
         const e = edges[n.edge], ax = axisAt(e, n.s, tmp), side = Math.sign((a.x - ax.x) * ax.tz - (a.z - ax.z) * ax.tx) || 1;
         const p = vergeAt(e, n.s, side, e.width / 2 + 2.5, tmp);
         a.clearing = { x: p.x, z: p.z, time: 12, edge: n.edge, s: n.s, side };
+        // A herd animal: the nearest verge spot not behind a railing (on along it to the next gap).
+        if (a.K.herd) herdClearing(a, e, n.s, [side, -side]);
         a.stuck = 0;
         a.yieldAfter = null;
         a.state = 'walk'; a.partner = null;
@@ -456,15 +486,16 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
     }
     if (!a.clearing) return false;
     const c = a.clearing, speed = a.kind === 'cow' ? .8 : a.kind === 'horse' ? 1.1 : a.kind === 'dog' ? 1.6 : Math.max(a.cruise, 1);
-    const moved = locomote(a, c.x, c.z, speed);
+    const g = aim(a, c.x, c.z), moved = locomote(a, g.x, g.z, speed), left = aimDist(a, g, c.x, c.z);
     a.speed = moved / H;
     // The near verge is cut off (the waiting car itself, a fence): step off to the far side instead.
     if (a.stuck > C.stuck && !c.flipped) {
       const e = edges[c.edge], p = vergeAt(e, c.s, -c.side, e.width / 2 + 2.5, tmp);
-      Object.assign(c, { x: p.x, z: p.z, time: 12, flipped: true });
+      Object.assign(c, { x: p.x, z: p.z, time: 12, flipped: true, side: -c.side });
+      if (a.K.herd) herdClearing(a, e, c.s, [c.side]);
       a.stuck = 0;
     }
-    if ((c.time -= H) <= 0 || Math.hypot(c.x - a.x, c.z - a.z) < .8 || roads.depth(a.x, a.z) < -1.5) {
+    if ((c.time -= H) <= 0 || left < .8 || roads.depth(a.x, a.z) < -1.5) {
       a.clearing = null;
       if (a.route && !a.link) {
         // Back on the route along this side.
@@ -473,6 +504,22 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
       }
     }
     return true;
+  }
+
+  // Clearing spot of a herd animal: the verge spot 2.5 m off the road nearest to it, on the given
+  // sides, within 30 m along the edge, that no railing stands in front of; time to walk there.
+  function herdClearing(a, e, s, sides) {
+    if (!railing.runs.length) return;
+    const c = a.clearing, hw = e.width / 2, p = {}, q = {};
+    let bd = Infinity;
+    for (const side of sides) for (let ds = -30; ds <= 30; ds += 2) {
+      const ss = clamp(s + ds, 0, e.length);
+      axisAt(e, ss, q); vergeAt(e, ss, side, hw + 2.5, p);
+      if (railing.blockedMove(q.x, q.z, p.x, p.z, a.r + .1) || houses.blocked(p.x, p.z, a.r + .1)) continue;
+      const d = Math.hypot(p.x - a.x, p.z - a.z) + Math.abs(ds) * .2;
+      if (d < bd) { bd = d; Object.assign(c, { x: p.x, z: p.z, s: ss, side }); }
+    }
+    if (bd < Infinity) c.time = Math.max(c.time, bd / .8 + 6);
   }
 
   // ---------------------------------------------------------------- people ----
@@ -583,12 +630,18 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
   }
   // Cow: trot to the far verge of the nearest road from the dog (or straight away without a road).
   function startFlee(a, b) {
+    endRejoin(a); a.hold = null;
     const R = REACT.cow, n = nearestOnGraph(graph, a.x, a.z, 30);
     if (n) {
       const e = edges[n.edge], ax = axisAt(e, n.s, tmp);
       const side = fleeSide(sideOf(a.x, a.z, ax.x, ax.z, ax.tx, ax.tz), sideOf(b.x, b.z, ax.x, ax.z, ax.tx, ax.tz));
       const along = (a.x - b.x) * ax.tx + (a.z - b.z) * ax.tz >= 0 ? 1 : -1;
-      const p = vergeAt(e, clamp(n.s + along * R.ahead, 0, e.length), side, e.width / 2 + R.verge, tmp);
+      let p = vergeAt(e, clamp(n.s + along * R.ahead, 0, e.length), side, e.width / 2 + R.verge, tmp);
+      // That verge spot behind a railing: on along the road to the next gap (up to 10 m further).
+      for (let ds = R.ahead; ds <= R.ahead + 10 && railing.segments.length; ds += 1) {
+        const s = clamp(n.s + along * ds, 0, e.length), q = vergeAt(e, s, side, e.width / 2 + R.verge, {}), c = axisAt(e, s, tmp2);
+        if (!railing.blockedMove(c.x, c.z, q.x, q.z, a.r + .1)) { p = q; break; }
+      }
       a.flee = { x: p.x, z: p.z, time: R.time, edge: n.edge, side };
     } else {
       const dx = a.x - b.x, dz = a.z - b.z, l = Math.hypot(dx, dz) || 1;
@@ -597,9 +650,9 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
     a.state = 'flee'; a.stuck = 0;
   }
   function fleeStep(a) {
-    const F = a.flee, moved = locomote(a, F.x, F.z, REACT.cow.speed);
+    const F = a.flee, g = aim(a, F.x, F.z), moved = locomote(a, g.x, g.z, REACT.cow.speed), left = aimDist(a, g, F.x, F.z);
     F.time -= H;
-    if (F.time <= 0 || Math.hypot(F.x - a.x, F.z - a.z) < 1 || a.stuck > 2) {
+    if (F.time <= 0 || left < 1 || a.stuck > 2) {
       a.flee = null; a.stuck = 0; a.state = 'graze'; a.timer = range(a.rnd, REACT.cow.rest);
       // The herd keeps to the verge it fled to.
       if (a.leader && a.route && !a.link && F.edge === a.route.edge && F.side) {
@@ -649,12 +702,14 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
       else locomote(a, a.x + Math.sin(a.heading), a.z + Math.cos(a.heading), 0);
     } else {
       const L = a.lead, fx = Math.sin(L.heading), fz = Math.cos(L.heading);
-      const tx = L.x - fx * a.offset.back + fz * a.offset.side, tz = L.z - fz * a.offset.back - fx * a.offset.side;
-      const d = Math.hypot(tx - a.x, tz - a.z);
-      if (d > 2 && !mustWait(a, tx, tz)) {
+      const ox = L.x - fx * a.offset.back + fz * a.offset.side, oz = L.z - fz * a.offset.back - fx * a.offset.side;
+      const g = aim(a, ox, oz), tx = g.x, tz = g.z, d = aimDist(a, g, ox, oz);
+      if (a.rejoin) rejoinStep(a, d, tx, tz, .8);
+      if (a.rejoin) speed = a.speed;
+      else if (d > 2 && !holding(a, L) && !mustWait(a, tx, tz)) {
         a.state = 'walk';
         speed = locomote(a, tx, tz, clamp(.3 + .3 * (d - 2), .3, 1.1)) / H;
-        if (a.stuck > 3) { a.stuck = 0; a.offset.side = -a.offset.side; }
+        if (a.stuck > 3) followerStuck(a, L, d);
       } else {
         if (a.state === 'walk') { a.state = L.state === 'graze' || a.rnd() < .5 ? 'graze' : 'stand'; a.timer = range(a.rnd, [4, 15]); }
         if ((a.timer -= H) <= 0) { a.state = a.state === 'graze' ? 'stand' : 'graze'; a.timer = range(a.rnd, [4, 15]); }
@@ -675,7 +730,7 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
   // Run off from a bark: head up (alert), then to the far verge 15..25 m away from the dog, along the
   // road away from it; stop, look back at the dog, then graze.
   function startHorseFlee(a, b) {
-    endRejoin(a);
+    endRejoin(a); a.hold = null;
     const R = REACT.horse, n = nearestOnGraph(graph, a.x, a.z, 30), dist = range(a.rnd, R.dist);
     let x, z, edge = -1, side = 0;
     if (n) {
@@ -709,14 +764,14 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
       return 0;
     }
     if (F.phase === 'run') {
-      const d = Math.hypot(F.x - a.x, F.z - a.z), want = horseRunSpeed(d, F.top);
+      const g = aim(a, F.x, F.z), gx = g.x, gz = g.z, d = aimDist(a, g, F.x, F.z), want = horseRunSpeed(d, F.top);
       F.v = F.v < want ? Math.min(want, F.v + R.accel * H) : Math.max(want, F.v - R.decel * H);
-      const moved = locomote(a, F.x, F.z, F.v);
+      const moved = locomote(a, gx, gz, F.v);
       if (d < .8 || F.t > R.time || a.stuck > .8) { F.phase = 'look'; F.t = 0; F.v = 0; a.stuck = 0; }
       return moved / H;
     }
-    // Look back at the dog (where it barked, or where it is now), then graze.
-    locomote(a, player ? player.x : F.bx, player ? player.z : F.bz, 0);
+    // Look back at the dog (where it barked, or where it is now), straight at it, then graze.
+    locomote(a, player ? player.x : F.bx, player ? player.z : F.bz, 0, false);
     if (F.t >= F.look) {
       a.flee = null; a.state = 'graze'; a.timer = range(a.rnd, R.rest);
       // The group keeps to the verge it ran to.
@@ -734,8 +789,41 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
     const e = edges[n.edge], ax = axisAt(e, n.s, tmp), lat = (a.x - ax.x) * ax.tz - (a.z - ax.z) * ax.tx;
     const dir = (L.x - a.x) * ax.tx + (L.z - a.z) * ax.tz >= 0 ? 1 : -1;
     a.route = { edge: n.edge, s: n.s, dir, side: Math.sign(lat) || 1, off: Math.max(e.width / 2 + .5, Math.abs(lat)) };
-    a.link = null; a.rejoin = { t: 0 };
+    a.link = null; a.rejoin = { t: 0, x: a.x, z: a.z, stall: 0 };
     return true;
+  }
+  // Round a fence: along the road on its own line until the leader's spot is in straight reach.
+  // No headway for 6 s (fenced in): it gives up and grazes until the leader has moved 6 m.
+  function rejoinStep(a, d, tx, tz, speed) {
+    const J = a.rejoin;
+    J.t += H;
+    if (Math.hypot(a.x - J.x, a.z - J.z) > 1) { J.x = a.x; J.z = a.z; J.stall = 0; } else J.stall += H;
+    if (J.stall > 6) { endRejoin(a); a.hold = { x: a.lead.x, z: a.lead.z, m: 6 }; }
+    else if (d < 6 || J.t > 40 || (J.t > 2 && pathOpen(a, tx, tz))) endRejoin(a);
+    else { a.state = 'walk'; a.speed = follow(a, speed) / H; }
+  }
+  // The straight walk to (tx, tz) is open: no house, fence or railing on it or closer than the
+  // radius anywhere along it (sampled like stepMovement; the fence rule alone checks only the end point).
+  function pathOpen(a, tx, tz) {
+    const n = Math.ceil(Math.hypot(tx - a.x, tz - a.z) / .4), fi = a.K.herd ? herdFences : fenceIndex;
+    let x = a.x, z = a.z;
+    for (let k = 1; k <= n; k++) {
+      const nx = lerp(a.x, tx, k / n), nz = lerp(a.z, tz, k / n);
+      if (fi.blockedMove(x, z, nx, nz, a.r) || houses.blocked(nx, nz, a.r)) return false;
+      x = nx; z = nz;
+    }
+    return true;
+  }
+  // A follower that cannot get to its spot: close to the herd it stays where it is (grazes) until
+  // the leader has moved on; further off it walks round along the road (or tries the other side).
+  function followerStuck(a, L, d) {
+    a.stuck = 0;
+    if (d < 8) a.hold = { x: L.x, z: L.z, m: 2 };
+    else if (!startRejoin(a, L)) a.offset.side = -a.offset.side;
+  }
+  function holding(a, L) {
+    if (a.hold && Math.hypot(L.x - a.hold.x, L.z - a.hold.z) > a.hold.m) a.hold = null;
+    return a.hold !== null && a.hold !== undefined;
   }
   function endRejoin(a) {
     if (!a.rejoin) return;
@@ -767,20 +855,14 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
         const mx = L.x - fx * a.offset.back - fz * a.offset.side, mz = L.z - fz * a.offset.back + fx * a.offset.side;
         if (roads.depth(mx, mz) < depth - .5) { a.offset.side = -a.offset.side; tx = mx; tz = mz; }
       }
-      const d = Math.hypot(tx - a.x, tz - a.z);
-      if (a.rejoin) {
-        // Round a fence: along the road on its own line until the leader's spot is in straight reach.
-        a.rejoin.t += H;
-        if (d < 6 || a.rejoin.t > 40 || (a.rejoin.t > 2 && !fenceIndex.blockedMove(a.x, a.z, tx, tz, a.r))) endRejoin(a);
-        else { a.state = 'walk'; speed = follow(a, 1.3) / H; }
-      }
-      if (a.rejoin) { /* walking round */ } else if (d > 2.5 && !mustWait(a, tx, tz)) {
+      const g = aim(a, tx, tz), d = aimDist(a, g, tx, tz);
+      tx = g.x; tz = g.z;
+      if (a.rejoin) rejoinStep(a, d, tx, tz, 1.3);
+      if (a.rejoin) speed = a.speed;
+      else if (d > 2.5 && !holding(a, L) && !mustWait(a, tx, tz)) {
         a.state = 'walk';
         speed = locomote(a, tx, tz, clamp(.4 + .35 * (d - 2.5), .4, 1.5)) / H;
-        if (a.stuck > 3) {
-          a.stuck = 0;
-          if (!fenceIndex.blockedMove(a.x, a.z, tx, tz, a.r) || !startRejoin(a, L)) a.offset.side = -a.offset.side;
-        }
+        if (a.stuck > 3) followerStuck(a, L, d);
       } else {
         if (a.state === 'walk' || a.state === 'flee') { a.state = L.state === 'graze' || a.rnd() < .6 ? 'graze' : 'stand'; a.timer = range(a.rnd, [5, 18]); }
         if ((a.timer -= H) <= 0) { a.state = a.state === 'graze' ? 'stand' : 'graze'; a.timer = range(a.rnd, [5, 18]); }
@@ -857,6 +939,7 @@ export function createActors({ graph, rects = [], fences = [], ground = () => 0,
       a.state = 'walk'; a.timer = range(a.rnd, [3, 10]); a.partner = null;
       if (a.kind === 'horse') a.flee = null;
       if (a.members) spawnHerd(a, a.members);
+      if (a.K.herd) offRails(a.members ? [a, ...a.members] : [a]);
     }
   }
 

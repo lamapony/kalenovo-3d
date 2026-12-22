@@ -15,7 +15,7 @@ import { inFootprint } from '../src/life/vehicles/pose.js';
 import { createFenceIndex } from '../src/playerMove.js';
 import { inRect } from '../src/village/plan.js';
 import { markerViolations } from './markerRule.js';
-import { graph, rects, fences, meta, view, spawn } from './actorsWorld.js';
+import { graph, rects, fences, railings, meta, view, spawn } from './actorsWorld.js';
 
 const limit = meta.halfSizeM - 12;
 const H = ACTORS.step;
@@ -128,8 +128,8 @@ test('counts: one group of 3 horses at density 1, 5 at 2, halved like the cows (
 test('determinism: every other actor keeps its place, look and route with the horses added; horses repeat by seed', () => {
   for (const seed of [1, 2, 9]) {
     const counts = actorCounts(1), without = { ...counts, horses: 0 };
-    const A = createActors({ graph, rects, fences, seed, counts, view, limit });
-    const B = createActors({ graph, rects, fences, seed, counts: without, view, limit });
+    const A = createActors({ graph, rects, fences, rails: railings, seed, counts, view, limit });
+    const B = createActors({ graph, rects, fences, rails: railings, seed, counts: without, view, limit });
     const others = A.actors.filter(a => a.kind !== 'horse');
     assert.equal(others.length, B.actors.length);
     others.forEach((a, i) => {
@@ -138,7 +138,7 @@ test('determinism: every other actor keeps its place, look and route with the ho
     });
     // Horses come last, after every other actor.
     assert.ok(A.actors.slice(-counts.horses).every(a => a.kind === 'horse'));
-    const A2 = createActors({ graph, rects, fences, seed, counts, view, limit });
+    const A2 = createActors({ graph, rects, fences, rails: railings, seed, counts, view, limit });
     assert.deepEqual(A2.actors.filter(a => a.kind === 'horse').map(a => [a.x, a.z, a.look.paint]), A.actors.filter(a => a.kind === 'horse').map(a => [a.x, a.z, a.look.paint]));
   }
 });
@@ -149,7 +149,7 @@ test('start view: the whole group 13..30 m ahead inside the phone cone (was 35..
     let shown = 0;
     for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 11]) {
       const traffic = createTraffic({ graph, seed, max: fleetSize(1), view });
-      const A = createActors({ graph, rects, fences, seed, counts: actorCounts(1, opt), view, limit, cars: traffic.vehicles });
+      const A = createActors({ graph, rects, fences, rails: railings, seed, counts: actorCounts(1, opt), view, limit, cars: traffic.vehicles });
       const horses = A.actors.filter(a => a.kind === 'horse'), cows = A.actors.filter(a => a.kind === 'cow');
       assert.equal(horses.length, actorCounts(1, opt).horses);
       const inView = horses.map(h => { const dx = h.x - view.x, dz = h.z - view.z, d = Math.hypot(dx, dz); return d >= 13 && d <= 30 && (dx * view.fx + dz * view.fz) / d > .962; });
@@ -173,7 +173,7 @@ test('start view: the whole group 13..30 m ahead inside the phone cone (was 35..
 test('followers never stand on the leader or another horse: spawn for 20 seeds and densities 1, 2, and after a respawn', () => {
   const gaps = horses => { let m = Infinity; for (const a of horses) for (const b of horses) if (a !== b) m = Math.min(m, Math.hypot(a.x - b.x, a.z - b.z)); return m; };
   for (let seed = 1; seed <= 20; seed++) for (const dens of [1, 2]) {
-    const A = createActors({ graph, rects, fences, seed, counts: actorCounts(dens, { webgl: true }), view, limit });
+    const A = createActors({ graph, rects, fences, rails: railings, seed, counts: actorCounts(dens, { webgl: true }), view, limit });
     const horses = A.actors.filter(a => a.kind === 'horse');
     assert.ok(gaps(horses) > 2 * KINDS.horse.r, `seed ${seed}: spawn gap ${gaps(horses).toFixed(2)}`);
     // The player far away and nothing visible: the whole group respawns on the ring.
@@ -194,7 +194,7 @@ function barkAt(A, dist) {
 
 test('bark within 18 m: heads up, they run off (3..5 m/s, trot into canter) 15..25 m away, look back at the dog, graze; nothing crossed', () => {
   for (const seed of [1, 3, 5]) {
-    const A = createActors({ graph, rects, fences, seed, counts: actorCounts(1), view, limit });
+    const A = createActors({ graph, rects, fences, rails: railings, seed, counts: actorCounts(1), view, limit });
     const { b } = barkAt(A, 6);
     const player = { x: b.x, z: b.z, r: .3 }, ctx = { player };
     const horses = A.actors.filter(a => a.kind === 'horse');
@@ -230,7 +230,7 @@ test('bark within 18 m: heads up, they run off (3..5 m/s, trot into canter) 15..
     }
     assert.ok(near.some(h => seen.get(h).gallop > .5), `seed ${seed}: nobody cantered`);
     // Nothing beyond 18 m.
-    const B = createActors({ graph, rects, fences, seed, counts: actorCounts(1), view, limit });
+    const B = createActors({ graph, rects, fences, rails: railings, seed, counts: actorCounts(1), view, limit });
     const far = barkAt(B, REACT.horse.hear + 6).b;
     B.hear(far.x, far.z); B.step({ player: { ...far, r: .3 } });
     for (const h of B.actors.filter(a => a.kind === 'horse')) if (Math.hypot(h.x - far.x, h.z - far.z) > REACT.horse.hear) assert.notEqual(h.state, 'flee');
@@ -242,7 +242,7 @@ test('a car waits behind a horse standing on the road (an animal: it honks) and 
   const main = graph.edges.find(e => e.name === MAIN_STREET && e.length > 1500);
   const pilot = createLanePilot(graph, { seed: 5, start: { edge: main.id, dir: 'fwd', s: 300 } });
   pilot.fastForward(12);
-  const A = createActors({ graph, rects, fences, seed: 1, counts: actorCounts(1), view, limit });
+  const A = createActors({ graph, rects, fences, rails: railings, seed: 1, counts: actorCounts(1), view, limit });
   const horse = A.obstacles.find(o => o.kind === 'horse'), p = pilot.pointAt(PILOT.overhang + 20);
   const o = { ...horse, x: p.x, z: p.z };
   assert.ok(o.slow && o.honk && o.r === KINDS.horse.obstacleR);
@@ -263,7 +263,7 @@ test('ten minutes with cars, 2 seeds, density 2: no horse stuck, NaN, inside a h
   for (const seed of [1, 4]) {
     const visible = viewCone(view);
     const traffic = createTraffic({ graph, seed, max: fleetSize(2), view });
-    const A = createActors({ graph, rects, fences, seed, counts: actorCounts(2), view, limit, cars: traffic.vehicles });
+    const A = createActors({ graph, rects, fences, rails: railings, seed, counts: actorCounts(2), view, limit, cars: traffic.vehicles });
     const player = { x: spawn.x, z: spawn.z, r: .35 }, ctx = { player, visible };
     const horses = A.actors.filter(a => a.kind === 'horse'), travelled = new Map(), still = new Map(), obstacles = [];
     assert.equal(horses.length, 5);

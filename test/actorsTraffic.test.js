@@ -5,7 +5,7 @@ import { createLanePilot, PILOT } from '../src/life/traffic/lanePilot.js';
 import { MAIN_STREET } from '../src/life/graph/laneGraph.js';
 import { createActors } from '../src/life/actors/actors.js';
 import { actorCounts } from '../src/life/actors/kinds.js';
-import { graph, rects, fences, meta, view, spawn } from './actorsWorld.js';
+import { graph, rects, fences, railings, meta, view, spawn } from './actorsWorld.js';
 
 const H = PILOT.step;
 const main = graph.edges.find(e => e.name === MAIN_STREET && e.length > 1500);
@@ -20,7 +20,7 @@ test('fleet plus actors for ten minutes, 3 seeds: no car ever touches a person o
   for (const seed of [1, 2, 3]) {
     const visible = viewCone(view);
     const traffic = createTraffic({ graph, seed, max: fleetSize(2), view });
-    const actors = createActors({ graph, rects, fences, seed, counts: actorCounts(2), view, limit: meta.halfSizeM - 12 });
+    const actors = createActors({ graph, rects, fences, rails: railings, seed, counts: actorCounts(2), view, limit: meta.halfSizeM - 12 });
     const player = { x: spawn.x, z: spawn.z, r: .35 }, ctx = { player, visible };
     const obstacles = [];
     let close = 0, slowing = 0;
@@ -103,7 +103,7 @@ test('initial placement and respawns keep every herd member, person and dog clea
   for (const seed of [45, 46]) {
     const visible = viewCone(view);
     const traffic = createTraffic({ graph, seed, max: fleetSize(2), view });
-    const actors = createActors({ graph, rects, fences, seed, counts: actorCounts(2), view, cars: traffic.vehicles, limit: meta.halfSizeM - 12 });
+    const actors = createActors({ graph, rects, fences, rails: railings, seed, counts: actorCounts(2), view, cars: traffic.vehicles, limit: meta.halfSizeM - 12 });
     const checkAll = label => {
       for (const a of actors.actors) for (const v of traffic.vehicles) {
         if (Math.abs(a.x - v.pilot.state.x) > 8 || Math.abs(a.z - v.pilot.state.z) > 8) continue;
@@ -122,7 +122,7 @@ test('initial placement and respawns keep every herd member, person and dog clea
 
   // Respawns: park cars directly on road lanes near spawn candidates and move the player to trigger herd, people and dog respawns.
   const traffic = createTraffic({ graph, seed: 45, max: fleetSize(2), view });
-  const actors = createActors({ graph, rects, fences, seed: 45, counts: actorCounts(2), view, cars: traffic.vehicles, limit: meta.halfSizeM - 12 });
+  const actors = createActors({ graph, rects, fences, rails: railings, seed: 45, counts: actorCounts(2), view, cars: traffic.vehicles, limit: meta.halfSizeM - 12 });
   let herdRespawns = 0, otherRespawns = 0;
   for (let step = 0; step < 300; step++) {
     const px = spawn.x + Math.sin(step * .25) * 400, pz = spawn.z + Math.cos(step * .19) * 300;

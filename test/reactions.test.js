@@ -5,7 +5,7 @@ import { createActors, ACTORS } from '../src/life/actors/actors.js';
 import { actorCounts } from '../src/life/actors/kinds.js';
 import { randomGenerator } from '../src/geo.js';
 import { nearestOnGraph } from '../src/life/graph/laneGraph.js';
-import { graph, rects, fences, meta, view, osm } from './actorsWorld.js';
+import { graph, rects, fences, railings, meta, view, osm } from './actorsWorld.js';
 import { createLife } from '../src/life/index.js';
 
 const limit = meta.halfSizeM - 12;
@@ -61,7 +61,7 @@ test('village dog: bark-back plan within 25 m, bark head and jaw pulse like the 
 
 // Real village actors (density 2), warmed up; a stand-in player that the test moves.
 function world(seed = 1) {
-  const A = createActors({ graph, rects, fences, seed, counts: actorCounts(2), view, limit });
+  const A = createActors({ graph, rects, fences, rails: railings, seed, counts: actorCounts(2), view, limit });
   const ctx = { player: { x: 1e6, z: 1e6, r: .3 } };
   for (let i = 0; i < 20 / H; i++) A.step(ctx);
   return { A, ctx };
@@ -176,7 +176,7 @@ test('village dogs within 25 m bark back once (an event) and trot toward the pla
 });
 
 test('createLife: a bark reaches the actors; under lifeFreeze nothing reacts', () => {
-  const houses = { rects, fenceColliders: fences };
+  const houses = { rects, fenceColliders: fences, railings };
   const make = params => createLife({ params: { life: 1, lifeDensity: 1, lifeSeed: 1, player: 'dog', ...params }, meta, osm, houses, ground: () => 0, loadDogModel: () => null });
   for (const freeze of [null, 5]) {
     const life = make({ lifeFreeze: freeze });

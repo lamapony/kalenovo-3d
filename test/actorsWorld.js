@@ -1,7 +1,9 @@
 // Real village data for the actor tests, prepared exactly as in main.js and tools/reach.mjs:
-// lane graph, house rects (generic plan, passport houses, annexes, the Школьная–Таёжная lane) and fence segments.
+// lane graph, house rects (generic plan, passport houses, annexes, the Школьная–Таёжная lane), fence segments and
+// the street railing segments.
 import fs from 'node:fs';
-import { alignStreet, alignWayEnd } from '../src/village/street.js';
+import { alignStreet, alignWayEnd, mainSidewalkRuns } from '../src/village/street.js';
+import { MAIN_STREET_WIDTH } from '../src/village/plan.js';
 import { loadPassports, streetLines } from '../src/village/passports.js';
 import { collectFootprints, wayLines, planVillage, fenceColliders } from '../src/village/plan.js';
 import { layoutMainStreet } from '../src/village/kit/layout.js';
@@ -32,5 +34,7 @@ for (const plot of main.plots) {
 }
 export const rects = [...plan.rects, ...main.rects, ...lane.rects, ...extra];
 export const fences = [...fenceColliders(plan.plots), ...main.colliders, ...lane.colliders];
+// The drawn street railings (buildings.js), solid for cows and horses.
+export const railings = mainSidewalkRuns(lines, main.plots, doc, meta, MAIN_STREET_WIDTH / 2).railings;
 export const spawn = meta.defaultSpawn;
 export const view = { x: spawn.x, z: spawn.z, fx: -Math.sin(1.75), fz: -Math.cos(1.75) };

@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
 import { stack, setCurrentStack, time as globalTime } from 'three/tsl';
 import { createLife } from '../src/life/index.js';
-import { osm, meta, rects, fences } from './actorsWorld.js';
+import { osm, meta, rects, fences, railings } from './actorsWorld.js';
 import { SHADOW_LAYER } from '../src/village/shadowMerge.js';
 import { ACTOR_DRAW_DISTANCE, VEHICLE_DRAW_DISTANCE, SHADOW_DISTANCE } from '../src/life/cull.js';
 import { parseParams } from '../src/params.js';
 import { streetView } from '../src/views.js';
 import { actorCounts } from '../src/life/actors/kinds.js';
 
-const houses = { rects, fenceColliders: fences };
+const houses = { rects, fenceColliders: fences, railings };
 const base = { life: 1, lifeDensity: 1, lifeSeed: 1, lifeFreeze: null };
 const flat = () => 0, noModel = () => null;
 const make = (params, extra = {}) => createLife({ params: { ...base, ...params }, meta, osm, houses, ground: flat, loadDogModel: noModel, ...extra });

@@ -8,7 +8,7 @@ import { animalInstance } from '../src/life/animals/instances.js';
 import { inRect } from '../src/village/plan.js';
 import { createFenceIndex } from '../src/playerMove.js';
 import { randomGenerator } from '../src/geo.js';
-import { graph, rects, fences, meta, view, spawn } from './actorsWorld.js';
+import { graph, rects, fences, railings, meta, view, spawn } from './actorsWorld.js';
 
 const limit = meta.halfSizeM - 12;
 
@@ -55,7 +55,7 @@ test('counts: 14 people, 4 cows in one herd, 3 dogs at density 1; 24, 8, 4 at 2;
 // Runs actors for `seconds`, checking every step: centre outside every house, no move through a
 // fence, finite. -> actors
 function simulate(seed, seconds, counts = actorCounts(2), onStep = null) {
-  const A = createActors({ graph, rects, fences, seed, counts, view, limit });
+  const A = createActors({ graph, rects, fences, rails: railings, seed, counts, view, limit });
   const fenceIndex = createFenceIndex(fences);
   // Test-side house grid (by rect centre; every rect is smaller than the 3x3 cells around a point).
   const cell = 30, grid = new Map();
@@ -105,7 +105,7 @@ test('herds keep together: followers stay near their leader', () => {
 test('deterministic by seed; the start view shows people, the first herd and a dog', () => {
   const a = simulate(7, 30), b = simulate(7, 30);
   assert.deepEqual(a.actors.map(x => [x.kind, x.x, x.z, x.heading]), b.actors.map(x => [x.kind, x.x, x.z, x.heading]));
-  const A = createActors({ graph, rects, fences, seed: 7, counts: actorCounts(1), view, limit });
+  const A = createActors({ graph, rects, fences, rails: railings, seed: 7, counts: actorCounts(1), view, limit });
   const inView = x => { const dx = x.x - view.x, dz = x.z - view.z, d = Math.hypot(dx, dz); return d < 130 && (dx * view.fx + dz * view.fz) / d > .8; };
   assert.ok(A.actors.filter(x => x.kind !== 'cow' && x.kind !== 'dog' && inView(x)).length >= 5);
   assert.ok(A.actors.some(x => x.kind === 'cow' && x.leader && inView(x)));
@@ -116,7 +116,7 @@ test('deterministic by seed; the start view shows people, the first herd and a d
 
 test('spawn and despawn only out of view, far from the player', () => {
   const visible = (x, z) => Math.hypot(x - spawn.x, z - spawn.z) < 120 || (x - spawn.x) * view.fx + (z - spawn.z) * view.fz > 0;
-  const A = createActors({ graph, rects, fences, seed: 11, counts: actorCounts(2), view, visible, limit });
+  const A = createActors({ graph, rects, fences, rails: railings, seed: 11, counts: actorCounts(2), view, visible, limit });
   const ctx = { player: { x: spawn.x, z: spawn.z, r: .3 }, visible };
   let jumps = 0;
   for (let i = 0; i < 300 / ACTORS.step; i++) {
@@ -135,7 +135,7 @@ test('spawn and despawn only out of view, far from the player', () => {
 });
 
 test('all fields packed for people and animals stay finite across many steps, and a trotting village dog raises trot above 0', () => {
-  const A = createActors({ graph, rects, fences, seed: 1, counts: actorCounts(2), view, limit });
+  const A = createActors({ graph, rects, fences, rails: railings, seed: 1, counts: actorCounts(2), view, limit });
   const ctx = { player: { x: spawn.x, z: spawn.z, r: .3 } };
   const pose = {}, personState = {}, animalState = {};
   let maxDogTrot = 0, trottingSteps = 0;

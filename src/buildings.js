@@ -6,8 +6,7 @@ import { createVillageMaterials } from './village/materials.js';
 import { buildHouse, buildOutbuilding } from './village/house.js';
 import { createFences } from './fences.js';
 import { buildPoles, buildStreetPoles, buildSidewalks } from './village/poles.js';
-import { sidewalkRuns, railGapBreaks } from './village/street.js';
-import { toLocal } from './geo.js';
+import { plotGates, mainSidewalkRuns } from './village/street.js';
 import { powerLineLayout, polePins } from './village/powerLines.js';
 import { MAIN_STREET_WIDTH } from './village/plan.js';
 import { LineSegments2 } from 'three/addons/lines/webgpu/LineSegments2.js';
@@ -154,26 +153,20 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
   const mainWays = lines.filter(l => l.name === 'улица Толстихина').map(l => l.points);
   const vergeItems = buildVerge(B, (x, z) => ground(x, z) + mainStreetLift(nearestOnLines(x, z, mainWays).distance), main.plots);
   // Power line of the main street: poles in the verge in front of the fences, both sides.
-  let sidewalkPieces = 0;
+  let sidewalkPieces = 0, railings = [];
   if (options.poles !== false) {
-    const gates = main.plots.flatMap(p => p.fences.flatMap(f => f.gates.map(g => {
-      const len = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]) || 1;
-      return { x: f.a[0] + (f.b[0] - f.a[0]) * g.t / len, z: f.a[1] + (f.b[1] - f.a[1]) * g.t / len, w: g.type === 'wicket' ? 1.2 : g.width + 1.5, noRailBreak: g.railBreak === false };
-    })));
+    const gates = plotGates(main.plots);
     const layout = powerLineLayout(mainLines, {
       fences: main.colliders, rects: [...main.rects, ...plan.rects, ...mainRects], roadHalf: MAIN_STREET_WIDTH / 2,
       houses: main.plots.filter(p => p.house).map(p => p.house), gates,
       pins: polePins(passportDoc.poleRefs, meta),
     });
     const street = buildStreetPoles(B, layout, ground);
-    // East part: curb and railing sections on the south side (observed east002-east042).
-    const ends = passportDoc.sidewalkEnds?.map(([lat, lon]) => toLocal(lon, lat, meta));
-    const breaks = [...gates.filter(g => !g.noRailBreak), ...railGapBreaks(passportDoc.railGaps, meta)];
-    const anchor = passportDoc.railPatternAnchor && toLocal(passportDoc.railPatternAnchor[1], passportDoc.railPatternAnchor[0], meta);
-    const north = passportDoc.northRail && [passportDoc.northRail.from, passportDoc.northRail.to].map(([lat, lon]) => toLocal(lon, lat, meta));
-    // Rounded south-west corner of the junction (east/002 S): curb and railing round it.
-    const corner = passportDoc.junctionMouth?.corner?.map(([lat, lon]) => toLocal(lon, lat, meta));
-    sidewalkPieces = buildSidewalks(B, sidewalkRuns(mainLines, ends, { roadHalf: MAIN_STREET_WIDTH / 2, gates: breaks, anchor, north, corner }), ground);
+    // East part: curb and railing sections on the south side (observed east002-east042), the north
+    // run and the rounded south-west corner of the junction (east/002 S).
+    const runs = mainSidewalkRuns(mainLines, main.plots, passportDoc, meta, MAIN_STREET_WIDTH / 2) ?? { curbs: [], railings: [] };
+    sidewalkPieces = buildSidewalks(B, runs, ground);
+    railings = runs.railings;
     poleBuild.count += street.count; poleBuild.wires = poleBuild.wires.concat(street.wires);
   }
 
@@ -317,6 +310,8 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
     rects: [...plan.rects, ...mainRects, ...lane.rects],
     plots: [...plan.plots, ...main.plots, ...lane.plots],
     fenceColliders: [...fenceColliders(plan.plots), ...main.colliders, ...lane.colliders],
+    // The drawn street railing runs [{ side, pts }]: solid for cows and horses only (life/actors/rails.js).
+    railings,
     family,
     gardenBirches: [...yards.birches, ...lane.trees],
     fieldTrees,

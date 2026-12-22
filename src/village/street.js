@@ -121,6 +121,28 @@ export function railGapBreaks(gaps, meta) {
   });
 }
 
+// Gates of the passport plots (kit layout plots) as { x, z, w, noRailBreak } (world): breaks in
+// the railing runs, and keep-clear spots for the power line.
+export function plotGates(plots) {
+  return plots.flatMap(p => p.fences.flatMap(f => f.gates.map(g => {
+    const len = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]) || 1;
+    return { x: f.a[0] + (f.b[0] - f.a[0]) * g.t / len, z: f.a[1] + (f.b[1] - f.a[1]) * g.t / len, w: g.type === 'wicket' ? 1.2 : g.width + 1.5, noRailBreak: g.railBreak === false };
+  })));
+}
+// Curb and railing runs of улица Толстихина exactly as drawn (buildings.js): lines the street's
+// local polylines, plots the passport plots, doc the passport file (sidewalkEnds, railGaps,
+// railPatternAnchor, northRail, junctionMouth.corner). Null without sidewalkEnds.
+export function mainSidewalkRuns(lines, plots, doc, meta, roadHalf) {
+  const ll = p => toLocal(p[1], p[0], meta);
+  const ends = doc.sidewalkEnds?.map(ll);
+  if (!ends) return null;
+  const breaks = [...plotGates(plots).filter(g => !g.noRailBreak), ...railGapBreaks(doc.railGaps, meta)];
+  const anchor = doc.railPatternAnchor && ll(doc.railPatternAnchor);
+  const north = doc.northRail && [doc.northRail.from, doc.northRail.to].map(ll);
+  const corner = doc.junctionMouth?.corner?.map(ll);
+  return sidewalkRuns(lines, ends, { roadHalf, gates: breaks, anchor, north, corner });
+}
+
 // Curb and railing runs along the south edge of the street between the two observed ends (east
 // part: a concrete curb, a walkway and black metal railing sections on the south side, broken at
 // every gate and drive and now and then). lines: local polylines; ends: two [x, z] points;
