@@ -10,10 +10,14 @@ import {
 // shaded grey, not the lit white of the fields. Every scale fades to its own mean where its
 // wavelength gets under about three pixels, so nothing shimmers and a sub-pixel wood keeps its mean.
 export const HILL_WOOD = {
-  pine: [.0052, .0084, .0042], // needle crowns, lit and shaded mean: near black-green
-  leafless: [.043, .044, .034], // bare birch and larch twigs, a warm grey
+  pine: [.005, .0088, .0038], // needle crowns, lit and shaded mean: near black-green
+  leafless: [.04, .042, .03], // bare birch twigs, a pale grey (the snow shines through)
+  larch: [.043, .035, .022], // larch in November, its needles fallen or rust-brown
   snow: [.12, .132, .084], // snow between the crowns, in their shade (green-leaning: the sky fill and AgX add violet)
-  share: [.12, .34], // snow seen between the crowns: pine, leafless
+  // Snow seen between the crowns: pine, birch, larch. The November balloon shots (air-dir000, 090):
+  // birch about 8 L over pine, larch between, both nearly neutral; steps, not levels, are matched.
+  share: [.13, .26, .1],
+  larchPatch: 140, // m, the leafless wood splits into birch and larch patches (50 to 300 m)
   sunSlope: .22, // more snow between them on steep slopes facing the sun
   clump: 18, // m, groups of crowns and gaps
   crown: 5.5, // m, one crown (points 4 to 7 m apart)
@@ -29,15 +33,27 @@ export const HILL_WOOD = {
 export const fall = (a, b, x) => float(1).sub(smoothstep(a, b, x));
 const keep = (pixel, metres) => fall(.2, .34, pixel.div(metres));
 
+// Share of larch in the leafless wood at p3 (world x, y / upright, z): soft patches of 50 to 300 m,
+// faded to a mixed mean where a patch gets under a few pixels.
+export function larchShare(p3, pixel) {
+  const W = HILL_WOOD;
+  const n = mx_noise_float(p3.div(W.larchPatch).add(3.3)).add(mx_noise_float(p3.div(W.larchPatch * .4).add(9.1)).mul(.35).mul(keep(pixel, W.larchPatch * .4)));
+  return mix(float(.22), smoothstep(-.1, .3, n).mul(.55), keep(pixel, W.larchPatch));
+}
+
 // -> { colour, wood }: colour of the ground at p (world xz, y = world height) where the forest
 // cover there is `cover` (0..1, the map's cells linearly filtered) with leafless share `leafless`;
 // pixel = metres per pixel; slope = 1 - n.y; sunFacing = the normal's dot with the sun in the
 // horizontal plane (0..1). `ground` is the colour where there are no trees. Pure TSL graph, no
 // textures. The crowns and clumps are 3D noise in the world (x, y, z), cells taller than wide: on a
 // slope they lie in the slope's own plane, upright and not stretched along it, fixed in the world.
-export function hillWood({ p, y, cover, leafless, pixel, slope, sunFacing, ground }) {
+export function hillWood({ p, y, cover, leafless, pixel, slope, sunFacing, ground, view = float(1) }) {
   const W = HILL_WOOD;
   const p3 = vec3(p.x, (y ?? float(0)).div(W.upright), p.y);
+  // view: cosine between the eye and the ground's normal. Seen at a slant the standing crowns hide
+  // the snow between them, so the gaps do not lie as flat white dashes in rows.
+  const hidden = mix(float(.4), float(1), smoothstep(.08, .5, view));
+  const larch = larchShare(p3, pixel).mul(leafless);
   // Ragged edges of the stands: noise at about 80 m and 15 m, each faded by its pixel size. The
   // wood thins out over 60 to 150 m (dens 1 -> 0): its crowns get smaller and fewer, groups and
   // single trees stand on the snow, then single trees strewn over the clearing (singles).
@@ -56,7 +72,7 @@ export function hillWood({ p, y, cover, leafless, pixel, slope, sunFacing, groun
   const trees = clamp(wood.add(singles), 0, 1);
 
   // Snow between the crowns: the share by kind and sunny steepness, broken into clumps and crowns.
-  const share = mix(float(W.share[0]), float(W.share[1]), leafless).add(smoothstep(.12, .32, slope).mul(sunFacing).mul(W.sunSlope));
+  const share = mix(mix(float(W.share[0]), float(W.share[1]), leafless), float(W.share[2]), larch).add(smoothstep(.12, .32, slope).mul(sunFacing).mul(W.sunSlope)).mul(hidden);
   const clumps = mx_noise_float(p3.div(W.clump).add(1.3)).mul(1.2).add(mx_noise_float(p3.div(60).add(8.2)).mul(.3));
   const patchy = float(1).sub(float(1).sub(clamp(share.mul(clumps.mul(keep(pixel, W.clump)).add(1)), 0, 1)).mul(dens));
   // Single crowns: dark points 4 to 7 m apart with snow between them, sharp while a crown is wider
@@ -65,7 +81,7 @@ export function hillWood({ p, y, cover, leafless, pixel, slope, sunFacing, groun
   const t = float(1).sub(patchy).mul(.85).add(.08); // crown radius in cell units by the snow share
   const gap = smoothstep(t.sub(.06), t.add(.06), f1);
   const snow = mix(patchy, gap, fall(.55, 1.1, pixel.div(W.crown)));
-  const crowns = mix(vec3(...W.pine), vec3(...W.leafless), leafless).mul(mx_noise_float(p3.div(32).add(5.5)).mul(.3).mul(keep(pixel, 32)).add(1));
+  const crowns = mix(mix(vec3(...W.pine), vec3(...W.leafless), leafless), vec3(...W.larch), larch).mul(mx_noise_float(p3.div(32).add(5.5)).mul(.3).mul(keep(pixel, 32)).add(1));
   const woodColour = mix(crowns, vec3(...W.snow), snow);
   return { colour: mix(ground, woodColour, trees), wood: trees };
 }
