@@ -141,7 +141,9 @@ export function troddenMaterial() {
   // The tone curve flattens the sunlit snow's highlights: the same L step needs a deeper factor in
   // the sun (shadow map, decal.js) than in the shade.
   const sunny = sunShadowed().mul(min(fillStrength.mul(2), float(1)));
-  const pathTint = mix(vec3(.7, .69, .7), vec3(.5, .49, .5), sunny), tyreTint = mix(vec3(.82, .82, .84), vec3(.68, .68, .7), sunny);
+  // Measured in the sun at .5 / .68: path 2.6 L, tyre 5.4 L; asked: drives 8 to 11, footpaths 6 to
+  // 9. The tone curve's shoulder roughly halves the step, so the sunlit factors go about twice as deep.
+  const pathTint = mix(vec3(.68, .675, .68), vec3(.3, .295, .3), sunny), tyreTint = mix(vec3(.76, .76, .78), vec3(.46, .46, .48), sunny);
   const tint = mix(mix(vec3(.8, .79, .79), tyreTint, isTyre), pathTint, isPath);
   const grey = mix(vec3(1), tint, max(mix(cFar, r0.c, near), between).mul(.95));
   m.colorNode = relight(nWorld, grey);
