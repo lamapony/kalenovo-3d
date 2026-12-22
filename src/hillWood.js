@@ -10,13 +10,16 @@ import {
 // shaded grey, not the lit white of the fields. Every scale fades to its own mean where its
 // wavelength gets under about three pixels, so nothing shimmers and a sub-pixel wood keeps its mean.
 export const HILL_WOOD = {
-  pine: [.005, .0088, .0038], // needle crowns, lit and shaded mean: near black-green
-  leafless: [.04, .042, .03], // bare birch twigs, a pale grey (the snow shines through)
-  larch: [.043, .035, .022], // larch in November, its needles fallen or rust-brown
-  snow: [.12, .132, .084], // snow between the crowns, in their shade (green-leaning: the sky fill and AgX add violet)
+  pine: [.036, .048, .03], // needle crowns, lit and shaded mean: dark green-grey (the photo's slope: L 22 to 29)
+  leafless: [.064, .067, .048], // bare birch twigs, a pale grey (the snow shines through)
+  larch: [.069, .056, .035], // larch in November, its needles fallen or rust-brown
+  snow: [.21, .21, .17], // snow between the crowns, in their shade (warm-leaning: the sky fill turns it cyan)
   // Snow seen between the crowns: pine, birch, larch. The November balloon shots (air-dir000, 090):
   // birch about 8 L over pine, larch between, both nearly neutral; steps, not levels, are matched.
-  share: [.13, .26, .1],
+  // Many small dim places, 25 to 35 % of the slope (LOOK-FIXES2 part 1), not few bright dots.
+  share: [.3, .34, .27],
+  dimSnow: 4.5, // snow between the crowns at most this much the crowns' albedo (at most 2.5 times their L)
+  gapSize: 9, // m, noise varying the gaps' size .5 to 1.5
   larchPatch: 140, // m, the leafless wood splits into birch and larch patches (50 to 300 m)
   sunSlope: .22, // more snow between them on steep slopes facing the sun
   clump: 18, // m, groups of crowns and gaps
@@ -52,7 +55,7 @@ export function hillWood({ p, y, cover, leafless, pixel, slope, sunFacing, groun
   const p3 = vec3(p.x, (y ?? float(0)).div(W.upright), p.y);
   // view: cosine between the eye and the ground's normal. Seen at a slant the standing crowns hide
   // the snow between them, so the gaps do not lie as flat white dashes in rows.
-  const hidden = mix(float(.4), float(1), smoothstep(.08, .5, view));
+  const hidden = mix(float(.7), float(1), smoothstep(.08, .5, view));
   const larch = larchShare(p3, pixel).mul(leafless);
   // Ragged edges of the stands: noise at about 80 m and 15 m, each faded by its pixel size. The
   // wood thins out over 60 to 150 m (dens 1 -> 0): its crowns get smaller and fewer, groups and
@@ -78,10 +81,14 @@ export function hillWood({ p, y, cover, leafless, pixel, slope, sunFacing, groun
   // Single crowns: dark points 4 to 7 m apart with snow between them, sharp while a crown is wider
   // than about a pixel and a half, faded to the mean where it gets under a pixel.
   const f1 = mx_worley_noise_float(p3.div(W.crown));
-  const t = float(1).sub(patchy).mul(.85).add(.08); // crown radius in cell units by the snow share
-  const gap = smoothstep(t.sub(.06), t.add(.06), f1);
+  const t = float(1).sub(patchy).mul(.85).add(.08) // crown radius in cell units by the snow share,
+    .sub(mx_noise_float(p3.div(W.gapSize).add(2.7)).mul(.12).mul(keep(pixel, W.gapSize))); // gaps of different size
+  // The gap's edge at least half a pixel wide, so a gap under a pixel is a dim smear, not a bright dot.
+  const soft = pixel.div(W.crown).mul(.5).max(.06);
+  const gap = smoothstep(t.sub(soft), t.add(soft), f1);
   const snow = mix(patchy, gap, fall(.55, 1.1, pixel.div(W.crown)));
   const crowns = mix(mix(vec3(...W.pine), vec3(...W.leafless), leafless), vec3(...W.larch), larch).mul(mx_noise_float(p3.div(32).add(5.5)).mul(.3).mul(keep(pixel, 32)).add(1));
-  const woodColour = mix(crowns, vec3(...W.snow), snow);
+  // The snow there lies in the crowns' shade: dim, at most dimSnow times the crowns (no bright dot).
+  const woodColour = mix(crowns, crowns.mul(W.dimSnow).min(vec3(...W.snow)), snow);
   return { colour: mix(ground, woodColour, trees), wood: trees };
 }

@@ -58,11 +58,11 @@ export function createSkylineMesh(trees, edge = new Float32Array(0)) {
   });
   // The wood's own mean (crowns with the snow seen between them, hillWood.js), so a crest of trees
   // in front of a further slope is no darker than the wood it stands in.
-  const W = HILL_WOOD, mean = (c, k) => c.map((v, i) => v * (1 - W.share[k]) + W.snow[i] * W.share[k]);
+  const W = HILL_WOOD, mean = (c, k) => c.map((v, i) => v * (1 - W.share[k]) + Math.min(W.snow[i], v * W.dimSnow) * W.share[k]);
   const snowy = mix(vec3(...mean(W.pine, 0)), mix(vec3(...mean(W.leafless, 1)), vec3(...mean(W.larch, 2)), .4), kind.x);
   // The near stands' edge trees are seen from the side, not over a crest: the crowns themselves with
   // little snow between them (a third of the share; birch, more: the snow shows through its twigs).
-  const side = (c, k, f) => c.map((v, i) => (v * (1 - W.share[k] * f) + W.snow[i] * W.share[k] * f) * .8);
+  const side = (c, k, f) => c.map((v, i) => (v * (1 - W.share[k] * f) + Math.min(W.snow[i], v * W.dimSnow) * W.share[k] * f) * .8);
   const crowns = mix(vec3(...side(W.pine, 0, 1 / 3)), mix(vec3(...side(W.leafless, 1, .7)), vec3(...side(W.larch, 2, 1 / 3)), .15), kind.x);
   material.colorNode = mix(snowy, crowns, kind.z);
   // Edge trees give way to the drawn stands: each one appears by its own seed between 440 and 500 m
