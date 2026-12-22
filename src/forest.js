@@ -15,7 +15,7 @@ import { createGrass } from './grass.js';
 import { season } from './season.js';
 import { forestAt } from './forestMap.js';
 import { createStands } from './forestStands.js';
-import { hash01, KIND } from './forestPlace.js';
+import { hash01, KIND, STAND } from './forestPlace.js';
 import { addStandCover } from './canopy.js';
 import { fillCanopy } from './canopy.js';
 import { PHOTO_2013, createMounds } from './mounds.js';
@@ -1027,7 +1027,13 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
       group.add(makeMesh(v.bark, mats.youngBark, list, o), makeMesh(v.crown, mats.spruceNeedles, list, o));
     }
   }
-  const stands = map ? createStands({ map, keep: standKeep, ground: options.wideGround ?? ground, needleTex: needleTexture(), twigTex: twigTexture(), leafTex: birchLeafTexture(), summer: season.summer, quality: options.quality, extra }) : null;
+  // Stand chunks the thinned street band touches: their trees keep far impostors (no canopy there).
+  const farChunks = new Map();
+  for (const [x, z] of allStreet) for (const dx of [-45, 0, 45]) for (const dz of [-45, 0, 45]) {
+    const cx = Math.floor((x + dx) / STAND.chunk), cz = Math.floor((z + dz) / STAND.chunk);
+    farChunks.set(`${cx},${cz}`, [cx, cz]);
+  }
+  const stands = map ? createStands({ map, keep: standKeep, ground: options.wideGround ?? ground, needleTex: needleTexture(), twigTex: twigTexture(), leafTex: birchLeafTexture(), summer: season.summer, quality: options.quality, extra, farChunks: [...farChunks.values()], farBand: streetWithin45 }) : null;
   if (stands) group.add(stands.group);
   // Called once per frame with the view camera (main.js): plants and builds the stands' chunks
   // near it (all the first frame needs on the first call) and picks their levels.

@@ -16,6 +16,11 @@ import { SNOW_COLOR } from './village/materials.js';
 import { addSnowFill } from './village/snowFill.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
+const LEVEL_NAMES = ['full', 'reduced', 'impostor'];
+// A chunk's number key (no string per lookup): chunk indices stay within +-2^15.
+const chunkKey = (cx, cz) => (cx + 32768) * 65536 + (cz + 32768);
+const dist = { near: 0, far: 0 }, wantOut = { full: false, reduced: false, impostor: false };
+const chunkNear = (cx, cz, x, y, z, y0, y1) => chunkDistance(cx, cz, x, y, z, y0, y1, dist).near;
 // Nominal heights of the built models; instances scale to their own height.
 export const MODEL_H = { pine: 18, birch: 13, larch: 16 };
 
@@ -341,33 +346,43 @@ function instanced(base, material, list, make, shadow) {
 // Models of many trees merged into one mesh (world positions), with the per-vertex `tree`
 // attribute the level dither reads (x, y, z, kind + seed of the tree the vertex belongs to).
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _v = new THREE.Vector3(), _n = new THREE.Matrix3();
-function merged(entries, material, shadow) {
+// Tree by tree: step(deadline) copies trees until performance.now() passes the deadline and returns
+// true once the mesh is made (job.mesh), so one level build is split over frames.
+function mergeJob(entries, material, shadow) {
   let count = 0;
   for (const e of entries) count += e.geo.attributes.position.count;
   const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), uvs = new Float32Array(count * 2), col = new Float32Array(count * 3), tree = new Float32Array(count * 4);
-  let o = 0;
-  for (const { geo, t, model } of entries) {
-    poseTree(t, model, _p, _q, _s);
-    _m.compose(_p, _q, _s); _n.getNormalMatrix(_m);
-    const P = geo.attributes.position.array, N = geo.attributes.normal.array, n = geo.attributes.position.count;
-    for (let i = 0; i < n; i++) {
-      _v.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).applyMatrix4(_m); pos.set([_v.x, _v.y, _v.z], (o + i) * 3);
-      _v.set(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]).applyMatrix3(_n).normalize(); nor.set([_v.x, _v.y, _v.z], (o + i) * 3);
-      tree.set([t.x, t.y, t.z, t.kind + Math.min(t.seed, .999)], (o + i) * 4);
+  let o = 0, k = 0;
+  const job = { mesh: null, step(deadline) {
+    while (k < entries.length) {
+      const { geo, t, model } = entries[k++];
+      poseTree(t, model, _p, _q, _s);
+      _m.compose(_p, _q, _s); _n.getNormalMatrix(_m);
+      const P = geo.attributes.position.array, N = geo.attributes.normal.array, n = geo.attributes.position.count, w = t.kind + Math.min(t.seed, .999);
+      for (let i = 0; i < n; i++) {
+        const a = (o + i) * 3, b = (o + i) * 4;
+        _v.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).applyMatrix4(_m); pos[a] = _v.x; pos[a + 1] = _v.y; pos[a + 2] = _v.z;
+        _v.set(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]).applyMatrix3(_n).normalize(); nor[a] = _v.x; nor[a + 1] = _v.y; nor[a + 2] = _v.z;
+        tree[b] = t.x; tree[b + 1] = t.y; tree[b + 2] = t.z; tree[b + 3] = w;
+      }
+      uvs.set(geo.attributes.uv.array, o * 2); col.set(geo.attributes.color.array, o * 3);
+      o += n;
+      if (performance.now() > deadline) break;
     }
-    uvs.set(geo.attributes.uv.array, o * 2); col.set(geo.attributes.color.array, o * 3);
-    o += n;
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.setAttribute('tree', new THREE.BufferAttribute(tree, 4));
-  g.computeBoundingSphere();
-  const mesh = new THREE.Mesh(g, material);
-  mesh.castShadow = shadow; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
-  return mesh;
+    if (k < entries.length) return false;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('tree', new THREE.BufferAttribute(tree, 4));
+    g.computeBoundingSphere();
+    const mesh = new THREE.Mesh(g, material);
+    mesh.castShadow = shadow; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
+    job.mesh = mesh;
+    return true;
+  } };
+  return job;
 }
 // Pose of a tree model: at the tree's foot, its height, a little squash and lean by place.
 function poseTree(t, model, p, q, s) {
@@ -377,7 +392,7 @@ function poseTree(t, model, p, q, s) {
   s.set(h * squash, h, h * squash);
 }
 
-export function createStands({ map, keep, ground, needleTex, twigTex, leafTex, summer, quality = 'high', extra = [] }) {
+export function createStands({ map, keep, ground, needleTex, twigTex, leafTex, summer, quality = 'high', extra = [], farChunks = [], farBand = () => false }) {
   const mats = standMaterials({ needleTex, twigTex, leafTex, summer });
   // Models: six pines (two of them old flat-topped, two edge trees branched low), three birches,
   // two larches; reduced models one per kind and shape.
@@ -398,43 +413,54 @@ export function createStands({ map, keep, ground, needleTex, twigTex, leafTex, s
     const w = t.kind === KIND.pine ? t.h * .5 : t.kind === KIND.birch ? t.h * .5 : t.h * .32;
     p.set(t.x, t.y - .15, t.z); q.setFromAxisAngle(UP, t.angle); s.set(w, t.h, w);
   };
-  function buildLevel(c, level) {
-    const holder = new THREE.Group();
+  // A level build: the impostor at once (cheap), the merged levels tree by tree (mergeJob), so a
+  // build runs over several frames when it does not fit the frame's budget.
+  function levelJob(c, level) {
     const list = c.trees;
     if (level === 'impostor') {
-      holder.add(instanced(impostor, mats.impostor, list, impPose, false));
-    } else {
-      // Full and reduced trees are merged per chunk into one mesh per material (needles, twigs):
-      // two draws a level, whatever the mix of models.
-      const reduced = level === 'reduced', needles = [], twigs = [];
-      for (const t of list) {
-        if (t.kind === KIND.pine) {
-          const geo = reduced ? pinesReduced[t.edge ? 2 : t.seed < .3 ? 1 : 0]
-            : t.edge ? pinesEdge[t.seed < .5 ? 0 : 1] : pinesFull[Math.floor(t.seed * 6) % 6];
-          needles.push({ geo, t, model: 'pine' });
-        } else {
-          const kind = leaflessKind(t);
-          const geo = reduced ? (kind === 'birch' ? birchReduced : larchReduced) : kind === 'birch' ? birches[Math.floor(t.seed * 3) % 3] : larches[Math.floor(t.seed * 2) % 2];
-          twigs.push({ geo, t, model: kind });
-        }
-      }
-      // The low quality casts shadows from the full trees only.
-      const cast = !reduced || quality === 'high';
-      if (needles.length) holder.add(merged(needles, reduced ? mats.pines.reduced : mats.pines.full, cast));
-      if (twigs.length) holder.add(merged(twigs, reduced ? mats.leafless.reduced : mats.leafless.full, cast));
+      const mesh = instanced(impostor, mats.impostor, list, impPose, false);
+      return { parts: [{ mesh, step: () => true }] };
     }
+    // Full and reduced trees are merged per chunk into one mesh per material (needles, twigs):
+    // two draws a level, whatever the mix of models.
+    const reduced = level === 'reduced', needles = [], twigs = [];
+    for (const t of list) {
+      if (t.kind === KIND.pine) {
+        const geo = reduced ? pinesReduced[t.edge ? 2 : t.seed < .3 ? 1 : 0]
+          : t.edge ? pinesEdge[t.seed < .5 ? 0 : 1] : pinesFull[Math.floor(t.seed * 6) % 6];
+        needles.push({ geo, t, model: 'pine' });
+      } else {
+        const kind = leaflessKind(t);
+        const geo = reduced ? (kind === 'birch' ? birchReduced : larchReduced) : kind === 'birch' ? birches[Math.floor(t.seed * 3) % 3] : larches[Math.floor(t.seed * 2) % 2];
+        twigs.push({ geo, t, model: kind });
+      }
+    }
+    // The low quality casts shadows from the full trees only.
+    const cast = !reduced || quality === 'high', parts = [];
+    if (needles.length) parts.push(mergeJob(needles, reduced ? mats.pines.reduced : mats.pines.full, cast));
+    if (twigs.length) parts.push(mergeJob(twigs, reduced ? mats.leafless.reduced : mats.leafless.full, cast));
+    return { parts };
+  }
+  // Steps a level's job until the deadline; true (and the level attached) once it is built.
+  function buildLevel(c, level, deadline) {
+    const job = c.jobs[level] ?? (c.jobs[level] = levelJob(c, level));
+    for (const part of job.parts) if (!part.step(deadline)) return false;
+    const holder = new THREE.Group();
+    for (const part of job.parts) holder.add(part.mesh);
     holder.matrixAutoUpdate = false;
     holder.updateMatrixWorld(true);
     c.group.add(holder);
     c.levels[level] = holder;
+    c.jobs[level] = null;
+    return true;
   }
   function chunk(cx, cz) {
-    const key = `${cx},${cz}`;
+    const key = chunkKey(cx, cz);
     let c = chunks.get(key);
     if (!c) {
       const trees = plantChunk(map, cx, cz, { keep, ground }).concat(extraByChunk.get(key) ?? []);
       const [y0, y1] = trees.length ? yRange(trees) : [0, 0];
-      c = { cx, cz, trees, y0, y1, levels: {}, group: new THREE.Group() };
+      c = { cx, cz, trees, y0, y1, levels: {}, jobs: {}, group: new THREE.Group() };
       c.group.matrixAutoUpdate = false;
       group.add(c.group);
       chunks.set(key, c);
@@ -443,14 +469,17 @@ export function createStands({ map, keep, ground, needleTex, twigTex, leafTex, s
   }
   const extraByChunk = new Map();
   for (const t of extra) {
-    const key = `${Math.floor(t.x / STAND.chunk)},${Math.floor(t.z / STAND.chunk)}`;
+    const key = chunkKey(Math.floor(t.x / STAND.chunk), Math.floor(t.z / STAND.chunk));
     if (!extraByChunk.has(key)) extraByChunk.set(key, []);
     extraByChunk.get(key).push({ ...t, extra: true, edge: false });
   }
   // Village trees far off: one impostor mesh per FAR_CELL, always there (frustum culled), fading
   // in where the near chunks' impostors fade out.
-  const FAR_CELL = 800, farCells = new Map();
-  for (const t of extra) {
+  // Stand trees in the thinned band along the street (farChunks, farBand) have no canopy surface
+  // under them either, so they join those far impostors.
+  const FAR_CELL = 800, farCells = new Map(), farTrees = extra.slice();
+  for (const [cx, cz] of farChunks) for (const t of chunk(cx, cz).trees) if (!t.extra && farBand(t.x, t.z)) farTrees.push(t);
+  for (const t of farTrees) {
     const key = `${Math.floor(t.x / FAR_CELL)},${Math.floor(t.z / FAR_CELL)}`;
     if (!farCells.has(key)) farCells.set(key, []);
     farCells.get(key).push(t);
@@ -463,34 +492,49 @@ export function createStands({ map, keep, ground, needleTex, twigTex, leafTex, s
   // Chunks the camera could need: within the impostor reach of the camera's ground point.
   const R = LEVELS.impostor[1], n = Math.ceil(STAND.reach / STAND.chunk);
   const stats = { chunks: 0, trees: 0, built: 0 };
+  // The chunks the camera needs, nearest first, kept between frames (no allocation per frame): made
+  // again only when the camera has moved more than RECHECK m or a build is still waiting.
+  const RECHECK = .5, need = [], pool = [], last = { x: NaN, y: NaN, z: NaN }, byNear = (a, b) => a.near - b.near;
+  let pending = true;
+  const hide = c => { c.group.visible = false; };
   function update(camera, { budgetMs = 4, all = false } = {}) {
-    const { x, y, z } = camera.position, t0 = performance.now();
-    const need = [];
-    const c0x = Math.floor((x - R) / STAND.chunk), c1x = Math.floor((x + R) / STAND.chunk);
-    const c0z = Math.floor((z - R) / STAND.chunk), c1z = Math.floor((z + R) / STAND.chunk);
-    for (const c of chunks.values()) c.group.visible = false;
-    for (let cz = Math.max(-n, c0z); cz <= Math.min(n - 1, c1z); cz++) for (let cx = Math.max(-n, c0x); cx <= Math.min(n - 1, c1x); cx++) {
-      const known = chunks.get(`${cx},${cz}`);
-      const d = chunkDistance(cx, cz, x, y, z, known ? known.y0 : y - 2000, known ? known.y1 : y + 2000);
-      if (d.near >= R) continue;
-      need.push({ cx, cz, d });
+    const { x, y, z } = camera.position, t0 = performance.now(), deadline = all ? Infinity : t0 + budgetMs;
+    const moved = (x - last.x) ** 2 + (y - last.y) ** 2 + (z - last.z) ** 2 > RECHECK * RECHECK;
+    if (!moved && !pending && !all) return;
+    if (moved || all) {
+      last.x = x; last.y = y; last.z = z;
+      need.length = 0;
+      const c0x = Math.floor((x - R) / STAND.chunk), c1x = Math.floor((x + R) / STAND.chunk);
+      const c0z = Math.floor((z - R) / STAND.chunk), c1z = Math.floor((z + R) / STAND.chunk);
+      for (let cz = Math.max(-n, c0z); cz <= Math.min(n - 1, c1z); cz++) for (let cx = Math.max(-n, c0x); cx <= Math.min(n - 1, c1x); cx++) {
+        const known = chunks.get(chunkKey(cx, cz));
+        const near = chunkNear(cx, cz, x, y, z, known ? known.y0 : y - 2000, known ? known.y1 : y + 2000);
+        if (near >= R) continue;
+        const r = pool[need.length] ?? (pool[need.length] = { cx: 0, cz: 0, near: 0 });
+        r.cx = cx; r.cz = cz; r.near = near;
+        need.push(r);
+      }
+      need.sort(byNear);
     }
-    need.sort((a, b) => a.d.near - b.d.near);
-    for (const { cx, cz, d } of need) {
-      const known = chunks.get(`${cx},${cz}`);
-      if (!known && !all && performance.now() - t0 > budgetMs) continue;
+    chunks.forEach(hide);
+    pending = false;
+    for (let i = 0; i < need.length; i++) {
+      const { cx, cz } = need[i], known = chunks.get(chunkKey(cx, cz));
+      if (!known && performance.now() > deadline) { pending = true; continue; }
       const c = known ?? chunk(cx, cz);
       if (!c.trees.length) continue;
-      const dd = known ? d : chunkDistance(cx, cz, x, y, z, c.y0, c.y1);
-      const want = chunkLevels(dd);
+      const want = chunkLevels(chunkDistance(cx, cz, x, y, z, c.y0, c.y1, dist), wantOut);
       c.group.visible = true;
-      for (const level of ['full', 'reduced', 'impostor']) {
-        if (want[level] && !c.levels[level] && (all || performance.now() - t0 < budgetMs)) buildLevel(c, level);
+      for (let l = 0; l < 3; l++) {
+        const level = LEVEL_NAMES[l];
+        if (want[level] && !c.levels[level]) {
+          if (performance.now() > deadline || !buildLevel(c, level, deadline)) pending = true;
+        }
         if (c.levels[level]) c.levels[level].visible = want[level];
       }
     }
     // Chunks left far behind are dropped, so memory does not grow with the walk.
-    for (const [key, c] of chunks) if (!c.group.visible && chunkStale(c, x, y, z)) { disposeChunk(c); chunks.delete(key); }
+    if (moved) chunks.forEach((c, key) => { if (!c.group.visible && chunkStale(c, x, y, z)) { disposeChunk(c); chunks.delete(key); } });
     stats.chunks = chunks.size;
   }
   // A chunk's own geometry: merged meshes own all their buffers; an instanced impostor shares the

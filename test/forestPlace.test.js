@@ -105,3 +105,11 @@ test('review: the nearest bound counts the crowns, and chunks far behind are sta
   assert.equal(chunkStale(c, 100 + LEVELS.impostor[1] + STAND.evict - 1, 0, 50), false);
   assert.equal(chunkStale(c, 100 + LEVELS.impostor[1] + STAND.evict + 1, 0, 50), true);
 });
+
+test('chunkDistance and chunkLevels write into a given object (no allocation per frame)', () => {
+  const out = { near: 0, far: 0 }, lv = {};
+  assert.equal(chunkDistance(2, 0, 50, 0, 50, 0, 0, out), out);
+  assert.equal(out.near, 150);
+  assert.equal(chunkLevels(out, lv), lv);
+  assert.deepEqual(lv, chunkLevels(chunkDistance(2, 0, 50, 0, 50)));
+});

@@ -72,11 +72,13 @@ export function plantChunk(map, cx, cz, { keep = () => true, ground = () => 0 } 
 }
 
 // Distances from (x, y, z) to a chunk's box (ground band y0..y1): nearest and farthest point.
-export function chunkDistance(cx, cz, x, y, z, y0 = 0, y1 = 0) {
+// out: optional object written in place (no allocation).
+export function chunkDistance(cx, cz, x, y, z, y0 = 0, y1 = 0, out = { near: 0, far: 0 }) {
   const s = STAND.chunk, ax = cx * s, az = cz * s;
   const nx = Math.max(ax - x, 0, x - ax - s), nz = Math.max(az - z, 0, z - az - s), ny = Math.max(y0 - y, 0, y - y1 - 22);
   const fx = Math.max(Math.abs(x - ax), Math.abs(x - ax - s)), fz = Math.max(Math.abs(z - az), Math.abs(z - az - s)), fy = Math.max(Math.abs(y - y0), Math.abs(y - y1 - 22));
-  return { near: Math.hypot(nx, ny, nz), far: Math.hypot(fx, fy, fz) };
+  out.near = Math.sqrt(nx * nx + ny * ny + nz * nz); out.far = Math.sqrt(fx * fx + fy * fy + fz * fz);
+  return out;
 }
 
 // A built chunk the camera has left behind: dropped (and rebuilt the same if it comes back).
@@ -95,10 +97,10 @@ export const LEVELS = {
 export const SURFACE = [380, 450];
 
 // Which levels a chunk at these distances needs (dither bands included).
-export function chunkLevels({ near, far }) {
-  return {
-    full: near < LEVELS.full[1],
-    reduced: near < LEVELS.reduced[1] && far > LEVELS.full[0],
-    impostor: near < LEVELS.impostor[1] && far > LEVELS.reduced[0],
-  };
+// out: optional object written in place (no allocation).
+export function chunkLevels({ near, far }, out = {}) {
+  out.full = near < LEVELS.full[1];
+  out.reduced = near < LEVELS.reduced[1] && far > LEVELS.full[0];
+  out.impostor = near < LEVELS.impostor[1] && far > LEVELS.reduced[0];
+  return out;
 }
