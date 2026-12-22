@@ -18,15 +18,20 @@ export const SWARD_SHARE = { verge: .72, meadow: .84, shade: .93 };
 export const SWARD_HEX = .55; // hex cell of the tiling, in tiles (3.3 m)
 export const SWARD_SHARP = 6; // hex blend sharpness: narrow blend zones, no smeared hummocks
 
-// Splat a round bump (cosine profile) into a periodic height grid, keeping the maximum.
+// Cosine bump profile by squared distance (LUT: no cos or sqrt per texel).
+const PROFILE = new Float32Array(1025);
+for (let i = 0; i <= 1024; i++) PROFILE[i] = .5 + .5 * Math.cos(Math.PI * Math.sqrt(i / 1024));
+// Splat a round bump into a periodic height grid, keeping the maximum (or adding).
 function bump(h, n, cx, cy, r, height, add) {
-  const r2 = r * r, ir = Math.ceil(r);
-  for (let dy = -ir; dy <= ir; dy++) for (let dx = -ir; dx <= ir; dx++) {
-    const d2 = dx * dx + dy * dy;
-    if (d2 >= r2) continue;
-    const v = height * (.5 + .5 * Math.cos(Math.PI * Math.sqrt(d2 / r2)));
-    const x = ((Math.round(cx) + dx) % n + n) % n, y = ((Math.round(cy) + dy) % n + n) % n, k = y * n + x;
-    if (add) h[k] += v; else if (v > h[k]) h[k] = v;
+  const r2 = r * r, ir = Math.ceil(r), x0 = Math.round(cx), y0 = Math.round(cy), k2 = 1024 / r2;
+  for (let dy = -ir; dy <= ir; dy++) {
+    const y = (y0 + dy + n) % n, row = y * n;
+    for (let dx = -ir; dx <= ir; dx++) {
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= r2) continue;
+      const v = height * PROFILE[(d2 * k2) | 0], k = row + (x0 + dx + n) % n;
+      if (add) h[k] += v; else if (v > h[k]) h[k] = v;
+    }
   }
 }
 
@@ -88,11 +93,17 @@ export function bakeSwardTile({ size = 512, seed = 7151 } = {}) {
 }
 
 // Bias for the cover so that `share` of the tile is snow: the quantile of R - G * DEPTH_GAIN.
+// A histogram of R - G * DEPTH_GAIN (in 1/255 steps, made once per tile), no sort.
 export function coverBias(tile, share) {
-  const { data, size } = tile, step = Math.max(1, Math.floor(size * size / 32768)), v = [];
-  for (let k = 0; k < size * size; k += step) v.push(data[k * 4] / 255 - data[k * 4 + 1] / 255 * DEPTH_GAIN);
-  v.sort((a, b) => a - b);
-  return v[Math.min(v.length - 1, Math.max(0, Math.round(share * (v.length - 1))))];
+  const { data, size } = tile, lo = -Math.ceil(DEPTH_GAIN * 255);
+  if (!tile.hist) {
+    tile.hist = new Uint32Array(256 - lo);
+    for (let k = 0; k < size * size; k++) tile.hist[Math.round(data[k * 4] - data[k * 4 + 1] * DEPTH_GAIN) - lo]++;
+  }
+  const want = share * size * size;
+  let acc = 0;
+  for (let i = 0; i < tile.hist.length; i++) { acc += tile.hist[i]; if (acc >= want) return (i + lo) / 255; }
+  return 1;
 }
 
 // Snow cover at one texel (the shader's near formula, without the hex blend).
