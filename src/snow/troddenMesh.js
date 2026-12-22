@@ -6,7 +6,8 @@
 // the far wall of a print and leaves the near one blue in the sky's light.
 import * as THREE from 'three/webgpu';
 import {
-  attribute, uv, vec2, vec3, float, mix, smoothstep, abs, fract, floor, sin, max, step, normalize, positionWorld, cameraPosition,
+  attribute, uv, vec2, vec3, float, mix, smoothstep, abs, fract, floor, sin, max, min, step, normalize, positionWorld, cameraPosition,
+  fwidth, pow, sign, mx_noise_float,
 } from 'three/tsl';
 import { decalMaterial, relight } from './decal.js';
 import { KINDS } from './trodden.js';
@@ -63,20 +64,29 @@ const hash = (k, seed) => fract(sin(k.mul(12.9898).add(seed.mul(78.233))).mul(43
 
 // Relief (m, negative = pressed in) and compaction (0..1) of a stroke at (s, p): p in metres across.
 function relief(kind, seed, W, s, p, detail) {
-  const ap = abs(p);
-  // Footpath: pressed in over its core, boot prints (11 x 29 cm) alternating along its edges.
-  const core = W.mul(.5 * .55);
-  const pathDip = fall(core.sub(.06), core.add(.12), ap);
+  const ap = abs(p), ps = sign(p).add(.5).sign();
+  // Footpath: pressed in over its core, its two sides wandering on their own (half widths .16 to
+  // .38 m for a .85 m strip: the path .35 to .7 m wide, sides not parallel). The rim is at most
+  // 2 cm high with a 12 cm slope, broken at .1 to .5 m and missing for about half its length
+  // (there the path eases out over 35 cm and shows no wall). Boot prints alternate along it.
+  const core0 = W.mul(.5 * .55);
+  const core = core0.mul(mix(float(.7), float(1.15), smoothstep(-.35, .35, mx_noise_float(vec2(s.mul(.9), seed.mul(17).add(ps.mul(3.7)))))));
+  const rimOn = smoothstep(-.05, .1, mx_noise_float(vec2(s.mul(3.1), seed.mul(13).add(ps.mul(5.3)))).add(mx_noise_float(vec2(s.mul(8.3), seed.mul(5).add(ps))).mul(.5)));
+  const pathDip = mix(fall(core.sub(.2), core.add(.15), ap), fall(core.sub(.06), core.add(.06), ap), rimOn);
   const k = floor(s.div(.36)), side = step(.5, fract(k.mul(.5))).mul(2).sub(1);
-  const pc = side.mul(core.mul(.8).add(hash(k, seed).sub(.5).mul(.1)));
+  const pc = side.mul(core0.mul(.6).add(hash(k, seed).sub(.5).mul(.08)));
   const ds = fract(s.div(.36)).sub(.5).mul(.36), dp = p.sub(pc);
-  const q = ds.div(.145).pow(2).add(dp.div(.055).pow(2));
-  const boot = fall(.55, 1, q).mul(step(hash(k.add(17), seed), .75)).mul(detail);
-  const pathH = pathDip.mul(-.03).sub(boot.mul(.035));
+  // A boot: a flat pressed sole (.28 x .1 m) narrower at the waist and a separate heel, short walls.
+  const waist = mix(float(.048), float(.056), smoothstep(-.06, .04, ds));
+  const sole = fall(.82, 1, pow(pow(abs(dp).div(waist), 2.5).add(pow(abs(ds.sub(.035)).div(.105), 2.5)), .4));
+  const heel = fall(.78, 1, pow(pow(abs(dp).div(.045), 2.5).add(pow(abs(ds.add(.1)).div(.042), 2.5)), .4));
+  const boot = max(sole, heel.mul(1.15)).mul(step(hash(k.add(17), seed), .75)).mul(detail);
+  const pathH = pathDip.mul(-.02).sub(boot.mul(.025));
   const pathC = max(pathDip, boot.mul(.8));
   // Tyre: two stripes .2 m wide 1.5 m apart, a coarse chevron tread.
   const tq = abs(ap.sub(.75));
-  const stripe = fall(.08, .12, tq);
+  // Its walls 10 cm wide, missing where the rim breaks (a gentle 25 cm ease there).
+  const stripe = mix(fall(.0, .25, tq), fall(.05, .15, tq), rimOn);
   const tread = step(.5, fract(s.add(tq.mul(.6)).mul(14))).mul(.006).mul(detail);
   const tyreH = stripe.mul(float(-.02).sub(tread));
   // Cow: a trampled middle and cloven hoof pocks (10 cm) in cells along the trail.
@@ -105,12 +115,15 @@ export function troddenMaterial() {
   const W = info.z.mul(wob.mul(.15).add(.85)), p = uv().y.mul(info.z).mul(.5);
   const endLen = total.div(3).min(.6).max(.05);
   const ends = smoothstep(0, endLen, s).mul(smoothstep(0, endLen, total.sub(s)));
-  // Prints and tread (centimetres) fade out by 6..14 m, where they get under a few pixels.
-  const detail = fall(6, 14, positionWorld.distance(cameraPosition));
+  // Prints and tread (centimetres) fade out with the pixel footprint, along and across (at a grazing
+  // angle long before 6..14 m), so nothing turns into dots.
+  const dist = positionWorld.distance(cameraPosition);
+  const fp = max(fwidth(s), fwidth(uv().y).mul(info.z).mul(.5));
+  const detail = fall(6, 14, dist).mul(fall(.005, .014, fp));
   const r0 = relief(kind, seed, W, s, p, detail), rs = relief(kind, seed, W, s.add(.012), p, detail), rp = relief(kind, seed, W, s, p.add(.012), detail);
   // The relief's light (slopes of a few centimetres) only within about 18 m; further off the
   // pressed snow's grey alone, so the thin walls do not alias.
-  const near = fall(6, 18, positionWorld.distance(cameraPosition));
+  const near = min(fall(6, 18, dist), fall(.012, .03, fp));
   const dhs = rs.h.sub(r0.h).div(.012).mul(near), dhp = rp.h.sub(r0.h).div(.012).mul(near);
   const T = vec3(along.x, 0, along.y), B = vec3(along.y.negate(), 0, along.x);
   const nWorld = normalize(vec3(0, 1, 0).sub(T.mul(dhs)).sub(B.mul(dhp)));
@@ -118,7 +131,7 @@ export function troddenMaterial() {
   // little polished and grey.
   const isTyre = step(abs(kind.sub(KINDS.tyre)), float(.5));
   // Far off the pressed share is the stroke's smooth mean across (no thin edges to alias).
-  const cFar = fall(.2, .9, abs(uv().y)).mul(mix(float(.55), float(.35), isTyre));
+  const cFar = fall(.2, .9, abs(uv().y)).mul(mix(float(.55), float(.5), isTyre));
   const grey = mix(vec3(1), mix(vec3(.8, .79, .79), vec3(.86, .86, .87), isTyre), mix(cFar, r0.c, near).mul(.9));
   m.colorNode = relight(nWorld, grey);
   // Faded out across the strip's last fifth, so its edge is never a line.

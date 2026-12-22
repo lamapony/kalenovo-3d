@@ -8,12 +8,14 @@ import { vec3, float, max, min, mix, dot, clamp, normalize } from 'three/tsl';
 import { fillSunDirection, fillStrength } from '../village/snowFill.js';
 
 // nWorld: the relief's world normal; grey: vec3 factor of the pressed snow (1 = untouched).
-export function relight(nWorld, grey) {
+// lift: the most a wall facing the sun may brighten (1.1: at most about 3 L over the open snow, so
+// a rim never reads as a chalk line in any light).
+export function relight(nWorld, grey, lift = 1.1) {
   const L = normalize(vec3(fillSunDirection.x, max(fillSunDirection.y, .25), fillSunDirection.z)), flat = L.y;
   // Direct sun share of the light on flat snow at a low sun is about half; the rest is sky. The
   // sun height is taken as at least about 15 degrees, so a sun at the horizon does not turn every
   // centimetre of relief black and white.
-  const ratio = clamp(max(dot(nWorld, L), 0).mul(.55).add(flat.mul(.45)).div(flat), .45, 1.45);
+  const ratio = clamp(max(dot(nWorld, L), 0).mul(.55).add(flat.mul(.45)).div(flat), .45, lift);
   const day = min(fillStrength.mul(2), float(1));
   const shaded = mix(vec3(1), vec3(.86, .93, 1.06), clamp(float(1).sub(ratio).mul(2), 0, 1));
   return grey.mul(mix(vec3(1), shaded.mul(ratio), day));

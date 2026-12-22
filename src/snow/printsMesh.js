@@ -8,7 +8,7 @@
 import * as THREE from 'three/webgpu';
 import {
   attribute, positionGeometry, vec2, vec3, float, sin, cos, abs, max, min, mix, smoothstep, step, fract,
-  normalize, varying, uniform, positionWorld, cameraPosition, length, pow,
+  normalize, varying, uniform, positionWorld, cameraPosition, length, pow, fwidth,
 } from 'three/tsl';
 import { PRINT, PRINT_SIZE, PRINT_STRIDE } from './prints.js';
 import { decalMaterial, relight } from './decal.js';
@@ -74,9 +74,11 @@ export function createPrintMesh(ring) {
   const vk = varying(kind), vd = varying(depth), vs = varying(seed), vb = varying(born), vy = varying(yaw);
   const e = .004;
   // Tread and sole bars (1..2 cm) only up close: they would alias into moire further off.
-  const detail = fall(5, 10, positionWorld.distance(cameraPosition));
+  // Both also fade with the pixel footprint (along and across), so no print turns into dots.
+  const fp = max(fwidth(q.x), fwidth(q.y));
+  const detail = fall(5, 10, positionWorld.distance(cameraPosition)).mul(fall(.004, .01, fp));
   const r0 = relief(vk, vd, vs, q, detail), ru = relief(vk, vd, vs, q.add(vec2(e, 0)), detail), rw = relief(vk, vd, vs, q.add(vec2(0, e)), detail);
-  const near = fall(6, 18, positionWorld.distance(cameraPosition));
+  const near = min(fall(6, 18, positionWorld.distance(cameraPosition)), fall(.008, .02, fp));
   const du = ru.h.sub(r0.h).div(e).mul(near), dw = rw.h.sub(r0.h).div(e).mul(near);
   // Local slopes to world: across = right, along = forward.
   const sf = sin(vy), cf = cos(vy);
