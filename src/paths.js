@@ -292,7 +292,9 @@ function roadMaterial(layer, textures = null, { asphalt = false, oneSided = fals
     // now and then (wheelLanes).
     const lane = hw.mul(.38), ow = abs(o);
     const laneBlur = fwidth(o).mul(1.2);
-    const track = wheelLanes(o, d, lane, { blur: laneBlur });
+    // Each tyre path .3 to .4 m bare (width .3), the two of a lane often running together into one
+    // strip of .5 to .7 m.
+    const track = wheelLanes(o, d, lane, { width: .3, spread: .16, blur: laneBlur });
     // The asphalt shows along about two thirds of a lane's length, broken by stretches of thin grey
     // packed snow and ice.
     const show = smoothstep(-.42, -.18, mx_noise_float(vec2(d.mul(.045), o.sign().mul(5.1).add(ow.sub(lane).sign().mul(2.3)))).add(mx_noise_float(pw.mul(.21)).mul(.25)));
@@ -315,7 +317,8 @@ function roadMaterial(layer, textures = null, { asphalt = false, oneSided = fals
     // Packed snow greyed a little by traffic towards and in the paths (no wet rim).
     // Between the lanes and at the sides: packed snow with sand and grime in it, greyer in the lanes
     // (thin packed snow and ice where the asphalt does not show).
-    const greyed = float(1).sub(smoothstep(hw.mul(.2), hw, a)).mul(.4).add(.6).mul(.75).add(track.mul(.25)).add(smoothstep(0, 1, grimeN).mul(.2)).mul(n1.mul(.4).add(1));
+    // Light enough (about L 70 in the sun) that the bare lanes read 12 to 18 L darker.
+    const greyed = float(1).sub(smoothstep(hw.mul(.2), hw, a)).mul(.4).add(.6).mul(.4).add(track.mul(.2)).add(smoothstep(0, 1, grimeN).mul(.12)).mul(n1.mul(.4).add(1));
     const grime = vec3(.42, .39, .35);
     const snowCol = mix(mix(snowPacked, snowPacked.mul(grime), greyed.clamp(0, 1)), snowPacked.mul(vec3(.5, .46, .42)), spray.mul(.45));
     // Pale, neutral, dusty asphalt with its own aggregate grain (the snow map read at another
@@ -323,7 +326,7 @@ function roadMaterial(layer, textures = null, { asphalt = false, oneSided = fals
     const grain = mx_noise_float(pw.mul(11)).add(mx_noise_float(pw.mul(29))).mul(.5);
     const tone = mx_noise_float(pw.mul(.13)).add(mx_noise_float(pw.mul(.55)).mul(.5));
     const agg = texture(road.color, uvR.mul(3.7).add(vec2(.21, .63))).rgb.dot(vec3(.2126, .7152, .0722)).sub(.4).div(.062);
-    const base = vec3(.2, .205, .212).mul(grain.mul(near.mul(.08)).add(1)).mul(tone.mul(.07).add(1))
+    const base = vec3(.1, .103, .107).mul(grain.mul(near.mul(.08)).add(1)).mul(tone.mul(.07).add(1))
       .mul(agg.mul(near.mul(.07).add(.02)).add(1));
     const worn = asphaltWear(base, { pw, d, o, near });
     // Snow caught in the sealed cracks: a white line with a dark lip, not a black seam.
@@ -342,7 +345,7 @@ function roadMaterial(layer, textures = null, { asphalt = false, oneSided = fals
     // beside the tracks, calm in the polished cores. Its fine grain only within about 6 m.
     const wavePhase = d.mul(.85).add(mx_noise_float(vec2(d.mul(.04), o.mul(.15))).mul(4));
     const waveSlope = cos(wavePhase).mul(.85 * .014);
-    const grooveSlope = wheelLanes(o.add(.06), d, lane, { blur: laneBlur }).sub(track).div(.06).mul(-.012);
+    const grooveSlope = wheelLanes(o.add(.06), d, lane, { width: .3, spread: .16, blur: laneBlur }).sub(track).div(.06).mul(-.012);
     const relief = mix(float(.72), float(.22), polish).mul(nearGrain).mul(float(1).sub(bare.mul(.35)));
     const mapN = mix(texture(road.normal, uvR), texture(road.normal, uvB), pick).rgb.mul(2).sub(1);
     const tn = normalize(vec3(mapN.x.mul(relief).sub(waveSlope), mapN.y.mul(relief).sub(grooveSlope), mapN.z));
