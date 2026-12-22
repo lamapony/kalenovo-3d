@@ -413,6 +413,7 @@
       "color": "#1c5a7c",
       "crownShape": "kokoshnik",
       "type": "east-004",
+      "roles": {"field": "#1c5a7c", "moulding": "#1c5a7c", "fretwork": "#1c5a7c", "boards": "#1c5a7c", "leaf": "#1c5a7c", "lowerEnd": "#1c5a7c"},
       "insertColor": "#1c5a7c"
      },
      "shutters": {
@@ -562,6 +563,7 @@
       "color": "#2f5fb0",
       "crownShape": "trapezoid",
       "type": "east-003",
+      "roles": {"field": "#2f5fb0", "moulding": "#e6e6e0", "fretwork": "#e6e6e0", "boards": "#2f5fb0", "leaf": "#2f5fb0", "sash": "#e6e6e0"},
       "crownColor": "#2f5fb0",
       "insertColor": "#e6e6e0"
      },
@@ -767,6 +769,7 @@
       "crownColor": "#e6e8e4",
       "crownShape": "pediment",
       "type": "east-005",
+      "roles": {"field": "#e6e6e0", "moulding": "#e6e6e0", "fretwork": "#2f84b6", "boards": "#2f84b6", "leaf": "#2f84b6", "lowerEnd": "#2f84b6"},
       "insertColor": "#2f84b6"
      },
      "shutters": {
@@ -1246,6 +1249,7 @@
       "style": "carved",
       "color": "#9cc0d8",
       "type": "east-007",
+      "roles": {"field": "#9cc0d8", "moulding": "#9cc0d8", "fretwork": "#eeeeea", "boards": "#9cc0d8", "leaf": "#9cc0d8", "lowerEnd": "#9cc0d8"},
       "crownColor": "#9cc0d8",
       "insertColor": "#eeeeea"
      },
@@ -1786,6 +1790,7 @@
       "style": "carved-crown",
       "color": "#2a7466",
       "type": "east-012",
+      "roles": {"field": "#2a7466", "moulding": "#2a7466", "fretwork": "#e6e6e0", "boards": "#2a7466", "leaf": "#2a7466", "panelFrame": "#e6e6e0", "panelField": "#2a7466"},
       "crownColor": "#2a7466",
       "insertColor": "#e6e6e0"
      },
@@ -2950,6 +2955,7 @@
       "style": "carved-crown",
       "color": "#1d7a2d",
       "type": "east-016",
+      "roles": {"field": "#1d7a2d", "moulding": "#1d7a2d", "fretwork": "#e6e6e0", "boards": "#1d7a2d", "leaf": "#1d7a2d", "panelFrame": "#e6e6e0", "panelField": "#1d7a2d", "sash": "#e6e6e0", "lowerEnd": "#1d7a2d"},
       "crownColor": "#1d7a2d",
       "insertColor": "#e6e6e0"
      },
@@ -3930,6 +3936,7 @@
       "color": "#efece4",
       "crownShape": "pediment",
       "type": "east-019",
+      "roles": {"field": "#2f8f78", "moulding": "#2f8f78", "fretwork": "#eef0ec", "boards": "#2f8f78", "leaf": "#2f8f78", "panelFrame": "#eef0ec", "panelField": "#2f8f78", "sash": "#eef0ec", "lowerEnd": "#2f8f78"},
       "crownColor": "#2f8f78",
       "insertColor": "#eef0ec"
      },
@@ -5487,6 +5494,7 @@
       "style": "carved-crown",
       "color": "#24968d",
       "type": "east-027",
+      "roles": {"field": "#24968d", "moulding": "#e8dcc4", "fretwork": "#e8dcc4", "boards": "#24968d", "leaf": "#24968d", "panelField": "#e8d4b0", "sash": "#e8dcc4", "lowerEnd": "#24968d"},
       "crownColor": "#24968d",
       "insertColor": "#e8dcc4"
      },
@@ -5688,6 +5696,7 @@
       "style": "carved-crown",
       "color": "#dcdcd6",
       "type": "east-030",
+      "roles": {"field": "#dcdcd6", "moulding": "#dcdcd6", "fretwork": "#56809a", "boards": "#dcdcd6", "leaf": "#7fb3d2", "panelFrame": "#e8e8e2", "panelField": "#7fb3d2", "sash": "#e8e8e2", "lowerEnd": "#dcdcd6"},
       "crownColor": "#dcdcd6",
       "insertColor": "#56809a"
      },
@@ -8216,6 +8225,7 @@
       "color": "#277079",
       "crownShape": "pediment",
       "type": "west-002",
+      "roles": {"field": "#277079", "moulding": "#277079", "fretwork": "#d6e4e0", "boards": "#277079", "leaf": "#23595a", "sash": "#e6e6e0", "lowerEnd": "#277079"},
       "insertColor": "#d6e4e0"
      },
      "shutters": {
@@ -11616,6 +11626,7 @@
       "crownColor": "#e2b430",
       "crownShape": "pediment",
       "type": "west-024",
+      "roles": {"field": "#e2b430", "moulding": "#e2b430", "fretwork": "#f0efe8", "boards": "#e2b430", "leaf": "#e2b430", "panelFrame": "#e2703a", "panelField": "#e2b430", "sash": "#f0efe8", "lowerEnd": "#e2b430"},
       "insertColor": "#f0efe8"
      },
      "shutters": {
@@ -12864,6 +12875,7 @@
       "crownColor": "#48bab0",
       "crownShape": "pediment",
       "type": "west-032",
+      "roles": {"field": "#42b2a8", "moulding": "#eeeee8", "boards": "#e8e8e2", "leaf": "#42b2a8", "sash": "#eeeee8", "lowerEnd": "#e8e8e2"},
       "insertColor": "#eeeee8"
      },
      "shutters": {

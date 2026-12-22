@@ -209,7 +209,7 @@ function boxWalls(ctx, spec, H, material) {
 const luma = h => { const c = parseInt(h.slice(1), 16); return (.2126 * (c >> 16) + .7152 * (c >> 8 & 255) + .0722 * (c & 255)) / 255; };
 export function sashColor(W) {
   const nal = W.nalichnik ?? {};
-  if (nal.sash) return nal.sash;
+  if (nal.roles?.sash) return nal.roles.sash;
   const light = [nal.color, nal.insert, W.shutters?.panelColor].filter(c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) && luma(c) > .78);
   if (light.length) return light.sort((a, b) => luma(b) - luma(a))[0];
   const c = parseInt(W.frame.slice(1), 16), rgb = [c >> 16, c >> 8 & 255, c & 255], k = Math.max(1, 236 / Math.max(...rgb));
@@ -376,7 +376,7 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
   const sh = W.shutters;
   const panels = sh?.panels ?? (typed ? NALICHNIK_TYPES[typed].panels : 'raised');
   if (sh && shutters && sh.type === 'wooden' && typed) {
-    typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, NALICHNIK_TYPES[typed].rows ?? 3, surf, wear, NALICHNIK_TYPES[typed].border, lr);
+    typedShutters(ctx, at, x, y0, z, ww, wh, nal.roles ? { ...sh, color: nal.roles.leaf ?? sh.color, panelColor: (panels === 'inset' ? nal.roles.panelField : nal.roles.panelFrame) ?? sh.panelColor } : sh, panels, NALICHNIK_TYPES[typed].rows ?? 3, surf, wear, NALICHNIK_TYPES[typed].border, lr);
   } else if (sh && shutters && sh.type === 'wooden' && panels !== 'raised') {
     // Shutters of plain casings: plain boarded leaves, leaves with three outlined
     // panels (white or a second colour), or leaves with three filled inset panels.
@@ -488,11 +488,13 @@ function emitTris(b, tris, ox = 0, oy = 0) {
 // A typed наличник (nalichniki.js) on the window at (x, y0) of a wall frame.
 function typedNalichnik(ctx, at, x, y0, z, ww, wh, nal, typeName, wear, seed, room, half) {
   const tint = { frame: lin(nal.color), crown: lin(nal.crown ?? nal.color), insert: insertTint(nal) };
+  const roles = nal.roles ?? {}, byRole = {};
+  for (const [k, v] of Object.entries(roles)) byRole[k] = lin(v);
   const { parts } = nalichnikParts(typeName, ww, wh, room, half);
   const near = ctx.b('painted', at(x, y0, z + .004)), detail = ctx.b('paintedFine', at(x, y0, z + .004), 'detail');
   for (const p of parts) {
     const b = p.lod === 'detail' ? detail : near;
-    b.setColor(tint[p.role]);
+    b.setColor(byRole[roleOf(p)] ?? tint[p.role]);
     // Low quality (phone): outlines and fretwork without their side walls (mouldings keep theirs).
     // The paint's mark in u: wear level and the grain (across the window for wide pieces).
     const bb = partBounds(p);
@@ -502,6 +504,14 @@ function typedNalichnik(ctx, at, x, y0, z, ww, wh, nal, typeName, wear, seed, ro
   // First snow: a thin broken line on the cornice, the sill and the drops.
   detail.setColor(lin(SNOW_COLOR));
   for (const p of casingSnow(parts, seed)) emitTris(detail, partTris(ctx.low ? { ...p, sides: false } : p));
+}
+
+// Colour role of a casing part (passport nalichnik.roles), by its tag; the contrast lines keep
+// the insert colour.
+const ROLE_OF_TAG = { frieze: 'field', 'crest-board': 'field', pediment: 'field', moulding: 'moulding', 'moulding-step': 'moulding', cornice: 'moulding', wings: 'moulding', dentil: 'moulding', side: 'boards', head: 'boards', sill: 'lowerEnd', apron: 'lowerEnd', drop: 'lowerEnd', leg: 'lowerEnd' };
+function roleOf(p) {
+  if (p.tag === 'line') return null;
+  return ROLE_OF_TAG[p.tag] ?? (p.role === 'insert' ? 'fretwork' : null);
 }
 
 // Shutters of a typed наличник. Frame (stiles and rails) and panels set 1.7 cm back with a

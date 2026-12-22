@@ -1553,5 +1553,20 @@ test('sash paint: the casing white, else the frame colour raised', async () => {
   const { sashColor } = await import('../src/village/kit/house.js');
   assert.equal(sashColor({ frame: '#bfc0ba', nalichnik: { color: '#24968d', insert: '#e8dcc4' }, shutters: { panelColor: '#e8d4b0' } }), '#e8dcc4');
   assert.equal(sashColor({ frame: '#bdb9ac', nalichnik: { color: '#1c5a7c' } }), '#ece7d7');
-  assert.equal(sashColor({ frame: '#bdb9ac', nalichnik: { color: '#1c5a7c', sash: '#ffffff' } }), '#ffffff');
+  assert.equal(sashColor({ frame: '#bdb9ac', nalichnik: { color: '#1c5a7c', roles: { sash: '#ffffff' } } }), '#ffffff');
+});
+
+// Windows second round, part 5: colours by role from the passport (nalichnik.roles); east-005 and
+// east-030 have a white field with blue carving.
+test('casing colours by role: white field and blue carving on east-005 and east-030', async () => {
+  const { validatePassports } = await import('../src/village/passports.js').catch(() => ({}));
+  const doc = JSON.parse(fs.readFileSync(new URL('../data/main-street-houses.json', import.meta.url), 'utf8'));
+  const roles = id => doc.houses.find(h => h.id === id).house.windows.nalichnik.roles;
+  const luma = h => { const c = parseInt(h.slice(1), 16); return (.2126 * (c >> 16) + .7152 * (c >> 8 & 255) + .0722 * (c & 255)) / 255; };
+  for (const id of ['tolstikhina-n-2477', 'tolstikhina-s-1994']) {
+    const r = roles(id);
+    assert.ok(luma(r.field) > .8 && luma(r.fretwork) < .55, `${id}: white field, blue carving`);
+  }
+  assert.ok(doc.houses.filter(h => h.house?.windows?.nalichnik?.roles).length >= 12);
+  if (validatePassports) assert.doesNotThrow(() => validatePassports(doc));
 });
