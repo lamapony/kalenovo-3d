@@ -18,6 +18,8 @@
 import * as THREE from 'three/webgpu';
 import { attribute, cameraProjectionMatrix, clamp, dot, float, fwidth, max, mix, normalWorld, positionGeometry, positionView, screenSize, smoothstep, texture3D, vec3 } from 'three/tsl';
 import { season } from '../../season.js';
+import { matteMaterial } from '../matte.js';
+import { calm } from '../paint.js';
 import { buildDogGeometry, VERTEX_STRIDE, VERTEX_OFFSETS } from './model.js';
 import { quadrupedPositionNode } from './rigNode.js';
 import { createInstanceArray, writeInstance, INSTANCE_OFFSETS, INSTANCE_STRIDE } from './instances.js';
@@ -57,11 +59,12 @@ function lockNoiseTexture() {
 }
 
 // snowFill: 0..1 strength of the winter snow-bounce fill (snowFillFactor of the sun height);
-// albedo: direct-light scale of the coat (coatAlbedoScale of the scene look);
+// albedo: direct-light scale of the coat (coatAlbedoScale of the scene look); gloss: matte.js;
+// chroma: scale of the colours' chroma (coatLook of the scene look);
 // coat: the player's coat shading (lock shading, soft zone edges) on the base mesh; furShells: coat
 // shells over it (0: none; the player draws none since the polish round); furScale: hair length scale.
 // Without coat and shells: the smooth coat, no fur data (village look).
-export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1, coat: coatOn = false, furShells = 0, furScale = 1 } = {}) {
+export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1, gloss = 1, chroma = 1, coat: coatOn = false, furShells = 0, furScale = 1 } = {}) {
   const furry = coatOn || furShells > 0;
   let data = buildDogGeometry(dog, rig);
   const array = createInstanceArray(capacity);
@@ -85,7 +88,8 @@ export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), radius);
     return g;
   };
-  const baseColor = attribute('color', 'vec3');
+  const own = tone => (chroma === 1 ? tone : max(calm(tone, chroma), 0));
+  const baseColor = own(attribute('color', 'vec3'));
   // Lower direct albedo in strong sun keeps the saddle mid-dark and the cream off white.
   const lit = albedo === 1 ? baseColor : baseColor.mul(albedo);
   // Soft cool snow-bounce fill for winter fur, mostly from below (fades with the daylight):
@@ -94,8 +98,8 @@ export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1
   const fill = !season.summer && snowFill > 0
     ? coat => coat.mul(vec3(...SNOW_FILL.map(v => v * snowFill))).mul(float(1).sub(max(normalWorld.y, 0).mul(.35)))
     : null;
-  const material = new THREE.MeshStandardNodeMaterial({
-    roughness: .96, metalness: 0, envMapIntensity: season.summer ? .9 : 1.35,
+  const material = matteMaterial({
+    gloss, roughness: .96, metalness: 0, envMapIntensity: season.summer ? .9 : 1.35,
   });
   let shells = null, shellMaterial = null, noiseTex = null, buffers = makeBuffers(data);
   // Coat nodes shared by the base mesh and the shells.
@@ -113,7 +117,7 @@ export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1
     grain = n4.g.sub(.5).mul(float(COAT.grain * 2).mul(float(1).sub(tiny))).add(1);
     // Zone edges: mostly the blended neighbourhood tone (a clean soft edge), with lock-sized
     // variation towards either side.
-    const tone = attribute('furTone', 'vec4').xyz;
+    const tone = own(attribute('furTone', 'vec4').xyz);
     coat = mix(baseColor, tone, mix(clamp(n4.b.mul(.8).add(.4), 0, 1), float(.8), tiny));
     coatLit = albedo === 1 ? coat : coat.mul(albedo);
     // Base mesh = undercoat with the lock shading (bare parts keep their colour).

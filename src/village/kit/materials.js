@@ -77,12 +77,16 @@ function roofMaterial(kind) {
     albedo = tint.mul(weather(u, v, .55));
     rough = float(season.summer ? .42 : .5); metal = float(season.summer ? .42 : .3);
   } else if (kind === 'metal-tile') {
-    // Metal tile (металлочерепица "Монтеррей"): 0.35 m step courses with a dark shadow line
-    // under each step, and a 0.37 m wave across.
+    // Metal tile (металлочерепица "Монтеррей"): 0.35 m step courses (TILE_ROW, kit/roofSnow.js)
+    // dominate: a clear step at every course with its thin shadow line, and a soft shallow
+    // 0.37 m wave across (a strong wave read as black and red bands down the slope).
     const ph = u.div(.37).mul(TAU), fv = fract(v.div(.35));
-    du = cos(ph).mul(.55);
-    dv = smoothstep(.0, .08, fv).mul(-.9).add(.45);
-    ao = smoothstep(.0, .14, fv).mul(.45).add(.55).mul(sin(ph).mul(.5).add(.5).mul(.15).add(.85));
+    du = cos(ph).mul(.08);
+    dv = mix(float(1.3), float(-.1), smoothstep(.0, .05, fv));
+    ao = smoothstep(.0, .08, fv).mul(.55).add(.45).mul(sin(ph).mul(.5).add(.5).mul(.04).add(.96));
+    // The step's shadow also takes the sky's reflection off the metal (aoNode: indirect light),
+    // or the bright reflected sky hid the course lines.
+    m.aoNode = mix(smoothstep(.0, .08, fv).mul(.6).add(.4), float(1), far);
     albedo = tint.mul(weather(u, v, .45));
     rough = float(season.summer ? .34 : .38); metal = float(season.summer ? .42 : .32);
   } else if (kind === 'seam') {
@@ -107,7 +111,10 @@ function roofMaterial(kind) {
   }
   const k = float(1).sub(far.mul(.75));
   m.normalNode = slopeNormal(du.mul(k), dv.mul(k));
-  m.colorNode = snowCap(albedo.mul(mix(ao, float(1).sub(float(1).sub(ao).mul(.5)), far)), { threshold: .9 });
+  // Metal tile: no snow cap of its own; on the course steps it showed as a row of grey dots in
+  // the bare strip below the cover (the roof-snow cover, village/materials.js, carries the snow).
+  const shaded = albedo.mul(mix(ao, float(1).sub(float(1).sub(ao).mul(.5)), far));
+  m.colorNode = kind === 'metal-tile' ? shaded : snowCap(shaded, { threshold: .9 });
   m.roughnessNode = rough;
   m.metalnessNode = metal;
   m.name = `roof ${kind}`;

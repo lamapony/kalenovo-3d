@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
   texture, uv, vec2, vec3, float, mix, smoothstep, exp, abs, max, normalMap, mx_noise_float, positionWorld, attribute,
-  cameraPosition,
+  cameraPosition, cos, normalize, sign,
 } from 'three/tsl';
 import { wayLines, MAIN_STREET_WIDTH } from './village/plan.js';
 import { textureSet } from './textures.js';
@@ -118,13 +118,23 @@ function roadMaterial(layer, textures = null, { asphalt = false, oneSided = fals
   const rut = max(gr(c1, .3), gr(c2, .3).mul(wide)).mul(n2.mul(.3).add(.85)).clamp(0, 1);
   const rutCore = max(gr(c1, .12), gr(c2, .12).mul(wide)).mul(smoothstep(-.2, .4, n1));
   const uvR = vec2(o, d).mul(1 / 2.6), uvS = vec2(o, d).mul(1 / 3.2);
-  const packed = texture(road.color, uvR).rgb.mul(vec3(.93, .9, .86));
-  const dirty = texture(ruts.color, uvR.mul(1.3)).rgb.mul(vec3(.6, .55, .5));
+  // Packed snow is pale and neutral to bluish (the map's own brown tint read pink under the low
+  // sun): its brightness on a cool white. Ruts: greyed, polished snow with a little dirt.
+  const neutral = (c, tint) => mix(c, vec3(c.dot(vec3(.2126, .7152, .0722))), .85).mul(vec3(...tint));
+  const packed = neutral(texture(road.color, uvR).rgb, [.95, .97, 1]);
+  const dirty = neutral(texture(ruts.color, uvR.mul(1.3)).rgb, [.8, .79, .78]);
   const bankCol = texture(snow.color, uvS).rgb.mul(vec3(.96, .96, .97));
   // Between the ruts the packed snow is greyed by traffic; ruts are dark, polished and icy.
   const traffic = smoothstep(hw, hw.mul(.3), a).mul(.12).mul(n1.add(1));
   const roadCol = mix(mix(packed, packed.mul(vec3(.82, .8, .78)), traffic), dirty, rut.mul(.85)).mul(float(1).sub(rutCore.mul(.25)));
-  m.normalNode = normalMap(texture(road.normal, uvR), vec2(.9, .9));
+  // Relief of the snow roads: the map's tread marks and clods (decimetres) only beside the
+  // ruts and full only within about 6 m (it read as rough plaster to the horizon), calm in the
+  // polished ruts.
+  const camDist = positionWorld.distance(cameraPosition);
+  const nearGrain = mix(float(.35), float(1), float(1).sub(smoothstep(5, 14, camDist)));
+  const sideRelief = mix(float(.7), float(.3), max(rut, rutCore)).mul(nearGrain);
+  m.normalNode = season.summer ? normalMap(texture(road.normal, uvR), vec2(.9, .9))
+    : normalMap(texture(road.normal, uvR), vec2(layer === 'bank' ? nearGrain.mul(.5) : sideRelief));
   m.metalnessNode = float(0);
   if (season.summer) {
     // The street is warm-brown trodden mud after rain (Street View east/015 N+S, east/019,
@@ -252,7 +262,7 @@ function roadMaterial(layer, textures = null, { asphalt = false, oneSided = fals
     const uvB = vec2(uvR.x.mul(.8).sub(uvR.y.mul(.6)), uvR.x.mul(.6).add(uvR.y.mul(.8))).mul(.53).add(vec2(.37, .71));
     const pick = smoothstep(-.25, .25, mx_noise_float(pw.mul(.09)).add(mx_noise_float(pw.mul(.4)).mul(.3)));
     const drift = mx_noise_float(pw.mul(.045)).mul(.05).add(mx_noise_float(pw.mul(.19)).mul(.04)).add(1);
-    const snowPacked = mix(texture(road.color, uvR).rgb, texture(road.color, uvB).rgb, pick).mul(vec3(.93, .91, .89)).mul(drift);
+    const snowPacked = neutral(mix(texture(road.color, uvR).rgb, texture(road.color, uvB).rgb, pick), [.95, .97, 1]).mul(drift);
     // Wheel paths: lane centre hw * .38 off the axis, tyres .8 m either side of it, wobbling slowly.
     // Continuous lanes: the wear profile only breathes slowly along the street, it never closes
     // into islands.
@@ -261,12 +271,12 @@ function roadMaterial(layer, textures = null, { asphalt = false, oneSided = fals
     const along = mx_noise_float(vec2(d.mul(.06), o.sign().mul(3.3))).mul(.18).add(.9);
     const track = max(tyre(lane.sub(.8)), tyre(lane.add(.8))).mul(along).clamp(0, 1);
     // Snow coverage at the scale of the snow grain: the packed-snow map is the height (its mean
-    // linear luminance .4, deviation .062, .363 and .057 after the tint), plus a 30 cm clump noise. Tyres scrape the high spots
+    // linear luminance .4, deviation .062, .386 and .06 after the tint), plus a 30 cm clump noise. Tyres scrape the high spots
     // bare first; snow stays in the grooves and tyre prints. The threshold falls with the wear, so
     // about 55 % is bare in the path cores and nothing beside them. Where the map's grain is below
     // a pixel (mip averaged), the expected share is drawn as a soft blend instead.
     const lum = snowPacked.dot(vec3(.2126, .7152, .0722)).div(drift);
-    const h = lum.sub(.363).div(.057).mul(.75).add(mx_noise_float(pw.mul(3.3)).mul(.7)).add(mx_noise_float(pw.mul(9.1)).mul(.4));
+    const h = lum.sub(.386).div(.06).mul(.75).add(mx_noise_float(pw.mul(3.3)).mul(.7)).add(mx_noise_float(pw.mul(9.1)).mul(.4));
     const thr = mix(float(3.2), float(-.5), track);
     const grainVis = smoothstep(38, 10, positionWorld.distance(cameraPosition));
     const bareFine = smoothstep(thr.sub(.35), thr.add(.35), h);
@@ -275,7 +285,7 @@ function roadMaterial(layer, textures = null, { asphalt = false, oneSided = fals
     const streak = smoothstep(-.1, .6, mx_noise_float(vec2(o.mul(1.9), d.mul(.22))).add(mx_noise_float(pw.mul(5.5)).mul(.3)));
     const bare = mix(bareMean, bareFine, grainVis).mul(float(1).sub(streak.mul(.35)));
     // Packed snow greyed a little by traffic towards and in the paths (no wet rim).
-    const greyed = smoothstep(hw, hw.mul(.2), a).mul(.08).add(track.mul(.2)).mul(n1.mul(.5).add(1));
+    const greyed = float(1).sub(smoothstep(hw.mul(.2), hw, a)).mul(.08).add(track.mul(.12)).mul(n1.mul(.5).add(1));
     const snowCol = mix(snowPacked, snowPacked.mul(vec3(.8, .8, .8)), greyed);
     // Pale, neutral, dusty asphalt with its own aggregate grain (the snow map read at another
     // scale as brightness), almost the value of the dusty sand beside it in summer.
@@ -290,11 +300,24 @@ function roadMaterial(layer, textures = null, { asphalt = false, oneSided = fals
     // A dusting of snow over the bare asphalt, soft smudges where it is thicker.
     const dust = smoothstep(-.4, .6, mx_noise_float(pw.mul(.8)).add(mx_noise_float(pw.mul(2.7)).mul(.4))).mul(.16).add(.04);
     const asphCol = mix(cracked, snowCol, dust);
-    // Snow polished by tyres in the path cores: a touch smoother, very little shine.
-    const polish = track.mul(smoothstep(-.3, .5, mx_noise_float(pw.mul(.33)))).mul(.5);
+    // Snow polished by tyres along the tracks: smooth and glossy (roughness down to .4), a soft
+    // sheen of the sky and the low sun, not a mirror; long continuous stretches.
+    const polish = track.mul(smoothstep(-.4, .4, mx_noise_float(vec2(o.mul(.5), d.mul(.05))).add(mx_noise_float(pw.mul(.33)).mul(.4))));
     m.colorNode = mix(snowCol, asphCol, bare);
-    m.roughnessNode = mix(mix(float(.88), float(.62), polish), mix(float(.84), float(.9), worn.sealed), bare);
-    m.normalNode = normalMap(mix(texture(road.normal, uvR), texture(road.normal, uvB), pick), vec2(float(.9).mul(float(1).sub(bare.mul(.35)))));
+    m.roughnessNode = mix(mix(float(.86), float(.4), polish), mix(float(.84), float(.9), worn.sealed), bare);
+    // Relief at three scales. Metres: long shallow waves along the street and the wheel tracks'
+    // grooves (2.5 cm, the slope of the tyre profile across the street), added to the map's
+    // tangent normal so the low sun rakes them. Decimetres: the map's tread marks and clods
+    // beside the tracks, calm in the polished cores. Its fine grain only within about 6 m.
+    const wavePhase = d.mul(.85).add(mx_noise_float(vec2(d.mul(.04), o.mul(.15))).mul(4));
+    const waveSlope = cos(wavePhase).mul(.85 * .014);
+    const gq = c => ow.sub(c).div(.5);
+    const tyreSlope = c => gq(c).mul(-4).mul(tyre(c));
+    const grooveSlope = tyreSlope(lane.sub(.8)).add(tyreSlope(lane.add(.8))).mul(along).mul(-.025).mul(sign(o));
+    const relief = mix(float(.72), float(.22), polish).mul(nearGrain).mul(float(1).sub(bare.mul(.35)));
+    const mapN = mix(texture(road.normal, uvR), texture(road.normal, uvB), pick).rgb.mul(2).sub(1);
+    const tn = normalize(vec3(mapN.x.mul(relief).sub(waveSlope), mapN.y.mul(relief).sub(grooveSlope), mapN.z));
+    m.normalNode = normalMap(tn.mul(.5).add(.5), vec2(1, 1));
     // Soft, irregular edge into the snow bank.
     const edgeW = hw.sub(.45).add(n1.mul(.45)).add(mx_noise_float(pw.mul(.8)).mul(.22));
     m.opacityNode = float(1).sub(smoothstep(edgeW.sub(.6), edgeW.add(.35), a)).mul(fade);
@@ -308,7 +331,7 @@ function roadMaterial(layer, textures = null, { asphalt = false, oneSided = fals
     m.name = 'road snow bank';
   } else {
     m.colorNode = roadCol;
-    m.roughnessNode = mix(float(.86), float(.52), max(rut.mul(.7), rutCore));
+    m.roughnessNode = mix(float(.86), float(.58), max(rut.mul(.7), rutCore));
     m.opacityNode = onRoad.mul(fade);
     m.name = 'packed-snow road';
   }

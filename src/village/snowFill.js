@@ -113,6 +113,17 @@ export function adaptShare(f, amount = 1, { sun = ADAPT_SUN, sky = ADAPT_SKY } =
 export const SUN_DIM = .64, SUN_DIM_FROM = .1, SUN_DIM_TO = .28, SUN_DIM_HI = [1.2, 3];
 
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// Village exposure (winter afternoon only, look.villageGain): the snow is exposed about one and
+// a half stops over middle grey under AgX (src/tone.js), which also lifts every mid tone of the
+// village about three times against the old ACES curve (a sunlit log wall L 23 -> 47, passport
+// 17). As in a print dodged for the houses, village faces keep `gain` of their light in the mid
+// tones, rising to 1 from VILLAGE_KEEP[0] to [1] (tone-mapper units), so white paint in the sun
+// stays as white as the snow. Gain 1 for every other look (unchanged).
+export const VILLAGE_KEEP = [.4, 3];
+export function villageDim(x, gain = 1, keep = VILLAGE_KEEP) {
+  return gain + (1 - gain) * smooth(keep[0], keep[1], x);
+}
+
 // Factor on a sun-facing village face whose light in tone-mapper units is x (amount 0..1 by sun height).
 export function sunDim(x, amount = 1, { dim = SUN_DIM, from = SUN_DIM_FROM, to = SUN_DIM_TO, hi = SUN_DIM_HI } = {}) {
   return 1 - (1 - dim) * amount * smooth(from, to, x) * (1 - smooth(hi[0], hi[1], x));
@@ -135,6 +146,8 @@ const dimBy = uniform(1);
 const knee = uniform(SHADE_KNEE);
 const tint = uniform(new THREE.Vector3(1, 1, 1));
 const sunDir = uniform(new THREE.Vector3(0, 1, 0));
+const villageGain = uniform(1);
+const adaptSun = uniform(ADAPT_SUN);
 
 // exposure: renderer.toneMappingExposure (the knee is set in tone-mapper input units).
 export function setSnowFill({ elevation, look, sunDirection, exposure = .7 } = {}) {
@@ -150,6 +163,10 @@ export function setSnowFill({ elevation, look, sunDirection, exposure = .7 } = {
   warmGain.value.set(...adaptGain(look?.light ?? '#ffffff', WARM_OUT * a, [1, 1, ADAPT_SUN_BLUE]));
   skyGain.value.set(...adaptGain(look?.hemi?.[0] ?? '#ffffff', SKY_OUT * a, [SKY_OUT_RED, 1, 1]));
   dimBy.value = 1 - (1 - SUN_DIM) * a;
+  villageGain.value = look?.villageGain ?? 1;
+  // AgX turns dark oranges redder and teal bluer than ACES did: the winter afternoon pulls its
+  // sunlit faces further towards their own albedo (look.adaptSun); every other look keeps ADAPT_SUN.
+  adaptSun.value = look?.adaptSun ?? ADAPT_SUN;
   return strength.value;
 }
 
@@ -176,8 +193,11 @@ export function addSnowFill(material) {
   const warm = lit.mul(mix(vec3(skyGain), vec3(warmGain), facing));
   const alb = diffuseColor.rgb, albL = max(dot(alb, W), 1e-4);
   const own = mix(vec3(albL), alb, OWN_CHROMA).mul(dot(warm, W).div(albL));
-  const share = mix(float(ADAPT_SKY), float(ADAPT_SUN), facing).mul(adaptBy);
-  material.outputNode = vec4(mix(warm, own, share).mul(dim), output.a);
+  const share = mix(float(ADAPT_SKY), adaptSun, facing).mul(adaptBy);
+  // Village exposure: x is in units of SHADE_KNEE.
+  const keep = smoothstep(VILLAGE_KEEP[0] / SHADE_KNEE, VILLAGE_KEEP[1] / SHADE_KNEE, x);
+  const village = mix(villageGain, float(1), keep);
+  material.outputNode = vec4(mix(warm, own, share).mul(dim).mul(village), output.a);
   material.userData.snowFill = true;
   return material;
 }

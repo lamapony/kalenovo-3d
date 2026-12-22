@@ -8,6 +8,7 @@ import { season } from '../../season.js';
 import { VERTEX_OFFSETS, VERTEX_STRIDE } from '../dog/model.js';
 import { quadrupedPositionNode } from '../dog/rigNode.js';
 import { createLifeInstances } from '../instanced.js';
+import { matteMaterial } from '../matte.js';
 import { calm, FILL_CHROMA, PAINT_CHROMA } from '../paint.js';
 import { createAnimalInstanceArray, writeAnimalInstance, ANIMAL_INSTANCE_OFFSETS, ANIMAL_INSTANCE_STRIDE } from './instances.js';
 
@@ -24,7 +25,7 @@ function pick(list, index) {
 // data: packed quadruped geometry (dog/model.js layout); rig: its quadrupedRig; coats: [[base, patch]]
 // for 'markers' (cow paint markers) or [[dark, light]] for 'luma' (remap of real colours between
 // luma[0] and luma[1]); radius: bounding radius of one animal; lift: centre height above its feet.
-export function createAnimalMesh({ name, data, rig, coats, coatMode = 'markers', luma = [0, 1], capacity = 4, radius = 1.5, lift = .6, albedo = 1, snowFill = 0, clock } = {}) {
+export function createAnimalMesh({ name, data, rig, coats, coatMode = 'markers', luma = [0, 1], capacity = 4, radius = 1.5, lift = .6, albedo = 1, snowFill = 0, gloss = 1, clock } = {}) {
   const array = createAnimalInstanceArray(capacity);
   const instanceBuffer = new THREE.InstancedInterleavedBuffer(array, ANIMAL_INSTANCE_STRIDE).setUsage(THREE.DynamicDrawUsage);
   const geometry = new THREE.BufferGeometry();
@@ -41,7 +42,7 @@ export function createAnimalMesh({ name, data, rig, coats, coatMode = 'markers',
   if (coatMode === 'markers') baseColor = mix(vc, mix(a, b, vc.z).mul(vc.y), step(vc.x, -.5));
   else baseColor = mix(a, b, smoothstep(luma[0], luma[1], dot(vc, vec3(...LUMA))));
   baseColor = calm(baseColor);
-  const material = new THREE.MeshStandardNodeMaterial({ roughness: .95, metalness: 0 });
+  const material = matteMaterial({ gloss, roughness: .95, metalness: 0 });
   material.colorNode = albedo === 1 ? baseColor : baseColor.mul(albedo);
   if (!season.summer && snowFill > 0) {
     const bounce = float(1).sub(max(normalWorld.y, 0).mul(.35));

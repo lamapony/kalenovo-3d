@@ -10,7 +10,7 @@ import { lin, jitter } from '../materials.js';
 import { context, groundStats, wallFrames, T, RY, S, mul, basis } from '../house.js';
 import { season } from '../../season.js';
 import { nalichnikType, nalichnikParts, NALICHNIK_TYPES } from './nalichniki.js';
-import { emitRoofSnow, edgeKinds, slipOf, snowDepth, ribPeriod, meltRing } from './roofSnow.js';
+import { emitRoofSnow, edgeKinds, slipOf, sheetOf, snowDepth, ribPeriod, meltRing } from './roofSnow.js';
 import { resolveHouse, roofGeometry, ridgeToHouse, windowSlots, boardPolygons, hashString, annexFootprint, chimneyPositions, PLATE_LIFT } from './spec.js';
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -527,11 +527,12 @@ function buildRoof(ctx, spec, rg, deco, random) {
     fan(so, p, p.map(uvOf), scl(n, -1));
     if (!season.summer && n[1] > .28) {
       // The first snow: a thin cover with an uneven edge (roofSnow.js); steep slopes (mansard)
-      // a thinner crust. The one random draw of the old slab stays.
+      // a thinner crust; steep smooth metal sheds it (sheetOf, the roof-snow material). The one
+      // random draw of the old slab stays.
       const st = n[1] > .55 ? snowDepth(random()) : .025;
       const key = keyOverride ?? roofKey, P = ribPeriod(key);
       const sn = p.map(q => add(q, scl(n, t + st)));
-      emitRoofSnow(ctx.b('snow'), sn, n, q => { const [u, v] = uvOf(q); return [u / P, v]; }, { kinds: edgeKinds(p), slip: slipOf(key, n[1]) });
+      emitRoofSnow(ctx.b('snow'), sn, n, q => { const [u, v] = uvOf(q); return [u / P, v]; }, { kinds: edgeKinds(p), slip: slipOf(key, n[1]), sheet: sheetOf(key) });
     }
   };
   const endTint = spec.roof.endColor ? lin(spec.roof.endColor) : null;

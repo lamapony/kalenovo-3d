@@ -3,7 +3,8 @@
 // as many triangles as the old slab's top and sides. The vertex colour carries the data the
 // roof-snow material (village/materials.js) turns into an uneven soft edge:
 //   r: 0 on the slope's edge, 1 a band in (EDGE_BAND, wider on slippery roofs),
-//   g: the edge kind (ridge 0, rake or hip .5, eave 1),
+//   g: the edge kind (ridge 0, rake or hip .5, eave 1) + 2 x the sheet (SHEET: plain 0, metal
+//      tile 1, ribbed metal 2), so the material knows which metal sheds and how its snow lies,
 //   b: slip 0..1 x SLIP_SCALE (smooth metal and steep slopes: more roof shows, some snow slid
 //      down); b = 1 (the builder's default colour: chimney caps, canopies) is not a roof cover.
 // The material cuts the cover a few to 25 cm short of the eaves and rakes and thinner along the
@@ -31,6 +32,28 @@ export function slipOf(material, ny) {
   const steep = Math.max(0, Math.min(1, (.8 - ny) / .3));
   return Math.min(1, (SLIPPERY.has(String(material).replace(/^roof-/, '')) ? .55 : 0) + steep * .45);
 }
+
+// Sheets the first snow slides off when steep (sheetOf): metal tile keeps thin lines along its
+// courses, ribbed metal short streaks along the ribs. Plain (0) is every other roof. Only the
+// kit houses (kit/house.js emitSlope) pass a sheet; outbuildings and generic roofs stay plain.
+export const SHEET = { plain: 0, tile: 1, ribbed: 2 };
+export function sheetOf(material) {
+  const key = String(material).replace(/^roof-/, '');
+  return key === 'metal-tile' ? SHEET.tile : SLIPPERY.has(key) ? SHEET.ribbed : SHEET.plain;
+}
+// How much of a metal slope's cover slid off, 0..1, from its slip: 0 up to about 37 degrees,
+// a widening bare edge to about 50, all but thin remains past it (from SHED_ALL, about 48
+// degrees, the material narrows the cover along the courses or ribs, coverKeep, and at shed 1,
+// about 50 degrees, only the lines, streaks and the strip at the foot stay). Plain sheets never shed.
+export const SHED = [.56, .78], SHED_ALL = .95;
+const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const shedOfSlip = slip => smooth(SHED[0], SHED[1], slip);
+// Share of each course (metal tile) or rib (ribbed sheet) the cover still holds: 1 up to SHED_ALL,
+// falling smoothly to 0 at shed 1 (village/materials.js roofSnowEdge mirrors it).
+export const coverKeep = shed => 1 - smooth(SHED_ALL, 1, shed);
+export const shedOf = (material, ny) => (sheetOf(material) ? shedOfSlip(slipOf(material, ny)) : 0);
+// Course height (m) of the metal tile (kit/materials.js roofMaterial 'metal-tile'), along v.
+export const TILE_ROW = .35;
 
 // Rib or wave pitch (m) of a roof sheet across the slope (kit/materials.js roofMaterial), so
 // the cover's ribs line up with the sheet's; plain sheets a nominal 0.2 m.
@@ -77,10 +100,11 @@ export function insetPolygon(pts, n, band) {
 
 // Emits the cover of one slope: pts the slope's top polygon already lifted to the snow surface,
 // n its unit normal (up), uvOf(point) -> [u along the eave, v up the slope] in metres, kinds per
-// edge (edgeKinds), slip 0..1. Builder b: its colour is set per vertex. Returns the triangle count.
-export function emitRoofSnow(b, pts, n, uvOf, { kinds = edgeKinds(pts), slip = 0 } = {}) {
+// edge (edgeKinds), slip 0..1, sheet (SHEET; uv.y must then be the roof sheet's own v, metres up
+// the slope, so the tile lines sit on its courses). Builder b: its colour is set per vertex. Returns the triangle count.
+export function emitRoofSnow(b, pts, n, uvOf, { kinds = edgeKinds(pts), slip = 0, sheet = SHEET.plain } = {}) {
   const { inner } = insetPolygon(pts, n, bandOf(slip));
-  const vtx = (p, r, g) => { b.setColor([r, g, slip * SLIP_SCALE]); const uv = uvOf(p); return b.vertex(p[0], p[1], p[2], n[0], n[1], n[2], uv[0], uv[1]); };
+  const vtx = (p, r, g) => { b.setColor([r, g + 2 * sheet, slip * SLIP_SCALE]); const uv = uvOf(p); return b.vertex(p[0], p[1], p[2], n[0], n[1], n[2], uv[0], uv[1]); };
   // Wound counter-clockwise seen from above the slope.
   const ccw = dot(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])), n) > 0;
   const tri = (a, c, d) => (ccw ? b.tri(a, c, d) : b.tri(a, d, c));
