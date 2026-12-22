@@ -52,7 +52,7 @@ function gridGeometry(n, positionAt, { keepQuad, skirtDepth }) {
 }
 
 // Copernicus GLO-30 near tile (walkable) plus a far ring that fills the horizon.
-export function createTerrain(meta, dem, nearBuffer, farBuffer, { textures, lightDirection, groundMask = null, landMask = null, canopy = null, farCanopy = null } = {}) {
+export function createTerrain(meta, dem, nearBuffer, farBuffer, { textures, lightDirection, groundMask = null, landMask = null, canopy = null, farCanopy = null, sward = null } = {}) {
   const centerElev = meta.centerElev, ve = VERTICAL_EXAGGERATION;
   const nearN = dem.near.gridSize, nearHalf = dem.near.halfSizeM;
   const near = parseHeightmap(nearBuffer, nearN, dem.near.encoding);
@@ -63,7 +63,7 @@ export function createTerrain(meta, dem, nearBuffer, farBuffer, { textures, ligh
   // The drawn near mesh (its triangles), for meshes that must meet it exactly (verge snow).
   const meshDem = createMeshGroundSampler({ gridSize: nearN, halfSizeM: nearHalf, centerElev }, near);
   const drawnGroundHeight = (x, z) => meshDem(x, z) + mounds.liftAt(x, z);
-  const material = createTerrainMaterial(textures, { lightDirection, groundMask, landMask, canopy });
+  const material = createTerrainMaterial(textures, { lightDirection, groundMask, landMask, canopy, sward });
   const group = new THREE.Group();
   group.name = 'Copernicus DEM GLO-30 terrain';
 
@@ -79,7 +79,7 @@ export function createTerrain(meta, dem, nearBuffer, farBuffer, { textures, ligh
   moundGeometry.setAttribute('mound', new THREE.Float32BufferAttribute(md.cover, 1));
   moundGeometry.setIndex(md.indices);
   moundGeometry.computeVertexNormals();
-  const moundMesh = new THREE.Mesh(moundGeometry, createTerrainMaterial(textures, { lightDirection, groundMask, landMask, canopy, mound: true }));
+  const moundMesh = new THREE.Mesh(moundGeometry, createTerrainMaterial(textures, { lightDirection, groundMask, landMask, canopy, mound: true, sward }));
   moundMesh.name = 'Pit mounds (2013 photo)';
   moundMesh.receiveShadow = moundMesh.castShadow = true;
   group.add(moundMesh);

@@ -7,7 +7,8 @@ import { createPaths, vergeGround } from './paths.js';
 import { createBuildings, mainStreetLayout, laneLayout, villagePlan } from './buildings.js';
 import { vergeTops, lyingPieces, pieceMask } from './village/kit/vergeSnow.js';
 import { drapeGeometry } from './village/kit/vergeSnowMesh.js';
-import { groundShapes, maskBounds, rasterizeMask, walkwayStrips } from './village/kit/groundMask.js';
+import { groundShapes, maskBounds, plotShapes, rasterizeMask, walkwayStrips } from './village/kit/groundMask.js';
+import { bakeSwardTile } from './swardTile.js';
 import { createStreetTrodden } from './snow/street.js';
 import { landCover, LAND_RES } from './village/kit/landCover.js';
 import { createForest } from './forest.js';
@@ -114,9 +115,13 @@ async function start() {
   // Fields, hay strips and tracks around the street (second mask, coarser).
   const plan = villagePlan(osm.features, gba.features, meta, street, 83, lane);
   const land = landCover(street.main.plots, street.lines, { plan, halfSize: meta.halfSizeM, extraShapes: lane.groundTracks });
-  const landMask = rasterizeMask(land.shapes, maskBounds(land.shapes), LAND_RES);
+  // Winter: the grazed sward under the first snow (src/swardTile.js) lies outside the plots; the
+  // plots and the lee of their fences go into the land mask's track channel under the tracks.
+  const sward = season.summer ? null : bakeSwardTile({ size: params.quality === 'low' ? 256 : 512 });
+  const landBounds = maskBounds(land.shapes);
+  const landMask = rasterizeMask(sward ? [...plotShapes(street.main.plots, plan.plots, landBounds), ...land.shapes] : land.shapes, landBounds, LAND_RES);
   const canopy = createCanopyGrid(meta); // filled by createForest before the first frame
-  const terrain = createTerrain(meta, dem, nearHeights, farHeights, { textures, lightDirection: keyLightDirection(params.tod), groundMask, landMask, canopy, farCanopy: forestMap ? coverTexture(forestMap.far) : null }); scene.add(terrain.mesh);
+  const terrain = createTerrain(meta, dem, nearHeights, farHeights, { textures, lightDirection: keyLightDirection(params.tod), groundMask, landMask, canopy, farCanopy: forestMap ? coverTexture(forestMap.far) : null, sward }); scene.add(terrain.mesh);
   const ground = terrain.getGroundHeight;
   const walkway = passportDoc.sidewalkEnds?.map(([lat, lon]) => toLocal(lon, lat, meta));
   const paths = createPaths(osm.features, meta, ground, { textures, walkway, groundMask, plots: street.main.plots }); scene.add(paths.group);

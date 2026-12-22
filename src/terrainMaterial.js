@@ -8,6 +8,9 @@ import { SURFACE, LEVELS } from './forestPlace.js';
 import { season } from './season.js';
 import { prefetchedTexture } from './textures.js';
 import { TERRAIN_SETS, terrainMapFiles, terrainTexturePath } from './textureFiles.js';
+import { PLOT_IN, PLOT_BAND } from './village/kit/groundMask.js';
+import { hexTiling } from './hexTile.js';
+import { SWARD_TILE_M, SLOPE_SCALE, DEPTH_GAIN, COVER_EDGE, SWARD_HEX, SWARD_SHARP, SWARD_SHARE, coverBias } from './swardTile.js';
 
 // CC0 PBR maps from Poly Haven (public/textures/terrain/CREDITS.md). Real
 // size of one texture tile in metres, from each asset's published dimensions.
@@ -52,7 +55,24 @@ export async function loadTerrainTextures({ anisotropy = 8, onProgress } = {}) {
 // visibly. Snow carries wind-drift relief and tiny glints (see below).
 // `far: true` builds the cheap variant for the horizon ring (beyond 1.8 km):
 // maps replaced by their mean albedo, no drift relief, no glints.
-export function createTerrainMaterial(textures, { lightDirection = new THREE.Vector3(0, 1, 0), far = false, groundMask = null, landMask = null, canopy = null, farCanopy = null, mound = false } = {}) {
+// One mipmapped repeat texture per baked tile (the near ground and the mounds share it).
+function swardTexture(tile) {
+  if (tile.texture) return tile.texture;
+  const t = new THREE.DataTexture(tile.data, tile.size, tile.size, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4;
+  t.needsUpdate = true;
+  tile.texture = t;
+  return t;
+}
+// Snow share per place (SWARD_SHARE) and the cover bias that gives it on the tile.
+function swardShares(tile) {
+  const b = s => float(coverBias(tile, s));
+  return { shareVerge: float(SWARD_SHARE.verge), shareMeadow: float(SWARD_SHARE.meadow), shareShade: float(SWARD_SHARE.shade),
+    biasVerge: b(SWARD_SHARE.verge), biasMeadow: b(SWARD_SHARE.meadow), biasShade: b(SWARD_SHARE.shade) };
+}
+
+export function createTerrainMaterial(textures, { lightDirection = new THREE.Vector3(0, 1, 0), far = false, groundMask = null, landMask = null, canopy = null, farCanopy = null, mound = false, sward = null } = {}) {
   const glintLight = uniform(lightDirection.clone().normalize());
   const material = new THREE.MeshStandardNodeMaterial({ roughness: .95, metalness: 0 });
   const p = positionWorld.xz;
@@ -66,6 +86,16 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
   const mid = mx_noise_float(vec3(p.mul(.027), 1.7));
   const breakup = mx_noise_float(vec3(p.mul(.09), 5.3));
   const fine = mx_noise_float(vec3(p.mul(.31), 3.1)).mul(detailFade);
+  // Grazed sward under the first snow (src/swardTile.js): one baked tile, hex-tiled, for the colour
+  // and the light of the near ground in winter. R sward height, G slow snow-depth field, B A slope.
+  // It replaces two noise calls (the thin patches' edge break, the ripples' wander).
+  const swardOn = !!sward && !far && !season.summer;
+  let swH = float(0), swD = float(.5), swS = vec2(0);
+  if (swardOn) {
+    const st = swardTexture(sward);
+    const s4 = hexTiling(p.div(SWARD_TILE_M), { cell: SWARD_HEX, sharpness: SWARD_SHARP, sineFree: true }).sample(st);
+    swH = s4.r; swD = s4.g; swS = s4.ba.mul(2).sub(1).mul(SLOPE_SCALE);
+  }
 
   // Two-scale sampling; far away only the large, rotated scale remains.
   const rot = vec2(p.x.mul(.8253).sub(p.y.mul(.5646)), p.x.mul(.5646).add(p.y.mul(.8253)));
@@ -106,7 +136,8 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
   const patch = mid.mul(.55).add(large.mul(.25)).add(fine.mul(.3)).add(.5);
   // Edges of the thin patches broken by a 0.3..3 m noise near by (grass showing through); from
   // above (balloon, bird view) the patches keep less contrast, no blurred brown stains.
-  const edgeBreak = mx_noise_float(vec3(p.mul(1.3), 4.7)).mul(.6).add(fine.mul(.4)).mul(.14).mul(detailFade);
+  // With the sward tile its slow field (.3..2 m patches) breaks them, else (summer, far) the noise.
+  const edgeBreak = (swardOn ? swD.sub(.5).mul(1.2) : far ? float(0) : mx_noise_float(vec3(p.mul(1.3), 4.7)).mul(.6)).add(fine.mul(.4)).mul(.14).mul(detailFade);
   const thin = smoothstep(.66, .95, patch.add(grassHeight.mul(.22)).add(edgeBreak));
   const thinShow = season.summer ? float(.55) : mix(float(.55), float(.3), smoothstep(150, 700, distance));
   let snowCover = clamp(float(1).sub(onSlope).mul(float(1).sub(thin.mul(thinShow))), 0, 1);
@@ -138,7 +169,7 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
   }
   // Land cover around the street (src/village/kit/landCover.js): R mown hay (value = swath
   // brightness), G potato field, B dirt track, A rough unmown grass and weedy boundaries.
-  let hayK = float(0), hayV = float(0), potK = float(0), trackK = float(0), roughK = float(0);
+  let hayK = float(0), hayV = float(0), potK = float(0), trackK = float(0), roughK = float(0), plotK = float(0), fenceK = float(0);
   if (landMask && !far) {
     const lt = new THREE.DataTexture(landMask.data, landMask.width, landMask.height, THREE.RGBAFormat);
     lt.magFilter = THREE.LinearFilter; lt.minFilter = THREE.LinearMipmapLinearFilter; lt.generateMipmaps = true; lt.needsUpdate = true;
@@ -147,7 +178,13 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
     const l = texture(lt, luv).mul(lin_);
     const e = breakup.mul(.12).add(fine.mul(.1));
     hayK = smoothstep(.2, .45, l.r.add(e)); hayV = smoothstep(.62, .95, l.r);
-    potK = smoothstep(.3, .6, l.g.add(e)); trackK = smoothstep(.3, .65, l.b.add(e.mul(1.5))); roughK = smoothstep(.25, .7, l.a.add(e));
+    // B under the tracks: PLOT_IN inside the plots, up to PLOT_BAND round them (winter only).
+    const trackB = sward ? l.b.sub(PLOT_IN).max(0).div(1 - PLOT_IN) : l.b;
+    potK = smoothstep(.3, .6, l.g.add(e)); trackK = smoothstep(.3, .65, trackB.add(e.mul(1.5))); roughK = smoothstep(.25, .7, l.a.add(e));
+    if (sward) {
+      plotK = smoothstep(PLOT_IN * .55, PLOT_IN * .9, l.b);
+      fenceK = smoothstep(.004, PLOT_BAND * .9, l.b).mul(float(1).sub(plotK));
+    }
   }
   // Canopy cover (canopy.js): R = trees (stands and village trees), G = leafless share, B = the
   // stands' canopy surface. Beyond the near trees the ground under a stand takes the dark crown
@@ -187,6 +224,30 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
     for (const f of [.15, .35, .6, .85]) occ = max(occ, surfaceOf(texture(ct, toUV(p.add(toSun.mul(f))))));
     forestShade = occ.mul(float(1).sub(surfaceOf(c))).mul(smoothstep(LEVELS.reduced[0], LEVELS.reduced[1] + 30, distance))
       .mul(smoothstep(.02, .1, glintLight.y));
+  }
+  // The verge and the meadow (outside plots, roads, paths, drives, slabs, tracks and stands): snow
+  // lies in the hollows of the grazed sward, the hummocks and their tufts look through. Cover from
+  // the snow depth over the sward's height with a 5..10 mm edge; the share is set per place by a
+  // bias (coverBias): beside the street, on the meadow, in the lee of the fences. With distance the
+  // edge widens and from 15..40 m on the cover is that share moved by the slow field only.
+  let vergeK = float(0), bareSward = vec3(0), swardThin = float(0);
+  if (swardOn) {
+    vergeK = float(1).sub(plotK).mul(float(1).sub(maskR.max(maskG).max(maskB).max(maskA))).mul(float(1).sub(trackK))
+      .mul(float(1).sub(litterK)).mul(float(1).sub(surfaceK));
+    const u = swardShares(sward);
+    const share = mix(mix(u.shareMeadow, u.shareVerge, roughK), u.shareShade, fenceK);
+    const bias = mix(mix(u.biasMeadow, u.biasVerge, roughK), u.biasShade, fenceK).add(mid.mul(.05));
+    const edgeW = mix(float(COVER_EDGE), float(.3), smoothstep(5, 30, distance));
+    const nearCover = smoothstep(edgeW.negate(), edgeW, swD.mul(DEPTH_GAIN).add(bias).sub(swH));
+    const farCover = clamp(share.add(swD.sub(.5).mul(.9)).add(breakup.mul(.1)).add(mid.mul(.04)), 0, 1);
+    const swardCover = mix(nearCover, farCover, smoothstep(15, 40, distance)).mul(float(1).sub(onSlope));
+    snowCover = mix(snowCover, swardCover, vergeK);
+    // Frosted straw: L 15..58, C 4..10, hue 46..95 (neither orange nor green), dark at the foot.
+    const grassL = grassAlbedo.dot(vec3(.2126, .7152, .0722)).div(.31).clamp(.6, 1.4);
+    const top = smoothstep(-.1, .4, swH);
+    bareSward = mix(vec3(.13, .1, .055), vec3(.44, .34, .16), top).mul(grassL).mul(breakup.mul(.12).add(1));
+    // Thin snow at the edge of the hollows: a little greyer, the sward shows through it.
+    swardThin = vergeK.mul(float(1).sub(smoothstep(0, .3, swD.mul(DEPTH_GAIN).add(bias).sub(swH)))).mul(float(1).sub(smoothstep(10, 30, distance)));
   }
   // Winter only needs the dirt colour where wheels wear through the snow: no texture there.
   const trailMap = far || !season.summer ? vec3(...SETS.trail.mean).mul(fine.mul(.25).add(1)) : mix(texture(tex.trail.map, p.div(tex.trail.tile)).rgb, vec3(...SETS.trail.mean), flatten);
@@ -277,11 +338,12 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
     summerN = mix(mix(sgN, trailN, trod.max(maskG)), rockN, rockMix);
   }
   // Winter: trampled grey snow in yards and paths, wheel-worn dirt showing at the gates.
-  const trampled = snow.mul(mix(vec3(1), vec3(.8, .79, .8), maskR.max(trackK.mul(.7)).mul(.85)));
+  const trampled = snow.mul(float(1).sub(swardThin.mul(.16))).mul(mix(vec3(1), vec3(.8, .79, .8), maskR.max(trackK.mul(.7)).mul(.85)));
   const worn = mix(trampled, trailMap.mul(.75), maskG.max(maskA).mul(smoothstep(-.3, .5, mid.add(fine)).mul(.55)));
   // Winter canopy: dark needles with snow caught in the crowns (Yandex November balloon shots).
   // Under a stand: needle litter, the first snow thin and patchy (litterK).
-  const winterGround = mix(mix(ground, worn, snowCover.mul(float(1).sub(litterK.mul(.6)))), vec3(.06, .05, .04).mul(mid.mul(.2).add(1)), litterK.mul(.5));
+  const winterBase = swardOn ? mix(ground, bareSward, vergeK.mul(float(1).sub(rockMix))) : ground;
+  const winterGround = mix(mix(winterBase, worn, snowCover.mul(float(1).sub(litterK.mul(.6)))), vec3(.06, .05, .04).mul(mid.mul(.2).add(1)), litterK.mul(.5));
   let colour = summer ? summerGround : mix(winterGround, mix(vec3(.05, .065, .05), vec3(.026, .033, .024), litterK).mul(mid.mul(.25).add(1)), canopyK.mul(.7));
   if (stand) {
     // Canopy surface: crowns about 5.5 m across, dark needles (pine) and brown twigs (birch,
@@ -316,10 +378,15 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
   // Snow: its creases calmed to flat, and in their place soft wind ripples (about 12 cm apart,
   // wandering, along the drifts), a slope of at most 2 %: no spot more than about 2 L darker.
   const windQ = p.x.mul(.38).add(p.y.mul(.92));
-  const ripplePhase = windQ.mul(52).add(mx_noise_float(vec3(p.mul(.8), 2.3)).mul(6));
+  const ripplePhase = windQ.mul(52).add(swardOn ? swD.sub(.5).mul(12) : mx_noise_float(vec3(p.mul(.8), 2.3)).mul(6));
   const ripple = vec3(cos(ripplePhase).mul(.02 * .38), cos(ripplePhase).mul(.02 * .92), 0).mul(float(1).sub(smoothstep(4, 25, distance)));
   const snowTn = mix(snowN.mul(vec3(.8, .8, 1)), vec3(0, 0, 1), creaseCalm).add(ripple);
-  const tn = summer ? summerN : mix(groundN, snowTn, snowCover);
+  // On the verge the normal is the surface that is there: the sward's hummocks where it is bare,
+  // the snow draped over them (a third of their slope) where it covers.
+  const swardN = vec3(swS.x.negate(), swS.y.negate(), 1);
+  const tn = summer ? summerN : swardOn
+    ? mix(mix(groundN, swardN, vergeK), snowTn.add(vec3(swardN.xy.mul(vergeK.mul(.35)), 0)), snowCover)
+    : mix(groundN, snowTn, snowCover);
 
   // Wind-packed drifts: a low (~0.3 m) procedural relief, stretched along the
   // wind, that the grazing winter sun picks out. Normal only, from finite

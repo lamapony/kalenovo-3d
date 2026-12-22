@@ -166,6 +166,25 @@ export function walkwayStrips(curb, { from = .15, to = 1.75 } = {}) {
   return out;
 }
 
+// Plots for the sward (terrain shader), rasterised into the track channel (B) of the land mask
+// under its tracks (which are 1): PLOT_IN inside every plot (main street and the generic village),
+// up to PLOT_BAND in a band 1.2 m out round each, where the snow drifts against the fences.
+export const PLOT_IN = .12, PLOT_BAND = .05;
+export function plotShapes(mainPlots, genericPlots = [], bounds = null) {
+  const out = [];
+  const add = r => {
+    if (bounds && (r.x < bounds.x0 || r.x > bounds.x1 || r.z < bounds.z0 || r.z > bounds.z1)) return;
+    out.push({ ...r, w: r.w + 2.4, d: r.d + 2.4, ch: 2, v: PLOT_BAND, f: 1.2 });
+    out.push({ ...r, ch: 2, v: PLOT_IN, f: .6 });
+  };
+  for (const plot of mainPlots) {
+    if (plot.filler || !plot.frame) continue;
+    add(worldRect(plot.frame, plot.s0, plot.s1, plot.zFront, plot.zBack ?? plot.zFront - 30));
+  }
+  for (const plot of genericPlots) if (plot.rect) add(plot.rect);
+  return out;
+}
+
 export function maskBounds(shapes, pad = 6) {
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   for (const s of shapes) {
