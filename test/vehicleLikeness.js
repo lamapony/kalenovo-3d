@@ -61,7 +61,7 @@ export const LIKENESS = {
     ['windshield leans back, deg', 27.5, 4, ps => lean(ps.filter(front))],
     ['windshield base at the corner, z', .73, .05, (ps, zf) => { const f = ps.filter(front), y0 = min(f, 'y'), low = f.filter(p => p.y < y0 + .05); const x = max(low, 'x'); return mean(low.filter(p => p.x > x - .12), 'z') - zf; }],
     ['foremost point of the nose, z', 1.0, .05, (ps, zf) => max(ps.filter(paint), 'z') - zf],
-    ['foremost point of the nose, y', 1.0, .1, ps => { const p = ps.filter(paint), z = max(p, 'z'); return mean(p.filter(q => q.z > z - .01), 'y'); }],
+    ['foremost point of the nose, y', 1.0, .05, ps => { const p = ps.filter(paint), z = max(p, 'z'); return mean(p.filter(q => q.z > z - .01), 'y'); }],
     ['lamps from the middle', .61, .05, ps => mean(ps.filter(p => p.s === SURFACE.head && p.x > 0), 'x')],
     ['lamps, y', 1.0, .05, ps => mean(ps.filter(p => p.s === SURFACE.head), 'y')],
     ['side windows, lower edge y', 1.47, .05, ps => min(ps.filter(side), 'y')],
