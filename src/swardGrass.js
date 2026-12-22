@@ -85,6 +85,9 @@ export function createSwardGrass({ tile, biasAt, free, height, quality = 'high' 
   geometry.setAttribute('tuft', attr);
   geometry.instanceCount = slots;
   const material = new THREE.MeshStandardNodeMaterial({ roughness: .95, metalness: 0, side: THREE.DoubleSide });
+  // Opaque look, but flagged transparent so the GTAO pre-pass (post.js, transparent = false) skips
+  // it: one draw and its triangles once, not twice; 3..10 cm tufts need no AO normals.
+  material.transparent = true; material.depthWrite = true;
   const t = attribute('tuft', 'vec4'), seed = t.w;
   const dist = cameraPosition.xz.sub(t.xz).length();
   const grow = smoothstep(reach, reach * .7, dist);
