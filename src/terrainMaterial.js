@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import {
   attribute, cameraPosition, cameraViewMatrix, clamp, float, floor, uniform, mix, mx_cell_noise_float, mx_fractal_noise_float,
   mx_noise_float, normalWorldGeometry, positionWorld, smoothstep, texture, vec2, vec3, vec4,
-  step, fract,
+  step, fract, cameraProjectionMatrix, screenSize,
 } from 'three/tsl';
 import { season } from './season.js';
 import { prefetchedTexture } from './textures.js';
@@ -269,18 +269,24 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
   // view: hard white squares like confetti close up.
   const view = cameraPosition.sub(positionWorld).normalize();
   const half = glintLight.add(view).normalize();
-  const gp = positionWorld.mul(40), cellId = floor(gp), inCell = fract(gp).sub(.5);
+  // 4 cm cells; a dot is at least about 1.5 pixels across at any distance (a sub-pixel dot
+  // vanished: almost no glints from 1.5 to 10 m), up to most of its cell.
+  const gp = positionWorld.mul(25), cellId = floor(gp), inCell = fract(gp).sub(.5);
+  const pixel = distance.mul(2).div(cameraProjectionMatrix.element(1).element(1).mul(screenSize.y));
   const pick = mx_cell_noise_float(cellId), level = mx_cell_noise_float(cellId.add(vec3(17.3, 5.1, 9.7)));
   const sunward = smoothstep(-.2, .8, vec3(view.x.negate(), view.y, view.z.negate()).dot(glintLight));
-  const dense = mix(float(.997), float(.986), sunward);
-  const dotR = mix(float(.22), float(.4), level);
+  const dense = mix(float(.99), float(.972), sunward);
+  const dotR = mix(float(.12), float(.2), level).max(pixel.mul(25 * .75)).min(.45);
   const spot = smoothstep(dotR, dotR.mul(.25), vec2(inCell.x, inCell.z).length());
   const twinkle = view.dot(vec3(5.1, 3.7, 4.3)).add(level.mul(40)).sin().mul(.5).add(.5);
-  const glint = summer ? float(0) : smoothstep(dense, dense.add(.0008), pick).mul(spot).mul(mix(float(.5), float(1), level).mul(twinkle.mul(.5).add(.5)))
+  // The facet turns fully to the half vector inside the dot (a partial turn missed the highlight);
+  // brightness varies through its roughness.
+  const glint = summer ? float(0) : smoothstep(dense, dense.add(.002), pick).mul(spot)
     .mul(snowCover).mul(smoothstep(35, 5, distance)).mul(smoothstep(.02, .12, glintLight.y));
+  const glintRough = mix(float(.24), float(.09), level.mul(twinkle.mul(.6).add(.4)));
   const shaded = far ? world : mix(world, half, glint).normalize();
   material.normalNode = cameraViewMatrix.mul(vec4(shaded, 0)).xyz.normalize();
 
-  material.roughnessNode = summer ? float(.95) : far ? mix(float(.96), float(.78), snowCover) : mix(mix(float(.96), float(.78), snowCover), float(.3), glint);
+  material.roughnessNode = summer ? float(.95) : far ? mix(float(.96), float(.78), snowCover) : mix(mix(float(.96), float(.78), snowCover), glintRough, glint);
   return material;
 }
