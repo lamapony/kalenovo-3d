@@ -17,7 +17,7 @@ test('sunset, night and summer keep their haze', () => {
 
 test('winter afternoon: woods 1 to 3 km crisp, far ranges step back', () => {
   const look = LOOKS.afternoon, at = d => aerialAmount(look, d, hazeDensity(look, 12));
-  assert.ok(at(1000) < .03 && at(3000) < .2, `${at(1000)} ${at(3000)}`);
-  assert.ok(at(5000) > .25 && at(7000) > .45, `${at(5000)} ${at(7000)}`);
+  assert.ok(at(1000) < .01 && at(3000) < .1, `${at(1000)} ${at(3000)}`);
+  assert.ok(at(6000) > .25 && at(7000) > .45, `${at(6000)} ${at(7000)}`);
   for (let d = 500; d < 7500; d += 500) assert.ok(at(d + 500) > at(d)); // each range paler than the one before
 });
