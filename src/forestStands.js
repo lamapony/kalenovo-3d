@@ -190,6 +190,51 @@ export function birchModel(seed, { reduced = false, low = false } = {}) {
   for (let k = 0; k < tops; k++) birchCard(s, axisAt(H * .78), dir(spin + k * 2.1, 5), reduced ? 3 : 2.3, k * 1.05, 1, eggNormal);
   return toGeometry(s);
 }
+// Winter birch of a stand (birch grove, R/refs-trees/04): the trunk runs through to the top and gets
+// thinner, dark and cracked in the lowest 1..2 m, white above. The crown takes the upper 45..60 % of
+// the height, narrow and egg-shaped: 14..20 limbs (young: 9..11) leave the trunk at 25..45 degrees from
+// the upright, thinner and shorter towards the top, and fork twice: one card along the limb from the
+// trunk, two from the first fork along the children, so every limb ends inside a card (the cards'
+// picture forks three or four times more, drawBirch). Cards are rolled at random about their limb, so
+// the twigs grow on all sides. The lowest limbs are tubes too. young: a thin young tree.
+// reduced: trunk plus a few larger cards.
+export function winterBirchModel(seed, { reduced = false, low = false, young = false } = {}) {
+  const random = randomGenerator(seed), H = MODEL_H.birch, s = sink();
+  const lean = new THREE.Vector3((random() - .5) * .7, 0, (random() - .5) * .7);
+  const axisAt = y => new THREE.Vector3(lean.x * (y / H) ** 2, y, lean.z * (y / H) ** 2);
+  const white = [.82, .8, .76], grey = [.62, .58, .54];
+  const base = H * (young ? .4 + random() * .1 : .42 + random() * .13), r0 = young ? .09 : .17;
+  const egg = { y: (base + H) / 2, ry: (H - base) / 2, r: young ? 1.3 : 2.1 };
+  const eggNormal = p => { const c = axisAt(egg.y); return new THREE.Vector3((p.x - c.x) / egg.r ** 2, (p.y - c.y) / egg.ry ** 2 + .02, (p.z - c.z) / egg.r ** 2).normalize(); };
+  // The trunk to the top: the foot (the shader cracks it dark), white, then thin and greyer.
+  const rAt = y => r0 * (1 - .9 * y / H);
+  tube(s, axisAt(0), axisAt(H * .55), r0, rAt(H * .55), reduced ? 4 : young ? 5 : 6, white);
+  tube(s, axisAt(H * .55), axisAt(H * .985), rAt(H * .55), .012, reduced ? 3 : 4, white);
+  const nb = reduced ? 6 : young ? 9 + Math.floor(random() * 3) : low ? 12 : 14 + Math.floor(random() * 7);
+  const spin = random() * 6.28;
+  for (let i = 0; i < nb; i++) {
+    const t = (i + .2 + random() * .6) / nb, y = base + (H * .93 - base) * t, a = spin + i * 2.4 + (random() - .5) * .7;
+    const tilt = (25 + random() * 20) * Math.PI / 180, d = dir(a, 1 / Math.tan(tilt));
+    // Shorter towards the top; the egg's half width there bounds the reach.
+    const e = Math.sqrt(Math.max(.05, 1 - ((y - egg.y) / egg.ry) ** 2));
+    const len = egg.r * (.65 + random() * .35) * (.55 + .45 * e) / Math.sin(tilt) * (1 - t * .35);
+    const start = axisAt(y), fork = start.clone().addScaledVector(d, len * (.4 + random() * .15));
+    if (!reduced && i < (young ? 2 : low ? 4 : 6)) tube(s, start, fork, rAt(y) * .4, .014, 3, grey);
+    const out = .5 + .5 * t;
+    if (reduced) { if (i % 2 === 0) birchCard(s, start, d, len * 1.25, random() * 3, out, eggNormal); continue; }
+    birchCard(s, start, d, Math.min(len * (.8 + random() * .1), (H * .98 - y) / d.y), (random() - .5) * 2.2, out * .9, eggNormal);
+    // Two children from the fork, 15..35 degrees apart, each a card to past the limb's end.
+    const side = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
+    for (const sg of (young || low) && i % 2 ? [1] : [-1, 1]) {
+      const cd = d.clone().applyAxisAngle(side, sg * (8 + random() * 10) * Math.PI / 180).applyAxisAngle(new THREE.Vector3(0, 1, 0), sg * (10 + random() * 15) * Math.PI / 180);
+      const room = Math.max(.4, (H * .98 - fork.y) / Math.max(.2, cd.y));
+      birchCard(s, fork, cd, Math.min(room, len * (.85 + random() * .2)), (random() - .5) * 2.2, out, eggNormal);
+    }
+  }
+  // The top: the leader runs out inside two cards.
+  for (let k = 0; k < (reduced ? 1 : 2); k++) birchCard(s, axisAt(H * .86), dir(spin + k * 2.6, 4), H * .1, k * 1.6, 1, eggNormal);
+  return toGeometry(s);
+}
 // A birch twig card (drawBirch: the limb along v from the card's base, twigs hanging back down it):
 // it stands in the vertical plane through its limb direction d, turned by roll about d, so the
 // twigs hang down; u spans the card across (.125..1 of the texture, past the wood strip).
@@ -424,6 +469,18 @@ function poseTree(t, model, p, q, s) {
   s.set(h * squash, h, h * squash);
 }
 
+// Winter birches of a stand by a hash of their place (no random stream moves): heights of
+// neighbours differ by .75..1.1, every third is a thin young one (and .8 as tall). Summer: unchanged.
+export function placeHash(x, z, k) {
+  const h = Math.sin(Math.round(x * 10) * 12.9898 + Math.round(z * 10) * 78.233 + k * 37.719) * 43758.5453;
+  return h - Math.floor(h);
+}
+export function birchShape(t) {
+  if (t.young !== undefined) return t;
+  t.young = placeHash(t.x, t.z, 1) < 1 / 3;
+  t.h *= (.75 + .35 * placeHash(t.x, t.z, 2)) * (t.young ? .8 : 1);
+  return t;
+}
 export function createStands({ map, keep, ground, needleTex, twigTex, leafTex, summer, quality = 'high', extra = [], farChunks = [], farBand = () => false }) {
   const mats = standMaterials({ needleTex, twigTex, leafTex, summer });
   // Models: six pines (two of them old flat-topped, two edge trees branched low), three birches,
@@ -432,7 +489,10 @@ export function createStands({ map, keep, ground, needleTex, twigTex, leafTex, s
   const pinesEdge = [0, 1].map(i => pineModel(7600 + i * 61, { edge: true }));
   const pinesReduced = [pineModel(7100, { reduced: true }), pineModel(7161, { reduced: true, flat: true }), pineModel(7600, { reduced: true, edge: true })];
   const low = quality === 'low';
-  const birches = [0, 1, 2].map(i => birchModel(8100 + i * 37, { low })), birchReduced = birchModel(8100, { reduced: true });
+  // Winter: the grove birch (winterBirchModel), every third a thin young one; summer keeps its crowns.
+  const birchOf = summer ? birchModel : winterBirchModel;
+  const birches = [0, 1, 2].map(i => birchOf(8100 + i * 37, { low })), birchReduced = birchOf(8100, { reduced: true });
+  const birchYoung = summer ? null : [0, 1].map(i => winterBirchModel(8300 + i * 53, { low, young: true })), birchYoungReduced = summer ? null : winterBirchModel(8300, { reduced: true, young: true });
   const larches = [0, 1].map(i => larchModel(8600 + i * 41, { low })), larchReduced = larchModel(8600, { reduced: true });
   const impostor = impostorGeometry();
   // Summer: the leafless kinds keep their crowns, in leaf (standMaterials).
@@ -463,7 +523,8 @@ export function createStands({ map, keep, ground, needleTex, twigTex, leafTex, s
         needles.push({ geo, t, model: 'pine' });
       } else {
         const kind = leaflessKind(t);
-        const geo = reduced ? (kind === 'birch' ? birchReduced : larchReduced) : kind === 'birch' ? birches[Math.floor(t.seed * 3) % 3] : larches[Math.floor(t.seed * 2) % 2];
+        const geo = kind === 'birch' && t.young ? (reduced ? birchYoungReduced : birchYoung[Math.floor(t.seed * 2) % 2])
+          : reduced ? (kind === 'birch' ? birchReduced : larchReduced) : kind === 'birch' ? birches[Math.floor(t.seed * 3) % 3] : larches[Math.floor(t.seed * 2) % 2];
         twigs.push({ geo, t, model: kind });
       }
     }
@@ -491,6 +552,7 @@ export function createStands({ map, keep, ground, needleTex, twigTex, leafTex, s
     let c = chunks.get(key);
     if (!c) {
       const trees = plantChunk(map, cx, cz, { keep, ground }).concat(extraByChunk.get(key) ?? []);
+      if (!summer) for (const t of trees) if (t.kind === KIND.birch) birchShape(t);
       const [y0, y1] = trees.length ? yRange(trees) : [0, 0];
       c = { cx, cz, trees, y0, y1, levels: {}, jobs: {}, group: new THREE.Group() };
       c.group.matrixAutoUpdate = false;

@@ -310,10 +310,12 @@ export function layoutMainStreet(passports, meta, lines, { footprints = [] } = {
         : [['appleTree', 0, 0, t.scale * .72],
           ...[0, 1, 2].map(i => { const a = i * 2.1 + tr() * .8; return ['appleTree', Math.cos(a) * R * .8, Math.sin(a) * R * .5, t.scale * (.5 + tr() * .12)]; }),
           ...[0, 1, 2, 3].map(i => { const a = i * 1.57 + tr() * .9; return ['shrub', Math.cos(a) * R, Math.sin(a) * R * .55, t.scale * (.75 + tr() * .2)]; })];
+      // Winter: the trees of a leafy mound grow from one root (yardBuild.js `clump`), not as poles side by side.
+      const clump = !big && parts.length > 1;
       for (const [pi, [kind, dx, dz, s, up, bush]] of parts.entries()) {
         const x = t.offsetM[0] + dx, z = tz + dz, w = (bush ? .8 : 1.2) * s, lift = up ?? t.liftM;
         // Winter (yardBuild.js): the old tree is one bare tree over the dome (`old` on its centre part).
-        const item = { kind, x, z, w, d: w, scale: s, seed: Math.floor(tr() * 1e6), ...(bush ? { bush: true } : {}), ...(lift ? { lift } : {}), ...(t.crownWidth ? { crownWidth: t.crownWidth } : {}), ...(big ? (pi ? { oldPart: true } : { old: S }) : {}) };
+        const item = { kind, x, z, w, d: w, scale: s, seed: Math.floor(tr() * 1e6), ...(clump ? { clump: k + 1 } : {}), ...(bush ? { bush: true } : {}), ...(lift ? { lift } : {}), ...(t.crownWidth ? { crownWidth: t.crownWidth } : {}), ...(big ? (pi ? { oldPart: true } : { old: S }) : {}) };
         plot.yard.push(localRect(frame, x - w / 2, x + w / 2, z - w / 2, z + w / 2, { kind, id: `${p.id}-tree${k}-${plot.yard.length}`, local: item }));
       }
     }
