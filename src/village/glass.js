@@ -148,6 +148,12 @@ export function glassDay() {
   return { colorNode: c.mul(.12), reflection: reflection.add(c.mul(daylight).mul(sunIn)), room: c };
 }
 
+// What a pane reflects along the world direction dir: the scene's sky above the horizon, the
+// snow (summer ground) below. Shared with the life vehicles' glass (life/vehicles/mesh.js).
+export function reflectedSky(dir) {
+  return mix(vec3(ground), sky(vec3(dir.x, max(dir.y, .002), dir.z)), smoothstep(-.05, .01, dir.y));
+}
+
 function step2(x, edge) { return smoothstep(edge - .01, edge + .01, x); }
 // 1 at hi (>= lo), falling to 0 at lo: smoothstep(hi, lo, x) exactly, with ascending edges
 // (WGSL and GLSL leave low >= high undefined).

@@ -149,3 +149,14 @@ test('levels of detail: near within the distance with 2 m of hysteresis, all far
   splitByDistance([a, b, c], { x: 0, z: 0 }, { distance: 40, enabled: false, was, near, far });
   assert.deepEqual([near.length, far.length], [0, 3]);
 });
+
+test('headlights: off by day, rising through sunset, full at night', async () => {
+  const { headlightGlow } = await import('../src/life/vehicles/mesh.js');
+  assert.equal(headlightGlow(30), 0);
+  assert.equal(headlightGlow(8), 0);
+  assert.ok(headlightGlow(3) > 0 && headlightGlow(3) < 1);
+  assert.equal(headlightGlow(-2), 1);
+  assert.equal(headlightGlow(-30), 1);
+  assert.equal(headlightGlow(undefined), 0);
+  for (let e = -5; e < 10; e += .5) assert.ok(headlightGlow(e) >= headlightGlow(e + .5));
+});

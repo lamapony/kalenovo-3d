@@ -8,7 +8,8 @@
 // slow download leaves the old vehicles driving. The world transform lives in the instance
 // attributes: the instance matrices stay identity and the bounding spheres follow the instances.
 import * as THREE from 'three/webgpu';
-import { attribute, float, max, mix, normalWorld, step, vec3 } from 'three/tsl';
+import { attribute, cameraPosition, clamp, dot, float, max, mix, mx_noise_float, normalGeometry, normalize, normalWorld, positionGeometry, positionWorld, reflect, smoothstep, step, vec2, vec3 } from 'three/tsl';
+import { reflectedSky } from '../../village/glass.js';
 import { season } from '../../season.js';
 import { SHADOW_LAYER } from '../../village/shadowMerge.js';
 import { PART, VERTEX_OFFSETS, VERTEX_STRIDE } from './model.js';
@@ -40,10 +41,10 @@ export function splitByDistance(states, eye, { distance, enabled = true, was, ne
 // muted green stays muted under the bright snow exposure; snowFill: 0..1 winter snow-bounce fill
 // (the dog's snowFillFactor), so faces in shade keep their colour instead of going black;
 // quality: 'high' (near model within 40 m) or 'low' (the mid model within 20 m).
-export function createVehicleMesh({ type = VEHICLE_TYPES[0], capacity = 6, albedo = 1, snowFill = 0, quality = 'high' } = {}) {
+export function createVehicleMesh({ type = VEHICLE_TYPES[0], capacity = 6, albedo = 1, snowFill = 0, lights = 0, quality = 'high' } = {}) {
   const fallback = type.build(), dims = type.dims;
   const radius = Math.hypot(dims.length / 2 + .2, dims.width / 2, dims.height);
-  const material = createVehicleMaterial(type, { albedo, snowFill });
+  const material = createVehicleMaterial(type, { albedo, snowFill, lights });
 
   // One vertex buffer per model, shared by the levels that draw it (far mesh and shadow twin).
   const vertexBuffers = new WeakMap();
@@ -133,25 +134,78 @@ export function createVehicleMesh({ type = VEHICLE_TYPES[0], capacity = 6, albed
   };
 }
 
-// Painted steel like the parked passport vehicles; tail lamps glow red while braking; snow-bounce
-// fill in winter.
-export function createVehicleMaterial(type, { albedo = 1, snowFill = 0 } = {}) {
-  const part = attribute('part', 'float');
+// Headlights of the moving vehicles by the sun height (degrees): off by day, rising through
+// sunset, full at night. Pure.
+export function headlightGlow(elevation) {
+  if (!Number.isFinite(elevation)) return 0;
+  const t = Math.min(1, Math.max(0, (8 - elevation) / 10));
+  return t * t * (3 - 2 * t);
+}
+
+// Per surface class (glb.js SURFACE): roughness, metalness. Old painted steel is a dielectric with
+// a soft clear highlight; only chrome is metal; rubber, canvas and the underside are matte.
+const SURFACE_LOOK = [
+  [.42, 0], [.62, 0], [.88, 0], [.06, 0], [.12, 0], [.28, .85], [.9, 0], [.95, 0], [.22, 0], [.5, 0], [.55, 0], [.3, 0],
+];
+const HEAD_GLOW = [1, .86, .62], TAIL_GLOW = [.28, .015, .008];
+const SALT = [.36, .345, .32], SNOW = [.78, .8, .84];
+
+// The life vehicles' material: vertex colours (albedo with baked AO), paint panels in the
+// instance's paint, roughness and metal by surface class, glass that reflects the scene's sky,
+// tail lamps glowing red while braking; winter: road salt and dirt growing towards the sills and
+// behind the wheels, snow dust on low ledges, the snow-bounce fill; lights (0..1, headlightGlow):
+// headlights on and tail lamps faint at dusk and night.
+export function createVehicleMaterial(type, { albedo = 1, snowFill = 0, lights = 0 } = {}) {
+  const part = attribute('part', 'float'), surface = attribute('surface', 'float');
   const is = id => step(id - .5, part).sub(step(id + .5, part));
-  const material = new THREE.MeshStandardNodeMaterial({ roughness: .5, metalness: .3 });
+  const isS = id => step(id - .5, surface).sub(step(id + .5, surface));
+  const material = new THREE.MeshStandardNodeMaterial({ roughness: .5, metalness: 0 });
   const vertexColor = attribute('color', 'vec3');
   // Paint panels: the instance's paint (up to three per type) times the vertex shade.
   const paintIndex = attribute('carWheel', 'vec4').z;
   let paint = vec3(...type.paints[0]);
   type.paints.slice(1, 3).forEach((c, k) => { paint = mix(paint, vec3(...c), step(k + .5, paintIndex)); });
-  const baseColor = mix(vertexColor, paint.mul(vertexColor), is(PART.paint));
-  material.colorNode = albedo === 1 ? baseColor : baseColor.mul(albedo);
-  material.roughnessNode = mix(float(.5), float(.15), is(PART.glass));
+  // Sun-faded, a little uneven: model-fixed noise (it moves with the body), paler on top.
+  const p = positionGeometry, n = normalGeometry;
+  const blot = mx_noise_float(p.mul(2.3).add(paintIndex.mul(7.1)));
+  const fade = max(max(n.y, 0).mul(.08).add(blot.mul(.05)), 0);
+  const faded = mix(paint, vec3(dot(paint, vec3(.2126, .7152, .0722))), fade.mul(1.6)).mul(float(1).add(fade));
+  const isPaint = is(PART.paint);
+  let base = mix(vertexColor, faded.mul(vertexColor), isPaint);
+  let rough = float(SURFACE_LOOK[0][0]);
+  let metal = float(0);
+  SURFACE_LOOK.forEach(([r, m], k) => { if (k) { rough = mix(rough, float(r), isS(k)); if (m) metal = metal.add(isS(k).mul(m)); } });
+  rough = rough.add(blot.mul(.06).mul(isPaint));
+  const glass = is(PART.glass);
+  if (!season.summer) {
+    // Road salt and dirt: from the sills up to about 0.9 m, more behind the wheels, patchy.
+    const d = type.dims, wz = d.wheelbase / 2;
+    // 1 at the wheel's rim, 0 from 0.6 m beyond it (ascending edges: WGSL and GLSL leave low >= high undefined).
+    const behind = z0 => float(1).sub(smoothstep(0, .6, vec2(p.z.sub(z0).add(.25), p.y.sub(d.wheelRadius)).length().sub(d.wheelRadius)));
+    const low = float(1).sub(smoothstep(.28, .95, p.y));
+    const film = clamp(low.add(behind(wz).mul(.5)).add(behind(-wz).mul(.6)), 0, 1)
+      .mul(mx_noise_float(p.mul(vec3(5, 9, 3))).mul(.35).add(.75)).mul(float(1).sub(glass));
+    const onLamp = is(PART.head).add(is(PART.lamp));
+    base = mix(base, vec3(...SALT), film.mul(.42).mul(float(1).sub(onLamp.mul(.6))));
+    rough = mix(rough, float(.85), film.mul(.6));
+    // Snow dust on low ledges facing up (bumpers, sills, steps).
+    const ledge = smoothstep(.75, .95, n.y).mul(float(1).sub(smoothstep(.55, .8, p.y))).mul(mx_noise_float(p.mul(11)).mul(.5).add(.5));
+    base = mix(base, vec3(...SNOW), ledge.mul(.55));
+  }
+  material.colorNode = mix(albedo === 1 ? base : base.mul(albedo), vec3(.012, .013, .014), glass);
+  material.roughnessNode = rough;
+  material.metalnessNode = metal;
   let emissive = vec3(...BRAKE_GLOW).mul(is(PART.lamp)).mul(attribute('carTilt', 'vec4').w);
+  if (lights > 0) emissive = emissive.add(vec3(...HEAD_GLOW).mul(3 * lights).mul(is(PART.head))).add(vec3(...TAIL_GLOW).mul(lights).mul(is(PART.lamp)));
+  // Glass: the room is dark; the pane reflects the scene's sky and the snow (village/glass.js).
+  const view = normalize(positionWorld.sub(cameraPosition));
+  const k = float(1).sub(clamp(dot(view.negate(), normalWorld), 0, 1));
+  const fresnel = k.mul(k).mul(k).mul(k).mul(.6).add(.06);
+  emissive = emissive.add(reflectedSky(reflect(view, normalWorld)).mul(fresnel).mul(.75).mul(glass));
   if (!season.summer && snowFill > 0) {
     // Cool bounce from the snow, mostly from below (as the dog's coat), proportional to the paint.
     const bounce = float(1).sub(max(normalWorld.y, 0).mul(.35));
-    emissive = emissive.add(baseColor.mul(vec3(...SNOW_FILL.map(v => v * snowFill))).mul(bounce));
+    emissive = emissive.add(base.mul(vec3(...SNOW_FILL.map(v => v * snowFill))).mul(bounce).mul(float(1).sub(glass)));
   }
   material.emissiveNode = emissive;
   material.positionNode = vehiclePositionNode();

@@ -9,7 +9,7 @@ import { FUR_SCALE, FUR_SHELLS } from './dog/fur.js';
 import { createDogControls } from './dog/controller.js';
 import { buildLaneGraph, roadWays } from './graph/laneGraph.js';
 import { createTraffic, fleetSize } from './traffic/traffic.js';
-import { createVehicleMesh } from './vehicles/mesh.js';
+import { createVehicleMesh, headlightGlow } from './vehicles/mesh.js';
 import { createHorn, hornPlan, replyPlan } from './sound/horn.js';
 import { createActors, lerpPose } from './actors/actors.js';
 import { actorCounts } from './actors/kinds.js';
@@ -84,7 +84,8 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     // Cars and actors step together (freeze is handled here, so both hold at the same time).
     traffic = createTraffic({ graph, ground: surface ?? ground, seed: params.lifeSeed ?? 1, max, view });
     // One InstancedMesh per vehicle type the fleet can spawn, capacity the fleet (hidden at count 0).
-    vehicles = traffic.types.map(type => createVehicleMesh({ type, capacity: max, quality: params.quality === 'low' ? 'low' : 'high', ...look }));
+    const lights = headlightGlow(atmosphere?.sun?.elevation);
+    vehicles = traffic.types.map(type => createVehicleMesh({ type, capacity: max, quality: params.quality === 'low' ? 'low' : 'high', lights, ...look }));
     for (const m of vehicles) group.add(m.mesh);
   }
   // Eye and visibility of distance culling: the camera once known, the start spawn before.
