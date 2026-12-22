@@ -15,7 +15,7 @@ import { createActors, lerpPose } from './actors/actors.js';
 import { actorCounts } from './actors/kinds.js';
 import { createPeopleMesh } from './people/mesh.js';
 import { personInstance } from './people/instances.js';
-import { createAnimalMesh } from './animals/mesh.js';
+import { createAnimalMesh, foldEar } from './animals/mesh.js';
 import { animalInstance } from './animals/instances.js';
 import { buildCowGeometry, cowRig, COW_COATS } from './animals/model.js';
 import { buildHorseGeometry, horseRig, HORSE_COATS, HORSE_SHADE } from './animals/horse.js';
@@ -70,7 +70,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   const graph = (enabled || params.lifeDebug === 'lanes') && osm?.features && meta
     ? buildLaneGraph(roadWays(osm.features, meta), { halfSize: meta.halfSizeM }) : null;
   let traffic = null, vehicles = null; // vehicles: one mesh per type
-  let actors = null, people = null, cows = null, villageDogs = null, horses = null;
+  let actors = null, people = null, cows = null, villageDogs = null, horses = null, villageDogModel = null;
   const simTime = uniform(0);
   const gain = lifeGain(atmosphere?.look);
   const look = lifeLook(atmosphere?.look, atmosphere?.sun?.elevation);
@@ -133,8 +133,13 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     if (counts.dogs) {
       // Village dogs: the procedural dog (not the player's glb), coats remapped per instance.
       const { dog } = validateDog(dogDoc), rig = quadrupedRig({ height: dog.heightM, length: dog.lengthM }), data = buildDogGeometry(dog, rig);
-      villageDogs = createAnimalMesh({ name: 'life village dogs', data, rig, coats: DOG_PAINTS, coatMode: 'luma', luma: lumaRange(data.color), capacity: counts.dogs, radius: .9, lift: .3, clock: simTime, ...look });
+      // Within 12 m on high quality: the player's Blender model (one ear folded, foldEar) once
+      // loaded, the procedural dog until then, on any failure and beyond; the phone keeps the
+      // procedural dog (the glb is over the mid budget).
+      const near = params.quality === 'low' ? [] : [{ data, distance: 12 }];
+      villageDogs = createAnimalMesh({ name: 'life village dogs', data, levels: near, rig, coats: DOG_PAINTS, coatMode: 'luma', luma: lumaRange(data.color), capacity: counts.dogs, radius: .9, lift: .3, clock: simTime, ...look });
       group.add(villageDogs.mesh);
+      if (near.length) villageDogModel = { dog };
     }
   }
   // Contact shadows under every actor, car and the player dog (contactShadow.js): one draw.
@@ -183,7 +188,17 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   drawContacts(false);
   if (actors) drawActors();
   if (contacts) contacts.end();
+  // Village dogs take the player's model (one ear folded) once it is loaded; without the player dog
+  // it is fetched for them alone (not awaited: the first frame never waits for it).
+  function villageDogsTake(data) {
+    if (disposed || !villageDogs || !data) return;
+    try { villageDogs.setLevelData(0, foldEar(data)); } catch (error) { console.warn(`life: village dog model unusable (${error?.message ?? error})`); }
+  }
   const states = [{}];
+  if (villageDogModel && !(enabled && params.player === 'dog')) {
+    const own = loadDogModel(villageDogModel.dog);
+    if (own) own.then(villageDogsTake, () => {});
+  }
   if (enabled && params.player === 'dog') {
     const { dog } = validateDog(dogDoc);
     const rig = quadrupedRig({ height: dog.heightM, length: dog.lengthM });
@@ -200,7 +215,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       dogs.setPending(true);
       const timeout = new Promise((_, reject) => { dogTimer = setTimeout(() => reject(new Error('timeout')), MODEL_TIMEOUT_MS); });
       ready = Promise.race([loading, timeout])
-        .then(data => { if (!disposed) dogs.setModel(data); })
+        .then(data => { if (!disposed) { dogs.setModel(data); villageDogsTake(data); } })
         .catch(error => { if (!disposed) console.warn(`life: player dog model unusable (${error?.message ?? error}), using the procedural dog`); })
         .finally(() => { if (!disposed) dogs.setPending(false); clearTimeout(dogTimer); dogTimer = null; });
     }

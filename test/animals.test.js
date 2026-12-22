@@ -91,3 +91,20 @@ test('animal instances: the dog rig vec4s plus a paint vec4; cows and dogs face 
   assert.throws(() => writeAnimalInstance(arr, 1, s), RangeError);
   assert.ok(DOG_PAINTS.every(([dark, light]) => dark.every((v, k) => v < light[k])));
 });
+
+test('village dogs: the player dog model with one ear folded forward and down, everything else unchanged', async () => {
+  const { foldEar } = await import('../src/life/animals/mesh.js');
+  const { buildDogGeometry } = await import('../src/life/dog/model.js');
+  const { validateDog } = await import('../src/life/dog/params.js');
+  const { quadrupedRig } = await import('../src/life/rig.js');
+  const { readFileSync } = await import('node:fs');
+  const { dog } = validateDog(JSON.parse(readFileSync(new URL('../data/player-dog.json', import.meta.url))));
+  const g = buildDogGeometry(dog, quadrupedRig({ height: dog.heightM, length: dog.lengthM })), f = foldEar(g);
+  assert.equal(f.vertices, g.vertices);
+  let moved = 0, tipBefore = -Infinity, tipAfter = -Infinity;
+  for (let i = 0; i < g.vertices; i++) {
+    const same = [0, 1, 2].every(k => f.position[i * 3 + k] === g.position[i * 3 + k]);
+    if (g.part[i] === PART.earL) { if (!same) moved++; tipBefore = Math.max(tipBefore, g.position[i * 3 + 1]); tipAfter = Math.max(tipAfter, f.position[i * 3 + 1]); } else assert.ok(same);
+  }
+  assert.ok(moved > 0 && tipAfter < tipBefore - .03, `ear tip ${tipBefore.toFixed(3)} -> ${tipAfter.toFixed(3)}`);
+});

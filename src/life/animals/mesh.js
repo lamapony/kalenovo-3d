@@ -4,7 +4,7 @@
 // Instances and the shadow twin as in ../instanced.js; hidden with no instance.
 import * as THREE from 'three/webgpu';
 import { abs, attribute, clamp, dot, float, fwidth, length, max, mix, mx_noise_float, normalWorld, positionGeometry, smoothstep, step, vec3 } from 'three/tsl';
-import { PART } from '../dog/model.js';
+import { PART, packGeometry } from '../dog/model.js';
 import { season } from '../../season.js';
 import { VERTEX_OFFSETS, VERTEX_STRIDE } from '../dog/model.js';
 import { quadrupedPositionNode } from '../dog/rigNode.js';
@@ -107,5 +107,32 @@ export function createAnimalMesh({ name, data, levels = [], rig, coats, coatMode
   return {
     ...life,
     triangles: data.triangles,
+    // Swap the vertex data of level k (nearest first), keeping its instances (village dogs: the
+    // player's Blender model once loaded).
+    setLevelData(k, levelData) {
+      const mesh = life.levels?.[k];
+      if (!mesh || mesh === life.mesh) return false;
+      const geo = vertexGeometry(levelData, lift, radius);
+      for (const [key, attr] of Object.entries(mesh.geometry.attributes)) if (key in ANIMAL_INSTANCE_OFFSETS) geo.setAttribute(key, attr);
+      const old = mesh.geometry;
+      mesh.geometry = geo;
+      old.dispose();
+      return true;
+    },
   };
+}
+
+// Pure: a village dog's own look on the player's model: one ear folded forward and down about its
+// pivot (part PART.earL), so nobody takes a village dog for the player. data: packed dog layout.
+export function foldEar(data, part = PART.earL, angle = -1.75) {
+  const c = Math.cos(angle), s = Math.sin(angle), P = new Float32Array(data.position), N = new Float32Array(data.normal);
+  for (let i = 0; i < data.vertices; i++) {
+    if (data.part[i] !== part) continue;
+    const px = data.pivot[i * 3 + 1], pz = data.pivot[i * 3 + 2];
+    const y = P[i * 3 + 1] - px, z = P[i * 3 + 2] - pz;
+    P[i * 3 + 1] = px + y * c - z * s; P[i * 3 + 2] = pz + y * s + z * c;
+    const ny = N[i * 3 + 1], nz = N[i * 3 + 2];
+    N[i * 3 + 1] = ny * c - nz * s; N[i * 3 + 2] = ny * s + nz * c;
+  }
+  return packGeometry({ position: P, normal: N, color: data.color, part: data.part, pivot: data.pivot, pivot2: data.pivot2 });
 }
