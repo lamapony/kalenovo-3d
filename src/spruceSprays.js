@@ -145,8 +145,10 @@ export function spruceCards(random, { crownBase = .5, width = 1, lite = false, l
         const yaw = a + side * (.35 + tw() * .4), cy = Math.cos(yaw), sy = Math.sin(yaw);
         const bx = p[0] - sa * side * .05, bz = p[2] + ca * side * .05, out = hl * (.18 + .8 * Math.max(0, f - .75));
         const corners = [[bx - cy * hw, p[1], bz - sy * hw], [bx + cy * hw, p[1], bz + sy * hw], [bx + cy * hw + ca * out, p[1] - hl, bz + sy * hw + sa * out], [bx - cy * hw + ca * out, p[1] - hl, bz - sy * hw + sa * out]];
-        const tone = .3 + .6 * f, us = hl / 1.2, vs = hw * 2 / 1.2, u0 = tw() * (1 - us), v0 = tw() * (1 - vs);
-        cards.push({ corners, normal: normalise([ca, .45, sa]), tone: [tone, tone, tone * .7, tone * .7], snow: 0, hash: tw(), kind: 'hang', uv: [[u0, v0], [u0, v0 + vs], [u0 + us, v0 + vs], [u0 + us, v0]] });
+        // The whole card picture (a strip of it was all needle core: solid dark pennants).
+        const tone = .3 + .6 * f;
+        tw(); tw();
+        cards.push({ corners, normal: normalise([ca, .45, sa]), tone: [tone, tone, tone * .7, tone * .7], snow: 0, hash: tw(), kind: 'hang' });
       }
     }
   }
