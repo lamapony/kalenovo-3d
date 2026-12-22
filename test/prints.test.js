@@ -2,8 +2,8 @@
 // where the snow is not, same input same prints, no extra random draws.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPrintRing, createPrintFeeder, crossed, PRINT, PRINT_STRIDE, TYRE_STEP } from '../src/snow/prints.js';
-import { advancePhase, gaitTarget, strideLength } from '../src/life/rig.js';
+import { createPrintRing, createPrintFeeder, crossed, pawTouchdown, PRINT, PRINT_STRIDE, TYRE_STEP } from '../src/snow/prints.js';
+import { advancePhase, gaitTarget, strideLength, quadrupedRig } from '../src/life/rig.js';
 
 const flat = () => 0, deep = () => 1;
 const prints = ring => Array.from({ length: ring.count }, (_, i) => Array.from(ring.array.subarray(i * PRINT_STRIDE, (i + 1) * PRINT_STRIDE)));
@@ -39,7 +39,8 @@ test('every paw prints once a stride, under the feet, at walk, trot and gallop',
     for (const [x, , z, yaw, kind, , depth] of prints(ring)) {
       assert.equal(kind, PRINT.paw);
       assert.ok(Math.abs(x) < .1, `paw ${x} m off the line`);
-      assert.ok(z <= .3 && z >= s.z - .3);
+      // Within a reach of the body (a galloping front foot lands about .5 m ahead).
+      assert.ok(z <= .3 && z >= s.z - .55);
       assert.ok(Math.abs(Math.sin(yaw)) < 1e-6 && Math.cos(yaw) < 0, 'paw points the way the dog walked (-z)');
       assert.ok(Math.abs(depth - .04) < 1e-6);
     }
@@ -124,4 +125,33 @@ test('no prints beyond the reach from the eye', () => {
   for (let t = 0; t < 100; t++) { a.z += .05; b.z += .05; feeder.actor(a, t); feeder.actor(b, t); }
   assert.ok(ring.count > 5);
   for (const p of prints(ring)) assert.ok(Math.abs(p[0]) < 1);
+});
+
+test('paws land where the rig puts the feet at touchdown, for the dog of its own size', () => {
+  for (const [h, l] of [[.55, .65], [.6, .72], [.4, .5]]) {
+    const rig = quadrupedRig({ height: h, length: l });
+    for (const speed of [1.5, 3.4, 8]) {
+      const gait = gaitTarget(speed);
+      for (let leg = 0; leg < 4; leg++) {
+        const p = pawTouchdown(rig, leg, gait);
+        // Front feet ahead of the shoulder, hind feet near the hip, sides by the pivots.
+        if (leg < 2) assert.ok(p.f > -rig.shoulder.z, `${h} front ${p.f}`);
+        else assert.ok(p.f > -rig.hip.z - .05 && p.f < pawTouchdown(rig, 0, gait).f - .2, `${h} hind ${p.f}`);
+        assert.equal(Math.sign(p.r), leg % 2 ? 1 : -1);
+      }
+    }
+    // A gallop reaches further than a walk.
+    assert.ok(pawTouchdown(rig, 0, gaitTarget(8)).f > pawTouchdown(rig, 0, gaitTarget(1.5)).f);
+  }
+  // A bigger dog reaches further than a smaller one.
+  assert.ok(pawTouchdown(quadrupedRig({ height: .6, length: .72 }), 0, gaitTarget(1.5)).f > pawTouchdown(quadrupedRig({ height: .4, length: .5 }), 0, gaitTarget(1.5)).f);
+  // The feeder uses it: FL (walk offset .25) touches down as the phase wraps; its print lies there.
+  const rig = quadrupedRig({ height: .6, length: .72 }), ring = createPrintRing(400);
+  const feeder = createPrintFeeder(ring, { surface: deep, height: flat, rig });
+  const s = { x: 0, z: 0, heading: 0, phase: .95, gait: gaitTarget(1.5), lift: 0 };
+  feeder.dog(s, 0);
+  s.phase = .05; s.z = -.05; feeder.dog(s, 1);
+  const want = pawTouchdown(rig, 0, s.gait), got = prints(ring);
+  assert.equal(got.length, 1);
+  assert.ok(Math.abs(got[0][2] - (s.z - want.f)) < 1e-6 && Math.abs(got[0][0] - want.r) < 1e-6, `${got[0][0]}, ${got[0][2]}`);
 });

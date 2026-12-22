@@ -6,7 +6,7 @@
 // Every print takes the depth of the snow where it lands (surface(x, z): 1 deep beside the roads,
 // a faint fraction on packed roads, 0 on slabs, curbs, bare ground: no print). No random stream of
 // the game is read; a print's own look comes from a hash of its place.
-import { blendOffsets } from '../life/rig.js';
+import { GAIT_OFFSETS, quadrupedRig } from '../life/rig.js';
 
 export const PRINT = Object.freeze({ paw: 0, boot: 1, cloven: 2, hoof: 3, tyre: 4 });
 // Quad size per kind (m, along x across), a little larger than the print for its rim.
@@ -17,11 +17,25 @@ export const PRINT_STRIDE = 8; // x, y, z, yaw | kind, born, depth, seed
 export const TOUCHDOWN = .25;
 export const TYRE_STEP = .45;
 
-// The player dog's feet relative to its body (m): forward, right. Body ~.65 m long.
 // Half a walking stride (m): a diagonal pair of feet lands this often.
 const HALF_STRIDE = { dog: .32, cow: .65, horse: .8 };
 const WHEELS = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
-const PAW_AT = [[.24, -.07], [.24, .07], [-.21, -.075], [-.21, .075]];
+const mix = (a, b, t) => a + (b - a) * t;
+
+// Where a foot of the player dog lands, from the rig the dog is drawn with (rig.js legAngles at
+// touchdown: (phase + offset) at .25, the swing's end, so sin = 1 and the swing term is 0): the
+// leg's pivot plus its upper and lower segment swung forward by the gait's blended amplitude.
+// Returns { f, r }: metres forward of the body centre and to the right (FL, FR left, right).
+export function pawTouchdown(rig, leg, { amount, trot, gallop }, out = { f: 0, r: 0 }) {
+  const front = leg < 2, A = rig.amps;
+  const amp = mix(mix(A.walk.upper, A.trot.upper, trot), A.gallop.upper, gallop);
+  const upper = amp * amount + (front ? 0 : rig.stand.hindUpper), lower = front ? 0 : rig.stand.hindLower;
+  const pivot = front ? rig.shoulder : rig.hip;
+  const u = front ? rig.frontUpper : rig.hindUpper, l = front ? rig.frontLower : rig.hindLower;
+  out.f = -pivot.z + u * Math.sin(upper) + l * Math.sin(upper + lower);
+  out.r = (leg % 2 ? 1 : -1) * pivot.x;
+  return out;
+}
 // Ring buffer of prints. add() writes over the oldest once full; nothing is allocated after start.
 export function createPrintRing(capacity) {
   const array = new Float32Array(capacity * PRINT_STRIDE);
@@ -57,8 +71,9 @@ export function placeHash(x, z) {
 // Feeds the ring. surface(x, z) -> 0..1 snow depth factor; height(x, z) -> the drawn surface.
 // eye {x, z} (optional, read on each print): prints further than reach (m) from it are not made
 // (they are faded out long before; the ring keeps the near ones).
-export function createPrintFeeder(ring, { surface, height, eye = null, reach = 45 }) {
-  const dogState = { phase: NaN, x: 0, z: 0 };
+// rig: the player dog's rig (quadrupedRig of its size; the default one if not given).
+export function createPrintFeeder(ring, { surface, height, eye = null, reach = 45, rig = quadrupedRig() }) {
+  const dogState = { phase: NaN, x: 0, z: 0 }, paw = { f: 0, r: 0 };
   const walkers = new WeakMap(), wheels = new WeakMap();
   function put(x, z, yaw, kind, t, scale = 1) {
     if (eye && (x - eye.x) ** 2 + (z - eye.z) ** 2 > reach * reach) return false;
@@ -74,14 +89,15 @@ export function createPrintFeeder(ring, { surface, height, eye = null, reach = 4
       dogState.phase = s.phase; dogState.x = s.x; dogState.z = s.z;
       // Not on the first call, not in the air, not after a teleport.
       if (!Number.isFinite(prev) || (s.lift ?? 0) > .02 || moved > 2 || !(s.gait?.amount > .05)) return;
-      const offsets = blendOffsets(s.gait.trot, s.gait.gallop);
       const fx = -Math.sin(s.heading), fz = -Math.cos(s.heading), rx = -fz, rz = fx;
       // The game keeps the phase in [0, 1): a wrap is a step forward.
       let d = s.phase - prev;
       if (d < 0) d += 1;
       for (let i = 0; i < 4; i++) {
-        if (!crossed(prev + offsets[i], prev + offsets[i] + d)) continue;
-        const [f, r] = PAW_AT[i];
+        // The gait's blended offset of this leg (rig.js blendOffsets, without an array a frame).
+        const off = mix(mix(GAIT_OFFSETS.walk[i], GAIT_OFFSETS.trot[i], s.gait.trot), GAIT_OFFSETS.gallop[i], s.gait.gallop);
+        if (!crossed(prev + off, prev + off + d)) continue;
+        const { f, r } = pawTouchdown(rig, i, s.gait, paw);
         put(s.x + fx * f + rx * r, s.z + fz * f + rz * r, s.heading + Math.PI, PRINT.paw, t);
       }
     },

@@ -67,6 +67,8 @@ for (const season of ['winter', 'summer']) {
         // checked against the drawn ribbons in walkSurface.real.test.js).
         const d = Math.max(piece, plain.height(x, z));
         worst = Math.max(worst, Math.abs(surface.height(x, z) - d));
+        // Live prints classify the piece itself (life/index.js snowAt), not the lift over the ground.
+        if (piece >= plain.height(x, z)) assert.ok(surface.height.onPiece(x, z), `${v.id} on its piece at ${u}, ${w}`);
         if (winter) snowAbove = Math.min(snowAbove, piece - yTop);
         n++;
       }
@@ -75,6 +77,7 @@ for (const season of ['winter', 'summer']) {
         const [x, , z] = poseToWorld(pose, 0, pose.top, s * (v.w / 2 + 2.5));
         if (pieces.some(q => q !== pieces.find(r => r.v === v) && Math.hypot(q.v.x - x, q.v.z - z) < q.v.l / 2 + 2)) continue;
         assert.equal(surface.height(x, z), plain.height(x, z), `${v.id} beside`);
+        assert.equal(surface.height.onPiece(x, z), false, `${v.id} beside: not on a piece`);
       }
     }
     assert.ok(n > 300 && worst < .01, `walk surface vs drawn top: worst ${worst} over ${n} points`);

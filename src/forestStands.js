@@ -378,12 +378,14 @@ function instanced(base, material, list, make, shadow) {
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _v = new THREE.Vector3(), _n = new THREE.Matrix3();
 // Tree by tree: step(deadline) copies trees until performance.now() passes the deadline and returns
 // true once the mesh is made (job.mesh), so one level build is split over frames.
-function mergeJob(entries, material, shadow) {
+export function mergeJob(entries, material, shadow) {
   let count = 0;
   for (const e of entries) count += e.geo.attributes.position.count;
   const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), uvs = new Float32Array(count * 2), col = new Float32Array(count * 3), tree = new Float32Array(count * 4);
   let o = 0, k = 0;
   const job = { mesh: null, step(deadline) {
+    // Done: a later part of the same level may need more frames; keep this result, build nothing again.
+    if (job.mesh) return true;
     while (k < entries.length) {
       const { geo, t, model } = entries[k++];
       poseTree(t, model, _p, _q, _s);

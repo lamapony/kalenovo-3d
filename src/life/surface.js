@@ -137,6 +137,13 @@ export function createWalkSurface(specs, ground, { curbs = [], tops = [], cell =
     last.ground = g; last.ribbon = ribbon; last.curb = curb; last.top = top;
     return y;
   }
+  // True where a curb or a verge slab, kerb beam or board top is the drawn top at (x, z) (live prints
+  // leave none there, even where it lies flush with the ground or inside a road). Carried on the
+  // height function, so callers that take only a height function keep working.
+  height.onPiece = (x, z) => {
+    const y = height(x, z);
+    return (last.curb > -Infinity && last.curb >= y - .005) || (last.top > -Infinity && last.top >= y - .005);
+  };
   const sample = (x, z) => { const y = height(x, z); return { y, ground: last.ground, ribbon: last.ribbon, curb: last.curb, top: last.top }; };
   return { height, lift: (x, z) => height(x, z) - ground(x, z), sample, stats: () => ({ slabs, pieces, tops: tops.length, cells: grid.size }) };
 }

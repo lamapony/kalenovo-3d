@@ -57,3 +57,18 @@ test('trodden mesh faces up and stays on the ground it is given', () => {
     assert.ok(cross <= 1e-9, `triangle ${t / 3} faces down`);
   }
 });
+
+test('a footpath starts at every wicket and at every gate of a plot without a wicket', () => {
+  const gates = gatesOnWays(street.main.plots, ways, streetGates);
+  const paths = streetStrokes(street, null).strokes.filter(s => s.kind === KINDS.path);
+  const wicketPlots = new Set(gates.filter(g => g.wicket).map(g => g.plot));
+  let checked = 0;
+  for (const g of gates) {
+    if (!g.wicket && wicketPlots.has(g.plot)) continue;
+    // The path starts .6 m inside the gate (trodden.js).
+    const near = paths.some(s => Math.hypot(s.points[0][0] - (g.x - g.nx * .6), s.points[0][1] - (g.z - g.nz * .6)) < .05);
+    assert.ok(near, `gate of ${g.plot} at ${g.x.toFixed(1)}, ${g.z.toFixed(1)} has a path`);
+    checked++;
+  }
+  assert.ok(checked >= 15, `${checked} gates checked`);
+});

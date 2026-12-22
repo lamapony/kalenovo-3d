@@ -135,9 +135,13 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   let prints = null, feeder = null, printClock = 0;
   if (!season.summer && (traffic || actors || (enabled && params.player === 'dog'))) {
     const roads = graph ? createRoadIndex(graph) : null, walk = surface ?? ground;
-    const snowAt = (x, z) => (roads && roads.depth(x, z) > .3 ? .25 : walk(x, z) - ground(x, z) > .12 ? 0 : 1);
+    // The pieces first: a curb or slab top (also flush or inside a road) takes no print.
+    const onPiece = walk.onPiece ?? (() => false);
+    const snowAt = (x, z) => (onPiece(x, z) ? 0 : roads && roads.depth(x, z) > .3 ? .25 : walk(x, z) - ground(x, z) > .12 ? 0 : 1);
     const ring = createPrintRing(params.quality === 'low' ? 1200 : 2400);
-    feeder = createPrintFeeder(ring, { surface: snowAt, height: walk, eye });
+    // The player dog's paws land where its drawn feet touch down (the rig of its own size).
+    const { dog: pd } = validateDog(dogDoc);
+    feeder = createPrintFeeder(ring, { surface: snowAt, height: walk, eye, rig: quadrupedRig({ height: pd.heightM, length: pd.lengthM }) });
     // Not a child of the life group (main.js adds it to the scene): the group keeps one mesh per kind.
     prints = createPrintMesh(ring);
   }

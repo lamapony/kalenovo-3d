@@ -69,6 +69,9 @@ test('curb pieces: top .24 m above the ground at their ends, sloping between the
   near(s.height(10.999, -3.3), s.height(11.001, -3.3), 1e-4);
   assert.ok(s.height(11.2, -3.3 + .13) < s.height(11.2, -3.3));
   assert.equal(s.stats().pieces, 2);
+  // Live prints: on the curb top no print, beside it (the ribbon) the road's own rule.
+  assert.ok(s.height.onPiece(10.5, -3.3));
+  assert.equal(s.height.onPiece(11.2, -3.3 + .13), false);
 });
 
 test('mitred bend and the corner / lane layers stay continuous and above the ground', () => {

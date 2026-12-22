@@ -91,12 +91,14 @@ function wandering(a, b, random, wander, step = 1.2) {
 export function troddenStrokes(gates, street, { roadHalf = 5, lane = roadHalf * .38, noPavement = () => true, posts = [], patches = [], seed = 2611 } = {}) {
   const random = randomGenerator(seed), strokes = [];
   const edge = roadHalf + .4;
+  // People walk through the wicket where a plot has one; else through the gate.
+  const wicketPlots = new Set(gates.filter(g => g.wicket).map(g => g.plot));
   for (const g of gates) {
     const r = random(), r2 = random(), r3 = random();
     // Footpath: from the wicket or gate out to the road edge, wandering a little.
     const out = Math.max(.5, g.dist - edge);
     const end = [g.x + g.nx * out + g.nz * (r - .5) * 1.2, g.z + g.nz * out - g.nx * (r - .5) * 1.2];
-    if (g.wicket || r2 < .6) strokes.push({ kind: KINDS.path, points: wandering([g.x - g.nx * .6, g.z - g.nz * .6], end, random, .25 + r3 * .2), width: .9 + r3 * .3, seed: r });
+    if (g.wicket || !wicketPlots.has(g.plot) || r2 < .6) strokes.push({ kind: KINDS.path, points: wandering([g.x - g.nx * .6, g.z - g.nz * .6], end, random, .25 + r3 * .2), width: .9 + r3 * .3, seed: r });
     if (g.wicket || g.width < 2.2) continue;
     // Tyre tracks: from the near wheel lane, 7 to 10 m along the street, turning into the gate.
     const pairs = r2 < .45 ? [1, -1] : [r < .5 ? 1 : -1];
