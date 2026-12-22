@@ -269,7 +269,7 @@ function dryGrassMaterial() {
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 1 });
   const h = max(positionGeometry.y, 0);
   const variation = hash(instanceIndex).mul(.3).add(.85);
-  m.colorNode = attribute('color', 'vec3').mul(mix(variation, float(1), smoothstep(.02, 0, h)));
+  m.colorNode = attribute('color', 'vec3').mul(mix(variation, float(1), float(1).sub(smoothstep(0, .02, h))));
   m.normalNode = normalViewGeometry;
   const phase = attribute('phase', 'float'), e = attribute('edge', 'float');
   const gust = sin(time.mul(.55).add(phase.mul(.35))).mul(.5).add(.5);

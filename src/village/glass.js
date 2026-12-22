@@ -11,7 +11,7 @@
 // over the whole pane in some windows. Which of these a window has comes from the curtain tone
 // (vertex colour g) and a hash of the window's place, so neighbours differ.
 import {
-  Fn, vec2, vec3, float, mix, smoothstep, sin, fract, floor, max, dot, clamp, normalize, reflect, cross, uv,
+  Fn, vec2, vec3, float, mix, smoothstep, sin, fract, floor, max, dot, clamp, normalize, reflect, cross, length, uv,
   vertexColor, positionWorld, cameraPosition, normalWorldGeometry, mx_noise_float, mx_cell_noise_float, uniform,
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
@@ -79,7 +79,8 @@ const sky = Fn(([dir]) => (skySource ?? fallbackSky)(dir));
 // Hash 0..1 per window: its centre estimated from the pane uv and a typical window size,
 // in 2.5 m cells (one window, one value).
 function windowHash(n, salt) {
-  const t = normalize(cross(vec3(0, 1, 0), n));
+  // Horizontal glass (car glass box tops) has no horizontal tangent: t = 0 there, not NaN.
+  const a = cross(vec3(0, 1, 0), n), t = a.div(max(length(a), 1e-4));
   const c = positionWorld.sub(t.mul(uv().x.sub(.5).mul(.95))).sub(vec3(0, uv().y.sub(.5).mul(1.25), 0));
   return mx_cell_noise_float(vec3(floor(c.x.div(2.5)), floor(c.y.div(2.5)), floor(c.z.div(2.5))).add(salt));
 }
@@ -104,11 +105,11 @@ export function glassDay() {
   const h1 = windowHash(n0, 1.7), h2 = windowHash(n0, 5.3);
   const v = fract(tone.mul(7.13).add(h1));
   // Room: dark, a little lighter low down (sill, a table top far inside).
-  const room = vec3(.022, .021, .02).mul(smoothstep(.6, 0, w.y).mul(.35).add(1));
+  const room = vec3(.022, .021, .02).mul(fall(.6, 0, w.y).mul(.35).add(1));
   // Side curtains: width .08..24 of the pane, folds every ~6 cm, one or both sides.
   const cw = v.mul(.16).add(.08);
   const both = smoothstep(.3, .32, h2);
-  const left = smoothstep(cw, cw.sub(.03), w.x);
+  const left = fall(cw, cw.sub(.03), w.x);
   const right = smoothstep(float(1).sub(cw), float(1).sub(cw).add(.03), w.x).mul(both);
   const curtain = max(left, right).mul(drape);
   const folds = sin(w.x.mul(TAU * 9).add(h1.mul(6))).mul(.5).add(.5).mul(.35).add(.65);
@@ -131,7 +132,7 @@ export function glassDay() {
   const view = normalize(p.sub(cameraPosition));
   const r = reflect(view, n);
   const across = mx_noise_float(vec2(r.x.mul(2.2), r.z.mul(2.2)).add(p.xz.mul(.03))).mul(.5).add(.5);
-  const street = smoothstep(-.02, .01, r.y).mul(smoothstep(.16, .04, r.y.sub(across.mul(.03)))).mul(.55);
+  const street = smoothstep(-.02, .01, r.y).mul(fall(.16, .04, r.y.sub(across.mul(.03)))).mul(.55);
   // Half the sky's colour: old double panes and their dust grey it (the golden glow towards the
   // sun read as brown wood at 8 % over the dark room).
   const skyRgb = sky(vec3(r.x, max(r.y, .002), r.z));
@@ -148,3 +149,6 @@ export function glassDay() {
 }
 
 function step2(x, edge) { return smoothstep(edge - .01, edge + .01, x); }
+// 1 at hi (>= lo), falling to 0 at lo: smoothstep(hi, lo, x) exactly, with ascending edges
+// (WGSL and GLSL leave low >= high undefined).
+function fall(hi, lo, x) { return float(1).sub(smoothstep(lo, hi, x)); }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { paneReflectance, roomDaylight, ROOM_DAYLIGHT, lampLook, lampCut, LAMP_DAY_SHARE } from '../src/village/glass.js';
+import { paneReflectance, roomDaylight, ROOM_DAYLIGHT, lampLook, lampCut, LAMP_DAY_SHARE, glassDay } from '../src/village/glass.js';
 import { sceneSun, TIMES_OF_DAY } from '../src/sun.js';
 
 test('pane reflectance: 8 % square on, rising towards grazing, under 0.7', () => {
@@ -49,4 +49,34 @@ test('lamp cut: the share of all windows lit, from the lamp values the builders 
   let lit = 0; const n = 20000;
   for (let i = 0; i < n; i++) { const r = random() < .6 ? .5 + random() * .5 : 0; if (r > 0 && r >= cut) lit++; }
   assert.ok(Math.abs(lit / n - LAMP_DAY_SHARE) < .015);
+});
+
+// The glass shader graph as built (no GPU): walk every node reachable from its outputs.
+function glassNodes() {
+  const g = glassDay(), seen = new Set();
+  const walk = x => { if (!x || seen.has(x)) return; seen.add(x); for (const c of x.getChildren()) walk(c); };
+  walk(g.colorNode); walk(g.reflection); walk(g.room);
+  return [...seen];
+}
+const constOf = x => (x?.isConstNode && typeof x.value === 'number' ? x.value : null);
+
+test('glass shader: smoothstep edges ascend (low >= high is undefined in WGSL and GLSL)', () => {
+  const steps = glassNodes().filter(x => x.isMathNode && x.method === 'smoothstep');
+  assert.ok(steps.length > 5);
+  for (const s of steps) {
+    const lo = constOf(s.aNode), hi = constOf(s.bNode);
+    if (lo !== null && hi !== null) assert.ok(lo < hi, `smoothstep(${lo}, ${hi}, x)`);
+    // smoothstep(e, e - c, x): an edge pair written as an offset from the other.
+    const b = s.bNode;
+    if (b?.isOperatorNode && b.aNode === s.aNode) {
+      const c = constOf(b.bNode);
+      if (c !== null) assert.ok(b.op === '-' ? c < 0 : c > 0, `smoothstep(e, e ${b.op} ${c}, x)`);
+    }
+  }
+});
+
+test('glass shader: the window tangent never normalizes a zero cross (horizontal car glass)', () => {
+  for (const x of glassNodes()) {
+    if (x.isMathNode && x.method === 'normalize') assert.ok(!(x.aNode?.isMathNode && x.aNode.method === 'cross'), 'normalize(cross(up, n)) is NaN for a vertical n');
+  }
 });

@@ -211,9 +211,11 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
   // The glass sits a few millimetres in front of the dark caulked core of log and board walls
   // (core face at -0.01 and 0): it used to sit behind it, so the panes showed the core's wood.
   const glassZ = log ? -.004 : cut ? Math.max(surf - .06, .004) : surf + .006;
+  // Reveal boards and an empty opening keep the old depth (hidden behind the opaque pane where it moved).
+  const z0 = log ? -.02 : cut ? surf - .06 : surf + .006;
   if (W.empty) {
     // Empty opening (windows.empty, derelict hut at east/042 S): a dark interior, no glass.
-    const d = ctx.b('painted', at(x, y0, glassZ - .04));
+    const d = ctx.b('painted', at(x, y0, z0 - .04));
     d.setColor(lin('#16120e'));
     d.box(ww + .02, wh + .02, .02, 0, wh / 2, 0);
   } else {
@@ -222,8 +224,8 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
     g.quad([[-ww / 2, 0, 0], [ww / 2, 0, 0], [ww / 2, wh, 0], [-ww / 2, wh, 0]], [[0, 0], [1, 0], [1, 1], [0, 1]]);
   }
   // Reveal boards (обсада on log walls) from the glass to the wall face.
-  const depth = Math.max(.03, surf - glassZ + .01);
-  const rv = ctx.b('painted', at(x, y0, cut ? (glassZ + surf) / 2 : surf + .015));
+  const depth = Math.max(.03, surf - z0 + .01);
+  const rv = ctx.b('painted', at(x, y0, cut ? (z0 + surf) / 2 : surf + .015));
   rv.setColor(log ? brighten(frameC, .85) : frameC);
   rv.box(ww + .1, .05, depth, 0, -.025, 0); rv.box(ww + .1, .05, depth, 0, wh + .025, 0);
   rv.box(.05, wh, depth, -ww / 2 - .025, wh / 2, 0); rv.box(.05, wh, depth, ww / 2 + .025, wh / 2, 0);
