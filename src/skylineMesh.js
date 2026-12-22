@@ -1,30 +1,33 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, abs, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, float, fract, fwidth, instancedBufferAttribute,
-  max, mix, normalize, positionGeometry, screenSize, sin, smoothstep, sqrt, uv, vec3, vec4,
+  max, mix, normalize, positionGeometry, screenSize, sin, smoothstep, sqrt, step, uv, vec3, vec4,
 } from 'three/tsl';
 import { HILL_WOOD } from './hillWood.js';
+import { LEVELS } from './forestPlace.js';
 
 // The skyline trees (skyline.js) as one instanced draw of upright quads turned to the camera about
 // their own axis: a pine (tiers narrowing to the top) or a leafless crown (an oval), drawn in the
 // fragment shader, no texture. At least about 1.2 pixels wide at any distance, so the saw of tops
 // never breaks up into single pixels; lit like the ground (Lambert, no sheen), fogged with the
-// scene, no shadows. trees: Float32Array of 5 floats a tree (skyline.js).
-export function createSkylineMesh(trees) {
-  const count = trees.length / 5;
+// scene, no shadows. trees: Float32Array of 5 floats a tree (skyline.js); edge: the same for the
+// near stands' edge trees (pickEdgeTrees), drawn only beyond the drawn stands (LEVELS.impostor).
+export function createSkylineMesh(trees, edge = new Float32Array(0)) {
+  const ridge = trees.length / 5, count = ridge + edge.length / 5;
   if (!count) return null;
-  const a = new Float32Array(count * 4), b = new Float32Array(count * 2);
+  const a = new Float32Array(count * 4), b = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
-    a.set([trees[i * 5], trees[i * 5 + 1], trees[i * 5 + 2], trees[i * 5 + 3]], i * 4);
+    const src = i < ridge ? trees : edge, k = (i < ridge ? i : i - ridge) * 5;
+    a.set([src[k], src[k + 1], src[k + 2], src[k + 3]], i * 4);
     const seed = Math.sin(i * 12.9898) * 43758.5453;
-    b.set([trees[i * 5 + 4], seed - Math.floor(seed)], i * 2);
+    b.set([src[k + 4], seed - Math.floor(seed), i < ridge ? 0 : 1], i * 3);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0], 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
   geometry.setIndex([0, 1, 2, 0, 2, 3]);
   const tree = instancedBufferAttribute(new THREE.InstancedBufferAttribute(a, 4));
-  const kind = instancedBufferAttribute(new THREE.InstancedBufferAttribute(b, 2));
+  const kind = instancedBufferAttribute(new THREE.InstancedBufferAttribute(b, 3));
 
   const material = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide });
   const base = tree.xyz, height = tree.w;
@@ -57,7 +60,10 @@ export function createSkylineMesh(trees) {
   const W = HILL_WOOD, mean = (c, k) => c.map((v, i) => v * (1 - W.share[k]) + W.snow[i] * W.share[k]);
   const snowy = mix(vec3(...mean(W.pine, 0)), vec3(...mean(W.leafless, 1)), kind.x);
   material.colorNode = snowy;
-  material.opacityNode = shape();
+  // Edge trees give way to the drawn stands: each one appears by its own seed between 440 and 500 m
+  // from the eye, as forest.js's impostors dither out there (no tree stands twice).
+  const shown = mix(float(1), step(kind.y, smoothstep(LEVELS.impostor[0] + 10, LEVELS.impostor[1], toCam.length())), kind.z);
+  material.opacityNode = shape().mul(shown);
   material.alphaTest = .5;
   material.alphaToCoverage = true;
 
@@ -65,6 +71,6 @@ export function createSkylineMesh(trees) {
   mesh.count = count;
   mesh.frustumCulled = false;
   mesh.castShadow = mesh.receiveShadow = false;
-  mesh.name = `Skyline trees (${count})`;
+  mesh.name = `Skyline trees (${ridge} + ${count - ridge} edge)`;
   return mesh;
 }

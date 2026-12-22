@@ -157,7 +157,9 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
     const ct = new THREE.DataTexture(stand.data, stand.width, stand.height, THREE.RGBAFormat);
     ct.magFilter = THREE.LinearFilter; ct.minFilter = THREE.LinearFilter; ct.needsUpdate = true;
     const toUV = q => q.sub(vec2(stand.x0, stand.z0)).div(vec2(stand.sizeX, stand.sizeZ));
-    const surfaceOf = c => (far ? c.r : c.b);
+    // Winter near tile: A, the surface rising over 40 m behind the stand's edge (canopy.js
+    // addStandRamp; the edge itself is trees, skyline.js pickEdgeTrees). Summer keeps B, the stand.
+    const surfaceOf = c => (far ? c.r : season.summer ? c.b : c.a);
     // The canopy surface (vertex stage): from SURFACE on, where the stands are, the ground rises to
     // crown height with a ragged top (the trees are drawn up to LEVELS.impostor and dither out
     // above it), so far woods and the hills are a closed dark mass with a ragged skyline.

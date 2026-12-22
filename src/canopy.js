@@ -44,3 +44,53 @@ export function addStandCover(grid, layer, keep = () => true) {
   }
   return grid;
 }
+
+// Winter canopy surface of the near tile: it rises over EDGE_RAMP metres behind a stand's edge, not
+// at it (A channel, 0 at the edge cell, 255 deep inside; terrainMaterial.js), and a stand smaller
+// than `minArea` gets no surface at all (its trees are the edge trees, skyline.js pickEdgeTrees).
+export const EDGE_RAMP = { start: 10, length: 40, minArea: 0 };
+
+// Pure: after addStandCover. -> grid.edge = { dist, small }: dist (m) from each stand cell's centre
+// to the nearest cell centre outside the stands (chamfer 10 / 14 m; the tile border is no edge),
+// small = 1 on cells of a stand (4-connected) under minArea. Writes the A channel.
+export function addStandRamp(grid, ramp = EDGE_RAMP) {
+  const { width: n, cell } = grid, d = grid.data, size = n * n;
+  const dist = new Float32Array(size), small = new Uint8Array(size);
+  for (let i = 0; i < size; i++) dist[i] = d[i * 4 + 2] ? Infinity : 0;
+  const diag = cell * Math.SQRT2;
+  for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
+    const i = z * n + x; if (!dist[i]) continue;
+    let v = dist[i];
+    if (x > 0) v = Math.min(v, dist[i - 1] + cell);
+    if (z > 0) { v = Math.min(v, dist[i - n] + cell); if (x > 0) v = Math.min(v, dist[i - n - 1] + diag); if (x < n - 1) v = Math.min(v, dist[i - n + 1] + diag); }
+    dist[i] = v;
+  }
+  for (let z = n - 1; z >= 0; z--) for (let x = n - 1; x >= 0; x--) {
+    const i = z * n + x; if (!dist[i]) continue;
+    let v = dist[i];
+    if (x < n - 1) v = Math.min(v, dist[i + 1] + cell);
+    if (z < n - 1) { v = Math.min(v, dist[i + n] + cell); if (x < n - 1) v = Math.min(v, dist[i + n + 1] + diag); if (x > 0) v = Math.min(v, dist[i + n - 1] + diag); }
+    dist[i] = v;
+  }
+  // Stands under minArea: 4-connected components of stand cells.
+  const seen = new Uint8Array(size), stack = [], minCells = ramp.minArea / (cell * cell);
+  for (let s = 0; s < size; s++) {
+    if (!d[s * 4 + 2] || seen[s]) continue;
+    const comp = [s]; seen[s] = 1; stack.push(s);
+    while (stack.length) {
+      const k = stack.pop(), x = k % n, z = (k - x) / n;
+      for (const m of [x > 0 ? k - 1 : -1, x < n - 1 ? k + 1 : -1, z > 0 ? k - n : -1, z < n - 1 ? k + n : -1]) {
+        if (m < 0 || seen[m] || !d[m * 4 + 2]) continue;
+        seen[m] = 1; stack.push(m); comp.push(m);
+      }
+    }
+    if (comp.length < minCells) for (const k of comp) small[k] = 1;
+  }
+  for (let i = 0; i < size; i++) {
+    if (!d[i * 4 + 2] || small[i]) { d[i * 4 + 3] = 0; continue; }
+    const t = Math.min(1, Math.max(0, (dist[i] - ramp.start) / ramp.length));
+    d[i * 4 + 3] = Math.round(t * t * (3 - 2 * t) * 255);
+  }
+  grid.edge = { dist, small };
+  return grid;
+}

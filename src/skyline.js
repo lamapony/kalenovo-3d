@@ -77,3 +77,48 @@ export function pickSkylineTrees({ map, ground, origin, nearHalf, quality = 'hig
   }
   return new Float32Array(out);
 }
+
+// Trees along the edges of the near tile's stands, beyond the drawn stands (skylineMesh.js hides
+// them where forest.js draws the stands, LEVELS.impostor): two or three loose rows behind the edge,
+// thinning out towards the field, so the wood ends in trees, not a wall. A stand too small for a
+// canopy surface (canopy.js addStandRamp) is all edge trees.
+export const EDGE_TREES = {
+  spacing: 11, // m, one candidate per cell of this size, jittered by `jitter` (points 8 to 14 m apart)
+  jitter: 1.5,
+  depth: 34, // m behind the stand's edge
+  keep: [.4, .9], // share kept at the edge .. at `depth` (thinning out into the field)
+  smallKeep: .8, // share kept in a stand without a canopy surface
+  height: [14, 22], // m, pines as forestPlace's; leafless .85 of it
+  lowKeep: .5, // the phone keeps this share
+  sink: .5, // m under the drawn ground
+};
+
+// grid: the canopy grid after addStandCover and addStandRamp (B = stand cell, G = leafless share,
+// grid.edge); ground(x, z): drawn ground height. -> Float32Array, 5 floats a tree as pickSkylineTrees.
+export function pickEdgeTrees({ grid, ground, quality = 'high' }) {
+  const E = EDGE_TREES, edge = grid?.edge;
+  if (!edge) return new Float32Array(0);
+  const { width: n, cell, x0, z0, data } = grid, out = [];
+  const cols = Math.floor(n * cell / E.spacing);
+  for (let j = 0; j < cols; j++) for (let i = 0; i < cols; i++) {
+    const x = x0 + (i + .5 + (hash2(i, j, 53) - .5) * 2 * E.jitter / E.spacing) * E.spacing;
+    const z = z0 + (j + .5 + (hash2(i, j, 59) - .5) * 2 * E.jitter / E.spacing) * E.spacing;
+    const gx = Math.floor((x - x0) / cell), gz = Math.floor((z - z0) / cell);
+    if (gx < 0 || gz < 0 || gx >= n || gz >= n) continue;
+    const c = gz * n + gx;
+    // The four cells round the tree (as the canopy texture filters them) are all stand cells: the
+    // stand's keep (roads, plots, the street) holds at their centres, so it holds between them.
+    const bx = Math.floor((x - x0) / cell - .5), bz = Math.floor((z - z0) / cell - .5);
+    if (bx < 0 || bz < 0 || bx >= n - 1 || bz >= n - 1) continue;
+    const b = bz * n + bx;
+    if (!data[b * 4 + 2] || !data[(b + 1) * 4 + 2] || !data[(b + n) * 4 + 2] || !data[(b + n + 1) * 4 + 2]) continue;
+    const behind = edge.dist[c] - cell / 2;
+    const keep = edge.small[c] ? E.smallKeep : behind > E.depth ? 0 : E.keep[0] + (E.keep[1] - E.keep[0]) * Math.min(1, behind / E.depth);
+    if (hash2(i, j, 61) >= keep) continue;
+    if (quality === 'low' && hash2(i, j, 67) >= E.lowKeep) continue;
+    const leafless = hash2(i, j, 71) < data[c * 4 + 1] / 255 ? 1 : 0;
+    const height = (E.height[0] + hash2(i, j, 73) * (E.height[1] - E.height[0])) * (leafless ? .85 : 1);
+    out.push(x, ground(x, z) - E.sink, z, height + E.sink, leafless);
+  }
+  return new Float32Array(out);
+}

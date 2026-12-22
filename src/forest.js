@@ -17,7 +17,7 @@ import { forestAt } from './forestMap.js';
 import { createStands } from './forestStands.js';
 import { hash01, KIND, STAND } from './forestPlace.js';
 import { drawSpruce, drawPine, drawBirch, coverageMips } from './cardTextures.js';
-import { addStandCover } from './canopy.js';
+import { addStandCover, addStandRamp } from './canopy.js';
 import { fillCanopy } from './canopy.js';
 import { PHOTO_2013, createMounds } from './mounds.js';
 
@@ -881,7 +881,7 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
   if (options.canopy) {
     fillCanopy(options.canopy, trees);
     // The canopy surface rises over whole stands only: not over roads, the village or the street.
-    if (map) addStandCover(options.canopy, map.near, (x, z) => standKeep(x, z, 1) && !streetWithin45(x, z));
+    if (map) addStandRamp(addStandCover(options.canopy, map.near, (x, z) => standKeep(x, z, 1) && !streetWithin45(x, z)));
   }
   const youngPines = [0, 1, 2, 3].map(i => pineVariant(3000 + i * 53, true));
   const mats = materials(), imp = impostorMaterials();
