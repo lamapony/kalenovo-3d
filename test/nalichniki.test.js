@@ -154,3 +154,40 @@ test('first snow: a thin broken line on cornice, sill and drops; same seed same 
     }
   } finally { Math.random = rnd; }
 });
+
+// LOOK-FIXES part 1: in a pediment type the cornice moulding itself is bent, one line from end to
+// end with the gable in it; frieze and gable are one field under it; the fretwork stays inside it.
+function inside(poly, [x, y], tol = .004) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+    const dx = xj - xi, dy = yj - yi, t = Math.max(0, Math.min(1, ((x - xi) * dx + (y - yi) * dy) / (dx * dx + dy * dy || 1)));
+    if (Math.hypot(xi + t * dx - x, yi + t * dy - y) < tol) return true;
+  }
+  return c;
+}
+const outline = p => p.kind === 'stroke' ? strokeOutline(p.line, p.w) : p.kind === 'shape' ? p.pts : p.kind === 'box' ? [[p.x - p.w / 2, p.y], [p.x + p.w / 2, p.y + p.h]] : [];
+test('pediment types: one bent moulding over one field, nothing above it, fretwork inside the field', () => {
+  for (const name of NALICHNIK_TYPE_NAMES.filter(n => NALICHNIK_TYPES[n].ped)) for (const [ww, wh] of [[.92, 1.22], [.66, 1.24]]) {
+    const { parts, top } = nalichnikParts(name, ww, wh);
+    assert.ok(!parts.some(p => p.tag === 'cornice' || p.tag === 'pediment'), `${name}: no level cornice or separate pediment`);
+    const bands = parts.filter(p => p.tag === 'moulding'), field = parts.filter(p => p.tag === 'frieze');
+    assert.equal(bands.length, 1, name); assert.equal(field.length, 1, name);
+    const ml = bands[0].ml, y0 = ml[0][1], apex = Math.max(...ml.map(q => q[1]));
+    // One line: level, up to a whole apex (a point, not a flat), down, level; ends at the same height.
+    assert.equal(ml.at(-1)[1], y0, name);
+    assert.equal(ml.filter(q => q[1] === apex).length, 1, `${name}: apex cut flat`);
+    const iA = ml.findIndex(q => q[1] === apex);
+    for (let i = 1; i <= iA; i++) assert.ok(ml[i][1] >= ml[i - 1][1] - 1e-9, `${name}: climbs to the apex`);
+    for (let i = iA + 1; i < ml.length; i++) assert.ok(ml[i][1] <= ml[i - 1][1] + 1e-9, `${name}: comes down`);
+    assert.ok(apex - y0 > .1 * (ww + .2), `${name}: the gable is in the moulding`);
+    // Nothing above the moulding.
+    for (const p of parts) if (!['moulding', 'moulding-step', 'line'].includes(p.tag)) for (const q of outline(p)) assert.ok(q[1] <= top + 1e-6, `${name}: ${p.tag ?? p.kind} above the moulding`);
+    // Fretwork on the field.
+    const poly = field[0].pts;
+    for (const p of parts.filter(p => p.role === 'insert' && !['moulding', 'moulding-step', 'line', 'drop'].includes(p.tag))) {
+      for (const q of outline(p)) assert.ok(inside(poly, q), `${name}: ${p.tag ?? p.kind} at ${q.map(v => v.toFixed(3))} off the field`);
+    }
+  }
+});

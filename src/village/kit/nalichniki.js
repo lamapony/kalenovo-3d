@@ -8,9 +8,11 @@
 // Roles pick the colour: 'frame' (casing, sill, apron), 'crown' (frieze, cornice, pediment) and
 // 'insert' (the laid-on fretwork and the contrasting lines). `lod: 'detail'` parts are drawn near.
 //
-// Every pediment type follows one scheme seen on the whole street: a level cornice across the
-// whole width and in its middle a small steep pediment whose shoulders rise out of the cornice
-// line; below the cornice a frieze board. Shares of the casing width W (outer edges of the side
+// In every pediment type the cornice moulding itself is bent: one band of one thickness runs
+// level from the end, turns up at the foot of the gable, climbs to the apex, comes down and runs
+// level to the other end, mitred at the bends (`moulding`). Frieze and gable are one field (one
+// board, one colour) under it, flaring from the casing's width at its foot to the moulding's
+// (unless `straight`: then the moulding sticks out over the field's ends). Shares of the casing width W (outer edges of the side
 // boards), measured on the crops (OUT/real/<type>.png):
 //
 //  type      cornice  pediment foot  rise  frieze  carving
@@ -24,27 +26,29 @@
 //  east-027  1.60     wings          .22   .30     arched head, winged crest, cluster, rosettes
 //  east-030  1.25 (cove flare)  .30    .17   .18     two leaf darts each side of a small vase
 //  west-002  1.13     .34            .24   .22     scroll band .74 W rising into the pediment
-//  west-024  1.28     .45 + horns    .13   .25     diamond in the pediment, darts in the frieze
+//  west-024  1.28     .45            .13   .25     diamond in the pediment, darts in the frieze
 //  west-032  1.20     .51            .30   .28     white edges and cornice on a turquoise frieze
 import { hashString } from './spec.js';
-import { bez, scrollLine, partBounds } from './casingGeom.js';
+import { bez, scrollLine, partBounds, strokeOutline } from './casingGeom.js';
 
-// ped: pediment { foot, rise, hollow (0 straight sides .. 1 deep hollow), horns };
+// ped: pediment { foot, rise, hollow (0 straight sides .. 1 deep hollow) }; band: moulding
+// thickness (share of W, default .05), steps: a second narrower step on it, line: a thin line
+// along it ('under' the moulding on the field, on its 'top' edge);
 // arch: round arch board over the cornice; wings: the winged crest of east-027.
-// roles: colour role of cornice / pediment field / pediment edge where not the default.
+// roles: colour role of the cornice or moulding where not the default.
 export const NALICHNIK_TYPES = {
-  'east-003': { cornice: 1.16, frieze: .21, ped: { foot: .59, rise: .29, hollow: 0 }, carve: 'plaque', apron: 'none', drops: false, panels: 'plain', roles: { cornice: 'insert', edge: 'insert' } },
+  'east-003': { cornice: 1.16, frieze: .21, ped: { foot: .59, rise: .29, hollow: 0 }, band: .08, steps: 2, straight: true, carve: 'plaque', apron: 'none', drops: false, panels: 'plain', roles: { cornice: 'insert' } },
   'east-004': { cornice: 1.17, frieze: .23, arch: { width: .9, rise: .25 }, carve: 'fleur', apron: 'none', drops: false, panels: 'plain' },
-  'east-005': { cornice: 1.07, frieze: .15, ped: { foot: .53, rise: .28, hollow: 0 }, carve: 'scrolls', apron: 'ogee', drops: true, panels: 'raised' },
-  'east-007': { cornice: 1.28, frieze: .30, heavy: true, carve: 'diamond', apron: 'none', drops: false, panels: 'plain' },
-  'east-012': { cornice: 1.20, frieze: .19, carve: 'herringbone', apron: 'none', drops: false, panels: 'outlined' },
-  'east-016': { cornice: 1.36, frieze: .29, ped: { foot: .43, rise: .19, hollow: 0 }, carve: 'darts', apron: 'none', drops: true, dropRole: 'insert', panels: 'outlined', roles: { edge: 'insert' } },
+  'east-005': { cornice: 1.07, frieze: .15, ped: { foot: .53, rise: .26, hollow: 0 }, band: .06, straight: true, line: 'under', carve: 'scrolls', apron: 'ogee', drops: true, panels: 'raised' },
+  'east-007': { cornice: 1.28, flare: true, frieze: .30, heavy: true, carve: 'diamond', apron: 'none', drops: false, panels: 'plain' },
+  'east-012': { cornice: 1.20, flare: true, frieze: .19, carve: 'herringbone', apron: 'none', drops: false, panels: 'outlined' },
+  'east-016': { cornice: 1.36, frieze: .29, ped: { foot: .43, rise: .19, hollow: 0 }, line: 'top', carve: 'darts', apron: 'none', drops: true, dropRole: 'insert', panels: 'outlined' },
   'east-019': { cornice: 1.22, frieze: .15, carve: 'bars', apron: 'none', drops: false, panels: 'outlined' },
   'east-027': { cornice: 1.60, frieze: .30, wings: { rise: .22 }, archHead: true, carve: 'rosettes', apron: 'none', drops: false, panels: 'inset', rows: 2 },
-  'east-030': { cornice: 1.25, flare: true, frieze: .18, ped: { foot: .30, rise: .17, hollow: .55 }, carve: 'vase', apron: 'scallop', drops: true, panels: 'outlined' },
-  'west-002': { cornice: 1.13, frieze: .22, ped: { foot: .34, rise: .24, hollow: .6 }, carve: 'band', apron: 'ogee', drops: true, panels: 'raised' },
-  'west-024': { cornice: 1.28, frieze: .25, ped: { foot: .45, rise: .13, hollow: 0, horns: true }, carve: 'diamond-ped', apron: 'none', drops: false, panels: 'outlined' },
-  'west-032': { cornice: 1.20, frieze: .28, ped: { foot: .51, rise: .30, hollow: 0 }, carve: 'none', apron: 'none', drops: false, panels: 'plain', roles: { cornice: 'insert', edge: 'insert' } },
+  'east-030': { cornice: 1.25, frieze: .18, ped: { foot: .30, rise: .17, hollow: .55 }, line: 'under', carve: 'vase', apron: 'scallop', drops: true, panels: 'outlined' },
+  'west-002': { cornice: 1.13, frieze: .22, ped: { foot: .34, rise: .24, hollow: .6 }, straight: true, carve: 'band', apron: 'ogee', drops: true, panels: 'raised' },
+  'west-024': { cornice: 1.28, frieze: .25, ped: { foot: .45, rise: .13, hollow: 0 }, steps: 2, carve: 'diamond-ped', apron: 'none', drops: false, panels: 'outlined' },
+  'west-032': { cornice: 1.20, frieze: .28, ped: { foot: .51, rise: .30, hollow: 0 }, band: .06, carve: 'none', apron: 'none', drops: false, panels: 'plain', roles: { cornice: 'insert' } },
 };
 export const NALICHNIK_TYPE_NAMES = Object.keys(NALICHNIK_TYPES);
 
@@ -74,6 +78,8 @@ function dart(a, b, hw, d, z, role) {
   return shape([a, [m[0] - nx, m[1] - ny], [m2[0] - nx * .6, m2[1] - ny * .6], b, [m2[0] + nx * .6, m2[1] + ny * .6], [m[0] + nx, m[1] + ny]], d, z, role, { lod: 'detail' });
 }
 const mirror = line => line.map(([x, y]) => [-x, y]).reverse();
+// The line moved off itself by d (up for a left-to-right line when d > 0), mitred like a stroke.
+const offsetLine = (line, d) => { const o = strokeOutline(line, 2 * Math.abs(d)); return d > 0 ? o.slice(0, line.length) : o.slice(line.length).reverse(); };
 
 // One side of a pediment from its foot (-F, y) to the apex (0, y + R); hollow pulls the control
 // point down to the cornice line, so the shoulder rises out of it and the side is concave.
@@ -121,12 +127,26 @@ export function nalichnikParts(typeName, ww, wh) {
     pts.push([ww / 2, wh - rise], [ww / 2, wh], [W / 2, wh], [W / 2, wh + .06]);
     parts.push(shape(pts, cd * .8, 0, 'frame', { tag: 'head' }));
   } else parts.push(box(0, wh, W, .06, cd, 0, 'frame', { tag: 'head' }));
-  // Frieze board, then the cornice.
+  // Frieze board, then the cornice (pediment types: one field under one bent moulding).
   const yF = wh + .06, fH = T.frieze * W, hw = T.cornice * W / 2;
-  parts.push(box(0, yF, W + .02, fH, cd + .005, 0, 'crown', { tag: 'frieze' }));
   const front = cd + .005, yC = yF + fH;
-  let top, corniceTop = yC, corniceFront = front, pedY = 0, wingSpan = 0;
-  if (T.wings) {
+  let top, pedY = 0, wingSpan = 0;
+  if (T.ped) {
+    const P = T.ped, F = P.foot * W / 2, Rr = P.rise * W, bt = (T.band ?? .05) * W, side = pedSide(F, yC, Rr, P.hollow);
+    // The moulding's line: level from the end to the gable's foot, up to the apex, down, level on.
+    const ml = [[-hw, yC], ...side, ...mirror(side).slice(1), [hw, yC]];
+    const fx = T.straight ? W / 2 + .01 : hw - .005;
+    parts.push(shape([[-W / 2 - .01, yF], [W / 2 + .01, yF], [fx, yC], ...ml.slice(1, -1).reverse(), [-fx, yC]], front, 0, 'crown', { tag: 'frieze', h: fH }));
+    const role = R.cornice ?? 'crown', bd = front + .03;
+    parts.push({ ...stroke(ml, bt, bd, 0, role, { lod: undefined, tag: 'moulding' }), ml });
+    const up = offsetLine(ml, bt / 4);
+    if (T.steps) parts.push(stroke(up, bt / 2, .012, bd, role, { lod: undefined, tag: 'moulding-step' }));
+    if (T.line === 'under') parts.push(stroke(offsetLine(ml, -bt / 2 - .006), .012, .006, front, 'insert', { lod: undefined, tag: 'line' }));
+    if (T.line === 'top') parts.push(stroke(offsetLine(ml, bt / 2 - .006), .01, .004, bd, 'insert', { lod: undefined, tag: 'line' }));
+    pedY = yC;
+    top = Math.max(...strokeOutline(ml, bt).map(q => q[1])) + (T.steps ? .012 : 0);
+  } else parts.push(box(0, yF, W + .02, fH, cd + .005, 0, 'crown', { tag: 'frieze' }));
+  if (T.ped) { /* drawn above */ } else if (T.wings) {
     // Winged crest (east-027): the frieze's top swings up to the middle; a cream moulding in
     // three steps follows it from both ends, a cluster in the middle, a rosette each side.
     const R0 = T.wings.rise * W, A = .45 * R0, steps = 3, arcY = x => yC + A * (1 - (x / hw) ** 2);
@@ -149,18 +169,8 @@ export function nalichnikParts(typeName, ww, wh) {
   } else {
     const C = cornice(yC, T.flare ? W / 2 + .01 : hw, hw, front, T.heavy);
     parts.push({ kind: 'sweep', prof: C.prof, z: 0, role: R.cornice ?? 'crown', tag: 'cornice' });
-    top = corniceTop = C.top; corniceFront = C.front;
-    if (T.ped) {
-      const P = T.ped, F = P.foot * W / 2, Rr = P.rise * W, y = C.top;
-      const side = pedSide(F, y, Rr, P.hollow);
-      // The board starts 1.2 cm down inside the cornice, so no face lies on the cornice's top.
-      const pts = [[-F - .03, y - .012], [-F - .03, y], ...side, ...mirror(side), [F + .03, y], [F + .03, y - .012]];
-      pedY = y;
-      if (P.horns) { pts.splice(2, 0, [-F - .06, y + .05 * W], [-F - .02, y + .02]); pts.splice(pts.length - 2, 0, [F + .02, y + .02], [F + .06, y + .05 * W]); }
-      parts.push(shape(pts, .04, 0, 'crown', { tag: 'pediment' }));
-      parts.push(stroke([...side, ...mirror(side).slice(1)], .028, .02, .04, R.edge ?? 'crown', { lod: undefined, tag: 'ped-edge', sides: false }));
-      top = y + Rr + .025;
-    } else if (T.arch) {
+    top = C.top;
+    if (T.arch) {
       const aw = T.arch.width * W / 2, rise = T.arch.rise * W, y = C.top, pts = [];
       for (let i = 0; i <= 10; i++) { const a = Math.PI * i / 10; pts.push([Math.cos(a) * aw, y + Math.sin(a) * rise]); }
       parts.push(shape(pts.reverse(), .04, 0, 'crown', { tag: 'pediment', arch: true }));
@@ -169,11 +179,11 @@ export function nalichnikParts(typeName, ww, wh) {
     }
   }
   // Fretwork and lines laid on (insert role).
-  const zF = front, zP = .04;
+  const zF = front, zP = front;
   const fy = yF + fH / 2, ped = T.ped && { F: T.ped.foot * W / 2, R: T.ped.rise * W, y: pedY };
   switch (T.carve) {
-    case 'scrolls': { // east-005: pierced triangle of scrolls .5 W x .24 W, a bead line under the cornice
-      const yb = ped.y + .015, w = .5 * W, h = .24 * W;
+    case 'scrolls': { // east-005: pierced triangle of scrolls .5 W x .24 W, its foot on the frieze's lower edge
+      const yb = yF + .015, w = .5 * W, h = .24 * W;
       parts.push(stroke([[-w / 2, yb], [w / 2, yb]], .018, .016, zP, 'insert'));
       parts.push(stroke([[0, yb], [0, yb + h * .82]], .02, .016, zP, 'insert'));
       parts.push(diamond(0, yb + h * .88, .05 * W, .07 * W, .016, zP, 'insert', { lod: 'detail' }));
@@ -182,7 +192,6 @@ export function nalichnikParts(typeName, ww, wh) {
         parts.push(stroke(scrollLine(s * .07 * W, yb + .155 * W, .035 * W, s < 0 ? 0 : Math.PI, .75, s < 0 ? 1 : -1, 7), .014, .016, zP, 'insert'));
         parts.push(stroke(scrollLine(s * .215 * W, yb + .03 * W, .028 * W, s < 0 ? Math.PI / 2 : Math.PI / 2, .7, s < 0 ? 1 : -1, 6), .013, .016, zP, 'insert'));
       }
-      parts.push(stroke([[-hw + .03, yC - .022], [hw - .03, yC - .022]], .012, .008, zF, 'insert', { tag: 'bead' }));
       break;
     }
     case 'band': { // west-002: a long scroll band .74 W, its middle stem rising into the pediment
@@ -208,13 +217,11 @@ export function nalichnikParts(typeName, ww, wh) {
         parts.push(dart([s * .07 * W, fy], [s * .27 * W, fy + fH * .18], fH * .2, .014, zF, 'insert'));
         parts.push(dart([s * .3 * W, fy], [s * .5 * W, fy - fH * .12], fH * .18, .014, zF, 'insert'));
       }
-      parts.push(stroke([[-hw + .03, yC - .022], [hw - .03, yC - .022]], .012, .008, zF, 'insert', { tag: 'bead' }));
       break;
     }
     case 'darts': { // east-016: a diamond between two darts
       parts.push(diamond(0, fy, .07 * W, .075 * W, .014, zF, 'insert', { lod: 'detail' }));
       for (const s of [-1, 1]) parts.push(dart([s * .055 * W, fy], [s * .38 * W, fy], fH * .12, .014, zF, 'insert'));
-      parts.push(stroke([[-hw + .01, corniceTop - .01], [hw - .01, corniceTop - .01]], .014, .006, corniceFront, 'insert', { tag: 'bead', lod: undefined }));
       break;
     }
     case 'diamond-ped': { // west-024: a diamond in the pediment, darts in the frieze
@@ -288,17 +295,16 @@ function layer(parts) {
 // Shares of the casing width measured off the parts (for the tests against the table above).
 export function nalichnikMeasure(typeName, ww = .9, wh = 1.25) {
   const { parts, W, wingSpan } = nalichnikParts(typeName, ww, wh);
-  const cornice = parts.find(p => p.tag === 'cornice'), frieze = parts.find(p => p.tag === 'frieze'), ped = parts.find(p => p.tag === 'pediment');
+  const cornice = parts.find(p => p.tag === 'cornice'), frieze = parts.find(p => p.tag === 'frieze'), band = parts.find(p => p.tag === 'moulding');
   const out = { frieze: frieze.h / W };
-  if (cornice) out.cornice = 2 * Math.max(...cornice.prof.map(q => q[2])) / W;
+  if (band) {
+    // The bent moulding: its ends give the cornice width, its level run ends at the gable's foot.
+    const y = band.ml[0][1];
+    out.cornice = 2 * Math.max(...band.ml.map(q => Math.abs(q[0]))) / W;
+    out.foot = 2 * Math.abs(band.ml[1][0]) / W;
+    out.rise = (Math.max(...band.ml.map(q => q[1])) - y) / W;
+  } else if (cornice) out.cornice = 2 * Math.max(...cornice.prof.map(q => q[2])) / W;
   else out.cornice = wingSpan / W;
-  if (ped && !ped.arch) {
-    const y = ped.pts[1][1], ys = ped.pts.map(q => q[1]);
-    // Foot: where the sides meet the cornice line (the shoulder points sit on it).
-    const feet = ped.pts.filter(q => Math.abs(q[1] - y) < 1e-9).map(q => Math.abs(q[0]));
-    out.foot = 2 * Math.min(...feet.filter(v => v > .03 * W)) / W;
-    out.rise = (Math.max(...ys) - y) / W;
-  }
   return out;
 }
 
@@ -339,6 +345,11 @@ export function casingSnow(parts, seed) {
     if (p.tag === 'cornice') {
       const top = p.prof.at(-1), h = top[2];
       line(-h + .01, h - .01, top[0], .006, top[1] - .003);
+    } else if (p.tag === 'moulding') {
+      // On the level runs of the bent moulding, from its ends to the gable's foot.
+      const [a, b] = p.ml, y = a[1] + p.w / 2;
+      line(a[0] + .01, b[0] - .02, y, .006, p.d - .003);
+      line(-b[0] + .02, -a[0] - .01, y, .006, p.d - .003);
     } else if (p.tag === 'sill') {
       const h = p.prof[0][2], y = p.prof.at(-1)[0];
       line(-h + .01, h - .01, y, CASING.depth + .002, p.prof[1][1] - .006);
