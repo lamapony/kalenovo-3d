@@ -1,0 +1,57 @@
+import {
+  clamp, floor, float, fract, mix, mx_cell_noise_float, mx_noise_float, mx_worley_noise_float, smoothstep, vec2, vec3,
+} from 'three/tsl';
+
+// The wood on the hills seen from the village (1 to 7 km): a closed dark wood of single crowns with
+// a little snow between them (the owner's photo of a mountain near the village under the first
+// snow), the leafless parts (birch, larch by the forest map) brown-grey with more snow showing
+// through, bare snow only where the map has no trees, single trees on the bare side of ragged
+// edges. Under the low winter sun the snow between the crowns lies in their shade, so it is a
+// shaded grey, not the lit white of the fields. Every scale fades to its own mean where its
+// wavelength gets under about three pixels, so nothing shimmers and a sub-pixel wood keeps its mean.
+export const HILL_WOOD = {
+  pine: [.006, .0078, .0055], // needle crowns, lit and shaded mean
+  leafless: [.05, .043, .034], // bare birch and larch twigs, brown-grey
+  snow: [.12, .13, .15], // snow between the crowns, in their shade
+  share: [.12, .34], // snow seen between the crowns: pine, leafless
+  sunSlope: .22, // more snow between them on steep slopes facing the sun
+  clump: 18, // m, groups of crowns and gaps
+  crown: 5.5, // m, one crown
+  single: 9, // m, cell of a single tree beside a wood edge
+  lift: [9, 7.5], // m, canopy surface of the far woods: pine, leafless (trees above it: skyline.js)
+};
+
+// Fades a pattern of wavelength `metres` to its mean below about three pixels a wavelength.
+const keep = (pixel, metres) => smoothstep(.34, .2, pixel.div(metres));
+
+// -> { colour, wood }: colour of the ground at p (world xz) where the forest cover there is `cover`
+// (0..1, the map's cells linearly filtered) with leafless share `leafless`; pixel = metres per pixel;
+// slope = 1 - n.y; sunFacing = the normal's dot with the sun in the horizontal plane (0..1).
+// `ground` is the colour where there are no trees. Pure TSL graph, no textures.
+export function hillWood({ p, cover, leafless, pixel, slope, sunFacing, ground }) {
+  const W = HILL_WOOD;
+  // Ragged edges of the stands: two noise scales on the 30 m map, each faded by its pixel size.
+  const edge = mx_noise_float(vec3(p.mul(1 / 45), 3.3)).mul(.32)
+    .add(mx_noise_float(vec3(p.mul(1 / 14), 7.9)).mul(.16).mul(keep(pixel, 14)));
+  const wood = smoothstep(.4, .6, cover.add(edge));
+  // Single trees on the bare side within one map cell of a wood: one per 9 m cell at most.
+  const cellP = p.div(W.single), id = floor(cellP), local = fract(cellP);
+  const h = mx_cell_noise_float(vec3(id, 4.1));
+  const centre = vec2(fract(h.mul(17.3)), fract(h.mul(29.1))).mul(.5).add(.25);
+  const chance = smoothstep(.04, .4, cover).mul(float(1).sub(wood)).mul(.45);
+  const dotR = fract(h.mul(41.7)).mul(.08).add(.22); // 2..2.7 m radius
+  const dot = smoothstep(dotR, dotR.mul(.55), local.sub(centre).length()).mul(smoothstep(h, h.add(.02), chance));
+  const singles = mix(dot, chance.mul(.2), smoothstep(.2, .34, pixel.div(W.single))); // mean: chance x area share
+  const trees = clamp(wood.add(singles), 0, 1);
+
+  // Snow between the crowns: the share by kind and sunny steepness, broken into clumps and crowns.
+  const share = mix(float(W.share[0]), float(W.share[1]), leafless).add(smoothstep(.12, .32, slope).mul(sunFacing).mul(W.sunSlope));
+  const clumps = mx_noise_float(vec3(p.mul(1 / W.clump), 1.3)).mul(1.5).add(mx_noise_float(vec3(p.mul(1 / 60), 8.2)).mul(.6));
+  const patchy = clamp(share.mul(clumps.mul(keep(pixel, W.clump)).add(1)), 0, 1);
+  const f1 = mx_worley_noise_float(p.div(W.crown));
+  const gap = smoothstep(float(.95).sub(patchy.mul(.75)), float(1.05).sub(patchy.mul(.75)), f1);
+  const snow = mix(patchy, gap, keep(pixel, W.crown));
+  const crowns = mix(vec3(...W.pine), vec3(...W.leafless), leafless).mul(mx_noise_float(vec3(p.mul(1 / 32), 5.5)).mul(.3).mul(keep(pixel, 32)).add(1));
+  const woodColour = mix(crowns, vec3(...W.snow), snow);
+  return { colour: mix(ground, woodColour, trees), wood: trees };
+}
