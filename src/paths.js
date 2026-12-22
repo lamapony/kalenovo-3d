@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
   texture, uv, vec2, vec3, float, mix, smoothstep, exp, abs, max, normalMap, mx_noise_float, positionWorld, attribute,
-  cameraPosition, cos, normalize,
+  cameraPosition, cos, normalize, fwidth,
 } from 'three/tsl';
 import { wayLines, MAIN_STREET_WIDTH } from './village/plan.js';
 import { textureSet } from './textures.js';
@@ -74,14 +74,17 @@ function ribbonGeometry(points, width, bank, ground, { walk = null, bare = null,
 // 1.5 m apart round the lane centre `lane`, each a bundle of two tyre paths about .3 m wide that
 // wander on their own (amplitude about .2 m over 20 to 60 m), so they cross now and then.
 // lane = 0: one pair of wheel lanes on the axis (a narrow road driven in the middle).
-function wheelLanes(o, d, lane, { gap = .75, width = .17, spread = .2, centred = false } = {}) {
+// blur (m, optional node): the pixel footprint across; the paths widen to it and lighten, so their
+// mean stays and thin paths far off do not alias into moire.
+function wheelLanes(o, d, lane, { gap = .75, width = .17, spread = .2, centred = false, blur = null } = {}) {
+  const w = blur ? vec2(width, blur).length() : float(width), gain = blur ? float(width).div(w) : float(1);
   const side = centred ? float(1) : o.sign();
   const ow = o.mul(side);
   let best = float(0);
   for (const [k, c] of [[0, -gap], [1, gap]]) for (const s of [0, 1]) {
     const wander = mx_noise_float(vec2(d.mul(.021 + s * .013), side.mul(3.1).add(k * 7.3 + s * 2.9))).mul(spread)
       .add(mx_noise_float(vec2(d.mul(.11), float(k * 4.1 + s * 9.7))).mul(.04));
-    const t = exp(ow.sub(lane.add(c).add(wander)).div(width).pow(2).negate()).mul(s ? .8 : 1);
+    const t = exp(ow.sub(lane.add(c).add(wander)).div(w).pow(2).negate()).mul(gain).mul(s ? .8 : 1);
     best = max(best, t);
   }
   return best;
@@ -288,7 +291,8 @@ function roadMaterial(layer, textures = null, { asphalt = false, oneSided = fals
     // axis), each lane a bundle of two tyre paths .3 m wide that wander on their own, so they cross
     // now and then (wheelLanes).
     const lane = hw.mul(.38), ow = abs(o);
-    const track = wheelLanes(o, d, lane);
+    const laneBlur = fwidth(o).mul(1.2);
+    const track = wheelLanes(o, d, lane, { blur: laneBlur });
     // The asphalt shows along about two thirds of a lane's length, broken by stretches of thin grey
     // packed snow and ice.
     const show = smoothstep(-.42, -.18, mx_noise_float(vec2(d.mul(.045), o.sign().mul(5.1).add(ow.sub(lane).sign().mul(2.3)))).add(mx_noise_float(pw.mul(.21)).mul(.25)));
@@ -299,14 +303,14 @@ function roadMaterial(layer, textures = null, { asphalt = false, oneSided = fals
     const h = lum.sub(.386).div(.06).mul(.75).add(mx_noise_float(pw.mul(3.3)).mul(.7)).add(mx_noise_float(pw.mul(9.1)).mul(.4));
     const wear = track.mul(show);
     const thr = mix(float(3.2), float(-1.6), wear);
-    const grainVis = smoothstep(38, 10, positionWorld.distance(cameraPosition));
+    const grainVis = smoothstep(22, 8, positionWorld.distance(cameraPosition));
     const bareFine = smoothstep(thr.sub(.35), thr.add(.35), h);
     const bareMean = smoothstep(1.9, -1.9, thr);
     const bare = mix(bareMean, bareFine, grainVis);
     // Wet-dark where the snow thins out over the asphalt (the lane's edge and its gaps).
     const wetRim = smoothstep(.12, .5, wear).mul(float(1).sub(smoothstep(.55, .95, bare)));
     // Grime: sand and dirt carried along by the wheels; brown-grey spray along the lanes' edges.
-    const grimeN = mx_noise_float(pw.mul(1.7)).add(mx_noise_float(pw.mul(6.3)).mul(.5));
+    const grimeN = mx_noise_float(pw.mul(1.7)).add(mx_noise_float(pw.mul(6.3)).mul(near.mul(.5)));
     const spray = smoothstep(.05, .35, track).mul(float(1).sub(smoothstep(.45, .8, track))).mul(smoothstep(-.2, .5, grimeN));
     // Packed snow greyed a little by traffic towards and in the paths (no wet rim).
     // Between the lanes and at the sides: packed snow with sand and grime in it, greyer in the lanes
@@ -338,7 +342,7 @@ function roadMaterial(layer, textures = null, { asphalt = false, oneSided = fals
     // beside the tracks, calm in the polished cores. Its fine grain only within about 6 m.
     const wavePhase = d.mul(.85).add(mx_noise_float(vec2(d.mul(.04), o.mul(.15))).mul(4));
     const waveSlope = cos(wavePhase).mul(.85 * .014);
-    const grooveSlope = wheelLanes(o.add(.06), d, lane).sub(track).div(.06).mul(-.012);
+    const grooveSlope = wheelLanes(o.add(.06), d, lane, { blur: laneBlur }).sub(track).div(.06).mul(-.012);
     const relief = mix(float(.72), float(.22), polish).mul(nearGrain).mul(float(1).sub(bare.mul(.35)));
     const mapN = mix(texture(road.normal, uvR), texture(road.normal, uvB), pick).rgb.mul(2).sub(1);
     const tn = normalize(vec3(mapN.x.mul(relief).sub(waveSlope), mapN.y.mul(relief).sub(grooveSlope), mapN.z));

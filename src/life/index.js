@@ -22,6 +22,10 @@ import { buildHorseGeometry, horseRig, HORSE_COATS } from './animals/horse.js';
 import { buildDogGeometry } from './dog/model.js';
 import { DOG_PAINTS } from './actors/kinds.js';
 import { createContactShadows, CONTACT } from './contactShadow.js';
+import { createRoadIndex } from './actors/space.js';
+import { createPrintRing, createPrintFeeder } from '../snow/prints.js';
+import { createPrintMesh } from '../snow/printsMesh.js';
+import { season } from '../season.js';
 import { cullInstances, ACTOR_DRAW_DISTANCE, VEHICLE_DRAW_DISTANCE, SHADOW_DISTANCE } from './cull.js';
 
 // The live layer is a separate sibling, never frozen by freezeMatrices or merged into TiledBuilders.
@@ -125,6 +129,18 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   // Contact shadows under every actor, car and the player dog (contactShadow.js): one draw.
   const contactCapacity = 1 + (traffic ? max : 0) + (actors ? actors.actors.length + 8 : 0);
   const contacts = traffic || actors || (enabled && params.player === 'dog') ? createContactShadows(contactCapacity) : null;
+  // Live prints in the snow (winter; snow/prints.js): one ring, one instanced draw. Deep beside the
+  // roads, faint on packed roads, none on slabs, curbs and ice (the walk surface above the
+  // ground there). Fed with the life step's own clock.
+  let prints = null, feeder = null, printClock = 0;
+  if (!season.summer && (traffic || actors || (enabled && params.player === 'dog'))) {
+    const roads = graph ? createRoadIndex(graph) : null, walk = surface ?? ground;
+    const snowAt = (x, z) => (roads && roads.depth(x, z) > .3 ? .25 : walk(x, z) - ground(x, z) > .12 ? 0 : 1);
+    const ring = createPrintRing(params.quality === 'low' ? 1200 : 2400);
+    feeder = createPrintFeeder(ring, { surface: snowAt, height: walk, eye });
+    // Not a child of the life group (main.js adds it to the scene): the group keeps one mesh per kind.
+    prints = createPrintMesh(ring);
+  }
   const contactOpts = { scale: 1, sx: 1, sz: 1, lift: 0 };
   const resetOpts = () => { contactOpts.scale = 1; contactOpts.sx = 1; contactOpts.sz = 1; contactOpts.lift = 0; return contactOpts; };
   // Instance states of the actors at their drawn pose (arrays reused frame to frame).
@@ -223,14 +239,17 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   function advance(dt, at) {
     simClock += Math.max(0, dt);
     simTime.value = simClock;
+    printClock += Math.max(0, dt);
     obstacles.length = 0;
     if (at) obstacles.push(playerObstacle);
     if (actors) for (const o of actors.obstacles) obstacles.push(o);
     traffic?.update(dt, obstacles, at ? ctx : {});
+    if (feeder && traffic) for (const v of traffic.vehicles) feeder.vehicle(v, v.pilot.state, v.type.dims, printClock);
     if (actors) {
       actorCtx.cars = traffic?.vehicles ?? []; actorCtx.visible = ctx.visible;
       actorCtx.player = at ? actorPlayer : null;
       actors.update(dt, actorCtx);
+      if (feeder) for (const a of actors.actors) feeder.actor(a, printClock);
       // Village dogs that barked back this step: their bark, distance from the listener.
       for (const ev of actors.events) {
         villageBark.x = ev.x; villageBark.z = ev.z;
@@ -246,6 +265,8 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     player,
     // The vehicle fleet (traffic/traffic.js) or null.
     traffic,
+    // The live prints' mesh (snow/printsMesh.js, winter) or null; main.js adds it to the scene.
+    prints: prints?.mesh ?? null,
     // People and animals (actors/actors.js) or null.
     actors,
     // Third-person dog controls (same interface as createWalkControls) or null for the walker.
@@ -265,7 +286,8 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       // Contact shadows: the dog and the cars in drawContacts, the actors in drawActors (at their
       // drawn pose), all after this frame's step so they never trail the cars.
       const dogShadow = dogActive && !activeControls.camera?.eye;
-      if (!(traffic || actors)) { drawContacts(dogShadow); contacts?.end(); }
+      if (feeder && dogActive) feeder.dog(player.state, printClock);
+      if (!(traffic || actors)) { drawContacts(dogShadow); contacts?.end(); printClock += Math.max(0, dt); prints?.sync(); }
       if (traffic || actors) {
         // The car stops for the active controller: the dog when controlled, else the walker (camera).
         const at = dogActive ? player.state : camera?.position;
@@ -291,6 +313,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
           frozen = true;
         }
         drawContacts(dogShadow);
+        prints?.sync();
         if (vehicles) drawVehicles();
         if (actors) drawActors();
         contacts?.end();
@@ -321,6 +344,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       for (const m of [people, cows, villageDogs, horses]) if (m) { group.remove(m.mesh); m.dispose(); }
       if (dogs) { group.remove(dogs.mesh); dogs.dispose(); }
       if (contacts) { group.remove(contacts.mesh); contacts.dispose(); }
+      if (prints) { prints.mesh.parent?.remove(prints.mesh); prints.dispose(); }
       group.parent?.remove(group);
     },
     stats() {

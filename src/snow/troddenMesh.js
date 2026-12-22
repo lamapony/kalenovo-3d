@@ -6,7 +6,7 @@
 // the far wall of a print and leaves the near one blue in the sky's light.
 import * as THREE from 'three/webgpu';
 import {
-  attribute, uv, vec2, vec3, float, mix, smoothstep, abs, fract, floor, sin, max, step, normalize,
+  attribute, uv, vec2, vec3, float, mix, smoothstep, abs, fract, floor, sin, max, step, normalize, positionWorld, cameraPosition,
 } from 'three/tsl';
 import { decalMaterial, relight } from './decal.js';
 import { KINDS } from './trodden.js';
@@ -62,7 +62,7 @@ const fall = (a, b, x) => float(1).sub(smoothstep(a, b, x));
 const hash = (k, seed) => fract(sin(k.mul(12.9898).add(seed.mul(78.233))).mul(43758.5453));
 
 // Relief (m, negative = pressed in) and compaction (0..1) of a stroke at (s, p): p in metres across.
-function relief(kind, seed, W, s, p) {
+function relief(kind, seed, W, s, p, detail) {
   const ap = abs(p);
   // Footpath: pressed in over its core, boot prints (11 x 29 cm) alternating along its edges.
   const core = W.mul(.5 * .55);
@@ -71,22 +71,22 @@ function relief(kind, seed, W, s, p) {
   const pc = side.mul(core.mul(.8).add(hash(k, seed).sub(.5).mul(.1)));
   const ds = fract(s.div(.36)).sub(.5).mul(.36), dp = p.sub(pc);
   const q = ds.div(.145).pow(2).add(dp.div(.055).pow(2));
-  const boot = fall(.55, 1, q).mul(step(hash(k.add(17), seed), .75));
+  const boot = fall(.55, 1, q).mul(step(hash(k.add(17), seed), .75)).mul(detail);
   const pathH = pathDip.mul(-.03).sub(boot.mul(.035));
   const pathC = max(pathDip, boot.mul(.8));
   // Tyre: two stripes .2 m wide 1.5 m apart, a coarse chevron tread.
   const tq = abs(ap.sub(.75));
   const stripe = fall(.08, .12, tq);
-  const tread = step(.5, fract(s.add(tq.mul(.6)).mul(14))).mul(.006);
+  const tread = step(.5, fract(s.add(tq.mul(.6)).mul(14))).mul(.006).mul(detail);
   const tyreH = stripe.mul(float(-.02).sub(tread));
   // Cow: a trampled middle and cloven hoof pocks (10 cm) in cells along the trail.
   const kc = floor(s.div(.32)), cs = fract(s.div(.32)).sub(.5).mul(.32), cp = p.sub(hash(kc, seed).sub(.5).mul(.3));
-  const hoof = fall(.035, .055, vec2(cs, cp).length()).mul(smoothstep(.004, .012, abs(cp)));
+  const hoof = fall(.035, .055, vec2(cs, cp).length()).mul(smoothstep(.004, .012, abs(cp))).mul(detail);
   const cowC = fall(.1, .25, ap).mul(.5);
   const cowH = hoof.mul(-.05).sub(cowC.mul(.02));
   // Dog: paw prints (6 cm) every .28 m, alternating a little either side of a wandering line.
   const kd = floor(s.div(.28)), dsd = fract(s.div(.28)).sub(.5).mul(.28), dpd = p.sub(step(.5, fract(kd.mul(.5))).sub(.5).mul(.1));
-  const paw = fall(.022, .035, vec2(dsd, dpd).length()).mul(step(hash(kd, seed), .85));
+  const paw = fall(.022, .035, vec2(dsd, dpd).length()).mul(step(hash(kd, seed), .85)).mul(detail);
   const dogH = paw.mul(-.03);
   const isPath = step(kind, float(KINDS.path + .5)), isTyre = step(abs(kind.sub(KINDS.tyre)), float(.5));
   const isCow = step(abs(kind.sub(KINDS.cow)), float(.5)), isDog = step(float(KINDS.dog - .5), kind);
@@ -105,14 +105,21 @@ export function troddenMaterial() {
   const W = info.z.mul(wob.mul(.15).add(.85)), p = uv().y.mul(info.z).mul(.5);
   const endLen = total.div(3).min(.6).max(.05);
   const ends = smoothstep(0, endLen, s).mul(smoothstep(0, endLen, total.sub(s)));
-  const r0 = relief(kind, seed, W, s, p), rs = relief(kind, seed, W, s.add(.012), p), rp = relief(kind, seed, W, s, p.add(.012));
-  const dhs = rs.h.sub(r0.h).div(.012), dhp = rp.h.sub(r0.h).div(.012);
+  // Prints and tread (centimetres) fade out by 6..14 m, where they get under a few pixels.
+  const detail = fall(6, 14, positionWorld.distance(cameraPosition));
+  const r0 = relief(kind, seed, W, s, p, detail), rs = relief(kind, seed, W, s.add(.012), p, detail), rp = relief(kind, seed, W, s, p.add(.012), detail);
+  // The relief's light (slopes of a few centimetres) only within about 18 m; further off the
+  // pressed snow's grey alone, so the thin walls do not alias.
+  const near = fall(6, 18, positionWorld.distance(cameraPosition));
+  const dhs = rs.h.sub(r0.h).div(.012).mul(near), dhp = rp.h.sub(r0.h).div(.012).mul(near);
   const T = vec3(along.x, 0, along.y), B = vec3(along.y.negate(), 0, along.x);
   const nWorld = normalize(vec3(0, 1, 0).sub(T.mul(dhs)).sub(B.mul(dhp)));
   // Pressed snow is greyer and a touch brown in the middle of a path (sand, grime); tyre tracks a
   // little polished and grey.
   const isTyre = step(abs(kind.sub(KINDS.tyre)), float(.5));
-  const grey = mix(vec3(1), mix(vec3(.8, .79, .79), vec3(.86, .86, .87), isTyre), r0.c.mul(.9));
+  // Far off the pressed share is the stroke's smooth mean across (no thin edges to alias).
+  const cFar = fall(.2, .9, abs(uv().y)).mul(mix(float(.55), float(.35), isTyre));
+  const grey = mix(vec3(1), mix(vec3(.8, .79, .79), vec3(.86, .86, .87), isTyre), mix(cFar, r0.c, near).mul(.9));
   m.colorNode = relight(nWorld, grey);
   // Faded out across the strip's last fifth, so its edge is never a line.
   m.opacityNode = fall(W.div(info.z).sub(.2), W.div(info.z), abs(uv().y)).mul(ends);

@@ -144,6 +144,7 @@ async function start() {
     : dog => Promise.all([fetchDogModelBuffer(dogOnBar ? {} : { progress: null }), import('./life/dog/glb.js')]).then(([buffer, glb]) => glb.glbToDogGeometry(buffer, dog));
   life = createLife({ scene, camera, meta, ground, surface, osm, houses, street, params, atmosphere, renderer, sound, loadDogModel });
   scene.add(life.group);
+  if (life.prints) scene.add(life.prints);
   // Disposes on a real unload only; a back/forward cached page keeps its live layer.
   disposeLife = releaseOnUnload(life, window);
   // ?lifeDebug=lanes: debug view of the lane graph createLife built, its own chunk loaded only with the switch.
