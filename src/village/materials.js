@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import {
   texture, uv, vec2, vec3, float, mix, smoothstep, normalWorld, positionWorld, vertexColor, normalMap,
-  uniform, color, mx_noise_float, fract, clamp, cos, min, max, step, floor, fwidth, Fn,
+  uniform, color, mx_noise_float, fract, clamp, cos, min, max, step, floor, fwidth, abs, Fn,
 } from 'three/tsl';
 import { textureSet } from '../textures.js';
 import { season } from '../season.js';
@@ -70,7 +70,10 @@ export function createVillageMaterials() {
     metal: pbrMaterial({ set: 'metal', scale: [1.1, 1.1], tintNode: tint, metalness: .45, roughness: .85, roughnessBias: .05, name: 'metal roof' }),
     slate: pbrMaterial({ set: 'slate', scale: [1.5, 1.5], tintNode: tint, roughness: 1, normalScale: 1.4, name: 'slate roof' }),
     // World-planar texture: the roof cover's uv counts the ribs of the sheet under it (roofSnowEdge).
-    snow: pbrMaterial({ set: 'snow', scale: [2.4, 2.4], uvNode: positionWorld.xz, tintNode: vec3(1.02, 1.03, 1.06), roughness: .9, normalScale: .8, name: 'roof snow' }),
+    // Roof snow: one soft skin. The ground snow maps at full strength turned it into a blue and
+    // white speckle like terrazzo under the low sun (the normal map's 2 cm bumps lit and shaded,
+    // the colour map's grains): its normal at a quarter, its colour a third of the contrast.
+    snow: pbrMaterial({ set: 'snow', scale: [2.4, 2.4], uvNode: positionWorld.xz, tintNode: vec3(1.02, 1.03, 1.06), roughness: .9, normalScale: .2, colorize: c => mix(vec3(1), c, .35), name: 'roof snow' }),
     brick: pbrMaterial({ set: 'brick', scale: [1.1, 1.1], tintNode: tint, snow: true, snowThreshold: .8, name: 'brick' }),
   };
   if (!season.summer) roofSnowEdge(mats.snow);
@@ -189,7 +192,11 @@ export function roofSnowEdge(m) {
   // Thin snow near the edge: greyer (over the ribs of ribbed sheets); a faint rib pattern under
   // the whole cover; the remains on shed metal a little greyer still.
   const thin = float(1).sub(smoothstep(width, width.add(.18), dist));
-  const col = m.colorNode.mul(float(1).sub(thin.mul(rib.mul(.1).add(.1))).sub(rib.mul(.025)))
+  // A few thin places along the battens under the sheet (every 40 cm up the slope, here and
+  // there by a noise, faded out where the period is under 8 pixels).
+  const bat = abs(fract(v.div(.4)).sub(.5)).mul(.4), batPx = float(.4).div(px);
+  const batten = float(1).sub(smoothstep(.006, .022, bat)).mul(smoothstep(.55, .75, n2)).mul(smoothstep(8, 16, batPx));
+  const col = m.colorNode.mul(float(1).sub(thin.mul(rib.mul(.1).add(.1))).sub(rib.mul(.025)).sub(batten.mul(.07)))
     .mul(float(1).sub(remains.mul(float(1).sub(step(.5, cover))).mul(.08)));
   // Cut by a discard in the colour node, not alphaTest: alpha-tested materials took 16 more draws
   // in the start view (their own shadow passes). The roof under the cover casts the same shadow.
