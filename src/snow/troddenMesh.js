@@ -9,7 +9,8 @@ import {
   attribute, uv, vec2, vec3, float, mix, smoothstep, abs, fract, floor, sin, max, min, step, normalize, positionWorld, cameraPosition,
   fwidth, pow, sign, mx_noise_float,
 } from 'three/tsl';
-import { decalMaterial, relight } from './decal.js';
+import { decalMaterial, relight, sunShadowed } from './decal.js';
+import { fillStrength } from '../village/snowFill.js';
 import { KINDS } from './trodden.js';
 
 // Resampled polyline every `step` m: [{ p, t }] with unit tangent t.
@@ -130,9 +131,19 @@ export function troddenMaterial() {
   // Pressed snow is greyer and a touch brown in the middle of a path (sand, grime); tyre tracks a
   // little polished and grey.
   const isTyre = step(abs(kind.sub(KINDS.tyre)), float(.5));
-  // Far off the pressed share is the stroke's smooth mean across (no thin edges to alias).
-  const cFar = fall(.2, .9, abs(uv().y)).mul(mix(float(.55), float(.5), isTyre));
-  const grey = mix(vec3(1), mix(vec3(.8, .79, .79), vec3(.86, .86, .87), isTyre), mix(cFar, r0.c, near).mul(.9));
+  // Far off the pressed share is the stroke's smooth mean across (no thin edges to alias). A
+  // footpath reads at first glance from the street: its trodden middle 8 to 12 L darker than the
+  // snow beside it in the sun, 5 to 8 in the shade (one factor, the L scale does the rest); the
+  // snow between a pair of tyre tracks a little trodden too.
+  const isPath = step(kind, float(KINDS.path + .5));
+  const cFar = fall(.2, .9, abs(uv().y)).mul(mix(mix(float(.55), float(.6), isTyre), float(.9), isPath));
+  const between = isTyre.mul(fall(.35, .6, abs(abs(uv().y).mul(info.z).mul(.5)))).mul(.45);
+  // The tone curve flattens the sunlit snow's highlights: the same L step needs a deeper factor in
+  // the sun (shadow map, decal.js) than in the shade.
+  const sunny = sunShadowed().mul(min(fillStrength.mul(2), float(1)));
+  const pathTint = mix(vec3(.7, .69, .7), vec3(.5, .49, .5), sunny), tyreTint = mix(vec3(.82, .82, .84), vec3(.68, .68, .7), sunny);
+  const tint = mix(mix(vec3(.8, .79, .79), tyreTint, isTyre), pathTint, isPath);
+  const grey = mix(vec3(1), tint, max(mix(cFar, r0.c, near), between).mul(.95));
   m.colorNode = relight(nWorld, grey);
   // Faded out across the strip's last fifth, so its edge is never a line.
   m.opacityNode = fall(W.div(info.z).sub(.2), W.div(info.z), abs(uv().y)).mul(ends);

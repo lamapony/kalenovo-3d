@@ -207,10 +207,14 @@ export function createPrintFeeder(ring, { surface, height, eye = null, reach = 4
 // off), paws along the dog trails, cloven hooves along the cow trail; tyre strokes take none.
 // Own random stream (seed); no other stream moves. Returns a ring of exactly the prints made.
 export const OLD_FILL = .5;
-export function oldTrailPrints(strokes, { height, kinds = { path: 0, tyre: 1, cow: 2, dog: 3 }, seed = 4093, random, max = 6000 } = {}) {
+export function oldTrailPrints(strokes, { height, kinds = { path: 0, tyre: 1, cow: 2, dog: 3 }, seed = 4093, random, max = 12000 } = {}) {
   const rnd = random ?? ((s) => () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; })(seed);
   const out = [];
-  const add = (x, z, yaw, kind, depth) => { if (out.length < max * PRINT_STRIDE) out.push(x, height(x, z), z, yaw, kind, 0, depth, OLD_SEED + placeHash(x, z)); };
+  // Thinned evenly (by a hash of the place, no random draw) to keep at most `max` of the trails.
+  let keep = 1;
+  const add = (x, z, yaw, kind, depth) => { if (keep >= 1 || placeHash(x * 1.7, z * 2.3) < keep) out.push(x, height(x, z), z, yaw, kind, 0, depth, OLD_SEED + placeHash(x, z)); };
+  const total = strokes.reduce((acc, st) => acc + (st.kind === kinds.tyre ? 0 : st.points.reduce((a, p, i) => (i ? a + Math.hypot(p[0] - st.points[i - 1][0], p[1] - st.points[i - 1][1]) : 0), 0) / (st.kind === kinds.cow ? .5 : st.kind === kinds.dog ? .3 : .45)), 0);
+  keep = Math.min(1, max / Math.max(1, total));
   for (const st of strokes) {
     if (st.kind === kinds.tyre) continue;
     const pts = st.points;
@@ -239,6 +243,7 @@ export function oldTrailPrints(strokes, { height, kinds = { path: 0, tyre: 1, co
       acc -= len;
     }
   }
+  if (out.length > max * PRINT_STRIDE) out.length = max * PRINT_STRIDE;
   const capacity = out.length / PRINT_STRIDE;
   return { array: new Float32Array(out), capacity, count: capacity, head: 0, version: 1, oldest: 0, newest: 0, fixed: true };
 }

@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import {
   attribute, cameraPosition, cameraViewMatrix, clamp, float, floor, uniform, mix, mx_cell_noise_float, mx_fractal_noise_float,
   mx_noise_float, normalWorldGeometry, positionWorld, smoothstep, texture, vec2, vec3, vec4,
-  step, fract, cameraProjectionMatrix, screenSize, positionGeometry, varying, max, min, mx_worley_noise_float,
+  step, fract, cameraProjectionMatrix, screenSize, positionGeometry, varying, max, min, mx_worley_noise_float, dot, cos,
 } from 'three/tsl';
 import { SURFACE, LEVELS } from './forestPlace.js';
 import { season } from './season.js';
@@ -79,7 +79,13 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
     return mix(mix(a, b, scaleMix), flat, flatten);
   };
   const tex = textures;
-  const snowAlbedo = sample(tex.snow, 'map').rgb;
+  // The snow photo carries dark curled creases (old prints in it) that read as hairs on the
+  // untouched snow: its darker values are lifted to at most 3 % under the set's mean (about 1 L),
+  // its lighter grain kept; where it creases, its normal map is calmed too (creaseCalm below).
+  const snowRaw = sample(tex.snow, 'map').rgb;
+  const snowLum = max(dot(snowRaw, vec3(.2126, .7152, .0722)), 1e-4), snowMean = SETS.snow.mean[1];
+  const snowAlbedo = snowRaw.mul(max(snowLum, snowMean * .97).div(snowLum));
+  const creaseCalm = smoothstep(snowMean * .97, snowMean * .86, snowLum);
   const grassAlbedo = sample(tex.grass, 'map').rgb;
   const rockAlbedo = sample(tex.rock, 'map').rgb;
   const decode = t => t.rgb.mul(2).sub(1);
@@ -307,7 +313,13 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
   // Snow is not one even roughness: calm smooth stretches between rougher ones (about 10 m).
   const calmZone = season.summer ? float(1) : mix(float(1), mix(float(.45), float(1), smoothstep(-.3, .35, breakup)), snowCover);
   const strength = mix(float(.35), float(1), detailFade).mul(calmZone);
-  const tn = summer ? summerN : mix(groundN, snowN.mul(vec3(.8, .8, 1)), snowCover);
+  // Snow: its creases calmed to flat, and in their place soft wind ripples (about 12 cm apart,
+  // wandering, along the drifts), a slope of at most 2 %: no spot more than about 2 L darker.
+  const windQ = p.x.mul(.38).add(p.y.mul(.92));
+  const ripplePhase = windQ.mul(52).add(mx_noise_float(vec3(p.mul(.8), 2.3)).mul(6));
+  const ripple = vec3(cos(ripplePhase).mul(.02 * .38), cos(ripplePhase).mul(.02 * .92), 0).mul(smoothstep(25, 4, distance));
+  const snowTn = mix(snowN.mul(vec3(.8, .8, 1)), vec3(0, 0, 1), creaseCalm).add(ripple);
+  const tn = summer ? summerN : mix(groundN, snowTn, snowCover);
 
   // Wind-packed drifts: a low (~0.3 m) procedural relief, stretched along the
   // wind, that the grazing winter sun picks out. Normal only, from finite

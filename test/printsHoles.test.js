@@ -145,3 +145,14 @@ test('old trails: along the strokes, half filled, same seed same trails, no othe
   // Another seed, other trails.
   assert.notDeepEqual(Array.from(oldTrailPrints(strokes, { height: () => 1, seed: 7 }).array), Array.from(a.array));
 });
+
+test('old trails on the real street: thinned evenly to the budget, never truncated', async () => {
+  const { street } = await import('./actorsWorld.js');
+  const { streetStrokes } = await import('../src/snow/street.js');
+  const { strokes } = streetStrokes(street, null);
+  const all = oldTrailPrints(strokes, { height: () => 0, max: 1e6 }), phone = oldTrailPrints(strokes, { height: () => 0, max: 3000 });
+  assert.ok(all.count > 5000 && phone.count <= 3000 && phone.count > 2000, `${all.count} / ${phone.count}`);
+  // The last strokes keep their share (evenly thinned, not cut off at the end of the list).
+  const tail = r => Array.from({ length: r.count }, (_, i) => r.array[i * PRINT_STRIDE]).filter((x, i, a) => i > a.length * .8).length / r.count;
+  assert.ok(Math.abs(tail(all) - tail(phone)) < .05);
+});

@@ -102,7 +102,7 @@ export function createStreetTrodden(street, walkway, { drawn, verge, quality = '
   const { strokes } = streetStrokes(street, walkway);
   const height = (x, z) => Math.max(drawn(x, z), verge(x, z));
   const mesh = createTroddenMesh(strokes, height);
-  const ring = oldTrailPrints(strokes, { height, max: quality === 'low' ? 2500 : 6000 });
+  const ring = oldTrailPrints(strokes, { height, max: quality === 'low' ? 3000 : 12000 });
   if (ring.count) {
     const old = createPrintMesh(ring, { name: 'old prints (trails before the visitor)', fade: [45, 65] });
     old.sync();
