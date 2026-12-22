@@ -109,8 +109,9 @@ function taper(line, w0, w1) {
 }
 // Rosette: petals (lenses) round a centre, outer radius r.
 function rosette(x, y, r, n, d, z, role, turn = 0) {
+  // Petals without side walls (2 cm proud, read by their face).
   const out = [disc(x, y, r * .3, d + .004, z, role, 6)];
-  for (let i = 0; i < n; i++) { const a = turn + i / n * Math.PI * 2; out.push(dart([x + Math.cos(a) * r * .2, y + Math.sin(a) * r * .2], [x + Math.cos(a) * r, y + Math.sin(a) * r], r * .32, d, z, role)); }
+  for (let i = 0; i < n; i++) { const a = turn + i / n * Math.PI * 2; out.push({ ...dart([x + Math.cos(a) * r * .2, y + Math.sin(a) * r * .2], [x + Math.cos(a) * r, y + Math.sin(a) * r], r * .32, d, z, role), sides: false }); }
   return out;
 }
 
@@ -204,7 +205,7 @@ function nalichnikParts1(typeName, ww, wh, half = Infinity) {
         const a = dl[i - 1], b = dl[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / l, ty = (b[1] - a[1]) / l;
         for (; acc < l; acc += step) {
           const cx = a[0] + tx * acc, cy = a[1] + ty * acc, u = [tx * dw / 2, ty * dw / 2], v = [-ty * dh / 2, tx * dh / 2];
-          parts.push(shape([[cx - u[0] - v[0], cy - u[1] - v[1]], [cx + u[0] - v[0], cy + u[1] - v[1]], [cx + u[0] + v[0], cy + u[1] + v[1]], [cx - u[0] + v[0], cy - u[1] + v[1]]], .012, front, 'crown', { lod: 'detail', tag: 'dentil' }));
+          parts.push(shape([[cx - u[0] - v[0], cy - u[1] - v[1]], [cx + u[0] - v[0], cy + u[1] - v[1]], [cx + u[0] + v[0], cy + u[1] + v[1]], [cx - u[0] + v[0], cy - u[1] + v[1]]], .012, front, 'crown', { lod: 'detail', tag: 'dentil', sides: false }));
         }
         acc -= l;
       }
@@ -229,7 +230,7 @@ function nalichnikParts1(typeName, ww, wh, half = Infinity) {
       for (const s of [-1, 1]) {
         const line = wing.map(([x, y]) => [s * x, y + lift * (1 - Math.abs(x) / hw)]);
         const w0 = .11 * W * f, w1 = .07 * W * f * (k ? .6 : 1), pts = taper(line, w0, w1);
-        parts.push(shape(s > 0 ? pts : pts.reverse(), .016 + k * .009, front, 'insert', { lod: k === 2 ? 'detail' : undefined, tag: 'wings', wing: { line, w0, w1, flip: s < 0 } }));
+        parts.push(shape(s > 0 ? pts : pts.reverse(), .016 + k * .009, front, 'insert', { lod: k === 2 ? 'detail' : undefined, tag: 'wings', sides: !k, wing: { line, w0, w1, flip: s < 0 } }));
       }
     }
     wingSpan = 2 * hw;

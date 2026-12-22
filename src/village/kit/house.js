@@ -554,7 +554,7 @@ function typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, rows, surf, wear, 
       dd.setColor(pc);
       const shares = rows === 2 ? [.42, .42] : OUTLINE_ROWS, gap = (1 - shares.reduce((a, v) => a + v, 0)) / (shares.length + 1);
       const t = (border ? .12 : .1) * pw, ow = .45 * pw + 2 * t, a = cx - ow / 2, b2 = cx + ow / 2;
-      const side2 = { sides: !ctx.low }, d = .004;
+      const side2 = { sides: false }, d = .004;
       let py = ph * gap;
       for (const s of shares) {
         const h = ph * s;
