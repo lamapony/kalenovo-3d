@@ -171,7 +171,7 @@ export function buildPersonGeometry({ level = 'near' } = {}) {
     ]);
     piece(sleeve, { sides: L.limb, caps: [false, true], capColor: [null, L.rings ? null : C.mitten], color: (t, up) => paint(SLOT.coat, (t > .95 ? .7 : 1 - .08 * t) * (1 - .05 * Math.max(0, up))) });
     // Cuff band (hard edges) and mitten.
-    if (L.rings) piece([at(s * .255, .9, .03, .071, .075), at(s * .255, .852, .031, .07, .074)], { sides: L.limb, caps: [false, false], color: () => paint(SLOT.coat, .88) });
+    if (L.rings) piece([at(s * .255, .9, .03, .079, .083), at(s * .255, .852, .031, .078, .082)], { sides: L.limb, caps: [false, false], color: () => paint(SLOT.coat, .88) });
     if (L.rings) piece([
       at(s * .255, .87, .031, .045, .05),
       at(s * .256, .8, .035, .05, .056),
@@ -199,14 +199,15 @@ export function buildPersonGeometry({ level = 'near' } = {}) {
     ].map(o => ({ ...o, detail: o.detail })));
     piece(legRings.map(o => o.r), { sides: L.limb, caps: [false, false], ringParts: legRings.map(o => o.p), color: t => paint(SLOT.legs, 1 - .1 * t) });
     b.setPart(shin, shinP.pivot);
-    // Boot shaft: lip (thickness) at the top, down to the ankle.
-    const top = CLOTHES.bootTop;
+    // Boot shaft: lip (thickness) at the top, down to the ankle (on the far level a little wider,
+    // so its four flat sides never lie on the trousers').
+    const top = CLOTHES.bootTop, wide = L.rings ? 0 : .012;
     piece(keep([
       at(x, top - .012, .004, .066, .07, { d: 1 }),
-      at(x, top, .004, .076, .08),
+      at(x, top, .004, .076 + wide, .08 + wide),
       at(x, top - .03, .004, .077, .081, { d: 1 }),
       at(x, .16, .006, .073, .078, { d: 2 }),
-      at(x, .085, .01, .068, .074),
+      at(x, .085, .01, .068 + wide, .074 + wide),
     ]), { sides: L.boot, caps: [L.rings > 0, false], color: (t, up) => C.felt.map(v => v * (t < .2 ? .85 : 1) * (1 - .1 * Math.max(0, -up))) });
     // Foot: heel to a round toe, lying along +Z; its bottom a hand's breadth of sole.
     const foot = keep([
