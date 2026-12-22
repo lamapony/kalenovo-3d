@@ -315,11 +315,14 @@ export function nalichnikMeasure(typeName, ww = .9, wh = 1.25) {
 // ------------------------------------------------------------ paint and snow ----
 
 // Wear of the oil paint per house, 0 (fresh) .. 7 (half gone), from the id alone (no other
-// random stream moves): about a third of the houses freshly painted, the rest older.
+// random stream moves). Most casings on the street are well kept: fresh to slightly cracked
+// (0 .. 2); more only where the picture of that very house shows it (WORN).
 export const WEAR_LEVELS = 8;
+export const WORN = { 'tolstikhina-n-0781': 6 };
 export function paintWear(id) {
+  if (WORN[id] != null) return WORN[id];
   const h = hashString(`paint:${id}`), r = (h % 1000) / 1000;
-  return r < .35 ? h % 2 : Math.min(WEAR_LEVELS - 1, 2 + Math.floor((r - .35) / .65 * (WEAR_LEVELS - 2)));
+  return r < .45 ? 0 : r < .8 ? 1 : 2;
 }
 // The casing's paint is marked in its uv: u is shifted by CASING_U (+ HORIZONTAL_U for boards
 // whose grain runs across the window) + 64 per wear level; plain painted surfaces keep u < 500.

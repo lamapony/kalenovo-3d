@@ -1,4 +1,4 @@
-// Oil paint of the наличники and their shutters (TSL): laid on thick many times, a soft gloss,
+// Oil paint of the наличники and their shutters (TSL): laid on thick many times, satin,
 // brush lines along the board, cracks along the grain, chips (more on the weather side, on faces
 // looking down and the lower edges), grey wood where the paint is gone. Only where the uv carries
 // the casing mark (nalichniki.js casingU: u >= 500); every other painted surface keeps its
@@ -38,8 +38,8 @@ export const casingWear = Fn(([albedo, tint]) => {
     // looking down.
     const weather = clamp(dot(n, vec3(...WEATHER)).mul(.5).add(.5), 0, 1), down = clamp(n.y.negate(), 0, 1);
     // Flakes drawn out along the grain (about 1 : 4), small ones on top.
-    const c = mx_noise_float(vec3(across.mul(34), along.mul(8), p.y.mul(3)))
-      .add(mx_noise_float(vec3(across.mul(95), along.mul(22), 1.7)).mul(.4).mul(float(1).sub(smoothstep(.003, .01, fp))));
+    // (No small round flakes on top: they read as lichen.)
+    const c = mx_noise_float(vec3(across.mul(34), along.mul(8), p.y.mul(3)));
     const thr = float(1.1).sub(wear.mul(float(.28).add(weather.mul(.4)).add(down.mul(.45))));
     const edge = fp.mul(40).add(.03), chip = smoothstep(thr, thr.add(edge), c);
     const rim = smoothstep(thr.sub(.06), thr, c).sub(chip).mul(float(1).sub(smoothstep(.004, .012, fp)));
@@ -47,8 +47,8 @@ export const casingWear = Fn(([albedo, tint]) => {
     const wood = vec3(...GREY_WOOD).mul(grain);
     let col = mix(vec3(albedo), vec3(tint), PAINT_COVER).mul(brush.add(1)).mul(float(1).sub(crack.mul(.4))).mul(float(1).sub(rim.mul(.18)));
     col = mix(col, wood, chip);
-    // Soft gloss of the oil paint (roughness x .8), bare wood rough.
-    res.assign(vec4(col, mix(float(.8), float(1.15), chip)));
+    // Satin, not gloss (no halo round a white board in the sun), bare wood rough.
+    res.assign(vec4(col, mix(float(1), float(1.15), chip)));
   });
   return res;
 });

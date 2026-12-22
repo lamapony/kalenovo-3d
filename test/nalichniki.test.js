@@ -127,7 +127,9 @@ test('paint wear: per house from the id alone, fresh and old houses, the uv mark
   const ids = doc.houses.map(h => h.id), levels = ids.map(paintWear);
   assert.deepEqual(levels, ids.map(paintWear), 'same id, same wear');
   assert.ok(levels.every(l => Number.isInteger(l) && l >= 0 && l < WEAR_LEVELS));
-  assert.ok(levels.filter(l => l <= 1).length > ids.length * .2 && levels.filter(l => l >= 5).length > ids.length * .1, 'fresh and half-gone houses both occur');
+  // Well kept by default (LOOK-FIXES 3): fresh to slightly cracked; worn through only where seen.
+  assert.ok(levels.every((l, i) => l <= 2 || ids[i] === 'tolstikhina-n-0781'), 'fresh to slightly cracked');
+  assert.ok(levels.filter(l => l === 0).length > ids.length * .3 && paintWear('tolstikhina-n-0781') >= 5);
   for (let l = 0; l < WEAR_LEVELS; l++) for (const h of [false, true]) for (const x of [-1.4, 0, 1.4]) assert.deepEqual(decodeCasingU(casingU(l, h) + x), { horizontal: h, level: l });
   assert.equal(decodeCasingU(374), null); // the largest u of any other painted surface (base build)
 });
