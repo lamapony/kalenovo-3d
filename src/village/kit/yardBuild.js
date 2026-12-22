@@ -10,6 +10,7 @@ import { context, groundStats, T, mul } from '../house.js';
 import { buildOutbuilding } from '../house.js';
 import { buildKitOutbuilding } from './house.js';
 import { season } from '../../season.js';
+import { bareTree, emitTube, emitCard, emitSnowLine, tubeSides, gardenOutline, CROWN } from './bareTree.js';
 
 // Lumpy crown blobs, built once (low poly, smooth normals).
 let blobs = null;
@@ -110,11 +111,12 @@ function woodpile(B, ground, r, random) {
   if (!season.summer) { const sn = ctx.b('snow', T(0, h + .14, 0)); sn.setColor([1, 1, 1]); sn.box(r.w + .2, .1, r.d + .25); }
 }
 
-function tree(B, ground, r, random, shrub, crowns = null) {
+function tree(B, ground, r, random, shrub, crowns = null, bare = null) {
   // lift: a crown raised (or sunk, < 0) this far with no trunk of its own (the top or the low
   // skirt of an old street tree).
   const lift = shrub ? 0 : r.local.lift ?? 0;
   const s = r.local.scale ?? 1, bush = !!r.local.bush, y0 = ground(r.x, r.z) - .05 + lift, rot = random() * Math.PI * 2;
+  if (!season.summer) { bareGarden(B, ground, r, random, { shrub, bush, s, y0, rot, lift }, bare); return; }
   if (lift) {
     if (season.summer && crowns) crowns.push({ x: r.x, y: y0, z: r.z, scale: s, angle: rot, garden: true, shrub: false });
     return;
@@ -148,18 +150,57 @@ function tree(B, ground, r, random, shrub, crowns = null) {
   }
 }
 
+// Winter: the bare tree (bareTree.js) in the place and outline of its summer crown. The same
+// random draws as the summer path, so the crown record is the summer one. Trunk and limbs
+// (generation 0) go into the yard's concrete builder (they cast shadows, take the snow cap on
+// their upper side and the shade fill); finer branches and twig cards go to forest.js (bare).
+// An old street tree (layout.js `old`) is one big tree over the whole dome, its other parts none.
+const BARK = lin('#7a7067').map(v => v / .58);
+export const BARE_WOOD = lin('#6e6259'), BARE_TWIG = lin('#5a4d45');
+function bareGarden(B, ground, r, random, { shrub, bush, s, y0, rot, lift }, bare) {
+  if (lift || r.local.oldPart || !bare) return;
+  const lean = bush ? 0 : (random() - .5) * .3;
+  for (let i = 0, n = shrub ? 5 : 4; i < n; i++) random();
+  const rec = { x: r.x + lean * Math.cos(rot), y: y0, z: r.z - lean * Math.sin(rot), scale: s, angle: random() * Math.PI * 2, shrub, bush };
+  const S = r.local.old;
+  const outline = S ? { cx: r.x, cy: y0 + 1.15 * S, cz: r.z, rh: S, rv: .8 * S } : gardenOutline(rec, CROWN);
+  const quality = bare.quality ?? 'high';
+  const t = bareTree({ seed: r.local.seed ?? 1, kind: S ? 'old' : shrub ? 'shrub' : 'tree', x: r.x, z: r.z, ground: y0 + .05, outline, quality });
+  const wood = B.get('concrete', r.x, r.z);
+  wood.setMatrix(new THREE.Matrix4()); wood.setColor(BARK);
+  const fine = { pos: [], nor: [], col: [], uv: [] };
+  t.branches.forEach((b, i) => {
+    // Shrub stems and thin limbs (under 3 cm) cast no shadow: they join the fine geometry.
+    if (b.gen === 0 && i > 0) emitSnowLine(b, BARE_WOOD, fine);
+    if (b.gen === 0 && !shrub && (i === 0 || b.r[0] >= .03)) {
+      const o = { pos: [], nor: [], col: [], uv: [] };
+      emitTube(b, i > 0 && b.r[0] < .05 ? 3 : tubeSides(0, quality, i === 0), [1, 1, 1], o);
+      for (let k = 0; k < o.pos.length; k += 9) {
+        const v = [0, 3, 6].map(j => wood.vertex(o.pos[k + j], o.pos[k + j + 1], o.pos[k + j + 2], o.nor[k + j], o.nor[k + j + 1], o.nor[k + j + 2], 0, 0));
+        wood.tri(v[0], v[1], v[2]);
+      }
+    } else emitTube(b, shrub || b.gen === 0 ? 3 : tubeSides(b.gen, quality), BARE_WOOD, fine);
+  });
+  const centre = [outline.cx, outline.cy, outline.cz];
+  for (const c of t.cards) emitCard(c, centre, BARE_TWIG, fine);
+  // Far: the summer crown's place and transform (forest.js impostor).
+  const far = S ? { ...rec, x: r.x, z: r.z, scale: S * .55, shrub: false, bush: false } : rec;
+  bare.push({ x: r.x, z: r.z, fine, far });
+}
+
 // Build all yard items of the main-street plots. Returns smoke sources (banyas) and, in summer,
 // the garden tree and shrub crowns for the forest (it owns the leaf-card geometry).
-export function buildYards(B, ground, plots) {
-  const birches = [], chimneys = [];
+export function buildYards(B, ground, plots, { quality = 'high' } = {}) {
+  const birches = [], chimneys = [], bare = [];
+  bare.quality = quality;
   for (const plot of plots) for (const r of plot.yard || []) {
     const random = randomGenerator((r.local.seed ?? r.x * 13 + r.z * 7) >>> 0 || 3);
     switch (r.kind) {
       case 'beds': beds(B, ground, r, random); break;
       case 'greenhouse': greenhouse(B, ground, r); break;
       case 'woodpile': woodpile(B, ground, r, random); break;
-      case 'appleTree': tree(B, ground, r, random, false, birches); break;
-      case 'shrub': tree(B, ground, r, random, true, birches); break;
+      case 'appleTree': tree(B, ground, r, random, false, birches, bare); break;
+      case 'shrub': tree(B, ground, r, random, true, birches, bare); break;
       // Passport birch: a full-size white-trunk birch from forest.js (east/013 N), any season.
       case 'birch': birches.push({ x: r.x, z: r.z, scale: r.local.scale }); break;
       case 'spruce': birches.push({ x: r.x, z: r.z, scale: r.local.scale, angle: random() * Math.PI * 2, spruce: true, lift: r.local.lift, crownWidth: r.local.crownWidth }); break; // forest.js builds it, any season
@@ -176,7 +217,7 @@ export function buildYards(B, ground, plots) {
       default: break;
     }
   }
-  return { birches, chimneys };
+  return { birches, chimneys, bare };
 }
 
 // Hay stacks (зарод) on the mown strips behind the street (landCover.js): an elongated

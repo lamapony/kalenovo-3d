@@ -3,7 +3,9 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import {
   texture, uv, vec2, vec3, float, mix, smoothstep, positionGeometry, positionWorld, normalWorld, mx_noise_float,
   attribute, color, hash, instanceIndex, normalMap, normalView, normalViewGeometry, abs, step, max, cameraViewMatrix, vec4,
+  fwidth, clamp, vertexColor,
 } from 'three/tsl';
+import { addSnowFill } from './village/snowFill.js';
 import { polygons, toLocal, segmentDistanceSq, randomGenerator } from './geo.js';
 import { inBuilding } from './buildings.js';
 import { inRect, wayLines } from './village/plan.js';
@@ -196,6 +198,51 @@ function birchLeafTexture() {
   birchLeafTex.colorSpace = THREE.SRGBColorSpace;
   birchLeafTex.anisotropy = 4;
   return birchLeafTex;
+}
+
+// Bare twig texture (drawn once, winter garden trees, village/kit/bareTree.js): data, not colour.
+// R = shade of the wood, G = snow, A = coverage. u < 1/16: solid wood (the branch tubes sample
+// it at a fixed uv, so they never fade); u 1/8..1: a fan of fine twigs forking from the bottom
+// centre (v = 0, where the card sits on its branch) up to the top, each fork thinner, a crumb of
+// snow on the upper side of the flatter ones.
+let twigTex = null;
+function twigTexture() {
+  if (twigTex) return twigTex;
+  const S = 256, cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const g = cv.getContext('2d'), random = randomGenerator(5353);
+  g.clearRect(0, 0, S, S);
+  g.fillStyle = 'rgb(255,0,0)'; g.fillRect(0, 0, 16, S);
+  g.lineCap = 'round';
+  const snow = [];
+  const twig = (x, y, a, l, w, depth) => {
+    let px = x, py = y, aa = a;
+    const steps = 4;
+    for (let i = 0; i < steps; i++) {
+      aa += (random() - .5) * .35;
+      const nx = px + Math.cos(aa) * l / steps, ny = py + Math.sin(aa) * l / steps;
+      const shade = 150 + random() * 105 | 0;
+      g.strokeStyle = `rgb(${shade},0,0)`; g.lineWidth = Math.max(1, w * (1 - i * .12));
+      g.beginPath(); g.moveTo(px, py); g.lineTo(nx, ny); g.stroke();
+      if (Math.abs(Math.cos(aa)) > .55 && random() < .25) snow.push([(px + nx) / 2, (py + ny) / 2 - w * .7, w]);
+      // Short spurs along the way.
+      if (depth < 3 && random() < .3) {
+        const sa = aa + (random() < .5 ? -1 : 1) * (.6 + random() * .5);
+        g.lineWidth = Math.max(1, w * .5); g.beginPath(); g.moveTo(nx, ny); g.lineTo(nx + Math.cos(sa) * l * .18, ny + Math.sin(sa) * l * .18); g.stroke();
+      }
+      px = nx; py = ny;
+    }
+    if (depth >= 4 || l < 12) return;
+    const n = random() < .35 ? 3 : 2;
+    for (let k = 0; k < n; k++) twig(px, py, aa + (k - (n - 1) / 2) * (.45 + random() * .3), l * (.62 + random() * .12), w * .72, depth + 1);
+  };
+  // Two fans from the bottom centre of the card region, so the card is full but uneven.
+  for (const [x, a] of [[144 + (random() - .5) * 10, -Math.PI / 2 - .25], [144 + (random() - .5) * 10, -Math.PI / 2 + .3]]) twig(x, S - 2, a, 95 + random() * 20, 3.2, 0);
+  for (const [x, y, w] of snow) { g.fillStyle = 'rgb(255,255,0)'; g.fillRect(x - w * .6, y - .5, w * 1.2, Math.max(1, w * .6)); }
+  twigTex = new THREE.CanvasTexture(cv);
+  twigTex.colorSpace = THREE.NoColorSpace;
+  twigTex.anisotropy = 4;
+  return twigTex;
 }
 
 // One hanging leaf card: top edge centred at point t (on a branch), width w, drop h, facing
@@ -520,11 +567,16 @@ function impostorMaterials() {
     birch.colorNode = mix(vec3(.26, .19, .18), vec3(.85, .84, .8), bt.mul(float(1).sub(top)));
   }
   birch.name = 'birch impostor';
+  // Bare garden trees far away (winter): the same twig net as the near crown, grey-brown.
+  const bare = birch.clone();
+  bare.opacityNode = mix(max(bt, twigs.mul(step(float(.1), n2))), twigNoise.mul(disc), top);
+  bare.colorNode = vec3(.085, .07, .06);
+  bare.name = 'bare garden impostor';
   // Crossed cards light like the canopy above them on both faces (DoubleSide would flip the
   // normal of back faces downward and leave one card of every tree black).
   const up = cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz.normalize();
-  pine.normalNode = up; birch.normalNode = up; young.normalNode = up;
-  return { pine, birch, young };
+  pine.normalNode = up; birch.normalNode = up; young.normalNode = up; bare.normalNode = up;
+  return { pine, birch, young, bare };
 }
 
 // ------------------------------------------------------------ materials ----
@@ -604,10 +656,29 @@ function materials() {
     leaves.name = 'birch leaves';
   }
 
+  // Bare garden trees (winter): branch tubes and twig cards in one alpha-tested draw per chunk.
+  // Tubes sample the solid wood strip (u < 1/16); their upper side carries a thin line of snow.
+  // Cards: the twig net; its coverage is raised by the texels per pixel, so a crown far off stays
+  // a fine net (mip levels average the thin twigs away) instead of vanishing or shimmering.
+  const bare = season.summer ? null : new THREE.MeshStandardNodeMaterial({ roughness: 1, side: THREE.DoubleSide, alphaTest: .5 });
+  if (bare) {
+    const ttex = texture(twigTexture(), uv());
+    const isWood = step(uv().x, float(.08));
+    const nn = mx_noise_float(positionWorld.mul(3.1)).mul(.25);
+    const woodSnow = smoothstep(.62, .86, normalWorld.y.add(nn));
+    const twigSnow = ttex.g.mul(smoothstep(-.3, .4, normalWorld.y)).mul(.85);
+    const shade = ttex.r.mul(.55).add(.6);
+    bare.colorNode = mix(vertexColor().mul(shade).mul(variation.mul(.4).add(.65)), color(SNOW_COLOR), mix(twigSnow, woodSnow.mul(.9), isWood));
+    const texels = clamp(fwidth(uv().y).mul(256 / 2.2), 1.25, 5);
+    bare.opacityNode = mix(ttex.a.mul(texels), float(1), isWood);
+    bare.name = 'bare garden tree';
+    addSnowFill(bare);
+  }
+
   const far = new THREE.MeshStandardNodeMaterial({ roughness: 1, flatShading: true });
   far.colorNode = snowCap(attribute('color', 'vec3').mul(variation), { threshold: .45 });
   far.name = 'tree far LOD';
-  return { pineBark, youngBark, needles, spruceNeedles, youngNeedles, birch, haze, leaves, far };
+  return { pineBark, youngBark, needles, spruceNeedles, youngNeedles, birch, haze, leaves, bare, far };
 }
 
 // --------------------------------------------------------------- forest ----
@@ -1034,6 +1105,51 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     near.add(makeMesh(gardenCrown, mats.leaves, list, centre, false));
     return { near, far: gardenFar(list, centre) };
   }, gardenFar);
+  // Winter garden trees (yardBuild.js bareGarden): fine branches and twig cards merged per chunk,
+  // one draw, no shadow (trunk and limbs cast it from the yard geometry); the bare impostor far off.
+  // Kept out of `trees`, so no other tree changes its variant, and the canopy grid is unchanged.
+  // Cells of BARE_CELL m: the street's few hundred bare trees in a handful of draws.
+  const BARE_CELL = 400, bareChunks = new Map();
+  if (mats.bare) for (const t of options.bare || []) {
+    const key = `${Math.floor(t.x / BARE_CELL)},${Math.floor(t.z / BARE_CELL)}`;
+    let list = bareChunks.get(key); if (!list) bareChunks.set(key, list = []);
+    list.push(t);
+  }
+  const bareFar = (list, centre) => makeMesh(gardenImpostor, imp.bare, list.map(t => {
+    const f = { ...t.far, y: t.far.y + .15 };
+    if (f.bush) { f.sy = 1.15; f.dy = -.18; f.scale *= .36; } else if (f.shrub) { f.sy = .55; f.dy = -.3; f.scale *= .72; }
+    return f;
+  }), centre, false);
+  const bareNear = (list, centre) => {
+    let n = 0;
+    for (const t of list) n += t.fine.pos.length;
+    const pos = new Float32Array(n), nor = new Float32Array(n), col = new Float32Array(n), uvs = new Float32Array(n / 3 * 2);
+    let o = 0, ou = 0;
+    for (const t of list) {
+      const f = t.fine;
+      for (let i = 0; i < f.pos.length; i += 3) { pos[o + i] = f.pos[i] - centre.x; pos[o + i + 1] = f.pos[i + 1]; pos[o + i + 2] = f.pos[i + 2] - centre.z; }
+      nor.set(f.nor, o); col.set(f.col, o); uvs.set(f.uv, ou);
+      o += f.pos.length; ou += f.uv.length;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    g.computeBoundingSphere();
+    const near = new THREE.Mesh(g, mats.bare);
+    near.castShadow = false; near.receiveShadow = true; near.name = 'bare garden trees';
+    return near;
+  };
+  for (const [key, list] of bareChunks) {
+    const [cx, cz] = key.split(',').map(Number);
+    const centre = new THREE.Vector3((cx + .5) * BARE_CELL, 0, (cz + .5) * BARE_CELL);
+    const lod = new THREE.LOD();
+    lod.position.copy(centre);
+    lod.addLevel(bareNear(list, centre), 0);
+    lod.addLevel(bareFar(list, centre), NEAR_DISTANCE + BARE_CELL / 2);
+    group.add(lod);
+  }
   // Passport spruces (a handful): real geometry at any distance, one bark + one crown draw.
   if (spruces.length) {
     // One variant per crown base: a passport liftM (lower branches gone) raises the crown.

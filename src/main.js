@@ -113,12 +113,12 @@ async function start() {
   const ground = terrain.getGroundHeight;
   const walkway = passportDoc.sidewalkEnds?.map(([lat, lon]) => toLocal(lon, lat, meta));
   const paths = createPaths(osm.features, meta, ground, { textures, walkway, groundMask }); scene.add(paths.group);
-  const houses = createBuildings(osm.features, gba.features, meta, ground, { street, plan, land, lane }); scene.add(houses.group);
+  const houses = createBuildings(osm.features, gba.features, meta, ground, { street, plan, land, lane, quality: params.quality }); scene.add(houses.group);
   // Slabs, kerb beams and boards in the verge: in winter under the same snow as the ground beside
   // them (merged into the near terrain mesh); their tops (snow or bare) join the walk surface.
   const verge = vergeTops(street.main.plots, vergeGround(street.lines, ground), randomGenerator, { winter: !season.summer, drawn: terrain.drawnGroundHeight });
   if (!season.summer && verge.length) terrain.addToNear(drapeGeometry(verge));
-  const forest = createForest(osm.features, meta, ground, paths.exclusions, houses.rects, { plots: houses.plots, trees: houses.gardenBirches, fieldTrees: houses.fieldTrees, groundMask, canopy });
+  const forest = createForest(osm.features, meta, ground, paths.exclusions, houses.rects, { plots: houses.plots, trees: houses.gardenBirches, bare: houses.gardenBare, fieldTrees: houses.fieldTrees, groundMask, canopy });
   scene.add(forest);
   const family = createFamilyMarker(houses.family);
   const atmosphere = createAtmosphere(scene, camera, { quality: params.quality, tod: params.tod, environment, ground });

@@ -148,7 +148,7 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
     if (plot.id === FAMILY_HOUSE_ID) family = { rect: plot.house, top: r.top, label: 'Толстихина, 45' };
   }
   for (const ob of main.outbuildings) place(ob, buildKitOutbuilding(B, ground, ob));
-  const yards = buildYards(B, ground, main.plots);
+  const yards = buildYards(B, ground, main.plots, { quality: options.quality });
   // Paved drives as crisp slabs with kerbs (summer; in winter they lie under trodden snow).
   if (season.summer) buildPavedDrives(B, ground, pavedDrives(main.plots, mainLines));
   if (!options.noYardSmoke) chimneys.push(...yards.chimneys);
@@ -318,6 +318,8 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
     railings,
     family,
     gardenBirches: [...yards.birches, ...lane.trees],
+    // Winter: the bare garden trees' fine branches and twig cards (forest.js), kept out of the tree list.
+    gardenBare: yards.bare,
     fieldTrees,
     stats,
     smoke,
