@@ -15,8 +15,9 @@ export const VEHICLE_LODS = Object.freeze(['near', 'mid', 'far']);
 // on desktop, mid the phone's near model (within about 20 m), far beyond and for every shadow.
 export const LOD_TRIANGLES = Object.freeze({ near: [5000, 8000], mid: [800, 2500], far: [300, 899] });
 // Surface classes (tools/blender/vehicles.py): roughness and the winter film in mesh.js.
-export const SURFACE = Object.freeze({ paint: 0, dark: 1, rubber: 2, glass: 3, head: 4, chrome: 5, canvas: 6, under: 7, tail: 8, plate: 9, rim: 10, amber: 11 });
-const SURFACE_COUNT = 12;
+// snow, wood, oldwood: the parked vehicles only (src/village/parked.js).
+export const SURFACE = Object.freeze({ paint: 0, dark: 1, rubber: 2, glass: 3, head: 4, chrome: 5, canvas: 6, under: 7, tail: 8, plate: 9, rim: 10, amber: 11, snow: 12, wood: 13, oldwood: 14 });
+const SURFACE_COUNT = 15;
 const REQUIRED = Object.freeze(['body', 'paint', 'glass', 'lamp', 'head', 'wheelFL', 'wheelFR', 'wheelRL', 'wheelRR']);
 const isWheel = name => name.startsWith('wheel');
 const toLinear = s => (s <= .04045 ? s / 12.92 : ((s + .055) / 1.055) ** 2.4);
@@ -38,11 +39,12 @@ function namedNodes(json) {
 const det3 = m => m[0] * (m[5] * m[10] - m[9] * m[6]) - m[4] * (m[1] * m[10] - m[9] * m[2]) + m[8] * (m[1] * m[6] - m[5] * m[2]);
 
 // One type and level -> builder-shaped geometry.
-function levelGeometry(glb, nodes, type, lod) {
+// parts: node part name -> PART id (the parked vehicles map their snow to the body).
+function levelGeometry(glb, nodes, type, lod, { required = REQUIRED, parts = PART } = {}) {
   const out = { position: [], normal: [], color: [], part: [], pivot: [], surface: [] };
-  const missing = REQUIRED.filter(name => !nodes.has(`${type}.${lod}.${name}`));
+  const missing = required.filter(name => !nodes.has(`${type}.${lod}.${name}`));
   if (missing.length) throw new Error(`${type}.${lod}: missing ${missing.join(', ')}`);
-  for (const name of Object.keys(PART)) {
+  for (const [name, id] of Object.entries(parts)) {
     for (const key of [`${type}.${lod}.${name}`, `${type}.${lod}.${name}.mirror`]) {
       const entry = nodes.get(key);
       if (!entry || entry.node.mesh === undefined) continue;
@@ -71,7 +73,7 @@ function levelGeometry(glb, nodes, type, lod) {
             const surface = Math.round(col.data[i * 4 + 3] * 255 / 17);
             if (!(surface >= 0 && surface < SURFACE_COUNT)) throw new Error(`${key}: surface ${surface}`);
             out.surface.push(surface);
-            out.part.push(PART[name]);
+            out.part.push(id);
             out.pivot.push(...pivot);
           }
         }
@@ -135,4 +137,43 @@ export async function fetchVehicleModels(url, types, options = {}, fetchImpl = g
   const response = await fetchImpl(url, { priority: 'low' });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return glbToVehicleGeometries(await response.arrayBuffer(), types, options);
+}
+
+// The two parked vehicles (tools/blender/vehicles.py --parked -> public/models/parked.glb): static,
+// the wheels are part of the body, two levels: near (desktop within 40 m, the phone within 20 m)
+// and far; "snow" is the winter cover, left out in summer.
+export const PARKED_LODS = Object.freeze(['near', 'far']);
+export const PARKED_TRIANGLES = Object.freeze({ near: [1200, 2500], far: [300, 900] });
+const PARKED_REQUIRED = Object.freeze(['body', 'paint', 'glass', 'head']);
+const PARKED_PARTS = Object.freeze({ body: PART.body, paint: PART.paint, glass: PART.glass, lamp: PART.lamp, head: PART.head });
+
+// Throws unless the level is drawable: budget, finite, standing on y = 0, within the footprint.
+export function validateParkedGeometry(g, lod, dims) {
+  const [lo, hi] = PARKED_TRIANGLES[lod];
+  if (!(g.triangles >= lo && g.triangles <= hi)) throw new Error(`${lod}: ${g.triangles} triangles outside ${lo}..${hi}`);
+  if (!g.interleaved.every(Number.isFinite)) throw new Error(`${lod}: not finite`);
+  let minY = Infinity;
+  for (let i = 0; i < g.vertices; i++) {
+    const [x, y, z] = [g.position[i * 3], g.position[i * 3 + 1], g.position[i * 3 + 2]];
+    minY = Math.min(minY, y);
+    // Mirrors stand out up to 20 cm past the passport width.
+    if (Math.abs(x) > dims.width / 2 + .2 || Math.abs(z) > dims.length / 2 + .06 || y > dims.height + .15) throw new Error(`${lod}: vertex outside the body box`);
+  }
+  if (Math.abs(minY) > .02) throw new Error(`${lod}: lowest point at y ${minY.toFixed(3)}`);
+  return g;
+}
+
+// glb + [{name, dims}] -> { [name]: { near, far } }; winter keeps the snow part.
+export function glbToParkedGeometries(buffer, types, { winter = true, onError = null } = {}) {
+  const glb = parseGlb(buffer), nodes = namedNodes(glb.json), result = {};
+  const parts = winter ? { ...PARKED_PARTS, snow: PART.body } : PARKED_PARTS;
+  for (const type of types) {
+    if (!nodes.has(type.name)) continue;
+    try {
+      result[type.name] = Object.fromEntries(PARKED_LODS.map(lod => [lod, validateParkedGeometry(levelGeometry(glb, nodes, type.name, lod, { required: PARKED_REQUIRED, parts }), lod, type.dims)]));
+    } catch (error) {
+      onError?.(error, type.name);
+    }
+  }
+  return result;
 }

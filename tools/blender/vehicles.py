@@ -32,9 +32,9 @@ ONLY = arg('--only')
 QUANT = 4.0  # int16 positions span +-QUANT metres around the node
 
 # Surface classes (COLOR_0 alpha = class * 17; src/life/vehicles/glb.js SURFACE).
-PAINT, DARK, RUBBER, GLASS, HEAD, CHROME, CANVAS, UNDER, TAIL, PLATE, RIM, AMBER = range(12)
+PAINT, DARK, RUBBER, GLASS, HEAD, CHROME, CANVAS, UNDER, TAIL, PLATE, RIM, AMBER, SNOW, WOOD, OLDWOOD = range(15)
 PARTS = ('body', 'wheelFL', 'wheelFR', 'wheelRL', 'wheelRR', 'lamp', 'glass', 'paint', 'head')
-PART_OF = {PAINT: 'paint', GLASS: 'glass', TAIL: 'lamp', HEAD: 'head'}
+PART_OF = {PAINT: 'paint', GLASS: 'glass', TAIL: 'lamp', HEAD: 'head', SNOW: 'snow'}
 
 
 def lin(hex_):
@@ -47,6 +47,8 @@ BASE = {
     PAINT: (1, 1, 1), DARK: lin('#262624'), RUBBER: lin('#191918'), GLASS: lin('#1c2326'), HEAD: lin('#d8dcd8'),
     CHROME: lin('#9a9c9c'), CANVAS: lin('#4a4c3a'), UNDER: lin('#161615'), TAIL: lin('#8c1a14'), PLATE: lin('#d9d9d2'),
     RIM: lin('#3a3f36'), AMBER: lin('#c8701c'),
+    # Parked vehicles: snow on top, fresh light boards, old grey boards.
+    SNOW: lin('#e9edf2'), WOOD: lin('#b89a72'), OLDWOOD: lin('#7d776c'),
 }
 
 LODS = ('near', 'mid', 'far')
@@ -1137,6 +1139,302 @@ def main():
         render(results, RENDER)
 
 
+# --- the two parked vehicles (src/village/parked.js) ----------------------------------------------
+# Same frame, classes and file format; static: the wheels are part of the body (no wheel nodes),
+# a "snow" part carries the winter cover (the loader drops it in summer). `--parked` writes
+# public/models/parked.glb.
+
+def hn(x, z, k=0):
+    """Deterministic hash noise 0..1 of a place."""
+    v = math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453
+    return v - math.floor(v)
+
+
+def snow_slab(m, x0, x1, z0, z1, top, dmax, nx, nz, edge=.12, dmin=.03):
+    """Snow on a top surface y = top(x, z) over x0..x1, z0..z1 (x0 = 0: the middle, no edge there):
+    dmin..dmax deep, a few mm at the open edges, uneven; a grid and a rim down to the surface."""
+    def depth(x, z):
+        e = min(x1 - x, (x - x0) if x0 > 0 else 9, z1 - z, z - z0)
+        t = max(0.0, min(1.0, e / edge))
+        d = dmin + (dmax - dmin) * hn(round(x, 3), round(z, 3), 1) ** .7
+        return .004 + (d - .004) * (t * t * (3 - 2 * t))
+    xs = [x0 + (x1 - x0) * i / nx for i in range(nx + 1)]
+    zs = [z0 + (z1 - z0) * j / nz for j in range(nz + 1)]
+    grid = [[m.bm.verts.new(V(x, top(x, z) + depth(x, z), z)) for x in xs] for z in zs]
+    for j in range(nz):
+        for i in range(nx):
+            m.face([grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]], SNOW, out=V(0, 1, 0))
+    edges = [([grid[0][i] for i in range(nx + 1)], V(0, 0, -1)), ([grid[nz][i] for i in range(nx + 1)], V(0, 0, 1)),
+             ([grid[j][nx] for j in range(nz + 1)], V(1, 0, 0))]
+    if x0 > 0:
+        edges.append(([grid[j][0] for j in range(nz + 1)], V(-1, 0, 0)))
+    for row, out in edges:
+        low = [m.bm.verts.new(V(v.co.x, top(v.co.x, v.co.z) - .006, v.co.z)) for v in row]
+        for k in range(len(row) - 1):
+            m.face([row[k], row[k + 1], low[k + 1], low[k]], SNOW, out=out)
+
+
+def parked_wheel(r, w, L, r_rim, lug=0.0, rim=RIM):
+    """The mid wheel profile (seven bands; the parked near level stays under the phone's budget)
+    with lugs on the tread when lug > 0 (a chunky tyre at no extra triangles); far: the far one."""
+    wp = wheel_profile(r, w, dict(L, detail=min(1, L['detail'])), r_rim=r_rim, rim=rim)
+    if L['detail']:
+        # No inner sidewall band (it faces the frame and is never seen).
+        prof = wp['profile'][1:]
+        wp = dict(profile=prof, classify=lambda i, j, c=wp['classify']: c(i + 1, j), bump=None)
+        if lug:
+            wp['bump'] = lambda i, j: -lug if i in (1, 2) and j % 2 else 0.0
+    return wp
+
+
+def hub_y(r, segs):
+    """Hub height that puts the lathe's lowest tread vertex on the ground (y = 0)."""
+    off = min(abs((2 * math.pi * j / segs - 1.5 * math.pi + math.pi) % (2 * math.pi) - math.pi) for j in range(segs))
+    return r * math.cos(off)
+
+
+TRUCK = dict(length=6.4, width=2.35, height=3.1, wheelbase=2.75, track=1.82, wheelRadius=.54, wheelWidth=.3, clearance=.4)
+TRUCK_AXLES = (2.2, -.55, -1.8)
+
+
+def truck(L, winter=True):
+    """Three-axle army truck (tolstikhina-n-1944), +z the nose (to the gate): a dark green cab with
+    a hood and separate wings in front of a plank body; floor and low sides of fresh light boards
+    with iron brackets and hinges, above them a taller row of old grey boards on uprights, uneven
+    and partly open; a dark frame, the two rear axles close together, large chunky tyres."""
+    st, det = L['round'], L['detail']
+    shell, parts = Mesh('shell'), Mesh('parts')
+    r, zb0, zb1 = TRUCK['wheelRadius'], -3.2, .2
+    # Frame, sub-frame under the bed, axles, the rear beam.
+    box(parts, (.38, .72, -3.05), (.52, .95, 3.0), UNDER)
+    box(parts, (.32, .95, -3.1), (.58, 1.2, zb1), UNDER, 'px ny pz nz')
+    for z in TRUCK_AXLES if det else ():
+        box(parts, (0, r - .08, z - .08), (.8, r + .08, z + .08), UNDER, 'px py ny pz nz')
+    box(parts, (0, .78, -3.18), (1.05, .95, -3.05), DARK, 'px py ny pz nz')
+    if det:
+        box(parts, (0, .62, -1.3), (.52, .9, -1.05), UNDER, 'px py ny pz nz')   # bogie pivot
+        box(parts, (.52, .78, .3), (.8, 1.12, 1.2), DARK, 'px py pz nz')        # tank and step
+    # Large single tyres with a chunky tread, dark rims.
+    wp = parked_wheel(r, TRUCK['wheelWidth'], L, .29, lug=.03)
+    segs = {2: 10, 1: 10, 0: 6}[det]
+    for z in TRUCK_AXLES:
+        lathe(parts, (TRUCK['track'] / 2, hub_y(r, segs), z), 'x', wp['profile'], segs, wp['classify'], wp['bump'], out_sign=1)
+    # Narrow hood with the grille face, wings over the front wheels, bumper.
+    zH0, zH1 = 3.08, 1.86
+    hood = [dict(z=zH0, hw=.5, y0=.98, y1=1.68, rb=.02, rt=.08, roof=.02), dict(z=zH0 - .05, hw=.52, y0=.98, y1=1.72, rb=.02, rt=.09, roof=.03),
+            dict(z=zH1 + .05, hw=.56, y0=.98, y1=1.8, rb=.02, rt=.1, roof=.03), dict(z=zH1, hw=.56, y0=.98, y1=1.8, rb=.02, rt=.1, roof=.03)]
+    loft(shell, hood, st, lambda c, n: None if n.y < -.6 else PAINT, cap_cls=(DARK, PAINT))
+    pane(parts, V(0, 1.33, zH0 + .007), V(1, 0, 0), V(0, 1, 0), .8, .56, .04, max(1, st), DARK, ring_w=.025 if det else 0, ring_cls=PAINT, lift=.004)
+    if det == 2:
+        for k in range(4):
+            x = .06 + k * .1
+            box(parts, (x - .012, 1.08, zH0 + .007), (x + .012, 1.58, zH0 + .02), PAINT, 'pz px nx py')
+    fz, R0, R1 = TRUCK_AXLES[0], .66, .72
+    steps = 8 if det == 2 else 5 if det else 3
+    outer = [(fz + R1 * math.cos(math.pi * k / steps), r + R1 * math.sin(math.pi * k / steps) * .75) for k in range(steps + 1)]
+    inner = [(fz - R0 * math.cos(math.pi * k / steps), r + R0 * math.sin(math.pi * k / steps) * .75) for k in range(steps + 1)]
+    extrude_x(shell, outer + inner, .58, 1.12, PAINT)
+    box(parts, (0, .62, 3.08), (1.15, .82, 3.22), DARK, 'px py ny pz nz')
+    # Headlights in the wings' front slope, looking forward.
+    lamp(parts, (.86, 1.0, fz + .5), 1, .095, .07, L['lamp'], HEAD, bezel=.02 if det == 2 else 0, bezel_cls=PAINT, simple=not det)
+    # Cab: belt at 1.78, windows to 2.32, roof at 2.52.
+    zc0, zc1 = zH1, .36
+    cab = [dict(z=z, hw=1.08, y0=1.0, y1=2.52, rb=.03, rt=.16, roof=.04, tumble=.04, side=[1.78, 2.32]) for z in (zc0, zc0 - .06, zc1 + .06, zc1)]
+
+    def cabc(c, n):
+        if n.y < -.6:
+            return UNDER
+        if abs(n.x) > .6 and 1.8 < c.y < 2.3 and .62 < c.z < 1.66:
+            return GLASS
+        return PAINT
+    loft(shell, cab, st, cabc, cap_cls=(PAINT, PAINT))
+    pane(parts, V(0, 2.07, zc0 + .008), V(1, 0, 0), V(0, 1, 0), 1.86, .46, .06, max(1, st), GLASS, ring_w=.03 if det else 0, lift=.005)
+    pane(parts, V(0, 2.1, zc1 - .008), V(-1, 0, 0), V(0, 1, 0), .9, .32, .04, max(1, st), GLASS)
+    if det:
+        box(parts, (0, 1.82, zc0 + .008), (.014, 2.32, zc0 + .035), PAINT, 'pz px py')    # middle post
+        box(parts, (1.1, 1.0, 1.0), (1.115, 1.78, 1.03), DARK, 'px')                      # door shut line
+        box(parts, (1.12, 2.0, 1.72), (1.3, 2.35, 1.76), DARK)                            # mirror
+        box(parts, (1.06, 2.15, 1.72), (1.12, 2.18, 1.76), DARK)
+    # Bed: floor, low sides of three fresh boards, tailgate, headboard.
+    box(shell, (0, 1.2, zb0), (1.175, 1.34, zb1), WOOD, 'px py ny pz nz', classes={'ny': UNDER})
+    planks = ((1.34, 1.56), (1.58, 1.8), (1.82, 2.04)) if det else ((1.34, 2.04),)
+    for y0, y1 in planks:
+        box(parts, (1.135, y0, zb0), (1.175, y1, zb1), WOOD, 'px nx py ny pz nz')
+        box(parts, (0, y0, zb0), (1.135, y1, zb0 + .04), WOOD, 'py ny pz nz')
+    box(parts, (0, 1.34, zb1 - .05), (1.135, 2.6, zb1), WOOD, 'py pz nz')
+    if det:
+        for z in (-.25, -1.05, -1.85, -2.65):
+            box(parts, (1.175, 1.3, z - .03), (1.188, 2.06, z + .03), DARK, 'px pz nz')
+        for x in (.32, .92):
+            box(parts, (x - .03, 1.3, zb0 - .013), (x + .03, 2.06, zb0), DARK, 'nz px nx')
+    # Upper row: old grey boards on uprights, uneven and partly open.
+    for z in (zb1 - .1, -.75, -1.6, -2.45, zb0 + .1):
+        lean = (hn(z, 1, 2) - .5) * .06
+        obox(parts, V(1.12, 2.57, z), V(0, 0, 1), V(lean, 1, 0), .04, .55, .04, OLDWOOD)
+    rows = [(2.2, 2.42, zb0 + .02, zb1 - .02, 0.0), (2.55, 2.75, zb0 + .02, -1.15, .015), (2.86, 3.06, -2.5, zb1 - .02, -.012)] if det else [(2.2, 3.06, zb0 + .02, zb1 - .02, 0.0)]
+    for y0, y1, z0, z1, tilt in rows:
+        obox(parts, V(1.18, (y0 + y1) / 2, (z0 + z1) / 2), V(0, tilt, 1), V(0, 1, 0), (z1 - z0) / 2, (y1 - y0) / 2, .02, OLDWOOD)
+    if det:
+        obox(parts, V(.58, 2.32, zb0 - .02), V(1, .02, 0), V(0, 1, 0), .58, .11, .02, OLDWOOD)
+        obox(parts, V(.4, 2.72, zb0 - .02), V(1, -.03, 0), V(0, 1, 0), .4, .1, .02, OLDWOOD)
+    # Tail lamps on the rear beam, a blank plate.
+    box(parts, (.78, .82, -3.2), (.98, .93, -3.18), TAIL, 'nz px py ny')
+    if det:
+        box(parts, (.2, .8, -3.2), (.48, .93, -3.188), PLATE, 'nz')
+    if winter:
+        g = {2: (2, 3), 1: (2, 3), 0: (1, 1)}[det]
+        snow_slab(parts, 0, .9, zc1 + .14, zc0 - .12, lambda x, z: 2.555 - .04 * (x / .9) ** 2, .07, g[0], g[1])
+        snow_slab(parts, 0, .4, zH1 + .08, zH0 - .06, lambda x, z: 1.71 + .12 * (zH0 - z) / (zH0 - zH1) - .02 * (x / .4) ** 2, .06, max(1, g[0] - 2), g[1])
+        snow_slab(parts, 0, 1.13, zb0 + .05, zb1 - .06, lambda x, z: 1.34, .08, g[0], g[1] + 1, edge=.2)
+        if det:
+            snow_slab(parts, .6, 1.1, fz - .45, fz + .5, lambda x, z: r + .75 * math.sqrt(max(0.0, R1 * R1 - (z - fz) ** 2)), .045, 1, 4, edge=.06, dmin=.02)
+            for x0, x1, yy, za, zz in ((1.135, 1.175, 2.04, zb0, zb1), (1.16, 1.2, 2.42, zb0 + .02, zb1 - .02), (1.16, 1.2, 2.75, zb0 + .02, -1.15), (1.16, 1.2, 3.06, -2.5, zb1 - .02)):
+                box(parts, (x0, yy, za + .04), (x1, yy + .025 + .02 * hn(yy, za, 3), zz - .04), SNOW, 'px nx py pz nz')
+            box(parts, (0, 2.04, zb0 + .004), (1.1, 2.07, zb0 + .036), SNOW, 'px py pz nz')
+            box(parts, (0, 1.8, zc0 + .012), (.95, 1.83, zc0 + .05), SNOW, 'px py pz nz')   # along the wipers
+    return TRUCK, [shell], [parts]
+
+
+CAR = dict(length=4.4, width=1.75, height=1.49, wheelbase=2.7, track=1.5, wheelRadius=.31, wheelWidth=.2, clearance=.14)
+
+
+def liftback(L, winter=True):
+    """Silver five-door liftback (tolstikhina-n-2343), no make, no badge, +z the nose: a low hood,
+    a raked windshield, an arched roof (top 1.49 m) falling to a short high tail, a large sloping
+    rear window, tall rear lamps on the corners, light alloy wheels."""
+    st, det = L['round'], L['detail']
+    shell, parts = Mesh('shell'), Mesh('parts')
+    zf, r, hw = CAR['wheelbase'] / 2, CAR['wheelRadius'], .865
+    zN, zT, R = 2.2, -2.2, .4
+    hood = lambda z: .7 + .22 * max(0.0, min(1.0, (zN - .05 - z) / (zN - .05 - 1.2)))
+    belt = lambda z: .94 + .08 * max(0.0, min(1.0, (1.2 - z) / 3.15))
+    top = lambda z: hood(z) if z > 1.2 else belt(z)
+    zs = [zN - .1, 1.75, 1.2, 1.1, -1.95, zT + .08]
+    n_arch = 6 if det == 2 else 4 if det else 3
+    for cz in (zf, -zf):
+        zs += [cz + R * math.cos(math.pi * k / n_arch) for k in range(n_arch + 1)]
+    zs = sorted(set(round(z, 4) for z in zs if zT + .05 < z < zN - .05), reverse=True)
+
+    def lo(z):
+        return max(arch_y(z, zf, R, r - .02, .2), arch_y(z, -zf, R, r - .02, .2))
+
+    def sec(z, k=1.0, y0=None, y1=None):
+        yt, yb = (top(z) if y1 is None else y1), (lo(z) if y0 is None else y0)
+        return dict(z=z, hw=hw * k, y0=yb, y1=yt, rb=.06, rt=.06, crown=.02, roof=.01, side=[(min(max(.62, yb + .04), yt - .08), .008 if det and yb < .56 else 0.0)])
+    secs = [sec(zN, .86, .28, .6), sec(zN - .03, .94, .24, .67)] + [sec(z) for z in zs] + [sec(zT + .03, .96, .26, 1.03), sec(zT, .9, .3, 1.0)]
+    loft(shell, secs, st, lambda c, n: UNDER if n.y < -.6 else PAINT, cap_cls=(DARK, PAINT))
+    prof = [(1.2, .93), (.95, 1.05), (.7, 1.17), (.45, 1.29), (.2, 1.4), (0.0, 1.46), (-.25, 1.49), (-.6, 1.47), (-.9, 1.4), (-1.3, 1.27), (-1.65, 1.15), (-1.95, 1.06)]
+    if not det:
+        prof = [prof[i] for i in (0, 3, 6, 8, 10, 11)]
+    gh = []
+    for z, y1 in prof:
+        b = belt(z)
+        h = max(y1 - b, .03)
+        gh.append(dict(z=z, hw=.83 - .12 * min(1.0, h / .5), y0=b, y1=b + h, rb=.005, rt=min(.08, h * .35), tumble=.03, side=[b + h * .5]))
+
+    def green(c, n):
+        if n.y < -.5:
+            return None
+        if c.z > .2 and n.z > .3 and abs(c.x) < .72:
+            return GLASS
+        if c.z < -.75 and n.z < -.25 and abs(c.x) < .7 and c.y > 1.09:
+            return GLASS
+        if abs(n.x) > .5 and belt(c.z) + .02 < c.y < 1.38 and (-.15 < c.z < 1.05 - (c.y - .95) * 1.6 or -1.2 < c.z < -.27 or (-1.62 < c.z < -1.3 and c.y < 1.2)):
+            return GLASS
+        return PAINT
+    loft(shell, gh, st, green, cap_cls=(PAINT, PAINT))
+    # Tail: spoiler lip, a glass strip, tall lamps on the corners, plates, lower intake.
+    box(parts, (0, 1.03, -1.99), (.8, 1.07, -1.9), PAINT, 'px py ny nz')
+    pane(parts, V(0, .97, zT - .007), V(-1, 0, 0), V(0, 1, 0), 1.1, .08, .02, 1, GLASS)
+    box(parts, (.6, .66, zT - .012), (.86, 1.02, zT + .25), TAIL, 'nz px py ny', classes={'py': DARK})
+    if det:
+        box(parts, (0, .48, zT - .009), (.25, .6, zT), PLATE, 'nz')
+        box(parts, (0, .44, zN - .01), (.25, .55, zN + .006), PLATE, 'pz')
+        box(parts, (0, .27, zN - .02), (.45, .42, zN + .012), DARK, 'pz px')
+    obox(parts, V(.55, .64, zN - .06), V(.94, 0, -.34), V(0, 1, 0), .2, .055, .02, HEAD)
+    if det:
+        for zh in (.55, -.62):
+            box(parts, (hw + .002, .9, zh), (hw + .022, .925, zh + .13), CHROME)
+        box(parts, (.86, .98, 1.02), (1.0, 1.08, 1.12), PAINT)
+    wp = parked_wheel(r, CAR['wheelWidth'], L, .2, rim=CHROME)
+    segs = {2: 14, 1: 12, 0: 7}[det]
+    for z in (zf, -zf):
+        lathe(parts, (CAR['track'] / 2, hub_y(r, segs), z), 'x', wp['profile'], segs, wp['classify'], wp['bump'], out_sign=1)
+        if det:
+            box(parts, (0, r - .05, z - .05), (.64, r + .05, z + .05), UNDER, 'px py ny pz nz')
+    if winter:
+        g = {2: (3, 5), 1: (2, 3), 0: (1, 2)}[det]
+
+        def roof(x, z):
+            for (za, ya), (zb, yb) in zip(prof, prof[1:]):
+                if zb <= z <= za:
+                    return ya + (yb - ya) * (z - za) / (zb - za) - .03 * (x / .7) ** 2 + .004
+            return prof[-1][1]
+        snow_slab(parts, 0, .6, -.85, .15, roof, .07, g[0], g[1])
+        snow_slab(parts, 0, .66, 1.35, zN - .2, lambda x, z: hood(z) + .012 - .02 * (x / .66) ** 2, .05, max(1, g[0] - 1), max(1, g[1] - 2))
+        if det:
+            box(parts, (0, 1.07, -1.985), (.74, 1.1, -1.92), SNOW, 'px py pz nz')
+            box(parts, (0, .94, 1.12), (.7, .97, 1.22), SNOW, 'px py pz nz')                # along the wipers
+    return CAR, [shell], [parts]
+
+
+PARKED = ('truck', 'car')
+# Two levels (all vehicle files together stay under 480 KB): near (desktop within 40 m and the
+# phone within 20 m, so under the phone's 2,500 triangles) and far.
+PARKED_LOD = {'near': dict(round=2, bevel=None, wheel=12, lamp=10, detail=2, target=None), 'far': LOD['far']}
+
+
+def build_parked(type_name, lod, winter=True):
+    L = PARKED_LOD[lod]
+    dims, shells, details = {'truck': truck, 'car': liftback}[type_name](L, winter)
+    objs = [to_object(m, L['bevel']) for m in shells] + [to_object(m, None) for m in details]
+    body = [t for o in objs for t in mesh_data(o)]
+    if not L['bevel']:
+        body = angle_normals(body)
+    for o in objs:
+        bpy.data.objects.remove(o, do_unlink=True)
+    allv, allf = [], []
+    for p, _, _ in body:
+        base = len(allv)
+        allv.extend(Vector(q) for q in p)
+        allf.append((base, base + 1, base + 2))
+    bvh = BVHTree.FromPolygons(allv, allf, epsilon=0.0)
+    parts = {}
+    for p, n, c in clip_half(body):
+        parts.setdefault(PART_OF.get(c, 'body'), []).append((p, n, c))
+    return dims, {name: shade(tris, bvh, (0, 0, 0)) for name, tris in parts.items()}
+
+
+def main_parked():
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o, do_unlink=True)
+    w = GlbWriter()
+    roots, stats, results = [], {}, {}
+    for t in PARKED:
+        if ONLY and t != ONLY:
+            continue
+        lod_nodes = []
+        for lod in PARKED_LOD:
+            dims, out = build_parked(t, lod)
+            results[(t, lod)] = (dims, {}, out)
+            kids, tris = [], 0
+            for part in ('body', 'paint', 'glass', 'lamp', 'head', 'snow'):
+                if part in out:
+                    mesh = w.mesh(f'{t}.{lod}.{part}', out[part])
+                    kids.append(w.node(f'{t}.{lod}.{part}', mesh))
+                    kids.append(w.node(f'{t}.{lod}.{part}.mirror', mesh, mirror=True))
+                    tris += 2 * len(out[part]['index']) // 3
+            stats[f'{t}.{lod}'] = tris
+            print(f'{t} {lod}: {tris} triangles', {k: len(v['index']) // 3 for k, v in out.items()})
+            lod_nodes.append(w.node(f'{t}.{lod}', children=kids))
+        roots.append(w.node(t, children=lod_nodes))
+    path = os.path.join(ROOT, arg('--out', 'public/models/parked.glb'))
+    w.write(path, roots, dict(source='tools/blender/vehicles.py --parked', quant=QUANT, triangles=stats))
+    print(f'GLB {path} {os.path.getsize(path)} bytes')
+    if RENDER:
+        render(results, RENDER)
+
+
 def look_at(eye, target):
     from mathutils import Matrix
     f = (target - eye).normalized()
@@ -1145,7 +1443,7 @@ def look_at(eye, target):
     return Matrix(((r.x, u.x, -f.x), (r.y, u.y, -f.y), (r.z, u.z, -f.z))).to_euler()
 
 
-PREVIEW_PAINT = {'uaz': '#3b4a2d', 'bukhanka': '#46553a', 'niva': '#a39270'}
+PREVIEW_PAINT = {'uaz': '#3b4a2d', 'bukhanka': '#46553a', 'niva': '#a39270', 'truck': '#4f5a3a', 'car': '#b4b7b9'}
 
 
 def render(results, folder):
@@ -1230,4 +1528,7 @@ def render(results, folder):
             bpy.data.objects.remove(o, do_unlink=True)
 
 
-main()
+if '--parked' in ARGS:
+    main_parked()
+else:
+    main()

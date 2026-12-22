@@ -163,13 +163,15 @@ export function headlightGlow(elevation) {
 // a soft clear highlight; only chrome is metal; rubber, canvas and the underside are matte.
 const SURFACE_LOOK = [
   [.42, 0], [.62, 0], [.88, 0], [.06, 0], [.12, 0], [.28, .85], [.9, 0], [.95, 0], [.22, 0], [.5, 0], [.55, 0], [.3, 0],
+  // The parked ones: snow, fresh boards, old grey boards.
+  [.8, 0], [.82, 0], [.9, 0],
 ];
 const HEAD_GLOW = [1, .86, .62], TAIL_GLOW = [.28, .015, .008];
 const SALT = [.36, .345, .32], SNOW = [.78, .8, .84], SLUSH = [.2, .19, .17], TREAD_SNOW = [.5, .52, .56];
 // Winter film: at most this much of the paint's colour goes to salt (at the sills and behind the
 // wheels), and nothing from this height (m) up: just under the door handles.
 export const SALT_MAX = .33;
-export const SALT_TOP = Object.freeze({ uaz: 1.0, niva: .82, bukhanka: 1.05 });
+export const SALT_TOP = Object.freeze({ uaz: 1.0, niva: .82, bukhanka: 1.05, truck: 1.15, car: .8 });
 
 // The life vehicles' material: vertex colours (albedo with baked AO), paint panels in the
 // instance's paint, roughness and metal by surface class, glass that reflects the scene's sky,
@@ -217,7 +219,9 @@ export function createVehicleMaterial(type, { albedo = 1, snowFill = 0, lights =
     const top = float(1).sub(smoothstep(SALT_TOP[type.name] - .15, SALT_TOP[type.name], p.y));
     const onLamp = is(PART.head).add(is(PART.lamp));
     const under = isS(7);
-    const film = clamp(mix(max(sill, splash), float(.5), under), 0, 1).mul(top).mul(float(1).sub(glass)).mul(float(1).sub(wheel)).mul(float(1).sub(onLamp));
+    // Not on tyres, rims, snow or boards either (the parked vehicles' wheels are part of the body).
+    const bare = float(1).sub(isS(2)).sub(isS(10)).sub(isS(12)).sub(isS(13)).sub(isS(14));
+    const film = clamp(mix(max(sill, splash), float(.5), under), 0, 1).mul(top).mul(float(1).sub(glass)).mul(float(1).sub(wheel)).mul(float(1).sub(onLamp)).mul(bare);
     base = mix(base, vec3(...SALT), film.mul(SALT_MAX));
     rough = mix(rough, float(.85), film.mul(.6));
     // Tyres stay rubber: slush in patches only in the tread grooves and on the outer sidewall by the
@@ -233,7 +237,7 @@ export function createVehicleMaterial(type, { albedo = 1, snowFill = 0, lights =
     base = mix(base, vec3(...SALT), rim.mul(patch).mul(.3));
     rough = mix(rough, float(.9), rubber.mul(patch).mul(.5));
     // Snow dust on low ledges facing up (bumpers, sills, steps); not on the wheels.
-    const ledge = smoothstep(.75, .95, n.y).mul(float(1).sub(smoothstep(.55, .8, p.y))).mul(mx_noise_float(p.mul(11)).mul(.5).add(.5)).mul(float(1).sub(wheel));
+    const ledge = smoothstep(.75, .95, n.y).mul(float(1).sub(smoothstep(.55, .8, p.y))).mul(mx_noise_float(p.mul(11)).mul(.5).add(.5)).mul(float(1).sub(wheel)).mul(float(1).sub(isS(2)));
     base = mix(base, vec3(...SNOW), ledge.mul(.55));
   }
   material.colorNode = mix(albedo === 1 ? base : base.mul(albedo), vec3(.012, .013, .014), glass);

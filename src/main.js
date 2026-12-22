@@ -18,6 +18,8 @@ import { createWalkControls } from './controls.js';
 import { createPost } from './post.js';
 import { createStats } from './debug.js';
 import { createLife } from './life/index.js';
+import { createParkedVehicles } from './village/parked.js';
+import { coatAlbedoScale, snowFillFactor } from './life/dog/params.js';
 import { releaseOnUnload } from './life/lifecycle.js';
 import { createSoundEngine } from './audio/engine.js';
 import { createGameSounds, moveSpeed } from './audio/sounds.js';
@@ -136,6 +138,12 @@ async function start() {
     : dog => Promise.all([fetchDogModelBuffer(dogOnBar ? {} : { progress: null }), import('./life/dog/glb.js')]).then(([buffer, glb]) => glb.glbToDogGeometry(buffer, dog));
   life = createLife({ scene, camera, meta, ground, surface, osm, houses, street, params, atmosphere, renderer, sound, loadDogModel });
   scene.add(life.group);
+  // The two parked vehicles of the passports: the old boxes until parked.glb has loaded.
+  const parked = createParkedVehicles({
+    placements: houses.plots.flatMap(p => p.cars ?? []), ground, quality: params.quality === 'low' ? 'low' : 'high',
+    albedo: coatAlbedoScale(atmosphere.look), snowFill: snowFillFactor(atmosphere.sun.elevation), winter: !season.summer,
+  });
+  scene.add(parked.group);
   // Disposes on a real unload only; a back/forward cached page keeps its live layer.
   disposeLife = releaseOnUnload(life, window);
   // ?lifeDebug=lanes: debug view of the lane graph createLife built, its own chunk loaded only with the switch.
@@ -224,6 +232,7 @@ async function start() {
     for (const lod of lods) lod.update(camera);
     houses.update();
     life.update(dt, camera, controls);
+    parked.update(camera.position);
     post.render();
     stats.frame(now);
     const distance = family.anchor ? camera.position.distanceTo(family.anchor) : Infinity;
@@ -249,6 +258,7 @@ async function start() {
   sound?.start();
   // The Blender vehicles load after the first frame is on screen (the procedural ones drive till then).
   requestAnimationFrame(() => life?.loadVehicles?.());
+  requestAnimationFrame(() => parked.load(`${import.meta.env.BASE_URL}models/parked.glb`).catch(error => console.info(`Kalenovo: parked vehicles stay boxes (${error.message})`)));
   status.hidden = true; enter.disabled = false;
   announce(document.querySelector('#announce'), 'Пейзаж готов. Начать прогулку');
   console.info(`Kalenovo: ${backend}, ${params.quality} quality (${post.enabled.join(', ')}), ${params.tod}; sun ${atmosphere.sun.elevation.toFixed(1)}° high, azimuth ${atmosphere.sun.azimuth.toFixed(0)}°; ${houses.rects.length} deduplicated houses, ${paths.exclusions.length} path segments.`);
