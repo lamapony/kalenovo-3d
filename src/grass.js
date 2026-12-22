@@ -57,7 +57,10 @@ function tuftGeometry(seed, sward = false, meadow = false) {
 // Per vertex: position, colour (linear), edge (-1 / +1 the two sides of a stalk, 0 drift and
 // tips): the shader widens a stalk sideways to the view to at least about a pixel, so stalks far
 // off read as a soft tuft instead of shimmering sub-pixel lines.
-const FOOT = [.07, .055, .04], STRAW = [.58, .48, .3], HEAD = [.2, .15, .1];
+const FOOT = [.07, .055, .04], STRAW = [.58, .48, .3], HEAD = [.46, .37, .23];
+// Seed heads: the culm keeps this half-width (m) at its top, the strokes start on that edge.
+// A stroke's base is HEAD_BASE of the culm's top width.
+export const HEAD_STALK = .0016, HEAD_STROKES = 4, HEAD_BASE = .75;
 export const DRY_SNOW = new THREE.Color(SNOW_COLOR);
 export function dryTuftData(seed) {
   const random = randomGenerator(seed), pos = [], col = [], edge = [], idx = [];
@@ -84,21 +87,45 @@ export function dryTuftData(seed) {
         if (broken && t > .55) { const u = (t - kink) * h; off = lean * h * kink * kink + u * .9; y = h * kink - u * .35; }
         pts.push([ox + dx * off, y, oz + dz * off, t]);
       }
-      const base = pos.length / 3;
-      for (const [x, y, z, t] of pts.slice(0, 2)) {
-        const c = FOOT.map((v, i) => v + (STRAW[i] - v) * Math.min(1, t * 1.3) ** 1.5);
-        const ww = w * (1 - t * .5);
-        vert([x + px * ww, y, z + pz * ww], c, 1); vert([x - px * ww, y, z - pz * ww], c, -1);
+      const base = pos.length / 3, tip = pts[2];
+      if (!head) {
+        for (const [x, y, z, t] of pts.slice(0, 2)) {
+          const c = FOOT.map((v, i) => v + (STRAW[i] - v) * Math.min(1, t * 1.3) ** 1.5);
+          const ww = w * (1 - t * .5);
+          vert([x + px * ww, y, z + pz * ww], c, 1); vert([x - px * ww, y, z - pz * ww], c, -1);
+        }
+        vert([tip[0], tip[1], tip[2]], STRAW, 0);
+        idx.push(base, base + 1, base + 3, base, base + 3, base + 2, base + 2, base + 3, base + 4);
+        continue;
       }
-      const tip = pts[2];
-      vert([tip[0], tip[1], tip[2]], STRAW, 0);
-      idx.push(base, base + 1, base + 3, base, base + 3, base + 2, base + 2, base + 3, base + 4);
-      if (head) {
-        // A loose seed head: a narrow spindle above the tip, a little darker.
-        const hl = .04 + random() * .04, hw = .006, hb = pos.length / 3;
-        vert([tip[0] + px * hw, tip[1] + hl * .3, tip[2] + pz * hw], HEAD, 1); vert([tip[0] - px * hw, tip[1] + hl * .3, tip[2] - pz * hw], HEAD, -1);
-        vert([tip[0] + dx * lean * hl * .5, tip[1] + hl, tip[2] + dz * lean * hl * .5], HEAD, 0); vert([tip[0], tip[1] - .005, tip[2]], HEAD, 0);
-        idx.push(hb + 3, hb, hb + 2, hb + 3, hb + 2, hb + 1);
+      // A seed stalk: a straight culm (one quad, foot to top) that stays HEAD_STALK wide at the
+      // top, and on it a loose panicle: HEAD_STROKES thin strokes fanning out from the top, each
+      // a sliver standing on the culm's top and tapering to a point, straw toned, the tips a little darker.
+      // Same triangle count as before plus one; the head's one random draw is kept (its other
+      // numbers are fractions of it, so no other stalk or tuft moves).
+      const r = random(), hl = .04 + r * .04, foot = pts[0];
+      const wt = Math.min(w, HEAD_STALK);
+      vert([foot[0] + px * w, 0, foot[2] + pz * w], FOOT, 1); vert([foot[0] - px * w, 0, foot[2] - pz * w], FOOT, -1);
+      vert([tip[0] + px * wt, tip[1], tip[2] + pz * wt], STRAW, 1); vert([tip[0] - px * wt, tip[1], tip[2] - pz * wt], STRAW, -1);
+      idx.push(base, base + 1, base + 3, base, base + 3, base + 2);
+      // Axis of the culm at the top (unit), and a sideways frame for the spread.
+      let ax = tip[0] - foot[0], ay = tip[1], az = tip[2] - foot[2];
+      const al = Math.hypot(ax, ay, az); ax /= al; ay /= al; az /= al;
+      for (let s = 0; s < HEAD_STROKES; s++) {
+        const f = (r * (7.31 + s * 3.17) + s * .618) % 1;
+        // The first stroke goes on along the culm; the others spread 18..40 degrees round it.
+        const spread = s ? (18 + f * 22) * Math.PI / 180 : f * .1, az0 = (s / (HEAD_STROKES - 1) + f * .25) * Math.PI * 2;
+        const sx = px * Math.cos(az0) + dx * Math.sin(az0), sz = pz * Math.cos(az0) + dz * Math.sin(az0);
+        const len = hl * (s ? .6 + f * .35 : 1), cs = Math.cos(spread), sn = Math.sin(spread);
+        const ex = ax * cs + sx * sn, ey = ay * cs - .15 * sn, ez = az * cs + sz * sn;
+        const el = Math.hypot(ex, ey, ez);
+        // Its own base on the culm's top, turned square to its spread (so strokes are not all
+        // seen edge-on at once) and narrower than the culm there.
+        const bx = s ? -sz : px, bz = s ? sx : pz, bw = wt * HEAD_BASE;
+        const sb = pos.length / 3;
+        vert([tip[0] + bx * bw, tip[1], tip[2] + bz * bw], STRAW, 1); vert([tip[0] - bx * bw, tip[1], tip[2] - bz * bw], STRAW, -1);
+        vert([tip[0] + ex / el * len, tip[1] + ey / el * len, tip[2] + ez / el * len], HEAD, 0);
+        idx.push(sb, sb + 1, sb + 2);
       }
     }
   }
