@@ -151,7 +151,7 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
   // Canopy cover (canopy.js): R = trees (stands and village trees), G = leafless share, B = the
   // stands' canopy surface. Beyond the near trees the ground under a stand takes the dark crown
   // colour; under the stands themselves the ground is needle litter and thin snow in deep shade.
-  let canopyK = float(0), litterK = float(0), surfaceK = float(0), leaflessK = float(0), forestShade = float(0), coverK = float(0);
+  let canopyK = float(0), litterK = float(0), surfaceK = float(0), leaflessK = float(0), forestShade = float(0), coverK = float(0), floorK = float(0);
   const stand = far ? farCanopy : canopy;
   if (stand) {
     const ct = new THREE.DataTexture(stand.data, stand.width, stand.height, THREE.RGBAFormat);
@@ -184,6 +184,9 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
       // Seen from afar the ground between the trunks is in the crowns' shade: darker over a stand.
       canopyK = c.r.mul(smoothstep(60, 280, distance)).mul(large.mul(.15).add(.85)).mul(mix(float(1), float(1.3), c.b)).min(1);
       litterK = smoothstep(.3, .8, c.b);
+      // Winter, seen from afar: the stand's floor meets the field over 15 to 30 m, the map read
+      // through a wider warp and its threshold broken by noise, never along one line of cells.
+      if (!season.summer) floorK = smoothstep(.2, .8, texture(ct, toUV(p.add(vec2(mid, breakup).mul(12)))).b.add(breakup.mul(.25)).add(mid.mul(.2)));
     }
     // Shadows of the forest edge on the fields beyond the real trees' shadows: the sun stands
     // still, so a few reads of the map towards it say whether a stand of ~15 m stands between.
@@ -289,7 +292,14 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
   // Winter canopy: dark needles with snow caught in the crowns (Yandex November balloon shots).
   // Under a stand: needle litter, the first snow thin and patchy (litterK).
   const winterGround = mix(mix(ground, worn, snowCover.mul(float(1).sub(litterK.mul(.6)))), vec3(.06, .05, .04).mul(mid.mul(.2).add(1)), litterK.mul(.5));
-  let colour = summer ? summerGround : mix(winterGround, mix(vec3(.05, .065, .05), vec3(.026, .033, .024), litterK).mul(mid.mul(.25).add(1)), canopyK.mul(.7));
+  // Winter floor of a stand seen from afar (60 m on): the first snow lies between the trunks, a
+  // little blue and darker under the net of twigs (leafless: 70 to 80 % snow), under pines 30 to 45 %
+  // in patches (the November balloon shots); the rest the dark litter in the crowns' shade.
+  const floorPatch = smoothstep(-.25, .35, breakup.add(fine.mul(.6)).add(mid.mul(.3)));
+  const floorSnow = mix(floorPatch.mul(.5).add(.13), floorPatch.mul(.14).add(.68), leaflessK);
+  const floorWhite = snow.mul(vec3(.5, .53, .6));
+  const floorDark = mix(vec3(.05, .065, .05), vec3(.026, .033, .024), litterK).mul(mid.mul(.25).add(1));
+  let colour = summer ? summerGround : mix(winterGround, mix(floorDark, floorWhite, floorSnow), canopyK.mul(.7));
   if (stand) {
     // Canopy surface: crowns about 5.5 m across, dark needles (pine) and brown twigs (birch,
     // larch) by the map, gaps between the crowns in shade, the crown's sun side lighter, a few
@@ -308,7 +318,8 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
     // Seen from further off, the ground between the stand's trunks is in the crowns' shade: it
     // takes the canopy colour before the surface rises (gaps between impostors read dark, as from
     // the air), never under the near trees.
-    colour = mix(colour, canopyCol.mul(.8), litterK.mul(smoothstep(110, 260, distance)).mul(.85));
+    colour = summer ? mix(colour, canopyCol.mul(.8), litterK.mul(smoothstep(110, 260, distance)).mul(.85))
+      : mix(colour, mix(canopyCol.mul(.8), floorWhite, floorSnow), floorK.mul(smoothstep(110, 260, distance)).mul(.85));
     colour = mix(colour, canopyCol, surfaceK);
     colour = colour.mul(mix(vec3(1), vec3(.42, .47, .6), forestShade.mul(.9)));
     if (!summer) {
