@@ -377,8 +377,9 @@ function youngPineVariant(seed) {
 function spruceVariant(seed, crownBase = .5, width = 1) {
   const random = randomGenerator(seed);
   const H = 12;
-  const trunk = new THREE.CylinderGeometry(.04, .16, H - 1.5, 6, 2);
-  trunk.translate(0, (H - 1.5) / 2, 0);
+  // The trunk runs on as a thin leader above the top tier.
+  const trunk = new THREE.CylinderGeometry(.012, .16, H - .15, 6, 2);
+  trunk.translate(0, (H - .15) / 2, 0);
   const clumps = [], limbs = [];
   const whorls = Math.round((H - crownBase) / .55);
   for (let i = 0; i < whorls; i++) {
@@ -386,15 +387,18 @@ function spruceVariant(seed, crownBase = .5, width = 1) {
     const nb = t > .85 ? 4 : 5 + Math.floor(random() * 2), spin = random() * Math.PI * 2;
     for (let k = 0; k < nb; k++) {
       const a = spin + k / nb * Math.PI * 2 + (random() - .5) * .5;
-      // Cone outline with ragged jitter; the boughs sweep down and the tier hangs at the tip.
-      const reach = ((1 - t) ** 1.1 * 3.4 * (.75 + random() * .45) + .3) * width;
-      const ca = Math.cos(a), sa = Math.sin(a), size = .75 + reach * .24;
-      for (const [f, n, lift] of [[.84, 3, -.55], [.52, 2, -.35], [.22, 2, -.15]])
-        clumps.push(needleCluster(random, [ca * reach * f, y - reach * .3 * f, sa * reach * f], a + (random() - .5) * .5, size * (.75 + f * .4), n, false, lift));
-      if (reach > 1.2) limbs.push(stripTo(limb(new THREE.Vector3(0, y, 0), new THREE.Vector3(ca * reach * .7, y - reach * .25, sa * reach * .7), .04, .015, 3), ['position', 'normal', 'uv']));
+      // Cone outline, ragged: now and then a bough sticks out, one in ten is short (a gap where
+      // the trunk shows). Boughs sag, the tip turns up again; side twigs hang along the bough.
+      const odd = random(), stick = odd < .1 ? 1.35 : odd > .9 ? .55 : 1;
+      const reach = ((1 - t) ** 1.1 * 3.4 * (.75 + random() * .45) + .3) * width * stick;
+      const ca = Math.cos(a), sa = Math.sin(a), size = .64 + reach * .21;
+      const sag = f => reach * (.34 * f - .16 * f * f * f);
+      for (const [f, n, lift] of [[.92, 2, .18], [.7, 2, -.45], [.46, 2, -.6], [.22, 1, -.3]])
+        clumps.push(needleCluster(random, [ca * reach * f, y - sag(f), sa * reach * f], a + (random() - .5) * .5, size * (.8 + f * .35), n, false, lift));
+      if (reach > 1.2) limbs.push(stripTo(limb(new THREE.Vector3(0, y, 0), new THREE.Vector3(ca * reach * .75, y - sag(.75), sa * reach * .75), .04, .015, 3), ['position', 'normal', 'uv']));
     }
   }
-  clumps.push(needleCluster(random, [0, H - .5, 0], random() * 6.28, .7, 4, true));
+  clumps.push(needleCluster(random, [0, H - .75, 0], random() * 6.28, .5, 4, true));
   return { bark: mergeGeometries([stripTo(trunk, ['position', 'normal', 'uv']), ...limbs]), crown: mergeGeometries(clumps), H };
 }
 
@@ -545,8 +549,10 @@ function materials() {
   // side darker still. First snow dusts only the upper side of the tier tips (at most ~15 % from
   // the side).
   const spruceDark = mix(float(.55), float(1), smoothstep(-.2, .6, normalWorld.y));
-  const spruceCol = tex.rgb.dot(vec3(.3, .59, .11)).mul(vec3(.1, .14, .1)).add(vec3(.008, .012, .009)).mul(spruceDark).mul(variation);
-  const spruceSnow = smoothstep(.9, .99, normalWorld.y.add(mx_noise_float(positionWorld.mul(1.3)).mul(.15)));
+  const spruceCol = tex.rgb.dot(vec3(.3, .59, .11)).mul(vec3(.075, .105, .055)).add(vec3(.006, .009, .006)).mul(spruceDark).mul(variation);
+  // Snow: thin broken lines on the upturned upper side of the outer boughs only (no patches).
+  const snowLine = smoothstep(.6, .78, mx_noise_float(positionWorld.mul(vec3(5, 34, 5))));
+  const spruceSnow = smoothstep(.95, .995, normalWorld.y).mul(snowLine);
   spruceNeedles.colorNode = season.summer ? needleCol.mul(vec3(.62, .7, .78)) : mix(spruceCol, color(SNOW_COLOR), spruceSnow.mul(.35));
   spruceNeedles.name = 'spruce needles + snow';
   // Young pines on the hillocks are a fresh mid green, a touch yellower than the old street
