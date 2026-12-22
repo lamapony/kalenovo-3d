@@ -88,9 +88,9 @@ export const chunkStale = (c, x, y, z) => chunkDistance(c.cx, c.cz, x, y, z, c.y
 // one level hands over to the next (src/forestStands.js): the full tree, the reduced tree, the
 // impostor, then the canopy surface of the terrain (terrainMaterial.js, the same SURFACE band).
 export const LEVELS = {
-  full: [48, 62],
-  reduced: [175, 200],
-  impostor: [430, 500],
+  full: [55, 62],
+  reduced: [188, 200],
+  impostor: [465, 500],
 };
 // The terrain's canopy surface rises over this band (it stands at full height before the last
 // impostors dither out, so the hand-over has no hole).

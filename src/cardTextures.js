@@ -171,7 +171,7 @@ export function drawBirch(g, S, random) {
     groups.push({ id: me, parent, size: w * len });
     const { pts, a: end } = piece(x, y, a, len, w, Math.max(1.2 * k, w * .6), depth ? 120 + depth * 25 : 110, me, depth >= 3 ? .35 : 0);
     // Side twigs on both sides at uneven distances (no rows), short, the tips hanging a little.
-    for (let d = len * (.08 + random() * .12); d < len * .92; d += len * (.035 + random() * .08)) {
+    for (let d = len * (.08 + random() * .12); d < len * .92; d += len * (.05 + random() * .095)) {
       const i = Math.min(pts.length - 2, Math.floor(d / len * (pts.length - 1)));
       const [sx, sy] = pts[i], [tx, ty] = pts[i + 1], dir = Math.atan2(ty - sy, tx - sx);
       const side = random() < .5 ? -1 : 1, sl = (100 + random() * 230) * PX * (1 - depth * .1);
@@ -194,7 +194,7 @@ export function drawBirch(g, S, random) {
     branch(ex, ey, end + spread * (.4 + random() * .6), cl * (.8 + random() * .2), Math.max(1.3 * k, w * .7), depth + 1, me);
     if (random() < .8) { const [mx, my] = pts[Math.floor(pts.length / 2)]; branch(mx, my, end + (random() < .5 ? -1 : 1) * (.6 + random() * .4), cl * .7, Math.max(1.3 * k, w * .6), depth + 2, me); }
   };
-  branch(S * .53, S - 2, -Math.PI / 2 + (random() - .5) * .2, S * (.2 + random() * .05), 3 * k, 0, -1);
+  branch(S * .53, S - 2, -Math.PI / 2 + (random() - .5) * .2, S * (.2 + random() * .05), 1.8 * k, 0, -1);
   // Canvas preview (the texture itself is drawn from the list by strokeLevels).
   g.lineCap = 'round';
   for (const s of list) { g.strokeStyle = `rgb(${Math.round(s.r)},0,0)`; g.lineWidth = s.w; g.beginPath(); g.moveTo(s.x0, S - s.y0); g.lineTo(s.x1, S - s.y1); g.stroke(); }

@@ -276,7 +276,9 @@ function impostorGeometry() {
 // --------------------------------------------------------------- materials ----
 
 // Interleaved gradient noise of the screen pixel: the dither between levels.
-const dither = () => fract(float(52.9829189).mul(fract(dot(screenCoordinate.xy, vec2(.06711056, .00583715)))));
+// Offset per tree (golden ratio of its seed), so neighbouring trees in a band do not share one
+// regular screen pattern.
+const dither = () => fract(float(52.9829189).mul(fract(dot(screenCoordinate.xy, vec2(.06711056, .00583715)))).add(attribute('tree', 'vec4').w.mul(.618034)));
 // Distance from the camera to the tree's crown (instance attribute tree = x, y, z, kind + seed).
 const treeDistance = () => varying(cameraPosition.sub(attribute('tree', 'vec4').xyz.add(vec3(0, 9, 0))).length());
 // Visible share of a level between the band it takes over from (lo) and the one it hands to (hi).
@@ -323,22 +325,25 @@ export function standMaterials({ needleTex, twigTex, leafTex, summer }) {
     const m = make(.5);
     // Summer: the same crowns in leaf (the birch leaf cards' texture).
     const t = texture(summer ? leafTex : twigTex, uv()), isW = step(uv().x, float(.08));
-    // Twig colour: birch purple-brown, larch brown-grey (vertex colour g: 1 leafless; the kind
-    // comes from the instance), shade from the texture's R over its coverage.
+    // Twig colour: birch a dark warm brown leaning against the blue sky light (it read lilac,
+    // hue 275), larch brown-grey (vertex colour g: 1 leafless; the kind comes from the instance),
+    // shade from the texture's R over its coverage.
     const kind = floor(attribute('tree', 'vec4').w);
-    const twig = mix(vec3(.2, .145, .14), vec3(.19, .165, .14), step(1.5, kind)).mul(variation);
+    const twig = mix(vec3(.2, .158, .1), vec3(.19, .165, .14), step(1.5, kind)).mul(variation);
     const shade = clamp(t.r.div(max(t.a, .02)), 0, 1).mul(.35).add(.75);
     const twigInner = mix(float(.72), float(1), smoothstep(.2, .9, out));
     // Birch bark (the white trunk): dark horizontal marks, black and cracked near the foot.
     const foot = positionGeometry.y.sub(attribute('tree', 'vec4').y);
     const white = smoothstep(.6, .75, vertexColor().r);
-    const marks = smoothstep(.5, .62, mx_noise_float(positionGeometry.mul(vec3(2.2, 16, 2.2)))).mul(.8);
-    const cracks = float(1).sub(smoothstep(.4, 2.2, foot.add(mx_noise_float(positionGeometry.mul(vec3(9, 1.5, 9))).mul(.9))));
+    // Three times as many short marks, uneven (two scales of noise).
+    const marks = smoothstep(.3, .44, mx_noise_float(positionGeometry.mul(vec3(3.4, 27, 3.4))).add(mx_noise_float(positionGeometry.mul(vec3(1.1, 6, 1.1))).mul(.25))).mul(.8);
+    // The lowest 1..1.5 m dark grey and cracked, fading out above without a hard edge.
+    const cracks = float(1).sub(smoothstep(.7, 1.7, foot.add(mx_noise_float(positionGeometry.mul(vec3(9, 1.5, 9))).mul(.35))));
     const bark = float(1).sub(marks.mul(white));
     // The foot: rough brown-grey plates with black cracks, not a flat black (the shade fill lifted a
     // flat black foot to the tone of the snow behind it, so the white trunk seemed to float).
     const plates = smoothstep(.1, .45, mx_noise_float(positionGeometry.mul(vec3(11, 2.2, 11))));
-    const footBark = mix(vec3(.035, .03, .028), vec3(.2, .16, .13), plates);
+    const footBark = mix(vec3(.035, .035, .034), vec3(.17, .165, .16), plates);
     const woodCol = mix(vertexColor().mul(variation.mul(.3).add(.75)).mul(bark), footBark, cracks.mul(.92).mul(white));
     const snow = summer ? float(0) : mix(t.g.mul(smoothstep(.2, .7, normalWorld.y)).mul(.45), smoothstep(.75, .95, normalWorld.y).mul(.6), isW);
     const leaves = t.rgb.mul(vec3(1, 1.05, .9)).mul(inner);
