@@ -19,7 +19,8 @@ export function hexTiling(uvIn, { cell = 1, sharpness = 3, sineFree = false } = 
   // sineFree: Hoskins' hash without sine (small products only), so the CPU (hexOffsetJS) gets the same
   // offsets as the GPU; the default sine hash is kept for the maps that already use it.
   const hash = sineFree ? w => {
-    const v = w.mod(97);
+    // mod twice: WGSL's % keeps the sign of a negative cell, GLSL's mod does not; the CPU twin agrees with both.
+    const v = w.mod(97).add(97).mod(97);
     let q = fract(vec3(v.x, v.y, v.x).mul(vec3(.1031, .103, .0973)));
     q = q.add(q.dot(vec3(q.y, q.z, q.x).add(33.33)));
     return fract(vec2(q.x.add(q.y), q.x.add(q.z)).mul(vec2(q.z, q.y)));

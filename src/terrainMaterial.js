@@ -245,7 +245,7 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
     // Frosted straw: L 15..58, C 4..10, hue 46..95 (neither orange nor green), dark at the foot.
     const grassL = grassAlbedo.dot(vec3(.2126, .7152, .0722)).div(.31).clamp(.6, 1.4);
     const top = smoothstep(-.1, .4, swH);
-    bareSward = mix(vec3(.13, .1, .055), vec3(.44, .34, .16), top).mul(grassL).mul(breakup.mul(.12).add(1));
+    bareSward = mix(vec3(.085, .062, .03), vec3(.36, .27, .115), top).mul(grassL).mul(breakup.mul(.12).add(1));
     // Thin snow at the edge of the hollows: a little greyer, the sward shows through it.
     swardThin = vergeK.mul(float(1).sub(smoothstep(0, .3, swD.mul(DEPTH_GAIN).add(bias).sub(swH)))).mul(float(1).sub(smoothstep(10, 30, distance)));
   }
