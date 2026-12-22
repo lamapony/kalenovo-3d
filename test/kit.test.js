@@ -1546,3 +1546,12 @@ test('east/037 & east/039 N: n-1836 olive vertical-plank house with blue corner 
   const err = validatePassport(bad).join('\n');
   for (const k of ['wall.vertical', 'wall.cornerColor', 'wall.sideColor', 'roof.endColor']) assert.match(err, new RegExp(k.replace('.', '\\.')));
 });
+
+// Windows second round, part 3: the sash of a typed casing is painted as light as the casing's
+// white (or cream); without one, the frame colour raised to paint.
+test('sash paint: the casing white, else the frame colour raised', async () => {
+  const { sashColor } = await import('../src/village/kit/house.js');
+  assert.equal(sashColor({ frame: '#bfc0ba', nalichnik: { color: '#24968d', insert: '#e8dcc4' }, shutters: { panelColor: '#e8d4b0' } }), '#e8dcc4');
+  assert.equal(sashColor({ frame: '#bdb9ac', nalichnik: { color: '#1c5a7c' } }), '#ece7d7');
+  assert.equal(sashColor({ frame: '#bdb9ac', nalichnik: { color: '#1c5a7c', sash: '#ffffff' } }), '#ffffff');
+});

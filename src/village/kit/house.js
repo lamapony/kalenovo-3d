@@ -203,6 +203,19 @@ function boxWalls(ctx, spec, H, material) {
 
 // Window in a wall frame (local z outward, surf = outer wall face). Recessed glass, reveal
 // boards, a T-shaped casement, the наличник by style, wooden or roller shutters.
+// Sash paint of a typed casing: the passport's sash colour; else the white (or cream) of the
+// casing when it has one, as light as the crown's white in the pictures; else the frame colour
+// raised to paint (the passports took it from pixels in the shade of the opening).
+const luma = h => { const c = parseInt(h.slice(1), 16); return (.2126 * (c >> 16) + .7152 * (c >> 8 & 255) + .0722 * (c & 255)) / 255; };
+export function sashColor(W) {
+  const nal = W.nalichnik ?? {};
+  if (nal.sash) return nal.sash;
+  const light = [nal.color, nal.insert, W.shutters?.panelColor].filter(c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) && luma(c) > .78);
+  if (light.length) return light.sort((a, b) => luma(b) - luma(a))[0];
+  const c = parseInt(W.frame.slice(1), 16), rgb = [c >> 16, c >> 8 & 255, c & 255], k = Math.max(1, 236 / Math.max(...rgb));
+  return '#' + rgb.map(v => Math.min(255, Math.round(v * k)).toString(16).padStart(2, '0')).join('');
+}
+
 // Room for an open shutter leaf on each side of a window: half the wall between it and the next
 // window of the same row ([left, right], Infinity without a neighbour).
 export function leafRoom(win, wins) {
@@ -246,7 +259,7 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
   if (W.empty) return;
   // Casement: 3-bay modern plastic window when panes === 3 (house 45 upper window), else T-shaped переплёт.
   const sb = ctx.b('painted', at(x, y0, glassZ + .022));
-  sb.setColor(frameC);
+  sb.setColor(nal && nalichnikType(nal, spec.id) && spec.id !== 'tolstikhina-45' ? lin(sashColor(W)) : frameC);
   // The sash is painted like its casing (the paint mark; none on the family house).
   const sashU = { uo: casingU(nal && nalichnikType(nal, spec.id) && spec.id !== 'tolstikhina-45' ? paintWear(spec.id) : null, false) };
   sb.box(ww, .055, .04, 0, .028, 0, sashU); sb.box(ww, .055, .04, 0, wh - .028, 0, sashU);
