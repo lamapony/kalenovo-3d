@@ -16,9 +16,12 @@ export const FUR_STRIDE = 12;
 export const FUR_OFFSETS = Object.freeze({ furDir: 0, furComb: 4, furTone: 8 });
 // Radius (m, at 0.6 m) of the colour blend at zone edges.
 export const TONE_RADIUS = .03;
-// Shells drawn over the base coat (the base mesh is shell 0): high quality, low (phones). High draws
-// them twice (scene and the GTAO pre-pass): 7 x ~2000 x 2 stays under +30k triangles, low under +10k.
-export const FUR_SHELLS = Object.freeze({ high: 7, low: 4 });
+// Shells drawn over the base coat (the base mesh is shell 0): high quality, low (phones). None since
+// the polish round: at game distance shells either alias (5 mm strands) or show their layers edge-on
+// as a stepped outline (2 cm locks); the player keeps the lock shading of the base mesh. The shell
+// path stays in mesh.js (furShells). Budget if turned on: high draws them twice (scene and the GTAO
+// pre-pass), 7 x ~2000 x 2 stays under +30k triangles, low 4 under +10k.
+export const FUR_SHELLS = Object.freeze({ high: 0, low: 0 });
 // Hair length scale by quality: four shells stay dense only over shorter hair.
 export const FUR_SCALE = Object.freeze({ high: 1, low: .75 });
 // Hair lengths in metres for a dog 0.6 m tall; scaled with heightM.

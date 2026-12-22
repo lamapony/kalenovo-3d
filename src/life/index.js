@@ -173,7 +173,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     const coatQuality = params.quality === 'low' ? 'low' : 'high';
     dogs = createDogMesh(dog, rig, {
       snowFill: snowFillFactor(atmosphere?.sun?.elevation), albedo: coatAlbedoScale(atmosphere?.look),
-      furShells: FUR_SHELLS[coatQuality], furScale: FUR_SCALE[coatQuality],
+      coat: true, furShells: FUR_SHELLS[coatQuality], furScale: FUR_SCALE[coatQuality],
     });
     group.add(dogs.mesh);
     const loading = loadDogModel(dog);

@@ -8,6 +8,7 @@ import { PART, buildDogGeometry } from '../src/life/dog/model.js';
 import { quadrupedRig } from '../src/life/rig.js';
 import { INSTANCE_OFFSETS, INSTANCE_STRIDE } from '../src/life/dog/instances.js';
 import { createDogMesh } from '../src/life/dog/mesh.js';
+import { buildLockNoise, LOCK_NOISE_SIZE } from '../src/life/dog/lockNoise.js';
 import {
   BARE_LUMA, FUR_LENGTH, FUR_OFFSETS, FUR_SCALE, FUR_SHELLS, FUR_STRIDE, PAW, buildFurAttributes, shellHeights, shellOffset,
 } from '../src/life/dog/fur.js';
@@ -138,4 +139,37 @@ test('createDogMesh without fur: no shells, no fur attributes (village look unch
   assert.equal(dogs.mesh.children.length, 0);
   assert.ok(dogs.mesh.material instanceof THREE.MeshStandardNodeMaterial);
   dogs.dispose();
+});
+
+test('player coat: lock shading on the dog mesh, no shell mesh (FUR_SHELLS 0 on both qualities)', () => {
+  assert.equal(FUR_SHELLS.high, 0);
+  assert.equal(FUR_SHELLS.low, 0);
+  const dogs = createDogMesh(dog, rig, { coat: true, furShells: FUR_SHELLS.low });
+  assert.equal(dogs.shells, null);
+  assert.equal(dogs.mesh.children.length, 0);
+  assert.ok(dogs.mesh.geometry.getAttribute('furTone') && dogs.mesh.geometry.getAttribute('furComb'));
+  dogs.dispose();
+});
+
+test('lock noise: even spread per channel, smooth (locks span several voxels), tiles, independent channels', () => {
+  const n = LOCK_NOISE_SIZE, a = buildLockNoise(n), count = n * n * n;
+  assert.equal(a.length, count * 4);
+  assert.deepEqual(buildLockNoise(n), a, 'deterministic');
+  const at = (x, y, z, c) => a[(((x + n) % n) + ((y + n) % n) * n + ((z + n) % n) * n * n) * 4 + c];
+  for (let c = 0; c < 4; c++) {
+    const hist = new Array(4).fill(0);
+    let step = 0, wrap = 0;
+    for (let z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      hist[at(x, y, z, c) >> 6]++;
+      step += Math.abs(at(x + 1, y, z, c) - at(x, y, z, c));
+      if (x === n - 1) wrap += Math.abs(at(0, y, z, c) - at(x, y, z, c));
+    }
+    for (const h of hist) assert.ok(Math.abs(h / count - .25) < .01, 'even quarters');
+    // Neighbours differ by a small part of the range (white noise would differ by about 85).
+    assert.ok(step / count < 30, `smooth: mean neighbour step ${(step / count).toFixed(1)}`);
+    assert.ok(wrap / (n * n) < 35, 'the last voxel meets the first: it tiles');
+  }
+  let same = 0;
+  for (let i = 0; i < count; i++) if (Math.abs(a[i * 4] - a[i * 4 + 1]) < 8) same++;
+  assert.ok(same / count < .15, 'r and g are independent');
 });

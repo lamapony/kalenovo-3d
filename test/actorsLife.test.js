@@ -135,9 +135,10 @@ test('life.dispose disposes people, cows, village dogs, vehicles and their shado
     m.dispose = () => { meshDisposes.set(m, meshDisposes.get(m) + 1); orig(); };
   }
   assert.equal(twins.length, 7, '3 vehicle types + people + cows + village dogs + horses each have a shadow twin');
-  assert.equal(coats.length, 1, 'the player dog has one coat shell mesh');
-  assert.equal(geos.size, 10, '7 instanced kinds + player dog + its coat shells + contact shadows');
-  assert.equal(mats.size, 10);
+  // The player's coat is shading on the dog mesh, no shell mesh (FUR_SHELLS 0).
+  assert.equal(coats.length, 0, 'the player dog draws no coat shells');
+  assert.equal(geos.size, 9, '7 instanced kinds + player dog + contact shadows');
+  assert.equal(mats.size, 9);
 
   life.dispose();
   for (const count of geos.values()) assert.equal(count, 1, 'each geometry disposed once');
@@ -147,7 +148,6 @@ test('life.dispose disposes people, cows, village dogs, vehicles and their shado
     assert.equal(m.parent, null, 'shadow twin detached from parent mesh');
   }
   for (const m of instancedParents) assert.equal(meshDisposes.get(m), 1, 'parent instanced mesh disposed once');
-  assert.equal(coats[0].parent, null, 'coat shells detached from the dog mesh');
   assert.equal(life.group.children.length, 0);
   assert.equal(scene.children.includes(life.group), false);
   assert.equal(life.blockers(a.x, a.z), false);
