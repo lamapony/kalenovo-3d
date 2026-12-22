@@ -122,41 +122,57 @@ export function pineModel(seed, { edge = false, flat = false, reduced = false } 
 
 // Larch, leafless in winter: a narrow brown-grey cone of fine twigs (twig cards up and out from a
 // thin trunk running to the top), as among the pines in the air photos.
-export function larchModel(seed, { reduced = false } = {}) {
+export function larchModel(seed, { reduced = false, low = false } = {}) {
   const random = randomGenerator(seed), H = MODEL_H.larch, s = sink();
   const axisAt = y => new THREE.Vector3(0, y, 0), base = H * (.25 + random() * .1);
   tube(s, axisAt(0), axisAt(H * .98), .24, .03, reduced ? 4 : 6, [.36, .3, .26]);
-  const whorls = reduced ? 4 : 12 + Math.floor(random() * 3);
+  const whorls = reduced ? 4 : low ? 12 + Math.floor(random() * 3) : 8 + Math.floor(random() * 3);
   for (let i = 0; i < whorls; i++) {
     const t = (i + random() * .5) / whorls, y = base + t * (H - base - .6), nb = reduced ? 3 : 3 + Math.floor(random() * 2), spin = random() * 6.28;
     for (let k = 0; k < nb; k++) {
       const a = spin + k / nb * Math.PI * 2 + (random() - .5) * .6, reach = (1 - t * .85) * (1.6 + random() * .6) * (reduced ? 1.25 : 1);
-      card(s, axisAt(y), dir(a, .35 + random() * .3), reach * 1.1, reach * .9, Math.PI / 2 + (random() - .5) * .6, .3 + .7 * (1 - t * .3), 1, axisAt);
+      if (reduced || low) { card(s, axisAt(y), dir(a, .35 + random() * .3), reach * 1.1, reach * .9, Math.PI / 2 + (random() - .5) * .6, .3 + .7 * (1 - t * .3), 1, axisAt); continue; }
+      // Two smaller cards along the bough (finer twigs), the outer one hanging a little.
+      const d = dir(a, .3 + random() * .25), half = reach * .58;
+      card(s, axisAt(y), d, half, half * .75, Math.PI / 2 + (random() - .5) * .6, .45 + .55 * (1 - t * .3), 1, axisAt);
+      card(s, axisAt(y).addScaledVector(d, half * .85), dir(a + (random() - .5) * .4, .05 + random() * .2), half, half * .75, Math.PI / 2 + (random() - .5) * .6, .6 + .4 * (1 - t * .3), 1, axisAt);
     }
   }
   return toGeometry(s);
 }
 
-// Birch, leafless in winter: a white trunk dividing into steep limbs, a purple-brown haze of twig
-// cards round the limbs' outer half (an oval crown, open below). reduced: trunk plus a few cards.
-export function birchModel(seed, { reduced = false } = {}) {
+// Birch, leafless in winter: a white tapering trunk (some lean or fork), a few limbs rising
+// steeply, and along their outer two thirds many small twig cards that hang a little (small cards
+// draw the twig texture fine: about 1 cm per texel). An oval, see-through crown, open below.
+// reduced: trunk plus a few larger cards.
+export function birchModel(seed, { reduced = false, low = false } = {}) {
   const random = randomGenerator(seed), H = MODEL_H.birch, s = sink();
-  const lean = new THREE.Vector3((random() - .5) * .6, 0, (random() - .5) * .6);
+  const lean = new THREE.Vector3((random() - .5) * .9, 0, (random() - .5) * .9);
   const axisAt = y => new THREE.Vector3(lean.x * (y / H) ** 2, y, lean.z * (y / H) ** 2);
   const white = [.82, .8, .76];
-  tube(s, axisAt(0), axisAt(H * .55), .17, .11, reduced ? 4 : 7, white);
-  tube(s, axisAt(H * .55), axisAt(H * .95), .11, .04, reduced ? 3 : 5, white);
-  const nb = reduced ? 4 : 7 + Math.floor(random() * 3);
+  const fork = random() < .35;
+  tube(s, axisAt(0), axisAt(H * .55), .17, .1, reduced ? 4 : 7, white);
+  tube(s, axisAt(H * .55), axisAt(H * .95), .1, .03, reduced ? 3 : 5, white);
+  if (fork && !reduced) {
+    const a = random() * 6.28, o = axisAt(H * .5), e = o.clone().addScaledVector(dir(a, 3.2), H * .42);
+    tube(s, o, e, .08, .025, 4, white);
+  }
+  const nb = reduced ? 4 : 5 + Math.floor(random() * 3);
   for (let i = 0; i < nb; i++) {
-    const y = H * (.38 + .5 * i / nb), a = random() * Math.PI * 2, len = (2.4 + random() * 1.6) * (1 - i / nb * .4);
-    const start = axisAt(y), d = dir(a, .9 + random() * .6), end = start.clone().addScaledVector(d, len);
-    if (!reduced) tube(s, start, end, .06, .02, 3, white);
-    for (let k = 0; k < (reduced ? 2 : 3); k++) {
-      const o = start.clone().lerp(end, .35 + k * .22), cd = dir(a + (random() - .5) * 1.2, 1 + random() * .8);
-      card(s, o, cd, 2.2 + random() * .8, 1.6 + random() * .6, random() * Math.PI, .4 + k * .3, 1, axisAt);
+    const y = H * (.4 + .48 * i / nb), a = random() * Math.PI * 2, len = (2.2 + random() * 1.4) * (1 - i / nb * .4);
+    const start = axisAt(y), d = dir(a, 1.6 + random() * .9), end = start.clone().addScaledVector(d, len);
+    if (!reduced) tube(s, start, end, .045, .012, 3, white);
+    const nc = reduced ? 2 : low ? 4 : 5;
+    for (let k = 0; k < nc; k++) {
+      const f = reduced ? .4 + k * .3 : .3 + .7 * k / (nc - 1), o = start.clone().lerp(end, f);
+      // Twigs hang a little from the outer limb (down and out), sprays rise near the axis.
+      const cd = reduced ? dir(a + (random() - .5) * 1.2, 1 + random() * .8) : dir(a + (random() - .5) * 1.6, .6 - f * 1.1 + (random() - .5) * .5);
+      const l = reduced ? 2.2 + random() * .8 : (1.1 + random() * .45) * (low ? 1.1 : 1);
+      card(s, o, cd, l, l * (.6 + random() * .15), random() * Math.PI, .55 + f * .45, 1, axisAt);
     }
   }
-  card(s, axisAt(H * .8), dir(random() * 6.28, 4), 2.6, 1.8, 0, 1, 1, axisAt);
+  if (reduced) card(s, axisAt(H * .8), dir(random() * 6.28, 4), 2.6, 1.8, 0, 1, 1, axisAt);
+  else for (let k = 0; k < 2; k++) card(s, axisAt(H * (.87 + k * .05)), dir(random() * 6.28, 2.5), 1.2, .8, random() * Math.PI, 1, 1, axisAt);
   return toGeometry(s);
 }
 
@@ -234,14 +250,22 @@ export function standMaterials({ needleTex, twigTex, leafTex, summer }) {
     // Twig colour: birch purple-brown, larch brown-grey (vertex colour g: 1 leafless; the kind
     // comes from the instance), shade from the texture's R over its coverage.
     const kind = floor(attribute('tree', 'vec4').w);
-    const twig = mix(vec3(.095, .08, .074), vec3(.1, .09, .078), step(1.5, kind)).mul(variation);
-    const shade = clamp(t.r.div(max(t.a, .02)), 0, 1).mul(.5).add(.6);
-    const woodCol = vertexColor().mul(variation.mul(.3).add(.75));
+    const twig = mix(vec3(.2, .145, .14), vec3(.19, .165, .14), step(1.5, kind)).mul(variation);
+    const shade = clamp(t.r.div(max(t.a, .02)), 0, 1).mul(.35).add(.75);
+    const twigInner = mix(float(.72), float(1), smoothstep(.2, .9, out));
+    // Birch bark (the white trunk): dark horizontal marks, black and cracked near the foot.
+    const foot = positionGeometry.y.sub(attribute('tree', 'vec4').y);
+    const white = smoothstep(.6, .75, vertexColor().r);
+    const marks = smoothstep(.5, .62, mx_noise_float(positionGeometry.mul(vec3(2.2, 16, 2.2)))).mul(.8);
+    const cracks = float(1).sub(smoothstep(.4, 2.2, foot.add(mx_noise_float(positionGeometry.mul(vec3(9, 1.5, 9))).mul(.9))));
+    const bark = float(1).sub(max(marks, cracks.mul(.88)).mul(white));
+    const woodCol = vertexColor().mul(variation.mul(.3).add(.75)).mul(bark);
     const snow = summer ? float(0) : mix(t.g.mul(smoothstep(.2, .7, normalWorld.y)).mul(.45), smoothstep(.75, .95, normalWorld.y).mul(.6), isW);
     const leaves = t.rgb.mul(vec3(1, 1.05, .9)).mul(inner);
-    m.colorNode = summer ? mix(leaves, woodCol, isW) : mix(mix(twig.mul(shade).mul(inner), woodCol, isW), color(SNOW_COLOR), snow);
+    m.colorNode = summer ? mix(leaves, woodCol, isW) : mix(mix(twig.mul(shade).mul(twigInner), woodCol, isW), color(SNOW_COLOR), snow);
     // Coverage raised by the texels per pixel: far off the twigs stay a haze, no shimmer.
-    const texels = summer ? float(1.3) : clamp(uv().y.fwidth().mul(256 / 2.2), 1.25, 5);
+    // Winter: the cut sits high on the strokes' soft edge, so near by a twig is its core only.
+    const texels = summer ? float(1.3) : clamp(uv().y.fwidth().mul(256 / 2.2), 1, 3.5).mul(.82);
     m.opacityNode = mix(t.a.mul(texels), float(1), isW).mul(levelMask(lo, hi));
     m.normalNode = mix(normalViewGeometry.add(vec3(0, 0, .9)).normalize(), normalViewGeometry, isW);
     m.name = `stand leafless ${level}`;
@@ -360,8 +384,9 @@ export function createStands({ map, keep, ground, needleTex, twigTex, leafTex, s
   const pinesFull = [0, 1, 2, 3, 4, 5].map(i => pineModel(7100 + i * 61, { flat: i >= 4, edge: false }));
   const pinesEdge = [0, 1].map(i => pineModel(7600 + i * 61, { edge: true }));
   const pinesReduced = [pineModel(7100, { reduced: true }), pineModel(7161, { reduced: true, flat: true }), pineModel(7600, { reduced: true, edge: true })];
-  const birches = [0, 1, 2].map(i => birchModel(8100 + i * 37)), birchReduced = birchModel(8100, { reduced: true });
-  const larches = [0, 1].map(i => larchModel(8600 + i * 41)), larchReduced = larchModel(8600, { reduced: true });
+  const low = quality === 'low';
+  const birches = [0, 1, 2].map(i => birchModel(8100 + i * 37, { low })), birchReduced = birchModel(8100, { reduced: true });
+  const larches = [0, 1].map(i => larchModel(8600 + i * 41, { low })), larchReduced = larchModel(8600, { reduced: true });
   const impostor = impostorGeometry();
   // Summer: the leafless kinds keep their crowns, in leaf (standMaterials).
   const leaflessKind = t => (t.kind === KIND.birch ? 'birch' : 'larch');
