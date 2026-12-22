@@ -109,7 +109,9 @@ def ring(s, steps):
         cy = y0 + rb
         half.append((sx(cy) - rb + math.cos(a) * rb, cy + math.sin(a) * rb))
     for y in side:
-        half.append((sx(y), y))
+        # (y, dx): a side point pushed out by dx (a crease, the gutter).
+        y, dx = (y, 0.0) if isinstance(y, (int, float)) else y
+        half.append((sx(y) + dx, y))
     top_x = sx(y1 - rt)
     for k in range(steps + 1):
         a = k / steps * math.pi / 2
@@ -314,7 +316,7 @@ def uaz(L):
 
     # Tub: cowl to the rear, sill 0.5, belt 1.2, the rear arch cut into it (bottom follows the arch).
     zs = [.9, .78]
-    zs += [-zf + Rr * math.cos(math.radians(a)) for a in range(0, 181, 180 // (4 + 2 * st if det else 4))]
+    zs += [-zf + Rr * math.cos(math.radians(a)) for a in range(0, 181, 180 // (4 + 2 * st if det else 3))]
     zs += [-1.85, -1.98]
     zs = sorted(set(round(z, 4) for z in zs), reverse=True)
     secs = []
@@ -328,7 +330,8 @@ def uaz(L):
 
     def tub(c, n):
         if n.y < -.6:
-            return UNDER if det else None
+            # The far level drops the flat floor, never the arches (they close the body).
+            return UNDER if det or c.y > .56 else None
         return PAINT
     loft(shell, secs, st, tub)
 
@@ -452,6 +455,102 @@ def uaz(L):
     return d, [shell], [parts], wheel_profile(r, d['wheelWidth'], L, r_rim=.19), RIM
 
 
+# --- the UAZ-452-like van ("bukhanka") -----------------------------------------------------------
+
+VAN = dict(length=4.46, width=1.97, height=2.06, wheelbase=2.3, track=1.44, wheelRadius=.39, wheelWidth=.24, clearance=.3)
+
+
+def van(L):
+    d = VAN
+    st, det = L['round'], L['detail']
+    zf, r = d['wheelbase'] / 2, d['wheelRadius']
+    hw, zF, zB = .975, 2.14, -2.2
+    shell, parts = Mesh('shell'), Mesh('parts')
+    R = .48
+    rake = lambda y, x: -max(0.0, y - 1.25) * .16  # the windshield leans back
+
+    def arches(z):
+        return max(arch_y(z, zf, R, r - .03, .52), arch_y(z, -zf, R, r - .03, .52))
+    zs = [zF - .14, zF - .3]
+    for cz in (zf, -zf):
+        zs += [cz + R * math.cos(math.radians(a)) for a in range(0, 181, 180 // (4 + 2 * st if det else 4))]
+    zs += [-1.95, zB + .12]
+    zs = sorted(set(round(z, 4) for z in zs), reverse=True)
+    side = [((1.1, .014) if det else 1.1), ((1.93, .02) if det else 1.93)]
+    if det:
+        side = [(1.07, 0.0), (1.1, .014), (1.13, 0.0), (1.9, 0.0), (1.93, .02), (1.96, 0.0)]
+
+    def sec(z, k=1.0, y0=None, dz=None):
+        lo = arches(z) if y0 is None else y0
+        lo = min(lo, 1.0)
+        sd = [(q[0], q[1] * k) if isinstance(q, tuple) else q for q in side]
+        sd = [p for p in sd if (p[0] if isinstance(p, tuple) else p) > lo + .08] if lo > .9 else sd
+        return dict(z=z, hw=hw * k + (1 - k) * .0, y0=lo, y1=d['height'] - (1 - k) * .1, rb=.05, rt=.2 + (1 - k) * .1, tumble=.04, side=sd, dz=dz)
+    secs = [sec(zF, .93, y0=.62, dz=rake), sec(zF - .06, .985, y0=.58, dz=rake)] + [sec(z) for z in zs] + [sec(zB + .05, .985, y0=.58), sec(zB, .94, y0=.62)]
+    n0 = len(ring(secs[0], st))
+    for sct in secs:
+        while len(ring(sct, st)) < n0:
+            ys = [p[0] if isinstance(p, tuple) else p for p in sct['side']]
+            sct['side'].insert(0, sct['y0'] + sct['rb'] + .01 * (1 + len(ys)))
+
+    def body(c, n):
+        if n.y < -.6:
+            return UNDER if det or c.y > .6 else None
+        return PAINT
+    loft(shell, secs, st, body)
+
+    # Windshield: two big raked panes with rounded corners in rubber, the post between them.
+    tilt = V(0, 1, -.16).normalized()
+    for s in (1, -1):
+        c = V(s * .44, 1.62, zF + rake(1.62, 0) + (.006 if det else .015))
+        pane(parts, c, V(1, 0, 0), tilt, .8, .6, .1, max(1, st), GLASS, ring_w=.03 if det else 0, lift=.008)
+    # Snout: round headlights in rings, indicators above them, the small grille, bumper, plate.
+    for s in (1, -1):
+        lamp(parts, (s * .64, .93, zF - .005), 1, .085, .05, L['lamp'], HEAD, bezel=.02 if det else 0, bezel_cls=CHROME, simple=not det)
+        if det:
+            lamp(parts, (s * .64, 1.12, zF - .01), 1, .03, .025, max(6, L['lamp'] // 2), AMBER, ring_cls=DARK)
+    box(parts, (-.3, .78, zF - .01), (.3, 1.02, zF + .006), DARK, 'pz')
+    if det:
+        for k in range(4):
+            y = .81 + k * .055
+            box(parts, (-.28, y, zF + .006), (.28, y + .025, zF + .016), PAINT, 'pz py ny')
+    bf = 'px nx py ny pz nz' if det else 'px nx py pz nz'
+    box(shell, (-.98, .45, zF - .04), (.98, .6, zF + .06), DARK, bf)
+    box(shell, (-.98, .45, zB - .06), (.98, .6, zB + .04), DARK, bf)
+    if det:
+        box(parts, (-.26, .47, zF + .06), (.26, .58, zF + .068), PLATE, 'pz px nx py ny', classes={'px': DARK, 'nx': DARK, 'py': DARK, 'ny': DARK})
+        box(parts, (-.2, .62, zB - .012), (.2, .72, zB), PLATE, 'nz px nx py ny', classes={'px': DARK, 'nx': DARK, 'py': DARK, 'ny': DARK})
+    # Side windows with rounded corners: cab doors and three along the saloon; door seams, handles.
+    xs = hw + (.004 if det else .012)
+    for s in (1, -1):
+        for zc, w in ((1.62, .62), (.62, .72), (-.25, .72), (-1.12, .72)):
+            pane(parts, V(s * xs, 1.6, zc), V(0, 0, 1) * (-s), V(0, 1, 0), w, .5, .09, max(1, st), GLASS, ring_w=.022 if det else 0, lift=.006)
+        if det:
+            for zz in (1.95, 1.22, -1.75):
+                box(parts, (min(s * hw, s * (hw + .004)), .62, zz - .004), (max(s * hw, s * (hw + .004)), 1.9, zz + .004), DARK, 'px nx')
+            box(parts, (min(s * hw, s * (hw + .025)), 1.22, 1.3), (max(s * hw, s * (hw + .025)), 1.245, 1.42), CHROME)
+        # Mirrors on arms at the front corners.
+        box(parts, (min(s * .9, s * 1.12), 1.5, zF - .2), (max(s * .9, s * 1.12), 1.52, zF - .17), DARK, 'px nx py ny pz nz' if det else 'pz px nx')
+        box(parts, (min(s * 1.08, s * 1.15), 1.4, zF - .22), (max(s * 1.08, s * 1.15), 1.62, zF - .16), DARK, 'px nx py ny pz nz' if det else 'pz px nx')
+    # Rear: two doors with rounded windows, tall tail lamps, mud flaps.
+    for s in (1, -1):
+        pane(parts, V(s * .42, 1.58, zB - (.005 if det else .014)), V(-1, 0, 0), V(0, 1, 0), .6, .44, .08, max(1, st), GLASS, ring_w=.02 if det else 0, lift=.006)
+        box(parts, (s * .86 - .06, .72, zB - .02), (s * .86 + .06, 1.08, zB + .005), TAIL, 'nz px nx py ny' if det else 'nz', classes={'px': DARK, 'nx': DARK, 'py': DARK, 'ny': DARK})
+        if det:
+            box(parts, (min(s * .72, s * .95), .3, -zf - .5), (max(s * .72, s * .95), .62, -zf - .49), RUBBER)
+    if det:
+        box(parts, (-.004, .64, zB - .012), (.004, 1.9, zB), DARK, 'nz')
+    if not det:
+        return d, [shell], [parts], wheel_profile(r, d['wheelWidth'], L, r_rim=.19), RIM
+    # Underside: frame rails and axles.
+    for s in (1, -1):
+        box(shell, (min(s * .38, s * .5), .32, -2.0), (max(s * .38, s * .5), .52, 1.95), UNDER)
+    for z in (-zf, zf):
+        box(parts, (-.66, r - .06, z - .06), (.66, r + .06, z + .06), UNDER, 'py ny pz nz')
+        box(parts, (-.12, r - .09, z - .12), (.12, r + .1, z + .12), UNDER)
+    return d, [shell], [parts], wheel_profile(r, d['wheelWidth'], L, r_rim=.19), RIM
+
+
 def wheel_profile(r, w, L, r_rim=.19, holes=5, lug=.012, spare=False):
     """Tyre with sidewall, shoulders and a coarse tread; steel rim with holes; axial + is the outer side."""
     h = w / 2
@@ -531,6 +630,12 @@ def mesh_data(o):
     for lt in me.loop_triangles:
         p = [tuple(me.vertices[v].co) for v in lt.vertices]
         n = [tuple(cn[l].vector) for l in lt.loops]
+        if any(Vector(m).length < .5 for m in n):
+            # A degenerate corner normal (bevel on a sliver): the triangle's own normal.
+            f = (Vector(p[1]) - Vector(p[0])).cross(Vector(p[2]) - Vector(p[0]))
+            if f.length < 1e-12:
+                continue
+            n = [tuple(f.normalized()) if Vector(m).length < .5 else m for m in n]
         tris.append((p, n, cls[lt.polygon_index].value))
     ev.to_mesh_clear()
     return tris
@@ -573,7 +678,7 @@ def occlusion(bvh, p, n, reach=.55):
 
 def build(type_name, lod):
     L = LOD[lod]
-    maker = {'uaz': uaz}[type_name]
+    maker = {'uaz': uaz, 'bukhanka': van}[type_name]
     dims, shells, details, wheel, rim_cls = maker(L)
     objs = [to_object(m, L['bevel']) for m in shells] + [to_object(m, None) for m in details]
     wm = Mesh('wheel')
@@ -778,7 +883,7 @@ class GlbWriter:
             f.write(struct.pack('<II', len(self.bin), 0x004E4942) + bytes(self.bin))
 
 
-TYPES = ('uaz',)
+TYPES = ('uaz', 'bukhanka')
 
 
 def main():

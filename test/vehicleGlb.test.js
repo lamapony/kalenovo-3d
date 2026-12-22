@@ -11,7 +11,7 @@ const bytes = readFileSync(FILE);
 const errors = [];
 const models = glbToVehicleGeometries(bytes, VEHICLE_TYPES, { onError: (e, type) => errors.push(`${type}: ${e.message}`) });
 // Types modelled in Blender so far (tools/blender/vehicles.py TYPES); the rest keep the procedural model.
-const MODELLED = ['uaz'];
+const MODELLED = ['uaz', 'bukhanka'];
 
 test('vehicles.glb: every modelled type loads at every level, within 400 KB', () => {
   assert.deepEqual(errors, []);
