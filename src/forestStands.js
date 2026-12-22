@@ -82,7 +82,7 @@ export function pineModel(seed, { edge = false, flat = false, reduced = false } 
     const y0 = H * i / segs, y1 = H * (i + 1) / segs * (i === segs - 1 ? .97 : 1);
     tube(s, axisAt(y0), axisAt(y1), .3 * (1 - y0 / H * .75), .3 * (1 - y1 / H * .75), sides, [0, 0, 1]);
   }
-  const whorls = reduced ? 5 : 8 + Math.floor(random() * 3);
+  const whorls = reduced ? 7 : 8 + Math.floor(random() * 3);
   for (let i = 0; i < whorls; i++) {
     const t = (i + random() * .4) / whorls, y = crownBase + t * (H - crownBase - .8);
     const nb = 3 + Math.floor(random() * 3), spin = random() * Math.PI * 2;
@@ -101,11 +101,13 @@ export function pineModel(seed, { edge = false, flat = false, reduced = false } 
       }
       tube(s, c, tip, .08, .03, 3, [0, 0, 1]);
       // Needle masses on the outer part of the bough: clusters of cards fanned round it.
-      const nc = reach > 2.2 ? 3 : 2;
+      // Each cluster a loose ball of cards (fanned up to +-50 deg round the bough, rolled every
+      // way): from 15 m a crown reads as irregular dark masses on visible boughs, not flags.
+      const nc = reach > 2 ? 3 : 2;
       for (let j = 0; j < nc; j++) {
-        const f = .4 + .6 * (j + random() * .4) / nc, o = c.clone().lerp(tip, f);
-        const size = 1.05 + random() * .45 + reach * .1;
-        for (let q = 0; q < 4; q++) {
+        const f = .35 + .65 * (j + random() * .4) / nc, o = c.clone().lerp(tip, f);
+        const size = 1.25 + random() * .5 + reach * .15;
+        for (let q = 0; q < 5; q++) {
           const d = dir(a + (random() - .5) * 1.8, rise - .05 + (random() - .5) * .6);
           card(s, o.clone().addScaledVector(d, -size * .4), d, size, size * .7, (random() - .5) * 1.2 + (q % 2 ? Math.PI / 2 : 0), Math.min(1, f * reach / 2.4 + .2), 0, axisAt);
         }
@@ -200,7 +202,7 @@ export function standMaterials({ needleTex, twigTex, leafTex, summer }) {
   const out = attribute('color', 'vec3').x, isWood = attribute('color', 'vec3').z;
   const inner = mix(float(.35), float(1), smoothstep(.1, .9, out));
   const snowNoise = mx_noise_float(positionGeometry.mul(1.3).add(attribute('tree', 'vec4').w.mul(31)));
-  const snowK = (amount) => smoothstep(.62, .9, normalWorld.y.add(snowNoise.mul(.3))).mul(smoothstep(.55, .95, out)).mul(amount);
+  const snowK = (amount) => smoothstep(.74, .95, normalWorld.y.add(snowNoise.mul(.3))).mul(smoothstep(.55, .95, out)).mul(amount);
 
   const pines = {};
   for (const [level, lo, hi] of [['full', null, LEVELS.full], ['reduced', LEVELS.full, LEVELS.reduced]]) {
@@ -209,10 +211,12 @@ export function standMaterials({ needleTex, twigTex, leafTex, summer }) {
     // Wood: dark grey-brown below, thin orange bark in the upper trunk (Scots pine).
     // Height above the tree's foot (merged meshes are in world space).
     const orange = smoothstep(7, 12, positionGeometry.y.sub(attribute('tree', 'vec4').y));
-    const wood = mix(vec3(.075, .06, .05), vec3(.32, .16, .08), orange).mul(variation);
-    const needle = t.rgb.dot(vec3(.3, .59, .11)).mul(vec3(.17, .25, .13)).add(vec3(.012, .02, .012)).mul(inner).mul(variation);
+    // Furrowed plates below (vertical noise, deep dark cracks), smoother thin bark above.
+    const furrow = mx_noise_float(positionGeometry.mul(vec3(7, .9, 7))).mul(mix(float(.45), float(.18), orange)).add(.9);
+    const wood = mix(vec3(.075, .06, .05), vec3(.32, .16, .08), orange).mul(variation).mul(furrow);
+    const needle = t.rgb.dot(vec3(.3, .59, .11)).mul(vec3(.11, .16, .085)).add(vec3(.01, .015, .01)).mul(inner).mul(variation);
     const needleSummer = needle.mul(vec3(1.25, 1.3, 1.05));
-    const col = mix(summer ? needleSummer : mix(needle, color(SNOW_COLOR), snowK(.75)), wood, isWood);
+    const col = mix(summer ? needleSummer : mix(needle, color(SNOW_COLOR), snowK(.6)), wood, isWood);
     m.colorNode = col;
     // Coverage raised by the texels per pixel: mip levels thin the needles out far off.
     const texels = clamp(uv().y.fwidth().mul(256 / 3), 1, 3);
@@ -263,7 +267,7 @@ export function standMaterials({ needleTex, twigTex, leafTex, summer }) {
   const disc = step(tr, float(.86).add(n1.mul(.22)).add(n2.mul(.12))).mul(mix(float(1), step(.15, n2), float(1).sub(isPine)));
   const shape = mix(max(crown, trunk), disc, top);
   const pineCol = vec3(.02, .028, .017).mul(n2.mul(.25).add(1)).mul(smoothstep(.55, 1, v).mul(.5).add(.6));
-  const leaflessCol = mix(vec3(.075, .064, .06), vec3(.082, .074, .064), isLarch);
+  const leaflessCol = mix(vec3(.075, .058, .042), vec3(.08, .066, .048), isLarch);
   const crownCol = mix(leaflessCol, pineCol, isPine);
   const trunkCol = mix(vec3(.6, .58, .55), vec3(.12, .08, .06), isPine.add(isLarch));
   const sideCol = mix(trunkCol, crownCol, crown);

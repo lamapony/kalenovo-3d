@@ -288,8 +288,8 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
     const sunStep = vec2(glintLight.x, glintLight.z).normalize().mul(.18);
     const lit = smoothstep(-.06, .12, mx_worley_noise_float(cell.add(sunStep)).sub(f1));
     const crown = mix(float(.55), float(1).sub(smoothstep(.4, .95, f1)).mul(lit.mul(.6).add(.55)).add(.12), crownDetail);
-    const needles = summer ? vec3(.024, .045, .019) : vec3(.012, .017, .011);
-    const twigs = summer ? vec3(.045, .07, .026) : vec3(.05, .043, .038);
+    const needles = summer ? vec3(.024, .045, .019) : vec3(.011, .017, .009);
+    const twigs = summer ? vec3(.045, .07, .026) : vec3(.052, .04, .027);
     let canopyCol = mix(needles, twigs, leaflessK).mul(crown.mul(.9).add(.35)).mul(mid.mul(.15).add(1));
     if (!summer) canopyCol = mix(canopyCol, vec3(.75, .78, .82), smoothstep(.82, .9, fine.add(breakup.mul(.5)).add(f1.oneMinus().mul(.5))).mul(float(1).sub(leaflessK)).mul(.35));
     // Seen from further off, the ground between the stand's trunks is in the crowns' shade: it

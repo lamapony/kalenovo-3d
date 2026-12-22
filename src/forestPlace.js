@@ -33,10 +33,12 @@ export function cellAt(map, x, z) {
   return { layer, v: layerValue(layer, x, z) };
 }
 
-// An edge cell: a cell without trees within two cells (of its own layer).
-export function edgeAt(map, x, z) {
+// An edge cell: a cell without trees within two cells (of its own layer), or (keep) a place
+// nothing may stand one or two cells away along the axes (a road or a field through the wood).
+export function edgeAt(map, x, z, keep = null) {
   const { layer } = cellAt(map, x, z), c = layer.cell;
   for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if ((dx || dz) && !layerValue(layer, x + dx * c, z + dz * c)) return true;
+  if (keep) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (!keep(x + dx * c, z + dz * c)) return true;
   return false;
 }
 
@@ -56,7 +58,7 @@ export function plantChunk(map, cx, cz, { keep = () => true, ground = () => 0 } 
     if (!v || !keep(x, z)) continue;
     const ck = `${Math.floor((x + layer.half) / layer.cell)},${Math.floor((z + layer.half) / layer.cell)},${layer.cell}`;
     let edge = edges.get(ck);
-    if (edge === undefined) edges.set(ck, edge = edgeAt(map, x, z));
+    if (edge === undefined) edges.set(ck, edge = edgeAt(map, x, z, keep));
     const share = leaflessShare(layer, v), r = hash01(si, sj, 4);
     // Leafless: birch at the forest edge and in the leafless bands, larch among the pines.
     const kind = r >= share ? KIND.pine : edge || share >= .7 ? KIND.birch : KIND.larch;

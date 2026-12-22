@@ -369,32 +369,32 @@ function youngPineVariant(seed) {
 }
 
 // Siberian spruce in a front garden (Street View east/033): ~12 m, a narrow dense cone
-// (base width ~0.4 of the height) of drooping needle tiers from ~1 m up to a thin spire; the
-// trunk only shows at the foot. Mature pine needle cards, many whorls, no see-through gaps.
+// (base width ~0.4 of the height) of dark drooping tiers from ~1 m up to a thin spire; the trunk
+// only shows at the foot. Whorls every ~0.55 m, each bough a sagging tier: a wide card fan at the
+// tip hanging lower than the bough, a smaller one half way in, one at the stem (about a third of
+// the old 7,300 triangles; same places and sizes).
 // width: crown reach factor (passport tree.crownWidth; the east/033 spruce is narrower than the cone).
 function spruceVariant(seed, crownBase = .5, width = 1) {
   const random = randomGenerator(seed);
   const H = 12;
-  const trunk = new THREE.CylinderGeometry(.04, .16, H - 1.5, 7, 4);
+  const trunk = new THREE.CylinderGeometry(.04, .16, H - 1.5, 6, 2);
   trunk.translate(0, (H - 1.5) / 2, 0);
   const clumps = [], limbs = [];
-  const whorls = Math.round((H - crownBase) / .4);
+  const whorls = Math.round((H - crownBase) / .55);
   for (let i = 0; i < whorls; i++) {
     const t = i / (whorls - 1), y = crownBase + t * (H - crownBase - .6) + (random() - .5) * .15;
-    const nb = t > .85 ? 4 : 6 + Math.floor(random() * 3), spin = random() * Math.PI * 2;
+    const nb = t > .85 ? 4 : 5 + Math.floor(random() * 2), spin = random() * Math.PI * 2;
     for (let k = 0; k < nb; k++) {
       const a = spin + k / nb * Math.PI * 2 + (random() - .5) * .5;
-      // Cone outline with ragged jitter; spruce branches sweep down and lift at the tip.
+      // Cone outline with ragged jitter; the boughs sweep down and the tier hangs at the tip.
       const reach = ((1 - t) ** 1.1 * 3.4 * (.75 + random() * .45) + .3) * width;
-      const ca = Math.cos(a), sa = Math.sin(a), size = .5 + reach * .17;
-      // Three small tufts along the branch (tip, middle, inner) sagging to the tip: fine layered
-      // tiers, not big fronds.
-      for (const [f, n, lift] of [[.9, 6, -.25], [.62, 5, -.15], [.36, 4, -.05], [.14, 3, 0]])
-        clumps.push(needleCluster(random, [ca * reach * f, y - reach * .2 * f, sa * reach * f], a + (random() - .5) * .5, size * (.7 + f * .35), n, false, lift));
-      if (reach > .8) limbs.push(stripTo(limb(new THREE.Vector3(0, y, 0), new THREE.Vector3(ca * reach * .75, y - reach * .2, sa * reach * .75), .04, .015, 3), ['position', 'normal', 'uv']));
+      const ca = Math.cos(a), sa = Math.sin(a), size = .75 + reach * .24;
+      for (const [f, n, lift] of [[.84, 3, -.55], [.52, 2, -.35], [.22, 2, -.15]])
+        clumps.push(needleCluster(random, [ca * reach * f, y - reach * .3 * f, sa * reach * f], a + (random() - .5) * .5, size * (.75 + f * .4), n, false, lift));
+      if (reach > 1.2) limbs.push(stripTo(limb(new THREE.Vector3(0, y, 0), new THREE.Vector3(ca * reach * .7, y - reach * .25, sa * reach * .7), .04, .015, 3), ['position', 'normal', 'uv']));
     }
   }
-  clumps.push(needleCluster(random, [0, H - .5, 0], random() * 6.28, .7, 6, true));
+  clumps.push(needleCluster(random, [0, H - .5, 0], random() * 6.28, .7, 4, true));
   return { bark: mergeGeometries([stripTo(trunk, ['position', 'normal', 'uv']), ...limbs]), crown: mergeGeometries(clumps), H };
 }
 
@@ -541,8 +541,13 @@ function materials() {
   needles.name = 'pine needles + snow';
   // Siberian spruce (east/033): darker, bluer green than the pines, a little snow in winter.
   const spruceNeedles = needles.clone();
-  const spruceCol = needleCol.mul(vec3(.62, .7, .78));
-  spruceNeedles.colorNode = season.summer ? spruceCol : mix(spruceCol, color(SNOW_COLOR), snowK.mul(.75));
+  // Dark: a real spruce in a sunny village photo is about L 14, C 8, h 104; the tiers' lower
+  // side darker still. First snow dusts only the upper side of the tier tips (at most ~15 % from
+  // the side).
+  const spruceDark = mix(float(.55), float(1), smoothstep(-.2, .6, normalWorld.y));
+  const spruceCol = tex.rgb.dot(vec3(.3, .59, .11)).mul(vec3(.1, .14, .1)).add(vec3(.008, .012, .009)).mul(spruceDark).mul(variation);
+  const spruceSnow = smoothstep(.9, .99, normalWorld.y.add(mx_noise_float(positionWorld.mul(1.3)).mul(.15)));
+  spruceNeedles.colorNode = season.summer ? needleCol.mul(vec3(.62, .7, .78)) : mix(spruceCol, color(SNOW_COLOR), spruceSnow.mul(.35));
   spruceNeedles.name = 'spruce needles + snow';
   // Young pines on the hillocks are a fresh mid green, a touch yellower than the old street
   // pines (owner photo 2013).
