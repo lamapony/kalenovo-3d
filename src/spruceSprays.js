@@ -89,14 +89,17 @@ export function cardsOnRay(cards, phi, h, stop) {
 // the upper side of the outer half of a bough, 0 on hanging twigs) and a hash 0..1.
 // lite: the phone (fewer, larger cards). Pure.
 // The inner curtain: the near ring only (the hanging fringe of the boughs covers the outer one).
-const INNER_RINGS = [{ ...SPRAY_RINGS[0], wide: 1.7 }, { ...SPRAY_RINGS[1], wide: 2 }];
+// Only the near ring (inside .35 of the reach): the outer one stood in front of the tufts and caught the sun.
+const INNER_RINGS = [{ ...SPRAY_RINGS[0], wide: 1.7 }];
 export const SPRUCE = { H: 12, step: .42, foot: .325, top: .6 };
 export function spruceReach(t, width = 1) { return ((1 - t) ** .75 * SPRUCE.foot * SPRUCE.H + .25) * width; }
 // loaves: an array to receive the snow loaves (winter only), loafRandom their own stream, so the
 // cards stay the same with or without them. A loaf: { tris: [[x, y, z] x 3 per triangle], normals }.
 export const LOAF = { share: .45, shareLite: .3, from: .34, to: .95, wide: [.1, .22], thick: [.03, .07] };
-export function spruceCards(random, { crownBase = .5, width = 1, lite = false, loaves = null, loafRandom = null, twigRandom = null } = {}) {
+export function spruceCards(random, { crownBase = .5, width = 1, lite = false, loaves = null, loafRandom = null, twigRandom = null, tuftRandom = null } = {}) {
   const tw = twigRandom ?? lcg(Math.round(crownBase * 1000 + width * 100) + (lite ? 7 : 0) + 4099);
+  // Tufts and the short boughs have a stream of their own (tr), so the long boughs stay where they were.
+  const tr = tuftRandom ?? lcg(Math.round(crownBase * 1000 + width * 100) + (lite ? 7 : 0) + 7717);
   const { H } = SPRUCE, step = lite ? .5 : SPRUCE.step;
   const cards = [], whorls = [];
   const n = Math.round((H - crownBase) / step);
@@ -105,6 +108,12 @@ export function spruceCards(random, { crownBase = .5, width = 1, lite = false, l
     const t = i / (n - 1), y = crownBase + t * (H - crownBase - SPRUCE.top) + (random() - .5) * .12;
     const nb = t > .85 ? 4 : lite ? 5 : 5 + Math.floor(random() * 2), spin = random() * Math.PI * 2;
     whorls.push({ y, reach: spruceReach(t, width) * .93 });
+    // Short boughs (.5..0.75 of the reach) between the long ones, a little lower: no sky between the tiers.
+    if (t < .85 && !(lite && i % 2)) for (let k = 0; k < nb; k++) {
+      const a = spin + (k + .5 + (tr() - .5) * .3) / nb * Math.PI * 2, R = spruceReach(t, width) * (.5 + tr() * .25);
+      const sink = Math.tan((15 + tr() * 15) * Math.PI / 180), ys = y - .1 - tr() * .12, ca = Math.cos(a), sa = Math.sin(a);
+      tufts(cards, tr, f => [ca * R * f, ys - R * sink * f, sa * R * f], a, R, ys, lite, true);
+    }
     for (let k = 0; k < nb; k++) {
       const a = spin + (k + (random() - .5) * .5) / nb * Math.PI * 2;
       const R = spruceReach(t, width) * (.75 + random() * .35);
@@ -127,13 +136,16 @@ export function spruceCards(random, { crownBase = .5, width = 1, lite = false, l
           const corners = [q0, [q0[0] + e1[0], q0[1] + e1[1], q0[2] + e1[2]], [q1[0] + e1[0], q1[1] + e1[1], q1[2] + e1[2]], q1];
           if (side > 0) { const c = corners; [c[0], c[1], c[2], c[3]] = [c[1], c[0], c[3], c[2]]; }
           const toneA = .35 + .65 * f0 ** .8, toneB = .35 + .65 * f1 ** .8;
+          if (f0 > (lite ? .25 : TUFT.roofTo)) { random(); continue; }
           card(corners, [ca * .5 + ox * .5 * Math.cos(fall), 1 - s * 0, sa * .5 + oz * .5 * Math.cos(fall)], [toneA, toneA * .8, toneB * .8, toneB], f1 > .55 ? 1 : 0, 'roof');
         }
       }
+      // Tufts: one at the end, two or three on the outer 60 %, left and right by turns.
+      tufts(cards, tr, at, a, R, y, lite, false);
       if (loaves && loafRandom && loafRandom() < (lite ? LOAF.shareLite : LOAF.share)) loaves.push(snowLoaf(loafRandom, at, ca, sa, R, lite));
       // Hanging twigs: a fringe from .4 to .95 of the reach, on both sides of the bough: narrow
       // (8..14 cm) and long (25..45 cm), each a different length from its neighbour.
-      const h = Math.max(2, Math.round(R * .55 / (lite ? .9 : .34)));
+      const h = lite ? Math.max(1, Math.round(R * .55 / 2.4)) : 0;
       // Their own stream (tw), so the boughs stay where they were: the main stream takes the draws
       // of the old twigs (four each).
       for (let j = Math.max(1, Math.round(R * .6 / (lite ? .75 : .4))) * 4; j > 0; j--) random();
@@ -157,7 +169,7 @@ export function spruceCards(random, { crownBase = .5, width = 1, lite = false, l
   // Never one surface: each card's radius .7..1.1 of its ring, turned up to 25 degrees out of the
   // round and tilted up to 15, its own tone .25..0.5, the picture at its true scale (1.2 m a card).
   for (const c of inner) {
-    const k = .7 + tw() * .4, yaw = (tw() - .5) * 2 * 25 * Math.PI / 180, tilt = (tw() - .5) * 2 * 15 * Math.PI / 180, tone = .25 + tw() * .25;
+    const k = .7 + tw() * .4, yaw = (tw() - .5) * 2 * 25 * Math.PI / 180, tilt = (tw() - .5) * 2 * 15 * Math.PI / 180, tone = .45 + tw() * .2;
     const [p0, p1, , p3] = c.corners;
     const cx = (p0[0] + p1[0]) / 2, cy = p0[1], cz = (p0[2] + p1[2]) / 2;
     const ex = p1[0] - p0[0], ez = p1[2] - p0[2], el = Math.hypot(ex, ez), w = el, len = Math.hypot(p3[0] - p0[0], p3[1] - p0[1], p3[2] - p0[2]);
@@ -172,7 +184,8 @@ export function spruceCards(random, { crownBase = .5, width = 1, lite = false, l
       const rx = dx * cyw - dz * syw, rz = dx * syw + dz * cyw;
       return [cx * k + rx, cy + dy, cz * k + rz];
     });
-    const [nx, ny, nz] = c.normal, normal = [nx * cyw - nz * syw, ny, nx * syw + nz * cyw];
+    // Turned away from the light (looking down): the depth stays black in the sun too.
+    const [nx, , nz] = c.normal, normal = normalise([(nx * cyw - nz * syw) * .3, -1, (nx * syw + nz * cyw) * .3]);
     const us = Math.min(1, len / 1.2), vs = Math.min(1, w / 1.2), u0 = tw() * (1 - us), v0 = tw() * (1 - vs);
     cards.push({ corners, normal, tone: [tone, tone, tone, tone], snow: 0, hash: random(), kind: 'inner', uv: [[u0, v0], [u0, v0 + vs], [u0 + us, v0 + vs], [u0 + us, v0]] });
   }
@@ -182,6 +195,56 @@ export function spruceCards(random, { crownBase = .5, width = 1, lite = false, l
     card([[-sa * .12, y0, ca * .12], [sa * .12, y0, -ca * .12], [sa * .05 + ca * .05, H, -ca * .05 + sa * .05], [-sa * .05 + ca * .05, H, ca * .05 + sa * .05]], [ca, .4, sa], [.6, .6, 1, 1], 0, 'top');
   }
   return cards;
+}
+
+// Tufts: every bough ends in a round hanging brush and carries two or three more on its outer 60 %,
+// to the left and the right by turns (a short side bough each). A tuft is 3..5 cards of 35..60 cm
+// leaving one point, fanned over about 100 degrees, drooping 20..60 degrees, each rolled about its
+// axis so that from the front it is a round brush; faces outwards and upwards; tone light at the
+// point and on the upper edge, dark below. Each card takes another part of the picture.
+export const TUFT = { len: [.35, .6], fan: 100, droop: [20, 60], roofTo: .45 };
+function tufts(cards, r, at, a, R, y0, lite, short) {
+  const sides = short ? (lite ? 0 : 1) : (lite ? 1 + Math.floor(r() * 2) : 2 + Math.floor(r() * 2));
+  let side = r() < .5 ? -1 : 1;
+  const spots = [];
+  // The end tuft sits back so its tip lands about at the reach.
+  const lenTip = TUFT.len[0] + r() * (TUFT.len[1] - TUFT.len[0]);
+  spots.push({ f: Math.max(.6, 1 - lenTip * .4 / R), heading: a, len: lenTip, off: 0 });
+  for (let j = 0; j < sides; j++) {
+    const f = .4 + .5 * (j + .3 + r() * .5) / sides, turn = side * (45 + r() * 25) * Math.PI / 180;
+    spots.push({ f, heading: a + turn, len: (TUFT.len[0] + r() * (TUFT.len[1] - TUFT.len[0])) * .9, off: .1 + r() * .15 });
+    side = -side;
+  }
+  // One more near the trunk on the long boughs (desktop): the curtain behind is covered.
+  if (!short && !lite) for (const s of [side]) spots.push({ f: .22 + r() * .14, heading: a + s * (55 + r() * 30) * Math.PI / 180, len: TUFT.len[0] + r() * .1, off: .05 + r() * .1, few: true });
+  for (const { f, heading, len, off, few } of spots) {
+    const p = at(f), px = p[0] + Math.cos(heading) * off, pz = p[2] + Math.sin(heading) * off, py = p[1] - off * .2;
+    const m = lite || few ? 3 : 3 + Math.floor(r() * (short ? 2 : 3)), spin = (r() - .5) * .4;
+    for (let k = 0; k < m; k++) {
+      const az = heading + spin + ((k + .5) / m - .5) * TUFT.fan * Math.PI / 180 + (r() - .5) * .2;
+      const dr = (TUFT.droop[0] + r() * (TUFT.droop[1] - TUFT.droop[0])) * Math.PI / 180, l = len * (.85 + r() * .3) * (lite ? 1.2 : 1);
+      const d = [Math.cos(az) * Math.cos(dr), -Math.sin(dr), Math.sin(az) * Math.cos(dr)];
+      const h = [-Math.sin(az), 0, Math.cos(az)];
+      // d x h (points up and out of the card), the roll mixes it into the width.
+      const up = [d[1] * h[2] - d[2] * h[1], d[2] * h[0] - d[0] * h[2], d[0] * h[1] - d[1] * h[0]];
+      const roll = (r() - .5) * 2 * 50 * Math.PI / 180, cr = Math.cos(roll), sr = Math.sin(roll);
+      const w = [h[0] * cr + up[0] * sr, h[1] * cr + up[1] * sr, h[2] * cr + up[2] * sr];
+      const wt = l * (.45 + r() * .1) / 2, wb = wt * .8;
+      const tip = [px + d[0] * l, py + d[1] * l, pz + d[2] * l];
+      const corners = [
+        [px - w[0] * wb, py - w[1] * wb, pz - w[2] * wb], [px + w[0] * wb, py + w[1] * wb, pz + w[2] * wb],
+        [tip[0] + w[0] * wt, tip[1] + w[1] * wt, tip[2] + w[2] * wt], [tip[0] - w[0] * wt, tip[1] - w[1] * wt, tip[2] - w[2] * wt],
+      ];
+      // Light at the point and on the upper edge, dark at the lower edge of the tip.
+      const base = .55 + .35 * f, hi = Math.min(1, .8 + .25 * f), lo = .45;
+      const tone = [base, base, w[1] > 0 ? hi : lo, w[1] > 0 ? lo : hi];
+      // The whole picture (scaled to the card): its own ragged ends all round; mirrored by turns.
+      const m0 = r() < .5 ? 0 : 1, m1 = 1 - m0;
+      const uv = [[0, m0], [0, m1], [1, m1], [1, m0]];
+      const nrm = up[1] < 0 ? up.map(v => -v) : up;
+      cards.push({ corners, normal: normalise([nrm[0] + Math.cos(az) * .3, nrm[1] + .6, nrm[2] + Math.sin(az) * .3]), tone, snow: short ? 0 : 1, hash: r(), kind: 'tuft', uv });
+    }
+  }
 }
 
 // A snow loaf on the upper side of a bough from LOAF.from to LOAF.to of its reach: a low rounded
