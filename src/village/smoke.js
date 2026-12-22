@@ -3,11 +3,11 @@ import * as THREE from 'three/webgpu';
 import { instancedBufferAttribute, time, fract, vec3, vec2, float, sin, cos, smoothstep, uv, mx_noise_float, uniform } from 'three/tsl';
 import { randomGenerator } from '../geo.js';
 
-// One soft plume per chimney: 24 overlapping, wide, very soft puffs per source (one instanced
-// draw as before). Near the chimney they start about 0.7 m wide and rise slowly while they grow
-// quickly (spacing well under their size), so they merge into one plume that widens and thins
-// with height; 12 smaller puffs 0.6 m apart read as a chain of round beads.
-export function createSmoke(sources, { puffs = 24 } = {}) {
+// One soft plume per chimney: 12 wide, very soft puffs per source (one instanced draw, the same
+// sprites as before). Near the chimney they start about 0.7 m wide and rise slowly while they
+// grow quickly (spacing well under their size), so they merge into one plume that widens and
+// thins with height; rising evenly 0.6 m apart at 0.45 m they read as a chain of round beads.
+export function createSmoke(sources, { puffs = 12 } = {}) {
   const random = randomGenerator(611);
   const data = new Float32Array(sources.length * puffs * 4);
   let n = 0;
@@ -24,8 +24,9 @@ export function createSmoke(sources, { puffs = 24 } = {}) {
   const t = fract(time.mul(.07).add(p.w));
   const wind = vec3(1, 0, -.45).mul(t.mul(t).mul(5.5));
   const wobble = vec3(sin(time.mul(.6).add(p.w.mul(31))), float(0), cos(time.mul(.5).add(p.w.mul(17)))).mul(t.mul(.6));
-  // Rise eases out (fast at the chimney, slower aloft), size grows with the square root of age.
-  const rise = float(1).sub(float(1).sub(t).mul(float(1).sub(t))).mul(6.5);
+  // Rise eases in (slow at the chimney, where the puffs crowd and overlap, faster aloft, where
+  // they are wide), size grows with the square root of age.
+  const rise = t.mul(t.sqrt()).mul(7);
   material.positionNode = p.xyz.add(vec3(0, rise, 0)).add(wind).add(wobble.mul(.6));
   material.scaleNode = vec2(t.sqrt().mul(2.9).add(.7));
   material.rotationNode = p.w.mul(40).add(time.mul(.1));

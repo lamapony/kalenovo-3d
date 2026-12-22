@@ -81,9 +81,12 @@ function roofMaterial(kind) {
     // dominate: a clear step at every course with its thin shadow line, and a soft shallow
     // 0.37 m wave across (a strong wave read as black and red bands down the slope).
     const ph = u.div(.37).mul(TAU), fv = fract(v.div(.35));
-    du = cos(ph).mul(.16);
+    du = cos(ph).mul(.08);
     dv = mix(float(1.3), float(-.1), smoothstep(.0, .05, fv));
-    ao = smoothstep(.0, .07, fv).mul(.5).add(.5).mul(sin(ph).mul(.5).add(.5).mul(.05).add(.95));
+    ao = smoothstep(.0, .08, fv).mul(.55).add(.45).mul(sin(ph).mul(.5).add(.5).mul(.04).add(.96));
+    // The step's shadow also takes the sky's reflection off the metal (aoNode: indirect light),
+    // or the bright reflected sky hid the course lines.
+    m.aoNode = mix(smoothstep(.0, .08, fv).mul(.6).add(.4), float(1), far);
     albedo = tint.mul(weather(u, v, .45));
     rough = float(season.summer ? .34 : .38); metal = float(season.summer ? .42 : .32);
   } else if (kind === 'seam') {
