@@ -201,3 +201,6 @@ export function addSnowFill(material) {
   material.userData.snowFill = true;
   return material;
 }
+
+// The sun direction and the fill's day strength, read by the multiplying snow decals (snow/decal.js).
+export { sunDir as fillSunDirection, strength as fillStrength };

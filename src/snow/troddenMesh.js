@@ -6,10 +6,9 @@
 // the far wall of a print and leaves the near one blue in the sky's light.
 import * as THREE from 'three/webgpu';
 import {
-  attribute, uv, vec2, vec3, vec4, float, mix, smoothstep, abs, fract, floor, sin, max, min, step, normalize,
-  texture, positionWorld, cameraViewMatrix,
+  attribute, uv, vec2, vec3, float, mix, smoothstep, abs, fract, floor, sin, max, step, normalize,
 } from 'three/tsl';
-import { textureSet } from '../textures.js';
+import { decalMaterial, relight } from './decal.js';
 import { KINDS } from './trodden.js';
 
 // Resampled polyline every `step` m: [{ p, t }] with unit tangent t.
@@ -31,15 +30,17 @@ export function troddenGeometry(strokes, height, { lift = .02 } = {}) {
     const step = st.kind === KINDS.cow ? 2 : 1;
     const pts = resample(st.points, step);
     if (pts.length < 2) continue;
-    let s = 0;
+    const along = [0];
+    for (let i = 1; i < pts.length; i++) along.push(along[i - 1] + Math.hypot(pts[i].p[0] - pts[i - 1].p[0], pts[i].p[1] - pts[i - 1].p[1]));
+    const total = along[along.length - 1];
     const base = pos.length / 3;
     pts.forEach(({ p, t }, i) => {
-      if (i) s += Math.hypot(p[0] - pts[i - 1].p[0], p[1] - pts[i - 1].p[1]);
+      const s = along[i];
       const nx = -t[1], nz = t[0];
       // Two vertices across: the profile is drawn by the shader from v, the strip is flat.
       for (const v of [-1, 1]) {
         const x = p[0] + nx * v * st.width / 2, z = p[1] + nz * v * st.width / 2;
-        pos.push(x, height(x, z) + lift, z); uvs.push(s, v); info.push(st.kind, st.seed, st.width); tan.push(t[0], t[1]);
+        pos.push(x, height(x, z) + lift, z); uvs.push(s, v); info.push(st.kind, st.seed, st.width, total); tan.push(t[0], t[1]);
       }
       if (i) { const a = base + (i - 1) * 2, b = a + 2; idx.push(a, a + 1, b, a + 1, b + 1, b); } // wound to face up
     });
@@ -48,7 +49,7 @@ export function troddenGeometry(strokes, height, { lift = .02 } = {}) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  g.setAttribute('stroke', new THREE.Float32BufferAttribute(info, 3));
+  g.setAttribute('stroke', new THREE.Float32BufferAttribute(info, 4));
   g.setAttribute('along', new THREE.Float32BufferAttribute(tan, 2));
   g.setIndex(idx);
   g.computeBoundingSphere();
@@ -71,7 +72,7 @@ function relief(kind, seed, W, s, p) {
   const ds = fract(s.div(.36)).sub(.5).mul(.36), dp = p.sub(pc);
   const q = ds.div(.145).pow(2).add(dp.div(.055).pow(2));
   const boot = fall(.55, 1, q).mul(step(hash(k.add(17), seed), .75));
-  const pathH = pathDip.mul(-.03).sub(boot.mul(.02));
+  const pathH = pathDip.mul(-.03).sub(boot.mul(.035));
   const pathC = max(pathDip, boot.mul(.8));
   // Tyre: two stripes .2 m wide 1.5 m apart, a coarse chevron tread.
   const tq = abs(ap.sub(.75));
@@ -95,26 +96,26 @@ function relief(kind, seed, W, s, p) {
 }
 
 export function troddenMaterial() {
-  const snow = textureSet('snow');
-  const m = new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
-  const info = attribute('stroke', 'vec3'), kind = info.x, seed = info.y, W = info.z;
+  const m = decalMaterial('trodden snow');
+  const info = attribute('stroke', 'vec4'), kind = info.x, seed = info.y, total = info.w;
   const along = attribute('along', 'vec2');
-  const s = uv().x, p = uv().y.mul(W).mul(.5);
+  const s = uv().x;
+  // The outline wanders: width +-15 % along the stroke, the ends fade over up to .6 m.
+  const wob = sin(s.mul(1.7).add(seed.mul(20))).mul(.5).add(sin(s.mul(4.3).add(seed.mul(7))).mul(.5));
+  const W = info.z.mul(wob.mul(.15).add(.85)), p = uv().y.mul(info.z).mul(.5);
+  const endLen = total.div(3).min(.6).max(.05);
+  const ends = smoothstep(0, endLen, s).mul(smoothstep(0, endLen, total.sub(s)));
   const r0 = relief(kind, seed, W, s, p), rs = relief(kind, seed, W, s.add(.012), p), rp = relief(kind, seed, W, s, p.add(.012));
   const dhs = rs.h.sub(r0.h).div(.012), dhp = rp.h.sub(r0.h).div(.012);
   const T = vec3(along.x, 0, along.y), B = vec3(along.y.negate(), 0, along.x);
   const nWorld = normalize(vec3(0, 1, 0).sub(T.mul(dhs)).sub(B.mul(dhp)));
-  m.normalNode = cameraViewMatrix.mul(vec4(nWorld, 0)).xyz.normalize();
-  const pw = positionWorld.xz;
-  const snowCol = texture(snow.color, pw.div(3.2)).rgb.mul(vec3(.96, .96, .97));
-  // Pressed snow is greyer and a touch brown in the middle of a path (sand, grime).
-  const grey = mix(vec3(1), vec3(.8, .79, .78), r0.c.mul(step(kind, float(KINDS.path + .5))).mul(.8));
-  m.colorNode = snowCol.mul(grey);
-  m.roughnessNode = mix(float(.92), float(.75), r0.c);
-  // Visible where pressed or tilted: the flat untouched snow between stays the ground's own.
-  const tilt = min(dhs.abs().add(dhp.abs()).mul(4), float(1));
-  m.opacityNode = max(r0.c.mul(.85), tilt).mul(fall(.8, 1, abs(uv().y)));
-  m.name = 'trodden snow';
+  // Pressed snow is greyer and a touch brown in the middle of a path (sand, grime); tyre tracks a
+  // little polished and grey.
+  const isTyre = step(abs(kind.sub(KINDS.tyre)), float(.5));
+  const grey = mix(vec3(1), mix(vec3(.8, .79, .79), vec3(.86, .86, .87), isTyre), r0.c.mul(.9));
+  m.colorNode = relight(nWorld, grey);
+  // Faded out across the strip's last fifth, so its edge is never a line.
+  m.opacityNode = fall(W.div(info.z).sub(.2), W.div(info.z), abs(uv().y)).mul(ends);
   return m;
 }
 

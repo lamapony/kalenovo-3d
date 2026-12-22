@@ -88,7 +88,7 @@ function wandering(a, b, random, wander, step = 1.2) {
 
 // All strokes of the street. street: the main street's centreline; roadHalf its half width;
 // noPavement(s): true where the street has no pavement at chainage s; posts: [[x, z]] fence posts.
-export function troddenStrokes(gates, street, { roadHalf = 5, lane = roadHalf * .38, noPavement = () => true, posts = [], seed = 2611 } = {}) {
+export function troddenStrokes(gates, street, { roadHalf = 5, lane = roadHalf * .38, noPavement = () => true, posts = [], patches = [], seed = 2611 } = {}) {
   const random = randomGenerator(seed), strokes = [];
   const edge = roadHalf + .4;
   for (const g of gates) {
@@ -110,6 +110,13 @@ export function troddenStrokes(gates, street, { roadHalf = 5, lane = roadHalf * 
       const p2 = [g.x + g.nx * 4, g.z + g.nz * 4];
       strokes.push({ kind: KINDS.tyre, points: bezier(p0, p1, p2, inYard, 1), width: 2.2, seed: random() });
     }
+  }
+  // Trodden patches where people stand (patches: [{ x, z, nx, nz, len, width }], street.js).
+  // Own random stream, so no other stroke moves.
+  const patchRandom = randomGenerator(seed + 5);
+  for (const q of patches) {
+    const c = [q.x + q.nx * 1.1, q.z + q.nz * 1.1], tx = q.nz, tz = -q.nx, h = q.len / 2;
+    strokes.push({ kind: KINDS.path, points: wandering([c[0] - tx * h, c[1] - tz * h], [c[0] + tx * h, c[1] + tz * h], patchRandom, .3, .5), width: q.width, seed: patchRandom() });
   }
   // Along the front fences where there is no pavement: one path linking the footpaths, about 1.3 m
   // on the street side of the fence line (gates sorted along the street, per side).
