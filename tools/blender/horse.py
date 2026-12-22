@@ -47,6 +47,7 @@ H_UP = np.array([0, -H_DIR[2], H_DIR[1]])
 H0 = POLL + H_UP * -.01
 BAND = .10  # joint blend band (m): knee, hock, poll
 NECK_BAND = .7  # neck base (see rig_of)
+THROAT_BAND = .1  # jaw weight fading back along the throat (see rig_of)
 
 
 def smooth(e0, e1, v):
@@ -318,9 +319,12 @@ def rig_of(V):
     # over NECK_BAND, not BAND, or the crest and the throat fold at the base.
     w[neck] = smooth(-.01, NECK_BAND, sn[neck])
     sh = (V - POLL) @ H_DIR
-    inhead = neck & (sh > -BAND / 2) & ((V - POLL) @ NECK_DIR > -.12)
+    sp = (V - POLL) @ NECK_DIR
+    # Grazing opens the throat by 1.8 rad: behind the jowl the weight also fades back along the neck
+    # (THROAT_BAND), or the jaw's edge at the throat stretches into one flat wedge.
+    inhead = neck & (sh > -BAND / 2) & (sp > -.12 - THROAT_BAND)
     part[inhead] = PART['jaw']
-    w[inhead] = smooth(-BAND / 2, BAND / 2, sh[inhead])
+    w[inhead] = smooth(-BAND / 2, BAND / 2, sh[inhead]) * smooth(-.12 - THROAT_BAND, -.06, sp[inhead])
     # Legs. Upper parts: the shoulder and the haunch turn about pivots ~.35 m inside the trunk, so
     # their weight rises from 0 at the pivot's height to 1 where the leg leaves the trunk (a band
     # of ~.35 m, the skin over shoulder and thigh moves with the leg a little); the territory fades
