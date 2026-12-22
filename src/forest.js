@@ -522,11 +522,11 @@ function materials() {
   const sv = attribute('color', 'vec3');
   const brown = mix(vec3(1), vec3(1.12, 1, .78), step(.75, sv.z));
   const spruceDark = mix(float(.6), float(1), smoothstep(-.3, .6, normalWorld.y)).mul(sv.x);
-  const spruceCol = stex.rgb.mul(vec3(.36, .46, .38)).mul(brown).mul(spruceDark).mul(variation);
+  const spruceCol = stex.rgb.mul(vec3(.32, .5, .34)).mul(brown).mul(spruceDark).mul(variation);
   // Snow pads on the roof of the outer boughs only (g), where the face looks up, broken by a
   // world-fixed noise with soft edges (15..25 % of the crown seen from the side).
   const padNoise = mx_noise_float(positionWorld.mul(vec3(1.3, 2.2, 1.3))).mul(.5).add(.5).add(mx_noise_float(positionWorld.mul(6)).mul(.1));
-  const spruceSnow = smoothstep(.36, .6, padNoise.add(normalWorld.y.sub(.6).mul(.3))).mul(sv.y).mul(smoothstep(.25, .6, normalWorld.y));
+  const spruceSnow = smoothstep(.31, .58, padNoise.add(normalWorld.y.sub(.6).mul(.3))).mul(sv.y).mul(smoothstep(.25, .6, normalWorld.y));
   spruceNeedles.colorNode = season.summer ? stex.rgb.mul(tint).mul(vec3(.85, 1.05, .95)).mul(sv.x.mul(.5).add(.5)) : mix(spruceCol, color(SNOW_COLOR), spruceSnow.mul(.85));
   spruceNeedles.name = 'spruce needles + snow';
   // Young pines on the hillocks are a fresh mid green, a touch yellower than the old street
