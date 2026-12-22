@@ -17,9 +17,8 @@ import { forestAt } from './forestMap.js';
 import { createStands } from './forestStands.js';
 import { hash01, KIND, STAND } from './forestPlace.js';
 import { drawSpruce, drawPine, drawBirch, coverageMips, gardenTwigStrokes, strokeLevels } from './cardTextures.js';
-import { addStandCover, addStandRamp } from './canopy.js';
+import { addStandCover, addStandRamp, fillCanopy } from './canopy.js';
 import { createVillageWoods } from './villageWoods.js';
-import { fillCanopy } from './canopy.js';
 import { PHOTO_2013, createMounds } from './mounds.js';
 import { spruceCards, SPRUCE } from './spruceSprays.js';
 
