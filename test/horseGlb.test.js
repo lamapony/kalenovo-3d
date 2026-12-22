@@ -6,6 +6,8 @@ import { glbToHorseLevels, horsePivots, HORSE_GLB_LIMITS, validateHorseLevel } f
 import { PART, PART_COUNT } from '../src/life/dog/model.js';
 import { createLife } from '../src/life/index.js';
 import { markerViolations } from './markerRule.js';
+import { drawHairLocks, HAIR_LOCKS, HAIR_TONE_SCALE } from '../src/cardTextures.js';
+import { randomGenerator } from '../src/geo.js';
 import { horsePoses, posedVertex, skinTopology, flippedTriangles } from './horsePose.js';
 import { osm, meta, rects, fences, railings } from './actorsWorld.js';
 
@@ -23,8 +25,8 @@ const extent = (g, keep) => {
   return { lo, hi };
 };
 
-test('horse.glb: at most 150 KB, near <= 7,000 triangles, mid no more than the procedural mid (the phone draws no more)', () => {
-  assert.ok(statSync(FILE).size <= 150 * 1024, `${statSync(FILE).size} bytes`);
+test('horse.glb: at most 185 KB, near <= 7,000 triangles, mid no more than the procedural mid (the phone draws no more)', () => {
+  assert.ok(statSync(FILE).size <= 185 * 1024, `${statSync(FILE).size} bytes`);
   assert.ok(levels.near.triangles <= 7000 && levels.near.triangles > 4 * levels.mid.triangles, `near ${levels.near.triangles}`);
   assert.ok(levels.mid.triangles <= buildHorseGeometry({ level: 'mid' }).triangles, `mid ${levels.mid.triangles}`);
   assert.ok(levels.mid.triangles <= HORSE_LEVELS.mid.triangles && HORSE_GLB_LIMITS.near <= 7000);
@@ -95,7 +97,7 @@ test('horse.glb skin: closed in every gait and the grazing pose, and (near) no f
   }
 });
 
-test('horse.glb hair cards: 40..60 in the mane, some to the right, the forelock to the eyes, the tail to .26, an outline fringe (near)', () => {
+test('horse.glb hair cards: 80..100 in the mane (two layers and the crest hairs), some to the right, the forelock to the eyes, the tail to .26, an outline fringe (near)', () => {
   // Root vertex copies of the cards of a part (above the neck's axis for the mane: not the throat's fringe).
   const up = [0, .67, .74], pivot = [0, 1.12, -.52];
   const roots = (part, keep = () => true) => {
@@ -110,7 +112,16 @@ test('horse.glb hair cards: 40..60 in the mane, some to the right, the forelock 
   // A card's root: two vertices, in one and two triangles of the strip, on two sides -> 6 copies.
   const mane = roots(PART.head, i => [0, 1, 2].reduce((d, k) => d + (g.position[i * 3 + k] - pivot[k]) * up[k], 0) > 0);
   const cards = mane.n / 6;
-  assert.ok(cards >= 40 && cards <= 60, `mane cards ${cards}`);
+  assert.ok(cards >= 80 && cards <= 100, `mane cards ${cards}`);
+  // Every card vertex names a drawn lock and its side: green lock + across in 0..HAIR_LOCKS, both
+  // edges of the same lock on every card triangle (no lock mixed into another).
+  for (let t = 0; t < g.vertices; t += 3) {
+    if (!(g.color[t * 3] < -1.5)) continue;
+    const ys = [0, 1, 2].map(k => g.color[(t + k) * 3 + 1]);
+    for (const y of ys) assert.ok(y >= 0 && y <= HAIR_LOCKS + 1e-6, `green ${y}`);
+    assert.ok(Math.max(...ys) - Math.min(...ys) <= 1 + 1e-6, `card triangle spans locks ${ys}`);
+    assert.ok(new Set(ys.map(y => Math.round(y * 100))).size === 2, `card triangle not across the card ${ys}`);
+  }
   let left = 0, right = 0;
   for (let i = 0; i < g.vertices; i++) if (id(g, i) === PART.head && g.color[i * 3] < -2.9) { if (g.position[i * 3] > .08) right++; else if (g.position[i * 3] < -.08) left++; }
   assert.ok(right > 0 && right < left / 2, `card tips to the right ${right}, to the left ${left}`);
@@ -173,4 +184,25 @@ test('horse colours: the points are not pitch black; hair, hoof and muzzle skin 
   const lab = rgb => { const f = v => (v > .008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116); const X = (.4124 * rgb[0] + .3576 * rgb[1] + .1805 * rgb[2]) / .95047, Y = .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2], Z = (.0193 * rgb[0] + .1192 * rgb[1] + .9505 * rgb[2]) / 1.08883; const a = 500 * (f(X) - f(Y)), b = 200 * (f(Y) - f(Z)); return { C: Math.hypot(a, b), h: (Math.atan2(b, a) * 180 / Math.PI + 360) % 360 }; };
   const { C, h } = lab(HORSE_COATS[1][0]);
   assert.ok(h > 60 && h < 72 && C < 30, `chestnut C ${C.toFixed(1)} h ${h.toFixed(0)}`);
+});
+
+test('drawn hair locks: 40..70 hairs a lock, closed at the root, tones .6..1.5 of the mean, every stroke in its own lock', () => {
+  const W = 256 * HAIR_LOCKS, H = 512, segs = [], tones = new Set();
+  let style = '';
+  const g = {
+    lineCap: '', lineWidth: 1,
+    set strokeStyle(v) { style = v; }, get strokeStyle() { return style; },
+    beginPath() {}, stroke() {},
+    moveTo(x, y) { this.p = [x, y]; },
+    lineTo(x, y) { segs.push([...this.p, x, y]); tones.add(style); },
+  };
+  const counts = drawHairLocks(g, W, H, randomGenerator(4021));
+  assert.equal(counts.length, HAIR_LOCKS);
+  for (const n of counts) assert.ok(n >= 40 && n <= 70, `hairs ${n}`);
+  const levels = [...tones].map(t => Number(t.match(/\d+/)[0]) / 255 * HAIR_TONE_SCALE);
+  assert.ok(Math.min(...levels) >= .59 && Math.max(...levels) <= 1.51 && Math.max(...levels) - Math.min(...levels) > .8, `tones ${levels}`);
+  // Roots on the top row; no stroke crosses into the next lock (u sampled per lock).
+  const roots = segs.filter(s => s[1] === 0);
+  assert.ok(roots.length >= 4 * 40);
+  for (const [x0, , x1] of segs) assert.equal(Math.floor(Math.min(x0, x1) / 256), Math.floor(Math.max(x0, x1) / 256), `stroke ${x0}..${x1}`);
 });

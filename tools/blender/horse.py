@@ -505,8 +505,10 @@ def crest_top(sv):
     return c + NECK_UP * us[np.argmax(d > 0)]
 
 
-def card(pc, pts, across, width, normals, part, shade, mask):
-    """A hair card along pts (root first), `width` across, tapering to .6 at the tip."""
+def card(pc, pts, across, width, normals, part, lock, mask):
+    """A hair card along pts (root first), `width` across, tapering to .6 at the tip. COLOR_0: r .5 + .5 v
+    (v 0 at the root .. 1 at the tip), g (lock + across) / LOCKS (which drawn lock of the hair picture,
+    animals/mesh.js horseHair, and 0..1 across the card), b the mask."""
     across = norm3(across)
     verts, cols, ns, tris = [], [], [], []
     n = len(pts)
@@ -515,7 +517,7 @@ def card(pc, pts, across, width, normals, part, shade, mask):
         h = width * (1 - .4 * t) / 2
         for sgn in (-1, 1):
             verts.append(np.array(q) + across * h * sgn)
-            cols.append([.5 + .5 * t, shade, mask, 1.0])
+            cols.append([.5 + .5 * t, (lock % LOCKS + (sgn + 1) / 2) / LOCKS, mask, 1.0])
             ns.append(normals[i])
     for i in range(n - 1):
         a, b, c, d = 2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 3
@@ -538,6 +540,13 @@ def card(pc, pts, across, width, normals, part, shade, mask):
     pc.add(verts + verts, tris, [side(q, 1) for q in ns] + [side(q, -1) for q in ns], cols + cols, part)
 
 
+LOCKS = 4  # cardTextures.js HAIR_LOCKS
+
+
+def lock_of(k):
+    return int(hash1(k) * LOCKS) % LOCKS
+
+
 def surface_y(x, z, y0=.3, y1=1.5):
     ys = np.linspace(y0, y1, 241)
     d = horse_sdf(np.array([[x, y, z] for y in ys], np.float32))
@@ -555,7 +564,7 @@ def fringe(pc):
             y = surface_y(x + .01 * hash1(k), z)
             root = np.array([x, y + .012, z + .01 * hash1(k + 3)])
             length = .035 + .03 * hash1(k + 9)
-            card(pc, [root, root + (down + [np.sign(x) * .25, 0, 0]) * length], [0, 0, 1], .065, [norm3([x * 2, -1, 0])] * 2, 'body', .8, 0)
+            card(pc, [root, root + (down + [np.sign(x) * .25, 0, 0]) * length], [0, 0, 1], .065, [norm3([x * 2, -1, 0])] * 2, 'body', lock_of(k + 300), 0)
     for j in range(7):  # under the jaw and down the throat
         for x in (-.035, .035):
             k += 1
@@ -569,18 +578,18 @@ def fringe(pc):
             d = horse_sdf(np.array([[c[0], y, c[2]] for y in ys], np.float32))
             root = np.array([c[0], ys[np.argmax(d > 0)] + .012, c[2]])
             length = .04 + .03 * hash1(k + 21)
-            card(pc, [root, root + (down + [np.sign(x) * .2, 0, 0]) * length], [0, 0, 1], .06, [norm3([x * 4, -1, 0])] * 2, part, .8, 0)
+            card(pc, [root, root + (down + [np.sign(x) * .2, 0, 0]) * length], [0, 0, 1], .06, [norm3([x * 4, -1, 0])] * 2, part, lock_of(k + 300), 0)
     for s in (-1, 1):  # behind the elbows
         for j in range(3):
             k += 1
             root = outside(np.array([s * FRONT['x'] * .95, .66 + .03 * j, FRONT['z'] + .1]), -.01)
-            card(pc, [root, root + norm3([0, -1, .4]) * (.05 + .02 * hash1(k))], [1, 0, 0], .05, [norm3([0, -.3, 1])] * 2, 'body', .8, 0)
+            card(pc, [root, root + norm3([0, -1, .4]) * (.05 + .02 * hash1(k))], [1, 0, 0], .05, [norm3([0, -.3, 1])] * 2, 'body', lock_of(k + 300), 0)
     for x, z, low in ((-FRONT['x'], FRONT['z'], 'legFLl'), (FRONT['x'], FRONT['z'], 'legFRl'),
                       (-HIND['x'], HIND['hockZ'] - .05, 'legHLl'), (HIND['x'], HIND['hockZ'] - .05, 'legHRl')):
         for j in range(2):  # fetlock feathers
             k += 1
             root = np.array([x + (j - .5) * .03, .22, z + .035])
-            card(pc, [root, root + norm3([0, -1, .35]) * (.06 + .02 * hash1(k))], [1, 0, 0], .05, [norm3([0, -.2, 1])] * 2, low, .9, 1)
+            card(pc, [root, root + norm3([0, -1, .35]) * (.06 + .02 * hash1(k))], [1, 0, 0], .05, [norm3([0, -.2, 1])] * 2, low, lock_of(k + 300), 1)
 
 
 def pieces(level):
@@ -619,27 +628,43 @@ def pieces(level):
         pc.loft(rings if fine else [rings[0], rings[2]], name, lambda t, a: coatc(.66 if math.sin(a) < -.3 else .95, .55 * smooth(.6, 1, t)), 8 if fine else 4, tip=base + tilt * .125)
     # Hair cards (B): flat strips, v = 0 at the root .. 1 at the tip in COLOR_0.r (.5 + .5 v); the
     # material draws the strands along them and cuts the ragged tips (animals/mesh.js horseHair).
-    # Mane: 50 cards from the crest, most falling to the left side, some to the right, uneven.
-    n = 50 if fine else 14
-    for j in range(n):
-        sv = .24 + .64 * (j + .2 + .6 * hash1(j)) / n
+    # Mane: 50 cards from the crest, most falling to the left side, about a fifth to the right, 30..38 cm
+    # (shorter near the poll), in 4 pieces bending with the neck, 1.5 cm over the skin at the root
+    # and lifting off to 3.5 cm at the tip; under them (near) a second, shorter layer, and short
+    # hairs standing up along the crest. Each card shows one drawn lock (lock_of).
+    def mane_card(j, side, length, lift, width):
+        sv = .24 + .64 * (j % 50 + .2 + .6 * hash1(j)) / 50
         top = crest_top(sv)
-        side = -1 if hash1(j + 7) > .22 else 1
-        length = H * (.15 + .09 * hash1(j + 40)) * (.75 if sv > .78 else 1)
         down = norm3([side * .2, -1 - .9 * NECK_UP[1], -.9 * NECK_UP[2]])
         p0 = top + NECK_UP * .015 + np.array([side * .01, 0, 0])
         p1 = top - NECK_UP * .03 + np.array([side * .055, 0, 0])
-        segs = 3 if fine else 2
-        pts = [p0, p1] + [p1 + down * length * k / segs for k in range(1, segs + 1)][:segs - 1] + [p1 + down * length]
-        pts = [outside(q, .012) for q in pts]
+        segs = 4 if fine else 2
+        pts = [p0] + [p1 + down * length * k / (segs - 1) for k in range(segs)]
+        pts = [outside(q, lift + .02 * (i / segs) ** 2) for i, q in enumerate(pts)]
         nrm = [norm3((q - NECK_PIVOT) - NECK_DIR * ((q - NECK_PIVOT) @ NECK_DIR)) for q in pts]
-        card(pc, pts, NECK_DIR, (.06 + .025 * hash1(j + 60)) * (1.3 if not fine else 1), nrm, 'head', .85 + .3 * hash1(j + 90), 1)
+        card(pc, pts, NECK_DIR, width, nrm, 'head', lock_of(j + 90), 1)
+    n = 50 if fine else 14
+    for j in range(n):
+        jj = j if fine else int(j * 50 / n)
+        sv = .24 + .64 * (jj + .2 + .6 * hash1(jj)) / 50
+        side = -1 if hash1(jj + 7) > .2 else 1
+        length = (.30 + .08 * hash1(jj + 40)) * (.75 if sv > .78 else 1)
+        mane_card(jj, side, length, .015, (.06 + .02 * hash1(jj + 60)) * (1.3 if not fine else 1))
+    if fine:
+        for j in range(24):  # the under layer: shorter, closer to the skin
+            jj = 500 + j * 2
+            mane_card(jj, -1 if hash1(jj + 7) > .2 else 1, .2 + .06 * hash1(jj + 40), .01, .055)
+        for j in range(16):  # short hairs standing up along the crest
+            top = crest_top(.26 + .6 * (j + .5) / 16)
+            q0 = top - NECK_UP * .01
+            card(pc, [q0, q0 + norm3(NECK_UP + [(-1) ** j * .3, 0, 0]) * (.04 + .02 * hash1(j + 700))], NECK_DIR, .05,
+                 [norm3([(-1) ** j, .2, 0])] * 2, 'head', lock_of(j + 720), 1)
     # Forelock: from the poll between the ears down the forehead to the eyes.
-    for j in range(8 if fine else 3):
-        xs = ((j + .5) / (8 if fine else 3) - .5) * .09
+    for j in range(6 if fine else 3):
+        xs = ((j + .5) / (6 if fine else 3) - .5) * .09
         reach = .14 + .06 * hash1(j + 80)
         pts = [outside(np.array(hp(-.03 + (reach + .03) * t, .08 - .02 * t, xs * (1 + .6 * t))), .01) for t in ((0, .5, 1) if fine else (0, 1))]
-        card(pc, pts, [1, 0, 0], .035 if fine else .06, [H_UP] * len(pts), 'jaw', .9 + .2 * hash1(j + 85), 1)
+        card(pc, pts, [1, 0, 0], .035 if fine else .06, [H_UP] * len(pts), 'jaw', lock_of(j + 85), 1)
     # Tail: a dock from the croup and a fan of cards round it down to .26 of the height, two
     # crossing through the middle so it is never hollow.
     pc.loft([([0, 1.29, .69], X, [0, 0, 1], .045, .045), ([0, 1.25, .77], X, [0, 0, 1], .05, .045), ([0, 1.16, .82], X, [0, 0, 1], .042, .04)],
@@ -657,7 +682,7 @@ def pieces(level):
         pts = [np.array(c) + np.array([math.cos(a) * rr, 0, math.sin(a) * rr * .6]) for c, rr in axis]
         tang = [-math.sin(a), 0, math.cos(a) * .6] if not mid else [math.cos(a * 2), 0, math.sin(a * 2)]
         out = norm3([math.cos(a), 0, math.sin(a) * .6 + .2])
-        card(pc, pts, tang, .085 if fine else .12, [out] * len(pts), 'tail', .85 + .3 * hash1(j + 200), 1)
+        card(pc, pts, tang, .085 if fine else .12, [out] * len(pts), 'tail', lock_of(j + 200), 1)
     if fine:
         fringe(pc)
     return pc

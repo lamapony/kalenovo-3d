@@ -195,3 +195,56 @@ export function coverageMips(data, width, height, threshold) {
   }
   return out;
 }
+
+// Horse hair locks (mane, forelock, tail, winter fringe: animals/mesh.js horseHair): LOCKS locks
+// side by side, each W / LOCKS x H, the root at the top (row 0), the tip at the bottom. A lock:
+// 40..70 hairs from a closed root, gently curved, running together into 4..8 tips of different
+// length, a few single hairs beside it; each hair's tone .6..1.5 of the mean, light and dark side
+// by side. RGB: tone / HAIR_TONE_SCALE (grey), alpha the coverage. Returns the hair count per lock.
+export const HAIR_LOCKS = 4;
+export const HAIR_TONE_SCALE = 1.6;
+export function drawHairLocks(g, W, H, random) {
+  const lw = W / HAIR_LOCKS, k = lw / 256, TONES = 6, counts = [];
+  const tone = t => Math.round(255 * (.6 + .9 * t / (TONES - 1)) / HAIR_TONE_SCALE);
+  const styles = [];
+  for (let w = 0; w < 3; w++) for (let t = 0; t < TONES; t++) styles.push(`rgb(${tone(t)},${tone(t)},${tone(t)})`);
+  const buckets = styles.map(() => []);
+  const width = b => [4.2, 2.8, 1.6][Math.floor(b / TONES)] * k;
+  for (let L = 0; L < HAIR_LOCKS; L++) {
+    const x0 = L * lw, tipsN = 4 + Math.floor(random() * 5);
+    const bend = (random() - .5) * .25 * lw;
+    const tips = Array.from({ length: tipsN }, (_, i) => ({
+      x: x0 + lw * (.2 + .6 * (i + .2 + random() * .6) / tipsN),
+      y: H * (.62 + .36 * random()),
+    }));
+    const hair = (sx, ex, ey, wob, single) => {
+      // Quadratic-ish curve: root sx at the top, a bow, ending at (ex, ey); tone per hair.
+      const t0 = Math.floor(random() * TONES), seg = 14;
+      let px = sx, py = 0;
+      for (let s = 1; s <= seg; s++) {
+        const u = s / seg, mix = u * u * (3 - 2 * u);
+        // Kept 8 texels inside the lock's own column (the mips never mix two locks).
+        const x = Math.min(x0 + lw - 8 * k, Math.max(x0 + 8 * k, sx + (ex - sx) * mix + Math.sin(u * Math.PI) * (bend + wob)));
+        const y = ey * u;
+        const wc = single ? 2 : u < .55 ? 0 : u < .85 ? 1 : 2;
+        buckets[wc * TONES + t0].push(px, py, x, y);
+        px = x; py = y;
+      }
+    };
+    const n = 40 + Math.floor(random() * 31);
+    for (let i = 0; i < n; i++) {
+      const tip = tips[Math.floor(random() * tipsN)];
+      // Closed at the root: roots spread over the middle .7 of the lock, hairs fan into a tip.
+      const sx = x0 + lw * (.15 + .7 * (i + random()) / n);
+      hair(sx, tip.x + (random() - .5) * 6 * k, tip.y * (.93 + .07 * random()), (random() - .5) * 10 * k, false);
+    }
+    const singles = 3 + Math.floor(random() * 3);
+    for (let i = 0; i < singles; i++) {
+      const sx = x0 + lw * (.1 + .8 * random());
+      hair(sx, sx + (random() - .5) * lw * .5, H * (.5 + .45 * random()), (random() - .5) * 20 * k, true);
+    }
+    counts.push(n);
+  }
+  strokeAll(g, buckets, styles, width);
+  return counts;
+}

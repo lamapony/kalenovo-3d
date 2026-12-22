@@ -1,8 +1,8 @@
 // Village horse modelled in Blender (tools/blender/horse.py -> public/models/horse.glb): glb bytes ->
 // the near and mid levels in the quadruped vertex layout (dog/model.js packGeometry). Pure, no
 // three.js. One mesh per level (node named near / mid); attributes POSITION (int16), NORMAL (int8),
-// COLOR_0 (rgba8: a = 1 a coat marker vertex with g the shade / 1.25, b the mask and r .5 + .5 v on
-// a hair card, v 0 at its root .. 1 at its tip; a = 0 a real
+// COLOR_0 (rgba8: a = 1 a coat marker vertex with g the shade / 1.25, b the mask; on a hair card
+// r .5 + .5 v, v 0 at its root .. 1 at its tip, and g (lock + across) / HAIR_LOCKS; a = 0 a real
 // sRGB colour) and _RIG (part id, joint blend weight 0..255). Pivots are the procedural horse's
 // (horse.js: the same joints for every level). The blend weight goes into the fraction of the part
 // value (rigNode.js: part + 0.4 x (1 - weight) turns the vertex by weight x its own joint angle),
@@ -11,6 +11,7 @@
 import { PART, PART_COUNT, packGeometry } from '../dog/model.js';
 import { localMatrix, parseGlb, readAccessor } from '../dog/glb.js';
 import { buildHorseGeometry, HORSE_DIMS } from './horse.js';
+import { HAIR_LOCKS } from '../../cardTextures.js';
 
 // Triangle limits per level (near: to 14 m on desktop; mid: to 40 m, and the phone's near, at most
 // the procedural mid so the phone draws no more).
@@ -53,8 +54,10 @@ function levelGeometry(glb, node) {
       if (!(l > 1e-6)) throw new Error(`${node.name}: degenerate normal`);
       normal.push(n[0] / l, n[1] / l, n[2] / l);
       const c = col.data.slice(i * 4, i * 4 + 4);
-      // Hair cards: r .5 + .5 v (v 0 at the root .. 1 at the tip) -> red -(2 + v) (still a marker).
-      if (c[3] > .5) color.push(c[0] >= .25 ? -2 - Math.min(1, Math.max(0, (c[0] - .5) * 2)) : -1, c[1] * 1.25, c[2]);
+      // Hair cards: r .5 + .5 v (v 0 at the root .. 1 at the tip) -> red -(2 + v) (still a marker);
+      // g (lock + across) / HAIR_LOCKS -> green lock + across (animals/mesh.js horseHair).
+      if (c[3] > .5 && c[0] >= .25) color.push(-2 - Math.min(1, Math.max(0, (c[0] - .5) * 2)), c[1] * HAIR_LOCKS, c[2]);
+      else if (c[3] > .5) color.push(-1, c[1] * 1.25, c[2]);
       else color.push(toLinear(c[0]), toLinear(c[1]), toLinear(c[2]));
       part.push(id + BLEND_SCALE * (1 - Math.max(0, Math.min(1, w))));
       pivot.push(...joints[0]); pivot2.push(...joints[1]);

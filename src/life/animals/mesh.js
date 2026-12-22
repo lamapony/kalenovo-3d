@@ -3,7 +3,9 @@
 // dog/model.js, its coat remapped from dark to light by luminance into the instance's two colours).
 // Instances and the shadow twin as in ../instanced.js; hidden with no instance.
 import * as THREE from 'three/webgpu';
-import { abs, attribute, clamp, cross, dot, float, floor, Fn, fwidth, length, max, mix, mx_noise_float, normalize, normalWorld, positionGeometry, sign, smoothstep, step, vec3 } from 'three/tsl';
+import { abs, attribute, clamp, cross, dot, float, floor, fwidth, length, max, mix, mx_noise_float, normalize, normalWorld, positionGeometry, sign, smoothstep, step, texture, vec2, vec3 } from 'three/tsl';
+import { coverageMips, drawHairLocks, HAIR_LOCKS, HAIR_TONE_SCALE } from '../../cardTextures.js';
+import { randomGenerator } from '../../geo.js';
 import { PART, packGeometry } from '../dog/model.js';
 import { season } from '../../season.js';
 import { VERTEX_OFFSETS, VERTEX_STRIDE } from '../dog/model.js';
@@ -64,28 +66,28 @@ const pickScalar = (list, index) => { let c = float(list[0]); list.slice(1).forE
 // face): fine streaks across the flow and tufts lighter and darker by `tuft`; both fade to the mean
 // colour once they are under about two pixels (the pixel's size in the model, fwidth of the rest
 // position), so the coat never flickers. Hair cards (the Blender horse's mane, forelock, tail and
-// outline fringe: red -(2 + v), v 0 at the root .. 1 at the tip) draw strands along their length,
-// fewer towards a ragged tip; under two pixels a strand the card is solid but for its tip.
+// outline fringe: red -(2 + v), v 0 at the root .. 1 at the tip; green lock + across, 0..HAIR_LOCKS)
+// show one of the drawn locks (cardTextures.js drawHairLocks, horseHairTexture): its tone, and its
+// coverage as opacity (alpha test .5 with alpha to coverage; the shadow pass cuts the same picture).
 export const HORSE_HAIR = Object.freeze({
-  length: .04, width: .012, tuft: .12, tuftSize: .07, streak: .1,
-  strand: .008, strandShade: .18, whorl: Object.freeze([.2, 1.02, .28]), whorlRadius: .13,
+  length: .04, width: .012, tuft: .12, tuftSize: .07, streak: .1, threshold: .5,
+  whorl: Object.freeze([.2, 1.02, .28]), whorlRadius: .13,
 });
 const isPart = (part, id) => step(id - .5, part).sub(step(id + .5, part));
-export function horseHair(base, vc, hair = HORSE_HAIR) {
+export function horseHair(base, vc, hair = HORSE_HAIR, map = horseHairTexture()) {
   const rest = attribute('restPosition', 'vec3'), n0 = attribute('normal', 'vec3');
   const part = floor(attribute('part', 'float').add(.5));
   const card = step(vc.x, -1.5), v = clamp(vc.x.negate().sub(2), 0, 1);
   const neck = isPart(part, PART.head), face = isPart(part, PART.jaw), tail = isPart(part, PART.tail);
   const leg = step(PART.legFLu - .5, part).mul(step(part, PART.legHRl + .5));
   // Flow: the body back and down; a whorl in front of the hip; the neck down to the withers; the
-  // face down to the muzzle; the legs, tail and fringe down; the mane down its side.
+  // face down to the muzzle; the legs and tail down.
   const w = vec3(sign(rest.x).mul(hair.whorl[0]), hair.whorl[1], hair.whorl[2]);
   const toW = rest.sub(w), swirl = normalize(cross(n0, toW).add(vec3(0, -.01, .02)));
   const body = normalize(mix(vec3(0, -.48, .88), swirl, smoothstep(hair.whorlRadius, hair.whorlRadius * .3, length(toW))));
   let flow = mix(body, normalize(vec3(0, -1.05, .66)), neck);
   flow = mix(flow, normalize(vec3(0, -.77, -.64)), face);
   flow = mix(flow, vec3(0, -1, 0), max(leg, tail));
-  flow = mix(flow, mix(normalize(vec3(0, -.92, -.38)), vec3(0, -1, 0), max(tail, leg)), card.mul(neck));
   const along = dot(rest, flow), across = rest.sub(flow.mul(along));
   const pix = length(fwidth(rest));
   // Coat: streaks (across the flow, hair-long along it) and tufts.
@@ -95,14 +97,38 @@ export function horseHair(base, vc, hair = HORSE_HAIR) {
   const fadeT = float(1).sub(smoothstep(hair.tuftSize * .15, hair.tuftSize * .35, pix));
   // mx_noise_float swings about +-.35: scaled to +-1 so tufts are lighter and darker by `tuft`.
   const coat = float(1).add(clamp(tuft.mul(3), -1, 1).mul(hair.tuft).mul(fadeT)).add(clamp(streak.mul(3), -1, 1).mul(hair.streak).mul(fadeS));
-  // Cards: strands across the card, sparser to the tip, the tip ragged.
-  const strands = mx_noise_float(across.div(hair.strand).add(flow.mul(along.div(.15))));
-  const fadeC = float(1).sub(smoothstep(hair.strand * .5, hair.strand, pix));
-  const keep = strands.greaterThan(mix(float(-2), mix(float(-.9), float(.12), v.mul(v)), fadeC));
-  const tip = v.greaterThan(mx_noise_float(rest.mul(45)).mul(.35).add(.62));
-  const cut = card.greaterThan(.5).and(keep.not().or(tip));
-  const shade = mix(coat, float(1).add(clamp(strands.mul(3), -1, 1).mul(hair.strandShade).mul(fadeC)), card);
-  return { color: base.mul(shade), cut };
+  // Cards: the drawn lock (u: lock + across over HAIR_LOCKS; t: root at the top of the picture).
+  const lock = texture(map, vec2(clamp(vc.y, .002, HAIR_LOCKS - .002).div(HAIR_LOCKS), float(1).sub(v)));
+  const shade = mix(coat, lock.r.mul(HAIR_TONE_SCALE), card);
+  const opacity = mix(float(1), lock.a, card);
+  return { color: base.mul(shade), opacity, keep: opacity.greaterThan(hair.threshold) };
+}
+
+// The drawn hair locks as a data texture with a mip chain that keeps the covered share at the
+// alpha threshold (as the tree cards, forest.js). Without a DOM (tests): one opaque mid-grey texel.
+let hairTex = null;
+export function horseHairTexture(threshold = HORSE_HAIR.threshold) {
+  if (hairTex) return hairTex;
+  let data, W = 1, H = 1, mips = null;
+  if (typeof document !== 'undefined') {
+    W = 256 * HAIR_LOCKS; H = 512;
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    drawHairLocks(g, W, H, randomGenerator(4021));
+    const img = g.getImageData(0, 0, W, H).data, row = W * 4;
+    data = new Uint8Array(W * H * 4);
+    for (let y = 0; y < H; y++) data.set(img.subarray((H - 1 - y) * row, (H - y) * row), y * row);
+    mips = coverageMips(data, W, H, threshold);
+  } else data = new Uint8Array([160, 160, 160, 255]);
+  const tex = new THREE.DataTexture(data, W, H, THREE.RGBAFormat);
+  if (mips) { tex.mipmaps = mips; tex.generateMipmaps = false; tex.minFilter = THREE.LinearMipmapLinearFilter; }
+  tex.magFilter = THREE.LinearFilter;
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return hairTex = tex;
 }
 
 function vertexGeometry(data, lift, radius) {
@@ -138,18 +164,27 @@ export function createAnimalMesh({ name, data, levels = [], rig, coats, coatMode
     const b = pick(coats.map(c => c[1]), paint);
     // shade: [light, dark] factor of the body colour by the animal (lifePaint.w, its look seed).
     if (shade) a = a.mul(mix(float(shade[0]), float(shade[1]), paintV.w));
-    baseColor = mix(vc, mix(a, b, vc.z).mul(vc.y), step(vc.x, -.5));
+    // Hair cards carry lock + across in green, not a shade (the drawn lock gives the tone).
+    const shadeY = hair ? mix(vc.y, float(1), step(vc.x, -1.5)) : vc.y;
+    baseColor = mix(vc, mix(a, b, vc.z).mul(shadeY), step(vc.x, -.5));
   } else {
     const a = pick(coats.map(c => c[0]), paint), b = pick(coats.map(c => c[1]), paint);
     baseColor = mix(a, b, smoothstep(luma[0], luma[1], dot(vc, vec3(...LUMA))));
   }
-  let cut = null;
-  if (hair) ({ color: baseColor, cut } = horseHair(baseColor, vc, hair));
+  let opacity = null, keep = null;
+  if (hair) ({ color: baseColor, opacity, keep } = horseHair(baseColor, vc, hair));
   baseColor = calm(baseColor);
   const material = matteMaterial({ gloss, roughness: .95, metalness: 0 });
   const lit = albedo === 1 ? baseColor : baseColor.mul(albedo);
-  // Hair cards (two-sided in the model): their strands cut by a discard in the colour node.
-  material.colorNode = cut ? Fn(() => { cut.discard(); return lit; })() : lit;
+  material.colorNode = lit;
+  // Hair cards (two-sided in the model): the drawn lock's coverage, alpha test with alpha to
+  // coverage where there is multisampling; the shadow pass cuts the same picture (maskShadowNode).
+  if (opacity) {
+    material.opacityNode = opacity;
+    material.alphaTest = hair.threshold;
+    material.alphaToCoverage = true;
+    material.maskShadowNode = keep;
+  }
   if (!season.summer && snowFill > 0) {
     const bounce = float(1).sub(max(normalWorld.y, 0).mul(.35));
     material.emissiveNode = calm(baseColor, FILL_CHROMA / PAINT_CHROMA).mul(vec3(...SNOW_FILL.map(v => v * snowFill))).mul(bounce);
