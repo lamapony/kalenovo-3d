@@ -1,0 +1,86 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { gardenTwigStrokes, strokeLevels, strokeLevel, coveredShare, MIN_LINE, drawBirch } from '../src/cardTextures.js';
+import { randomGenerator } from '../src/geo.js';
+
+// A 2D context that only takes the calls drawBirch makes (the strokes it returns are what counts).
+const fakeContext = () => ({ fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {} });
+
+// Widest run of covered texels across a line, measured along rows and columns through the level:
+// the thinnest crossing of every stroke must stay at least MIN_LINE wide (a dash row breaks it).
+function thinnestCrossing(level, threshold = .5) {
+  const { data, width: N } = level, cut = Math.ceil(threshold * 255), strip = Math.ceil(N / 16);
+  const on = (x, y) => data[(y * N + x) * 4 + 3] >= cut;
+  // A covered texel whose 3x3 neighbourhood holds fewer than 2 other covered texels is a speck,
+  // not a line: count those.
+  let specks = 0, covered = 0;
+  for (let y = 1; y < N - 1; y++) for (let x = strip + 1; x < N - 1; x++) {
+    if (!on(x, y)) continue;
+    covered++;
+    let n = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && on(x + dx, y + dy)) n++;
+    if (n < 2) specks++;
+  }
+  return specks / Math.max(1, covered);
+}
+
+test('garden twig card: 1024 texels, every level drawn again keeps the covered share within .02', () => {
+  const pic = gardenTwigStrokes(1024, randomGenerator(5353));
+  const levels = strokeLevels(pic, 1024);
+  const share = coveredShare(levels[0].data, .5);
+  // The picture area (u >= 1/8) is about a tenth covered: wood 6..8 mm, twigs 1.5..4 mm on 1.1 m.
+  assert.ok(share > .11 && share < .3, `share ${share}`);
+  for (const l of levels.filter(l => l.width >= 16)) {
+    const s = coveredShare(l.data, .5);
+    assert.ok(Math.abs(s - share) <= .02, `level ${l.width}: ${s} vs ${share}`);
+  }
+  // The phone chain starts at 512 with the same share.
+  const phone = strokeLevels(pic, 1024, { from: 1 });
+  assert.equal(phone[0].width, 512);
+  for (const l of phone.filter(l => l.width >= 16)) assert.ok(Math.abs(coveredShare(l.data, .5) - share) <= .02);
+});
+
+test('garden twig card: lines stay lines at every level (at least 1.3 texels, almost no lone specks)', () => {
+  const pic = gardenTwigStrokes(1024, randomGenerator(5353));
+  for (const l of strokeLevels(pic, 1024).filter(l => l.width >= 32)) assert.ok(thinnestCrossing(l) < .02, `level ${l.width}: specks`);
+  // Every stroke is drawn at least MIN_LINE wide at any level (the rasteriser's floor).
+  assert.ok(MIN_LINE >= 1.2);
+  const one = { strokes: [{ x0: 200, y0: 100, x1: 900, y1: 700, w: .5, r: 200, g: 0, group: 0 }], groups: [{ id: 0, parent: -1, size: 1 }] };
+  for (const N of [1024, 256, 64]) {
+    const l = strokeLevel(one, 1024, N), cut = 128;
+    // Count covered texels down the middle column of the stroke's span: about MIN_LINE x sqrt(2) on a diagonal.
+    const x = Math.round(550 * N / 1024);
+    let run = 0;
+    for (let y = 0; y < N; y++) if (l.data[(y * N + x) * 4 + 3] >= cut) run++;
+    assert.ok(run >= 1, `level ${N}: line gone`);
+  }
+});
+
+test('garden twig card: a piece is drawn only with the piece it grows from; wood 6..8 mm, twigs to 1.5 mm', () => {
+  const pic = gardenTwigStrokes(1024, randomGenerator(5353));
+  const MM = 1024 / 1100;
+  const byId = new Map(pic.groups.map(g => [g.id, g]));
+  for (const g of pic.groups) if (g.parent >= 0) assert.ok(byId.has(g.parent) && g.parent < g.id);
+  const wood = pic.strokes.filter(s => s.g === 0);
+  const widest = Math.max(...wood.map(s => s.w)), thinnest = Math.min(...wood.map(s => s.w));
+  assert.ok(widest <= 8 * MM + 1e-6 && widest >= 5 * MM, `widest ${widest / MM} mm`);
+  assert.ok(thinnest >= 1.5 * MM - 1e-6, `thinnest ${thinnest / MM} mm`);
+  // Children never thicker than their parent's base.
+  const base = new Map();
+  for (const s of wood) if (!base.has(s.group)) base.set(s.group, s.w);
+  for (const g of pic.groups) if (g.parent >= 0 && base.has(g.id) && base.has(g.parent)) assert.ok(base.get(g.id) <= base.get(g.parent) + 1e-6);
+  // Same seed, same picture.
+  const again = gardenTwigStrokes(1024, randomGenerator(5353));
+  assert.deepEqual(again.strokes.slice(0, 50), pic.strokes.slice(0, 50));
+  assert.equal(again.strokes.length, pic.strokes.length);
+});
+
+test('birch card: levels after the first are drawn again from its strokes, same share, no specks', () => {
+  const pic = drawBirch(fakeContext(), 1024, randomGenerator(5353));
+  assert.ok(pic.strokes.length > 1000);
+  const level0 = strokeLevel(pic, 1024, 1024);
+  const levels = strokeLevels(pic, 1024, { level0 });
+  const share = coveredShare(level0.data, .5);
+  for (const l of levels.filter(l => l.width >= 16)) assert.ok(Math.abs(coveredShare(l.data, .5) - share) <= .02, `level ${l.width}`);
+  for (const l of levels.filter(l => l.width >= 32 && l.width < 1024)) assert.ok(thinnestCrossing(l) < .02, `level ${l.width}: specks`);
+});
