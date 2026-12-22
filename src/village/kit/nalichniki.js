@@ -314,7 +314,8 @@ export function paintWear(id) {
 // The casing's paint is marked in its uv: u is shifted by CASING_U (+ HORIZONTAL_U for boards
 // whose grain runs across the window) + 64 per wear level; plain painted surfaces keep u < 500.
 export const CASING_U = 1000, HORIZONTAL_U = 2000;
-export const casingU = (level, horizontal) => CASING_U + (horizontal ? HORIZONTAL_U : 0) + 64 * level;
+// level null: no mark (the family house keeps its old casings, pixel for pixel).
+export const casingU = (level, horizontal) => level == null ? 0 : CASING_U + (horizontal ? HORIZONTAL_U : 0) + 64 * level;
 export function decodeCasingU(u) {
   if (u < 500) return null;
   const horizontal = u >= CASING_U + HORIZONTAL_U - 500, base = CASING_U + (horizontal ? HORIZONTAL_U : 0);

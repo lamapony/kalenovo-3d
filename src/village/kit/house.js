@@ -256,7 +256,8 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
   }
   const z = surf + .016;
   const typed = nal && nalichnikType(nal, spec.id);
-  const wear = paintWear(spec.id), seed = hashString(`${spec.id}:${Math.round(x * 100)}:${Math.round(y0 * 100)}:${Math.round(surf * 1000)}`);
+  // The family house (tolstikhina-45) stays as it was: no paint wear on its casings.
+  const wear = spec.id === 'tolstikhina-45' ? null : paintWear(spec.id), seed = hashString(`${spec.id}:${Math.round(x * 100)}:${Math.round(y0 * 100)}:${Math.round(surf * 1000)}`);
   if (typed) typedNalichnik(ctx, at, x, y0, z, ww, wh, nal, typed, wear, seed);
   else if (nal && nal.style === 'lace') {
     // Distinctive 4-sided white lacy/filigree flat surround (east/015 N house 45):
