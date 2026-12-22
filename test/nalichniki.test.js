@@ -121,3 +121,36 @@ test('no two parts put a face in one plane over the same area', () => {
     }
   }
 });
+
+test('paint wear: per house from the id alone, fresh and old houses, the uv mark decodes', async () => {
+  const { paintWear, casingU, decodeCasingU, WEAR_LEVELS } = await import('../src/village/kit/nalichniki.js');
+  const ids = doc.houses.map(h => h.id), levels = ids.map(paintWear);
+  assert.deepEqual(levels, ids.map(paintWear), 'same id, same wear');
+  assert.ok(levels.every(l => Number.isInteger(l) && l >= 0 && l < WEAR_LEVELS));
+  assert.ok(levels.filter(l => l <= 1).length > ids.length * .2 && levels.filter(l => l >= 5).length > ids.length * .1, 'fresh and half-gone houses both occur');
+  for (let l = 0; l < WEAR_LEVELS; l++) for (const h of [false, true]) for (const x of [-1.4, 0, 1.4]) assert.deepEqual(decodeCasingU(casingU(l, h) + x), { horizontal: h, level: l });
+  assert.equal(decodeCasingU(374), null); // the largest u of any other painted surface (base build)
+});
+
+test('first snow: a thin broken line on cornice, sill and drops; same seed same snow; no other stream', async () => {
+  const { casingSnow } = await import('../src/village/kit/nalichniki.js');
+  const rnd = Math.random;
+  Math.random = () => { throw new Error('Math.random called'); };
+  try {
+    for (const name of NALICHNIK_TYPE_NAMES) {
+      const { parts } = nalichnikParts(name, .92, 1.22), a = casingSnow(parts, 77), b = casingSnow(parts, 77), c = casingSnow(parts, 78);
+      assert.deepEqual(a, b);
+      if (parts.some(p => p.tag === 'cornice')) assert.notDeepEqual(a, c);
+      const sill = parts.find(p => p.tag === 'sill'), cornice = parts.find(p => p.tag === 'cornice');
+      const sillLen = 2 * sill.prof[0][2], onSill = a.filter(p => Math.abs(p.pts[0][1] - sill.prof.at(-1)[0] + .004) < 1e-9);
+      const covered = onSill.reduce((s, p) => s + p.pts[1][0] - p.pts[0][0], 0);
+      assert.ok(covered < sillLen * .9 && covered > sillLen * .4, `${name}: the sill line is broken (${(covered / sillLen).toFixed(2)})`);
+      for (const p of a) {
+        const ys = p.pts.map(q => q[1]), h = Math.max(...ys) - Math.min(...ys) - .004;
+        assert.ok(p.tag === 'snow' && h <= .03 + 1e-9 && h > 0, `${name}: snow 1 to 3 cm (${h.toFixed(3)})`);
+        if (cornice && Math.abs(p.pts[0][1] - cornice.prof.at(-1)[0] + .004) < 1e-9) assert.ok(p.z + p.d <= cornice.prof.at(-1)[1], 'on the cornice top, not in front of it');
+        for (const t of partTris(p)) { const n = normal(t).n; if (Math.abs(n[1]) < .2 && Math.abs(n[0]) < .2) assert.ok(n[2] > 0); }
+      }
+    }
+  } finally { Math.random = rnd; }
+});

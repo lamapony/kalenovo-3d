@@ -8,6 +8,7 @@ import { textureSet } from '../textures.js';
 import { season } from '../season.js';
 import { glassDay, lampGlow } from './glass.js';
 import { EDGE_BAND, EDGE_SLIP, SLIP_SCALE, SHED, SHED_ALL, TILE_ROW } from './kit/roofSnow.js';
+import { casingWear } from './kit/paintWear.js';
 
 export const SNOW_COLOR = '#eef2f6';
 
@@ -27,7 +28,7 @@ export function snowCap(baseColor, { threshold = .62, strength = 1 } = {}) {
 
 // Textured PBR material with metre-based UVs scaled per set. tintNode multiplies albedo.
 export function pbrMaterial({ set, scale = [1, 1], tintNode = null, uvNode = null, snow = false, snowThreshold = .62,
-  roughness = 1, roughnessBias = 0, metalness = 0, normalScale = 1, useNormal = true, colorize = null, name } = {}) {
+  roughness = 1, roughnessBias = 0, metalness = 0, normalScale = 1, useNormal = true, colorize = null, wear = false, name } = {}) {
   // Albedo is divided by the texture's mean colour, so tints are the intended albedo.
   const mean = TEXTURE_MEAN[set];
   const m = new THREE.MeshStandardNodeMaterial();
@@ -37,10 +38,14 @@ export function pbrMaterial({ set, scale = [1, 1], tintNode = null, uvNode = nul
   if (mean) albedo = albedo.mul(vec3(1 / mean[0], 1 / mean[1], 1 / mean[2]));
   if (colorize) albedo = colorize(albedo, uvS);
   if (tintNode) albedo = albedo.mul(tintNode);
+  // Worn oil paint on the window casings and shutters (marked in their uv), nothing elsewhere.
+  let roughWear = null;
+  if (wear) { const w = casingWear(albedo); albedo = w.xyz; roughWear = w.w; }
   if (snow) albedo = snowCap(albedo, { threshold: snowThreshold });
   m.colorNode = albedo;
   if (useNormal) m.normalNode = normalMap(texture(t.normal, uvS), vec2(normalScale, normalScale));
-  m.roughnessNode = clamp(texture(t.rough, uvS).r.mul(roughness).add(roughnessBias), .04, 1);
+  const rough = texture(t.rough, uvS).r.mul(roughness);
+  m.roughnessNode = clamp((roughWear ? rough.mul(roughWear) : rough).add(roughnessBias), .04, 1);
   m.metalnessNode = float(metalness);
   m.name = name || set;
   return m;
@@ -52,7 +57,7 @@ export function createVillageMaterials() {
   const mats = {
     logs: pbrMaterial({ set: 'logs', scale: [.9, 1.9], tintNode: tint, roughness: 1, normalScale: 1.3, name: 'logs' }),
     planks: pbrMaterial({ set: 'planks', scale: [2.2, 2.2], tintNode: tint, snow: true, normalScale: 1.2, name: 'planks' }),
-    painted: pbrMaterial({ set: 'painted', scale: [1.3, 1.3], tintNode: tint, snow: true, snowThreshold: .7, name: 'painted' }),
+    painted: pbrMaterial({ set: 'painted', scale: [1.3, 1.3], tintNode: tint, snow: true, snowThreshold: .7, wear: true, name: 'painted' }),
     // Horizontal lap siding: smooth painted siding with a crisp shadow groove every 12 cm.
     siding: pbrMaterial({
       set: 'painted', scale: [2.2, 2.2], tintNode: tint, normalScale: .35, name: 'siding',

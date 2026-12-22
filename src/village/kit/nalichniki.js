@@ -301,3 +301,55 @@ export function nalichnikMeasure(typeName, ww = .9, wh = 1.25) {
   }
   return out;
 }
+
+// ------------------------------------------------------------ paint and snow ----
+
+// Wear of the oil paint per house, 0 (fresh) .. 7 (half gone), from the id alone (no other
+// random stream moves): about a third of the houses freshly painted, the rest older.
+export const WEAR_LEVELS = 8;
+export function paintWear(id) {
+  const h = hashString(`paint:${id}`), r = (h % 1000) / 1000;
+  return r < .35 ? h % 2 : Math.min(WEAR_LEVELS - 1, 2 + Math.floor((r - .35) / .65 * (WEAR_LEVELS - 2)));
+}
+// The casing's paint is marked in its uv: u is shifted by CASING_U (+ HORIZONTAL_U for boards
+// whose grain runs across the window) + 64 per wear level; plain painted surfaces keep u < 500.
+export const CASING_U = 1000, HORIZONTAL_U = 2000;
+export const casingU = (level, horizontal) => CASING_U + (horizontal ? HORIZONTAL_U : 0) + 64 * level;
+export function decodeCasingU(u) {
+  if (u < 500) return null;
+  const horizontal = u >= CASING_U + HORIZONTAL_U - 500, base = CASING_U + (horizontal ? HORIZONTAL_U : 0);
+  return { horizontal, level: Math.round((u - base) / 64) + 0 };
+}
+
+// First snow on a casing: a thin broken line, 1 to 3 cm, on the cornice, the sill and the
+// shoulders of the drops (none on upright faces); its own random stream from the seed.
+export function casingSnow(parts, seed) {
+  const rnd = randomStream(seed), out = [];
+  const line = (x0, x1, y, z0, z1, hMin = .01, hMax = .03) => {
+    let x = x0 + rnd() * .06;
+    while (x < x1 - .05) {
+      const len = Math.min(x1 - x, .12 + rnd() * .38), h = hMin + rnd() * (hMax - hMin), r = Math.min(.03, len / 3);
+      const pts = [[x, y - .004], [x + len, y - .004], [x + len - r * .3, y + h * .6], [x + len - r, y + h], [x + r, y + h * (.85 + rnd() * .15)], [x + r * .3, y + h * .6]];
+      out.push({ kind: 'shape', pts, z: z0, d: z1 - z0, role: 'snow', lod: 'detail', tag: 'snow' });
+      x += len + .03 + rnd() * .14;
+    }
+  };
+  for (const p of parts) {
+    if (p.tag === 'cornice') {
+      const top = p.prof.at(-1), h = top[2];
+      line(-h + .01, h - .01, top[0], .006, top[1] - .003);
+    } else if (p.tag === 'sill') {
+      const h = p.prof[0][2], y = p.prof.at(-1)[0];
+      line(-h + .01, h - .01, y, CASING.depth + .002, p.prof[1][1] - .006);
+    } else if (p.tag === 'drop') {
+      const xs = p.pts.map(q => q[0]), ys = p.pts.map(q => q[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, w = Math.max(...xs) - Math.min(...xs);
+      const yTop = Math.max(...ys), l = yTop - Math.min(...ys), y = yTop - .2 * l + .002, hh = .008 + rnd() * .008;
+      out.push({ kind: 'shape', pts: [[cx - w * .28, y], [cx + w * .28, y], [cx + w * .14, y + hh], [cx - w * .14, y + hh]], z: .004, d: p.d - .006, role: 'snow', lod: 'detail', tag: 'snow' });
+    }
+  }
+  return out;
+}
+function randomStream(seed) {
+  let s = seed >>> 0 || 1;
+  return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+}

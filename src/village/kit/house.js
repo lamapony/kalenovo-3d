@@ -6,11 +6,11 @@
 import * as THREE from 'three/webgpu';
 import { randomGenerator } from '../../geo.js';
 import { trimTemplates } from '../templates.js';
-import { lin, jitter } from '../materials.js';
+import { lin, jitter, SNOW_COLOR } from '../materials.js';
 import { context, groundStats, wallFrames, T, RY, S, mul, basis } from '../house.js';
 import { season } from '../../season.js';
-import { nalichnikType, nalichnikParts, NALICHNIK_TYPES, CASING } from './nalichniki.js';
-import { partTris, shapeTris, boxTris } from './casingGeom.js';
+import { nalichnikType, nalichnikParts, NALICHNIK_TYPES, CASING, paintWear, casingU, casingSnow } from './nalichniki.js';
+import { partTris, partBounds, shapeTris, boxTris } from './casingGeom.js';
 import { emitRoofSnow, edgeKinds, slipOf, sheetOf, snowDepth, ribPeriod, meltRing } from './roofSnow.js';
 import { resolveHouse, roofGeometry, ridgeToHouse, windowSlots, boardPolygons, hashString, annexFootprint, chimneyPositions, PLATE_LIFT } from './spec.js';
 
@@ -256,7 +256,8 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
   }
   const z = surf + .016;
   const typed = nal && nalichnikType(nal, spec.id);
-  if (typed) typedNalichnik(ctx, at, x, y0, z, ww, wh, nal, typed);
+  const wear = paintWear(spec.id), seed = hashString(`${spec.id}:${Math.round(x * 100)}:${Math.round(y0 * 100)}:${Math.round(surf * 1000)}`);
+  if (typed) typedNalichnik(ctx, at, x, y0, z, ww, wh, nal, typed, wear, seed);
   else if (nal && nal.style === 'lace') {
     // Distinctive 4-sided white lacy/filigree flat surround (east/015 N house 45):
     // flat white casing on all four sides with a dark-shaded recessed scroll/lattice band
@@ -297,13 +298,15 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
     // moulding under it, and a thick sill board with a drip strip, so they cast real shadows.
     const o = ctx.b('painted', at(x, y0, z));
     o.setColor(nalC);
-    o.box(.12, wh + .16, .045, -ww / 2 - .06, wh / 2, .004);
-    o.box(.12, wh + .16, .045, ww / 2 + .06, wh / 2, .004);
-    o.box(ww + .3, .12, .05, 0, wh + .12, .008);
-    o.box(ww + .5, .055, .15, 0, wh + .205, .055);
-    o.box(ww + .4, .03, .09, 0, wh + .165, .036);
-    o.box(ww + .46, .055, .16, 0, -.035, .06);
-    o.box(ww + .3, .06, .03, 0, -.09, .012);
+    // The paint's mark in u (worn oil paint, paintWear.js): side boards up, the rest across.
+    const uv = { uo: casingU(wear, false) }, uh = { uo: casingU(wear, true) };
+    o.box(.12, wh + .16, .045, -ww / 2 - .06, wh / 2, .004, uv);
+    o.box(.12, wh + .16, .045, ww / 2 + .06, wh / 2, .004, uv);
+    o.box(ww + .3, .12, .05, 0, wh + .12, .008, uh);
+    o.box(ww + .5, .055, .15, 0, wh + .205, .055, uh);
+    o.box(ww + .4, .03, .09, 0, wh + .165, .036, uh);
+    o.box(ww + .46, .055, .16, 0, -.035, .06, uh);
+    o.box(ww + .3, .06, .03, 0, -.09, .012, uh);
     if (nal.style !== 'plain') {
       // Fretwork: pierced crown on the shelf, drops under it, cut side boards over the casing,
       // and (fully carved style) a pierced apron under the sill.
@@ -345,7 +348,7 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
   const sh = W.shutters;
   const panels = sh?.panels ?? (typed ? NALICHNIK_TYPES[typed].panels : 'raised');
   if (sh && shutters && sh.type === 'wooden' && typed) {
-    typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, NALICHNIK_TYPES[typed].rows ?? 3, surf);
+    typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, NALICHNIK_TYPES[typed].rows ?? 3, surf, wear);
   } else if (sh && shutters && sh.type === 'wooden' && panels !== 'raised') {
     // Shutters of plain casings: plain boarded leaves, leaves with three outlined
     // panels (white or a second colour), or leaves with three filled inset panels.
@@ -455,7 +458,7 @@ function emitTris(b, tris, ox = 0, oy = 0) {
 }
 
 // A typed наличник (nalichniki.js) on the window at (x, y0) of a wall frame.
-function typedNalichnik(ctx, at, x, y0, z, ww, wh, nal, typeName) {
+function typedNalichnik(ctx, at, x, y0, z, ww, wh, nal, typeName, wear, seed) {
   const tint = { frame: lin(nal.color), crown: lin(nal.crown ?? nal.color), insert: insertTint(nal) };
   const { parts } = nalichnikParts(typeName, ww, wh);
   const near = ctx.b('painted', at(x, y0, z + .004)), detail = ctx.b('paintedFine', at(x, y0, z + .004), 'detail');
@@ -463,15 +466,22 @@ function typedNalichnik(ctx, at, x, y0, z, ww, wh, nal, typeName) {
     const b = p.lod === 'detail' ? detail : near;
     b.setColor(tint[p.role]);
     // Low quality (phone): outlines and fretwork without their side walls (mouldings keep theirs).
-    emitTris(b, partTris(ctx.low && p.kind !== 'sweep' && p.kind !== 'box' ? { ...p, sides: false } : p));
+    // The paint's mark in u: wear level and the grain (across the window for wide pieces).
+    const bb = partBounds(p);
+    emitTris(b, partTris(ctx.low && p.kind !== 'sweep' && p.kind !== 'box' ? { ...p, sides: false } : p), casingU(wear, p.kind === 'sweep' || bb[2] - bb[0] > bb[3] - bb[1]));
   }
+  if (season.summer) return;
+  // First snow: a thin broken line on the cornice, the sill and the drops.
+  detail.setColor(lin(SNOW_COLOR));
+  for (const p of casingSnow(parts, seed)) emitTris(detail, partTris(ctx.low ? { ...p, sides: false } : p));
 }
 
 // Shutters of a typed наличник. Frame (stiles and rails) and panels set 1.7 cm back with a
 // moulding round each, tall, low, tall in the proportion 3:2:3 (two equal panels for rows 2);
 // plain: boards with two battens. Open leaves are as high as the sash and cover the side
 // boards of the casing; closed ones meet with a gap in the opening, an iron bar across.
-function typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, rows, surf) {
+function typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, rows, surf, wear) {
+  const UV = casingU(wear, false), UH = casingU(wear, true);
   const shC = lin(sh.color), closed = !!sh.closed, pw = ww / 2 - (closed ? .006 : 0), ph = wh, fd = .035;
   const pc = lin(sh.panelColor ?? (panels === 'inset' ? '#e6d4b4' : '#e6e5df'));
   const mould = panels === 'raised' ? brighten(shC, 1.18, .015) : pc;
@@ -483,48 +493,48 @@ function typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, rows, surf) {
     const cx = closed ? side * (ww / 4 + .003) : side * (ww / 2 + pw / 2 + .004), x0 = cx - pw / 2;
     leaf.setColor(shC);
     if (panels === 'plain') {
-      emitTris(leaf, boxTris({ x: cx, y: 0, w: pw, h: ph, d: fd * .8, z: 0 }));
+      emitTris(leaf, boxTris({ x: cx, y: 0, w: pw, h: ph, d: fd * .8, z: 0 }), UV);
       dd.setColor(brighten(shC, .62));
-      for (let i = 1; i < 3; i++) emitTris(dd, shapeTris([[x0 + pw * i / 3 - .004, .03], [x0 + pw * i / 3 + .004, .03], [x0 + pw * i / 3 + .004, ph - .03], [x0 + pw * i / 3 - .004, ph - .03]], fd * .8, .0015, { sides: false }));
+      for (let i = 1; i < 3; i++) emitTris(dd, shapeTris([[x0 + pw * i / 3 - .004, .03], [x0 + pw * i / 3 + .004, .03], [x0 + pw * i / 3 + .004, ph - .03], [x0 + pw * i / 3 - .004, ph - .03]], fd * .8, .0015, { sides: false }), UV);
       leaf.setColor(brighten(shC, .92));
-      for (const hy of [ph * .18, ph * .8]) emitTris(leaf, boxTris({ x: cx, y: hy - .035, w: pw - .05, h: .07, d: .022, z: fd * .8 }));
+      for (const hy of [ph * .18, ph * .8]) emitTris(leaf, boxTris({ x: cx, y: hy - .035, w: pw - .05, h: .07, d: .022, z: fd * .8 }), UH);
       continue;
     }
     // The leaf's body (it alone casts the shadow), its face is the panels' plane, 1.7 cm behind
     // the frame of stiles and rails laid on it.
     const pz = fd - .017, iw = pw - 2 * sw;
-    emitTris(leaf, boxTris({ x: cx, y: 0, w: pw, h: ph, d: pz, z: 0 }));
+    emitTris(leaf, boxTris({ x: cx, y: 0, w: pw, h: ph, d: pz, z: 0 }), UV);
     dd.setColor(shC);
-    for (const s of [-1, 1]) emitTris(dd, boxTris({ x: cx + s * (pw / 2 - sw / 2), y: 0, w: sw, h: ph, d: .017, z: pz }));
+    for (const s of [-1, 1]) emitTris(dd, boxTris({ x: cx + s * (pw / 2 - sw / 2), y: 0, w: sw, h: ph, d: .017, z: pz }), UV);
     let y = 0;
     for (let i = 0; i <= share.length; i++) {
       dd.setColor(shC);
-      emitTris(dd, boxTris({ x: cx, y, w: iw, h: rh, d: .017, z: pz }));
+      emitTris(dd, boxTris({ x: cx, y, w: iw, h: rh, d: .017, z: pz }), UH);
       if (i === share.length) break;
       const h = inner * share[i] / sum, py = y + rh, a = cx - iw / 2, b2 = cx + iw / 2;
       if (panels === 'inset') {
         dd.setColor(pc);
-        emitTris(dd, shapeTris([[a, py], [b2, py], [b2, py + h], [a, py + h]], pz, .001, { sides: false }));
+        emitTris(dd, shapeTris([[a, py], [b2, py], [b2, py + h], [a, py + h]], pz, .001, { sides: false }), UV);
       } else {
         // A moulding round the panel.
         dd.setColor(mould);
         const t = .02, d = .007;
-        emitTris(dd, shapeTris([[a, py], [b2, py], [b2, py + t], [a, py + t]], pz, d, { sides: false }));
-        emitTris(dd, shapeTris([[a, py + h - t], [b2, py + h - t], [b2, py + h], [a, py + h]], pz, d, { sides: false }));
-        emitTris(dd, shapeTris([[a, py + t], [a + t, py + t], [a + t, py + h - t], [a, py + h - t]], pz, d, { sides: false }));
-        emitTris(dd, shapeTris([[b2 - t, py + t], [b2, py + t], [b2, py + h - t], [b2 - t, py + h - t]], pz, d, { sides: false }));
+        emitTris(dd, shapeTris([[a, py], [b2, py], [b2, py + t], [a, py + t]], pz, d, { sides: false }), UH);
+        emitTris(dd, shapeTris([[a, py + h - t], [b2, py + h - t], [b2, py + h], [a, py + h]], pz, d, { sides: false }), UH);
+        emitTris(dd, shapeTris([[a, py + t], [a + t, py + t], [a + t, py + h - t], [a, py + h - t]], pz, d, { sides: false }), UV);
+        emitTris(dd, shapeTris([[b2 - t, py + t], [b2, py + t], [b2, py + h - t], [b2 - t, py + h - t]], pz, d, { sides: false }), UV);
       }
       y = py + h;
     }
     // Two strap hinges on the outer edge, painted over with the leaf.
     dd.setColor(brighten(shC, .7));
     const hx = closed ? side * (ww / 2 - .07) : side * (ww / 2 + pw - .07);
-    for (const hy of [ph * .16, ph * .84]) emitTris(dd, shapeTris([[hx - .06, hy - .011], [hx + .06, hy - .011], [hx + .06, hy + .011], [hx - .06, hy + .011]], fd, .003, { sides: false }));
+    for (const hy of [ph * .16, ph * .84]) emitTris(dd, shapeTris([[hx - .06, hy - .011], [hx + .06, hy - .011], [hx + .06, hy + .011], [hx - .06, hy + .011]], fd, .003, { sides: false }), UH);
   }
   if (closed && panels !== 'plain') {
     // Iron bar across the closed leaves, painted over darker.
     dd.setColor(brighten(shC, .5));
-    emitTris(dd, boxTris({ x: 0, y: ph * .5 - .018, w: ww + .14, h: .036, d: .01, z: fd + .002 }));
+    emitTris(dd, boxTris({ x: 0, y: ph * .5 - .018, w: ww + .14, h: .036, d: .01, z: fd + .002 }), UH);
   }
 }
 
