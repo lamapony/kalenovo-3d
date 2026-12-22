@@ -199,15 +199,19 @@ test('horse colours: the points are not pitch black; hair, hoof and muzzle skin 
     // Muzzle skin: the near model's muzzle mixes .4 of the points into the body.
     const muzzle = body.map((v, k) => v + (points[k] - v) * .4);
     assert.ok(L(points) >= 9, `points L ${L(points).toFixed(1)}`);
-    if (L(points) < 20) { // black points (bay, dark brown); the chestnut's and the grey's are not black
+    if (L(points) <= 20.5) { // dark points (bay, dark brown); the chestnut's and the grey's are not black
       assert.ok(L(hoof) - L(points) >= 8, `hoof L ${L(hoof).toFixed(1)} vs points ${L(points).toFixed(1)}`);
       assert.ok(Math.abs(L(muzzle) - L(points)) >= 8, `muzzle L ${L(muzzle).toFixed(1)} vs points ${L(points).toFixed(1)}`);
     }
   }
   // Chestnut body: hue (Lab) about 60..70 and chroma under 30.
   const lab = rgb => { const f = v => (v > .008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116); const X = (.4124 * rgb[0] + .3576 * rgb[1] + .1805 * rgb[2]) / .95047, Y = .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2], Z = (.0193 * rgb[0] + .1192 * rgb[1] + .9505 * rgb[2]) / 1.08883; const a = 500 * (f(X) - f(Y)), b = 200 * (f(Y) - f(Z)); return { C: Math.hypot(a, b), h: (Math.atan2(b, a) * 180 / Math.PI + 360) % 360 }; };
+  // Chestnut: hue 50..58, C at most 22; mane and tail (the points) the same or a little lighter.
   const { C, h } = lab(HORSE_COATS[1][0]);
-  assert.ok(h > 60 && h < 72 && C < 30, `chestnut C ${C.toFixed(1)} h ${h.toFixed(0)}`);
+  assert.ok(h >= 50 && h <= 58 && C <= 22, `chestnut C ${C.toFixed(1)} h ${h.toFixed(0)}`);
+  assert.ok(L(HORSE_COATS[1][1]) >= L(HORSE_COATS[1][0]) && L(HORSE_COATS[1][1]) - L(HORSE_COATS[1][0]) < 6);
+  // Bay legs dark brown, not black (01.jpg: L 20).
+  assert.ok(Math.abs(L(HORSE_COATS[0][1]) - 20) < 2, `bay points L ${L(HORSE_COATS[0][1]).toFixed(1)}`);
 });
 
 test('drawn hair locks: 40..70 hairs a lock, closed at the root, tones .6..1.5 of the mean, every stroke in its own lock', () => {

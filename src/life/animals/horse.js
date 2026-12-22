@@ -30,8 +30,8 @@ export const HORSE_DIMS = Object.freeze({ height: 1.4, length: 1.6 });
 // C 26 (it drew as a painted toy at hue 43, C 32 in film-trail 0262; 02.jpg measures 49..55 in its
 // warm low sun, with a dark brown mane).
 export const HORSE_COATS = Object.freeze([
-  ['#7d5a3c', '#2a2420'],
-  ['#704f30', '#4a3020'],
+  ['#7d5a3c', '#3d2d21'],
+  ['#6c4a38', '#765240'],
   ['#45301f', '#1f1915'],
   ['#9d9a94', '#5f5c58'],
 ].map(c => Object.freeze(c.map(hexToLinear))));

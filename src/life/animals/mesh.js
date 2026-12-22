@@ -126,6 +126,18 @@ export function horseHair(base, vc, hair = HORSE_HAIR, map = horseHairTexture(),
   return { color: base.mul(shade), opacity, keep: opacity.greaterThan(hair.threshold), normal: bumpNormal(height, hair.coat.bump) };
 }
 
+// The horse's points (vertex mask b: 1 below knee and hock, fading over 18 cm above): the edge
+// broken into locks by the coat tile in the plane of the leg (hair down the leg) and the tufts,
+// so the dark ends in ragged locks over 10..15 cm instead of an airbrushed fade. Cards (mane,
+// tail) and the skin away from the edge keep their mask.
+export function horsePoints(vc, coatMap = horseCoatTexture()) {
+  const rest = attribute('restPosition', 'vec3');
+  const lockTone = texture(coatMap, vec2(rest.x.add(rest.z).div(COAT_TILE[0]), rest.y.negate().div(COAT_TILE[1]))).b.mul(COAT_SCALE);
+  const jag = mx_noise_float(rest.mul(vec3(30, 9, 30))).mul(.5).add(lockTone.sub(1).mul(1.5));
+  const edge = smoothstep(.38, .62, vc.z.add(jag.mul(.45)));
+  return mix(edge, vc.z, step(vc.x, -1.5));
+}
+
 // Bump from a height node by its screen derivatives (Mikkelsen, as three's BumpMapNode, which needs
 // a texture with uv): the view normal tilted against the slope of the height.
 function bumpNormal(height, scale) {
@@ -253,7 +265,9 @@ export function createAnimalMesh({ name, data, levels = [], rig, coats, coatMode
     if (shade) a = a.mul(mix(float(shade[0]), float(shade[1]), paintV.w));
     // Hair cards carry lock + across in green, not a shade (the drawn lock gives the tone).
     const shadeY = hair ? mix(vc.y, float(1), step(vc.x, -1.5)) : vc.y;
-    baseColor = mix(vc, mix(a, b, vc.z).mul(shadeY), step(vc.x, -.5));
+    // Horses: the points (mask) end in ragged locks over 10..15 cm (horseHair `points`).
+    const mask = hair ? horsePoints(vc) : vc.z;
+    baseColor = mix(vc, mix(a, b, mask).mul(shadeY), step(vc.x, -.5));
   } else {
     const a = pick(coats.map(c => c[0]), paint), b = pick(coats.map(c => c[1]), paint);
     baseColor = mix(a, b, smoothstep(luma[0], luma[1], dot(vc, vec3(...LUMA))));
