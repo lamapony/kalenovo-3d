@@ -97,8 +97,12 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
   // the snow settles between the tufts first (grass brightness as height).
   const grassHeight = grassAlbedo.g.mul(2.2).sub(.55).mul(detailFade);
   const patch = mid.mul(.55).add(large.mul(.25)).add(fine.mul(.3)).add(.5);
-  const thin = smoothstep(.66, .95, patch.add(grassHeight.mul(.22)));
-  let snowCover = clamp(float(1).sub(onSlope).mul(float(1).sub(thin.mul(.55))), 0, 1);
+  // Edges of the thin patches broken by a 0.3..3 m noise near by (grass showing through); from
+  // above (balloon, bird view) the patches keep less contrast, no blurred brown stains.
+  const edgeBreak = mx_noise_float(vec3(p.mul(1.3), 4.7)).mul(.6).add(fine.mul(.4)).mul(.14).mul(detailFade);
+  const thin = smoothstep(.66, .95, patch.add(grassHeight.mul(.22)).add(edgeBreak));
+  const thinShow = season.summer ? float(.55) : mix(float(.55), float(.3), smoothstep(150, 700, distance));
+  let snowCover = clamp(float(1).sub(onSlope).mul(float(1).sub(thin.mul(thinShow))), 0, 1);
   // Mound faces: a patchy dusting rather than bare brown rock.
   if (mound) snowCover = snowCover.max(smoothstep(.1, .4, attribute('mound', 'float')).mul(smoothstep(.2, .7, patch)).mul(.6));
 
@@ -245,7 +249,9 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
   // Normals: tangent-space blend, then into world space for the XZ
   // projection (tangent +x = +u, bitangent +z = +v for OpenGL-style maps).
   const groundN = mix(grassN, rockN, rockMix);
-  const strength = mix(float(.35), float(1), detailFade);
+  // Snow is not one even roughness: calm smooth stretches between rougher ones (about 10 m).
+  const calmZone = season.summer ? float(1) : mix(float(1), mix(float(.45), float(1), smoothstep(-.3, .35, breakup)), snowCover);
+  const strength = mix(float(.35), float(1), detailFade).mul(calmZone);
   const tn = summer ? summerN : mix(groundN, snowN.mul(vec3(.8, .8, 1)), snowCover);
 
   // Wind-packed drifts: a low (~0.3 m) procedural relief, stretched along the
@@ -259,7 +265,14 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
 
   const t = vec3(1, 0, 0), b = vec3(0, 0, 1);
   const tilted = vec3(tn.x.mul(strength), tn.y.mul(strength), tn.z);
-  const world = t.mul(tilted.x).add(b.mul(tilted.y)).add(base.mul(tilted.z)).normalize();
+  const detailed = t.mul(tilted.x).add(b.mul(tilted.y)).add(base.mul(tilted.z)).normalize();
+  // Snow is soft: light scattered inside it fills its small pits. Where the small normal detail
+  // turns a facet away from the sun (darker than the larger form under it) it is calmed towards
+  // that form, so pits are pale blue, not ink; detail turned to the sun stays, and the larger
+  // forms (drifts, the terrain) keep the low sun's rake.
+  const turnAway = base.dot(glintLight).sub(detailed.dot(glintLight)).max(0);
+  const soften = season.summer || far ? float(0) : smoothstep(0, .18, turnAway).mul(snowCover).mul(.5);
+  const world = mix(detailed, base, soften).normalize();
 
   // Glints: small soft round dots (under a centimetre, in 2.5 cm cells fixed in the world) whose
   // facet turns to the half vector between the key light and the eye, so they flash in sunlight
