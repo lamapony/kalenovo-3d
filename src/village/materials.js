@@ -154,7 +154,14 @@ export function roofSnowEdge(m) {
   const segU = u.mul(TILE_ROW * .5), segPx = float(1).div(max(fwidth(segU), 1e-4));
   const lineThr = float(1).sub(shed.mul(smoothstep(3, 7, rowsPx)).mul(smoothstep(10, 24, segPx)).mul(.58));
   const segN = mx_noise_float(vec2(segU, row.mul(3.7).add(.37))).mul(.5).add(.5);
-  const lineW = smoothstep(lineThr, lineThr.add(.2), segN).mul(.035);
+  // Uneven leftovers, not even dashes: each piece a lens thinning out at both ends, a little
+  // thicker in the lows of the wave, and up close broken into crumbs (about 14 cm) by a noise
+  // along the row (faded in only while a crumb is many pixels long: no specks from afar).
+  const lens = smoothstep(lineThr, lineThr.add(.35), segN);
+  const crumbN = mx_noise_float(vec2(u.mul(2.7), row.mul(5.1).add(1.3))).mul(.5).add(.5);
+  const crumbs = mix(float(1), smoothstep(.25, .7, crumbN).mul(1.5), smoothstep(30, 80, segPx));
+  const lows = cos(u.mul(Math.PI * 2)).mul(.25).add(1);
+  const lineW = lens.mul(crumbs).mul(lows).mul(.035);
   const line = step(0, up).mul(step(up, max(lineW, px.mul(1.1)))).mul(step(.006, lineW)).mul(tile);
   // Ribbed sheets: short streaks in the pan beside a rib, about a fifth of the ribs, 0.2..0.8 m.
   const ribPx = max(fwidth(u), 1e-4), ribI = floor(u), fu = fract(u).sub(.28);

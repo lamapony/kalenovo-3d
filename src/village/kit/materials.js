@@ -77,12 +77,13 @@ function roofMaterial(kind) {
     albedo = tint.mul(weather(u, v, .55));
     rough = float(season.summer ? .42 : .5); metal = float(season.summer ? .42 : .3);
   } else if (kind === 'metal-tile') {
-    // Metal tile (металлочерепица "Монтеррей"): 0.35 m step courses with a dark shadow line
-    // under each step, and a 0.37 m wave across.
+    // Metal tile (металлочерепица "Монтеррей"): 0.35 m step courses (TILE_ROW, kit/roofSnow.js)
+    // dominate: a clear step at every course with its thin shadow line, and a soft shallow
+    // 0.37 m wave across (a strong wave read as black and red bands down the slope).
     const ph = u.div(.37).mul(TAU), fv = fract(v.div(.35));
-    du = cos(ph).mul(.55);
-    dv = smoothstep(.0, .08, fv).mul(-.9).add(.45);
-    ao = smoothstep(.0, .14, fv).mul(.45).add(.55).mul(sin(ph).mul(.5).add(.5).mul(.15).add(.85));
+    du = cos(ph).mul(.16);
+    dv = mix(float(1.3), float(-.1), smoothstep(.0, .05, fv));
+    ao = smoothstep(.0, .07, fv).mul(.5).add(.5).mul(sin(ph).mul(.5).add(.5).mul(.05).add(.95));
     albedo = tint.mul(weather(u, v, .45));
     rough = float(season.summer ? .34 : .38); metal = float(season.summer ? .42 : .32);
   } else if (kind === 'seam') {
