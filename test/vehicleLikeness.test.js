@@ -1,0 +1,19 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { glbToVehicleGeometries } from '../src/life/vehicles/glb.js';
+import { VEHICLE_TYPES } from '../src/life/vehicles/types.js';
+import { measureLikeness } from './vehicleLikeness.js';
+
+// The side profile of each Blender vehicle against the points measured off the reference
+// photographs (test/vehicleLikeness.js): every point within 5 cm, every lean within 4 degrees.
+const models = glbToVehicleGeometries(readFileSync(new URL('../public/models/vehicles.glb', import.meta.url)), VEHICLE_TYPES);
+const CHECKED = ['uaz'];
+
+for (const name of CHECKED) {
+  test(`likeness: ${name} side profile matches the photographs`, () => {
+    const dims = VEHICLE_TYPES.find(t => t.name === name).dims;
+    for (const { label, real, tolerance, ours } of measureLikeness(name, models[name].near, dims))
+      assert.ok(Math.abs(ours - real) <= tolerance + 1e-9, `${name} ${label}: ${ours.toFixed(3)} vs ${real}`);
+  });
+}

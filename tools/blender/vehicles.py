@@ -305,7 +305,32 @@ def arch_y(z, cz, R, cy, base):
     return max(base, cy + math.sqrt(max(R * R - d * d, 0))) if abs(d) < R else base
 
 
+def obox(m, c, u, v, hu, hv, hn, cls, faces=6, classes=None):
+    """Oriented box: centre c, unit axes u, v (n = u x v), half sizes; faces=5 drops the -n face.
+    classes: {'n': cls} for the +n face (the rest take cls)."""
+    c, u, v = Vector(c), Vector(u).normalized(), Vector(v).normalized()
+    n = u.cross(v).normalized()
+    corners = {}
+    for a in (-1, 1):
+        for b in (-1, 1):
+            for e in (-1, 1):
+                corners[(a, b, e)] = m.bm.verts.new(c + u * (a * hu) + v * (b * hv) + n * (e * hn))
+    quads = {
+        'u+': [(1, -1, -1), (1, 1, -1), (1, 1, 1), (1, -1, 1)], 'u-': [(-1, -1, -1), (-1, -1, 1), (-1, 1, 1), (-1, 1, -1)],
+        'v+': [(-1, 1, -1), (-1, 1, 1), (1, 1, 1), (1, 1, -1)], 'v-': [(-1, -1, -1), (1, -1, -1), (1, -1, 1), (-1, -1, 1)],
+        'n+': [(-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1)], 'n-': [(-1, -1, -1), (-1, 1, -1), (1, 1, -1), (1, -1, -1)],
+    }
+    for k, q in quads.items():
+        if faces == 5 and k == 'n-':
+            continue
+        m.face([corners[p] for p in q], (classes or {}).get(k[0], cls) if k == 'n+' else cls, inside=c)
+
+
 def uaz(L):
+    """UAZ-469 after the measured photographs (front axle at z = zf): a short nose whose face is one
+    panel over the full width under a visor hood, wings one surface with the doors (flat tops just
+    under the hood edge, a shoulder line at 1.1 running into the doors), the cabin far back behind a
+    windshield leaning 22 degrees, low wide windows, a hard top in body colour with thin pillars."""
     d = UAZ
     st, det = L['round'], L['detail']
     zf = d['wheelbase'] / 2
@@ -313,145 +338,159 @@ def uaz(L):
     hw = .89
     shell, parts = Mesh('shell'), Mesh('parts')
     Rr = .5
+    zP, zR = zf + .46, -zf - .80          # front panel, body end
+    zW = zf - .63                         # windshield foot
+    lean = math.tan(math.radians(22))
+    hood_y = lambda z: 1.17 + (1.36 - 1.17) * max(0.0, min(1.0, (zP - z) / (zP - zW)))
+    belt = 1.30
 
-    # Tub: cowl to the rear, sill 0.5, belt 1.2, the rear arch cut into it (bottom follows the arch).
-    zs = [.9, .78]
-    zs += [-zf + Rr * math.cos(math.radians(a)) for a in range(0, 181, 180 // (4 + 2 * st if det else 3))]
-    zs += [-1.85, -1.98]
-    zs = sorted(set(round(z, 4) for z in zs), reverse=True)
+    def shoulder(z):
+        # Wing tops 12 cm under the hood's edge, rising into the belt line at the doors.
+        return belt if z < zW - .02 else min(belt, hood_y(z) - .12)
+
+    # Lower body: face panel, wings, doors and tub in one loft; both arches cut into it.
+    zs = [zP, zP - .025, zP - .08, zW + .06, zW - .02, -zf - .74, zR + .03]
+    for cz in (zf, -zf):
+        zs += [cz + Rr * math.cos(math.radians(a)) for a in range(0, 181, 180 // (8 if det == 2 else 4 if det else 3))]
+    zs = sorted(set(round(z, 4) for z in zs if zR <= z <= zP), reverse=True)
+    zs = [z for z in zs if z <= zP] + ([zR] if zR not in zs else [])
+    zs = sorted(set(zs), reverse=True)
     secs = []
     for z in zs:
-        y0 = arch_y(z, -zf, Rr, r - .04, .5)
-        secs.append(dict(z=z, hw=hw, y0=y0, y1=1.2, rb=.03, rt=.035, crown=.012, side=([min(.7, max(y0 + .05, .62)), .98, 1.1] if y0 < .66 else [max(.98, y0 + .05), 1.1]) if det else [max(.98, y0 + .05)]))
-    # Same point count on every ring: pad the side lists.
+        y0 = max(arch_y(z, zf, Rr, r - .04, .48), arch_y(z, -zf, Rr, r - .04, .48))
+        y1 = shoulder(z)
+        sd = [(1.1, .008)] if (det and y1 > 1.16) else [1.1 if y1 > 1.16 else y1 - .05]
+        if y0 > y1 - .12:
+            y0 = y1 - .12
+        # Front corners rounded in plan (the wings curve round to the face).
+        secs.append(dict(z=z, hw=hw - (.05 if z > zP - .01 else .016 if z > zP - .05 else 0), y0=y0, y1=y1, rb=.03, rt=.035 if y1 > 1.16 else .05, crown=.01, side=[max(y0 + .04, .62)] + sd if det else sd))
+    n0 = max(len(s['side']) for s in secs)
     for s in secs:
-        while len(s['side']) < (3 if det else 1):
-            s['side'].insert(0, s['y0'] + s['rb'] + .01 * (3 - len(s['side'])))
+        while len(s['side']) < n0:
+            s['side'].insert(0, s['y0'] + s['rb'] + .005)
 
-    def tub(c, n):
+    def body(c, n):
         if n.y < -.6:
-            # The far level drops the flat floor, never the arches (they close the body).
             return UNDER if det or c.y > .56 else None
         return PAINT
-    loft(shell, secs, st, tub)
+    loft(shell, secs, st, body)
 
-    # Engine bay under the hood (dark below, hidden by the wings) and the hood with its raised middle.
+    # Arch lips: a flat band round each arch, standing a little off the side.
+    for cz in (zf, -zf) if det else ():
+        steps = 6 if det == 2 else 4
+        outer = [(cz + .57 * math.cos(math.radians(a)), r - .04 + .57 * math.sin(math.radians(a))) for a in range(0, 181, 180 // steps)]
+        inner = [(cz + Rr * math.cos(math.radians(a)), r - .04 + Rr * math.sin(math.radians(a))) for a in range(180, -1, -(180 // steps))]
+        clip = lambda q: (max(zR + .02, min(zP - .04, q[0])), max(q[1], .45))
+        poly = [clip(q) for q in outer] + [clip(q) for q in inner]
+        poly = [q for k, q in enumerate(poly) if k == 0 or (abs(q[0] - poly[k - 1][0]) > 1e-4 or abs(q[1] - poly[k - 1][1]) > 1e-4)]
+        mirror_x(lambda s, poly=poly: extrude_x(shell, poly, s * (hw - .01), s * (hw + .022), PAINT))
+
+    # Hood: overhangs the face like a visor with a rounded lip, rises to the windshield.
     hood = []
-    for z in ((.9, 1.2, 1.5, 1.8, 1.93) if det else (.9, 1.93)):
-        hood.append(dict(z=z, hw=.62, y0=.62, y1=1.12 + .03 * (1.93 - z) / 1.03, rb=.02, rt=.03, roof=.025, side=[.9, 1.0] if det else []))
-    loft(shell, hood, st, lambda c, n: PAINT if n.y > .3 or abs(n.x) > .5 else DARK)
-    # Hood ridge: the raised middle as a low plate with sloped sides.
+    hz = (zP + .045, zP + .02, zP - .04, zP - .4, zW + .45, zW + .1, zW - .01) if det else (zP + .045, zP - .04, zW - .01)
+    for k, z in enumerate(hz):
+        top = hood_y(min(z, zP))
+        lo = top - .07 if k == 0 else (top - .1 if k == 1 else .95)
+        hood.append(dict(z=z, hw=.79 if k else .77, y0=lo, y1=top - (.012 if k == 0 else 0), rb=.03 if k < 2 else .02, rt=.05, roof=.02, side=[lo + .03] if det else []))
+    loft(shell, hood, st, lambda c, n: PAINT if n.y > -.3 else DARK)
     if det >= 1:
-        for z0, z1 in ((.95, 1.9),):
-            ridge = [dict(z=z, hw=.36, y0=1.10, y1=1.175 + .02 * (1.93 - z) / 1.03, rb=.01, rt=.05, roof=.008, side=[1.13]) for z in (z0, (z0 + z1) / 2, z1)]
-            loft(shell, ridge, st, lambda c, n: PAINT if n.y > -.5 else None)
-
-    # Front wings: separate curved pieces over the front wheels, an arch cut, a lip.
-    zfa = zf
-    arch = [(zfa + .5 * math.cos(math.radians(a)), r - .04 + .5 * math.sin(math.radians(a))) for a in range(0, 181, 180 // (4 + 2 * st))]
-    def wing(s):
-        poly = [(.74, .5), (.74, .96), (1.2, .98), (1.62, .975)]
-        poly += [(1.62 + .3 * math.sin(math.radians(a)), .675 + .3 * math.cos(math.radians(a))) for a in range(20, 91, 70 // (2 + st))]
-        poly += [(1.99, .62)]
-        poly += [(z, y) for z, y in arch if z < 1.99 and z > .74]
-        poly = [p for p in poly]
-        # Counter-clockwise order in (z, y) is not needed: extrude_x orients by area.
-        extrude_x(shell, poly, s * .6, s * .905, PAINT)
-    mirror_x(wing)
-
-    # Front panel with the wide grille opening and round headlights.
-    box(shell, (-.62, .55, 1.9), (.62, 1.1, 1.945), PAINT)
-    box(parts, (-.36, .62, 1.946), (.36, 1.0, 1.95), DARK, 'pz')
-    if det >= 1:
-        for k in range(7 if det == 2 else 4):
-            x = -.3 + k * .6 / (6 if det == 2 else 3)
-            box(parts, (x - .012, .64, 1.95), (x + .012, .98, 1.965), PAINT, 'px nx py pz')
-    for s in (1, -1):
-        lamp(parts, (s * .5, .96, 1.945), 1, .085, .05, L['lamp'], HEAD, bezel=.012 if det else 0, bezel_cls=PAINT, simple=not det)
-        if det:
-            lamp(parts, (s * .5, .74, 1.945), 1, .035, .03, max(6, L['lamp'] // 2), AMBER, ring_cls=CHROME)
-
-    # Bumpers: steel bar on two brackets, front and rear; blank plates.
-    bf = 'px nx py ny pz nz' if det else 'px nx py pz nz'
-    box(shell, (-.9, .44, 1.99), (.9, .56, 2.05), DARK, bf)
-    box(shell, (-.88, .46, -2.05), (.88, .56, -1.98), DARK, bf)
-    if det >= 1:
+        # The raised middle of the hood, low and soft.
+        ridge = [dict(z=z, hw=.34, y0=hood_y(z) + .005, y1=hood_y(z) + .035, rb=.01, rt=.03, roof=.006, side=[]) for z in (zP - .12, (zP + zW) / 2, zW + .12)]
+        loft(shell, ridge, st, lambda c, n: PAINT if n.y > -.5 else None)
+        # Louvres on the hood's side near the cabin, a small round repeater behind them.
         for s in (1, -1):
-            box(shell, (s * .45 - .04, .4, 1.9), (s * .45 + .04, .48, 2.0), DARK)
-        box(parts, (-.26, .465, 2.05), (.26, .56, 2.058), PLATE, 'pz px nx py ny', classes={'px': DARK, 'nx': DARK, 'py': DARK, 'ny': DARK})
-        box(parts, (-.2, .6, -1.995), (.2, .7, -1.985), PLATE, 'nz px nx py ny', classes={'px': DARK, 'nx': DARK, 'py': DARK, 'ny': DARK})
+            for k in range(6 if det == 2 else 0):
+                z = zW + .2 + k * .035
+                box(parts, (min(s * .79, s * .797), shoulder(z) + .03, z), (max(s * .79, s * .797), shoulder(z) + .085, z + .014), DARK, 'px nx pz nz')
+            lathe(parts, (s * (hw + .004), shoulder(zW + .1) - .06, zW + .1), 'x', [(.03, 0), (.028, .008), (0.0, .012)], max(6, L['lamp'] // 2), lambda i, j: AMBER, out_sign=s)
 
-    # Windshield: upright frame with two panes up to the top's front edge; wipers.
-    wy0, wy1, wz = 1.17, 1.94, .93
-    ff = 'px nx py ny pz nz' if det else 'pz py px nx'
-    box(shell, (-.87, wy0, wz - .035), (.87, wy0 + .07, wz + .03), PAINT, ff if det else 'pz py')
-    box(shell, (-.87, wy1 - .05, wz - .035), (.87, wy1, wz + .03), PAINT, ff if det else 'pz py')
-    for s in (1, -1):
-        box(shell, (min(s * .8, s * .87), wy0, wz - .035), (max(s * .8, s * .87), wy1, wz + .03), PAINT, ff)
+    # The face reaches up under the hood's lip.
+    box(parts, (-.76, hood_y(zP) - .2, zP - .06), (.76, hood_y(zP) - .05, zP), PAINT, 'pz py px nx')
+    # The face: two wide low mesh openings one above the other and three narrow slots, recessed in
+    # the panel; round lamps in chrome rings near its ends, orange indicators under them.
+    for (w, h, y) in ((.64, .11, .985), (.74, .13, .83)):
+        pane(parts, V(0, y, zP + .006), V(1, 0, 0), V(0, 1, 0), w, h, .035, max(1, st), DARK, ring_w=.016 if det == 2 else 0, ring_cls=CHROME if y > .9 else PAINT, lift=.005)
     if det:
-        box(shell, (-.035, wy0, wz - .02), (.035, wy1, wz + .03), PAINT, ff)
+        for k in (-1, 0, 1):
+            pane(parts, V(k * .2, .715, zP + .002), V(1, 0, 0), V(0, 1, 0), .14, .028, .01, 1, DARK)
     for s in (1, -1):
-        pane(parts, V(s * .4175, (wy0 + .07 + wy1 - .05) / 2, wz + .012), V(1, 0, 0), V(0, 1, 0), .725, wy1 - .05 - wy0 - .07, .03, max(1, st), GLASS, ring_w=.016 if det else 0, lift=.006)
-    box(parts, (-.82, wy0 + .07, wz - .02), (.82, wy1 - .05, wz - .01), DARK, 'pz')
+        lamp(parts, (s * .62, .92, zP - .02), 1, .095, .06, L['lamp'], HEAD, bezel=.022 if det == 2 else 0, bezel_cls=CHROME, simple=not det)
+        if det:
+            lamp(parts, (s * .62, .74, zP - .01), 1, .042, .03, max(6, L['lamp'] // 2), AMBER, ring_cls=CHROME)
+
+    # Bumpers: a steel bar on two brackets, front and rear; blank plates.
+    bf = 'px nx py ny pz nz' if det else 'px nx py pz nz'
+    box(shell, (-.88, .44, zP + .03), (.88, .58, zf + .56), DARK, bf)
+    box(shell, (-.86, .45, -2.05), (.86, .56, zR + .01), DARK, bf)
     if det >= 1:
         for s in (1, -1):
-            box(parts, (s * .32 - .24, wy0 + .075, wz + .03), (s * .32 + .2, wy0 + .09, wz + .045), DARK, 'pz py ny')
+            box(shell, (s * .45 - .04, .38, zP - .05), (s * .45 + .04, .46, zP + .04), DARK)
+        box(parts, (-.26, .47, zf + .56), (.26, .565, zf + .568), PLATE, 'pz px nx py ny', classes={'px': DARK, 'nx': DARK, 'py': DARK, 'ny': DARK})
+        box(parts, (-.2, .6, zR - .01), (.2, .7, zR), PLATE, 'nz px nx py ny', classes={'px': DARK, 'nx': DARK, 'py': DARK, 'ny': DARK})
 
-    # Top: canvas over a rigid frame; the door frames hold glass, the canvas a small window.
-    tops = []
-    for z in ((.895, .86, .06, .0, -.06, -.86, -.92, -1.15, -1.75, -1.96) if det else (.895, .86, .06, -.06, -.86, -1.96)):
-        tops.append(dict(z=z, hw=.865, y0=1.2, y1=1.98, rb=.01, rt=.07, roof=.012, tumble=.03, side=[1.26, 1.72, 1.8]))
+    # Hard top in body colour: windshield frame leaning back 22 degrees, thin pillars, low wide
+    # windows (1.40 to 1.86), rounded edges; the doors' window frames are part of it.
+    rake = lambda y, x: -max(0.0, y - 1.36) * lean
+    tz = [zW + .02, zW - .06, -.14, -.24, -.87, -.97, -1.84, zR] if det else [zW + .02, zW - .06, -.19, -.92, zR]
+    tops = [dict(z=z, hw=.862, y0=belt - .03, y1=2.0, rb=.01, rt=.09, roof=.015, tumble=.035, side=[1.40, 1.86], dz=rake if k < 2 else None) for k, z in enumerate(tz)]
+    win = ((zW - .06, -.14), (-.24, -.87), (-.97, -1.84)) if det else ((zW - .06, -.19), (-.19, -.92), (-.92, zR + .1))
 
     def top(c, n):
         if n.y < -.5:
             return None
-        if abs(n.x) > .6 and 1.26 < c.y < 1.72:
-            if .06 < c.z < .86 or -.86 < c.z < -.06:
-                return GLASS
-            if -1.75 < c.z < -1.15:
-                return GLASS
-        if abs(n.x) > .6 and c.y < 1.8 and -.92 < c.z < .9:
-            return PAINT
-        if n.z > .6:
-            return PAINT
-        return CANVAS
-    loft(shell, tops, st, top)
-
-    # Doors: seams, outside hinges, handles; mirrors on the front doors.
+        zz = c.z - rake(c.y, 0) if c.z > zW - .2 else c.z  # the A pillar leans with the windshield
+        if abs(n.x) > .6 and 1.40 < c.y < 1.86 and any(z1 < zz < z0 for z0, z1 in win):
+            return GLASS
+        return PAINT
+    loft(shell, tops, st, top, cap_cls=(PAINT, PAINT))
+    # Windshield: two panes either side of a thin post, rubber round them; wipers at the foot.
+    tilt = V(0, 1, -lean).normalized()
+    yc = (1.40 + 1.88) / 2
     for s in (1, -1):
-        x = s * (hw + .013)
-        if det >= 1:
-            for z0, z1 in ((.78, .02), (-.02, -.86)):
-                for zz in (z0, z1):
-                    if det == 2:
-                        box(parts, (min(x, x + s * .004), .52, zz - .004), (max(x, x + s * .004), 1.2, zz + .004), DARK, 'px nx')
-                for hy in (.68, 1.06):
-                    box(parts, (min(s * hw, x + s * .02), hy, z0 - .05), (max(s * hw, x + s * .02), hy + .06, z0 + .015), PAINT)
-                box(parts, (min(s * hw, x + s * .025), 1.02, z1 + .05), (max(s * hw, x + s * .025), 1.045, z1 + .17), CHROME)
-            if det == 2:
-                box(parts, (min(x, x + s * .004), .52, -1.97), (max(x, x + s * .004), 1.2, -1.96), DARK, 'px nx')
+        c = V(s * .42, yc, zW + .02 + rake(yc, 0) + .012)
+        pane(parts, c, V(1, 0, 0), tilt, .74, (1.88 - 1.40) / tilt.y, .03, max(1, st), GLASS, ring_w=.014 if det else 0, lift=.006)
         if det:
-            box(parts, (min(s * .87, s * 1.0), 1.33, .8), (max(s * .87, s * 1.0), 1.35, .82), DARK)
-        box(parts, (min(s * .97, s * 1.08), 1.3, .79), (max(s * .97, s * 1.08), 1.46, .83), DARK, 'px nx py ny pz nz' if det else 'pz px nx')
+            obox(parts, V(s * .3, 1.43, zW + .03 - .03 * lean), V(1, 0, 0), tilt, .2, .006, .008, DARK)
+    # Rear window in the tailgate (above the spare wheel).
+    pane(parts, V(0, 1.64, zR - .006), V(-1, 0, 0), V(0, 1, 0), 1.2, .4, .05, max(1, st), GLASS, ring_w=.016 if det else 0, lift=.004)
 
-    # Rear: tail lamps on the tub's back, spare wheel on the tailgate.
+    # Doors: shut lines slanting forward at the bottom, outside hinges, handles, the fuel flap
+    # between the doors; mirrors on arms at the front doors.
     for s in (1, -1):
-        box(parts, (s * .74 - .07, .74, -1.99), (s * .74 + .07, .92, -1.975), TAIL, 'nz px nx py ny' if det else 'nz', classes={'px': DARK, 'nx': DARK, 'py': DARK, 'ny': DARK})
+        x = s * (hw + .002)
+        if det == 2:
+            for (zt, zb, yb) in ((zW - .03, zW - .03, .5), (-.19, -.07, .5), (-.92, -.8, .72)):
+                c = V(x, (belt + yb) / 2, (zt + zb) / 2)
+                obox(parts, c, V(0, 0, 1), V(0, belt - yb, zt - zb), .004, math.hypot(belt - yb, zt - zb) / 2, .003, DARK)
+        if det >= 1:
+            for z0 in (zW - .06, -.11) if det == 2 else ():
+                for hy in (.72, 1.12):
+                    box(parts, (min(s * hw, x + s * .02), hy, z0 - .05), (max(s * hw, x + s * .02), hy + .06, z0 + .012), PAINT)
+            for zh in (-.12, -.82):
+                box(parts, (min(s * hw, x + s * .025), 1.2, zh + .02), (max(s * hw, x + s * .025), 1.225, zh + .13), CHROME)
+            box(parts, (min(s * hw, x + s * .006), .8, -.34), (max(s * hw, x + s * .006), .9, -.25), PAINT, 'px nx py ny pz nz', classes={'py': DARK, 'ny': DARK, 'pz': DARK, 'nz': DARK})
+        if det:
+            box(parts, (min(s * .87, s * 1.0), 1.4, zW - .12), (max(s * .87, s * 1.0), 1.42, zW - .1), DARK)
+        box(parts, (min(s * .97, s * 1.08), 1.36, zW - .15), (max(s * .97, s * 1.08), 1.52, zW - .1), DARK, 'px nx py ny pz nz' if det else 'pz px nx')
+
+    # Rear: tail lamps on the tub's back, the spare wheel on the tailgate.
+    for s in (1, -1):
+        box(parts, (s * .74 - .06, .74, zR - .015), (s * .74 + .06, .92, zR + .002), TAIL, 'nz px nx py ny' if det else 'nz', classes={'px': DARK, 'nx': DARK, 'py': DARK, 'ny': DARK})
     sl = LOD['mid'] if det == 2 else LOD['far']
     spare = wheel_profile(.36, .22, sl, r_rim=.19, spare=sl is LOD['far'])
-    lathe(parts, (0, 1.05, -2.0 - .11), 'z', spare['profile'], sl['wheel'] + 4 * (det == 2) - (not det), spare['classify'], spare['bump'], out_sign=-1)
+    lathe(parts, (0, 1.05, zR - .15), 'z', spare['profile'], sl['wheel'] + 4 * (det == 2) - (not det), spare['classify'], spare['bump'], out_sign=-1)
     if det:
-        box(parts, (-.06, .98, -2.0), (.06, 1.12, -1.97), DARK)
+        box(parts, (-.06, .98, zR - .05), (.06, 1.12, zR + .01), DARK)
 
-    # Underside: frame rails, axles, tank, all dark; a closed floor.
+    # Underside: frame rails, axles, tank, all dark, behind the sills.
     if not det:
         return d, [shell], [parts], wheel_profile(r, d['wheelWidth'], L, r_rim=.19), RIM
-    box(shell, (-.48, .3, -1.95), (-.36, .5, 1.95), UNDER)
-    box(shell, (.36, .3, -1.95), (.48, .5, 1.95), UNDER)
+    box(shell, (-.48, .3, -1.95), (-.36, .48, zP - .02), UNDER)
+    box(shell, (.36, .3, -1.95), (.48, .48, zP - .02), UNDER)
     for z in (-zf, zf):
         box(parts, (-.66, r - .06, z - .06), (.66, r + .06, z + .06), UNDER, 'py ny pz nz')
         box(parts, (-.12, r - .09, z - .12), (.12, r + .1, z + .12), UNDER)
-    box(shell, (-.6, .32, -1.8), (.6, .5, -1.45), UNDER)
+    box(shell, (-.6, .32, -1.8), (.6, .48, -1.45), UNDER)
     return d, [shell], [parts], wheel_profile(r, d['wheelWidth'], L, r_rim=.19), RIM
 
 
@@ -687,6 +726,10 @@ def to_object(m, bevel):
         fs = e.link_faces
         if len(fs) != 2 or fs[0][m.cls] != fs[1][m.cls]:
             keep.update(v.index for v in e.verts)
+    # Cap ngons stay too: a collapse slides a vertex freely in their plane (it went below the ground).
+    for f in m.bm.faces:
+        if len(f.verts) > 4:
+            keep.update(v.index for v in f.verts)
     m.bm.verts.index_update()
     m.bm.to_mesh(me)
     m.bm.free()
@@ -1096,8 +1139,11 @@ def render(results, folder):
                 place(part + 'm', data, lambda p: (-p[0], p[1], p[2]), flip=True)
         views = {'side': (90, 7.5, 1.0, .95, 30), 'front': (0, 7.5, 1.0, .95, 30), 'rear': (180, 7.5, 1.0, .95, 30),
                  'threequarter': (35, 7.0, 1.6, .9, 32), 'close': (30, 3.2, 1.3, 1.0, 40)}
+        if os.environ.get('VIEWS'):
+            # Extra looks: "name:yaw,distance,height,target height,lens;..." (near level only).
+            views = {k: tuple(float(v) for v in a.split(',')) for k, _, a in (e.partition(':') for e in os.environ['VIEWS'].split(';'))}
         if lod != 'near':
-            views = {'threequarter': views['threequarter']}
+            views = {'threequarter': views['threequarter']} if 'threequarter' in views else {}
         for name, (yaw, dist, h, tz, lens) in views.items():
             a = math.radians(yaw)
             target = V(0, tz, 0)
