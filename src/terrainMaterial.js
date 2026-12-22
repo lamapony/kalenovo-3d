@@ -53,7 +53,7 @@ export async function loadTerrainTextures({ anisotropy = 8, onProgress } = {}) {
 // visibly. Snow carries wind-drift relief and tiny glints (see below).
 // `far: true` builds the cheap variant for the horizon ring (beyond 1.8 km):
 // maps replaced by their mean albedo, no drift relief, no glints.
-export function createTerrainMaterial(textures, { lightDirection = new THREE.Vector3(0, 1, 0), far = false, groundMask = null, landMask = null, canopy = null, farCanopy = null, mound = false } = {}) {
+export function createTerrainMaterial(textures, { lightDirection = new THREE.Vector3(0, 1, 0), nearHalf = 1800, far = false, groundMask = null, landMask = null, canopy = null, farCanopy = null, mound = false } = {}) {
   const glintLight = uniform(lightDirection.clone().normalize());
   // Winter: physical, only for its specular intensity: the woods on the hills (hillWood.js) are no
   // smooth surface, so they take no grazing sheen of the sky or the low sun (it washed them pale).
@@ -168,7 +168,11 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
     // Winter hills (hillWood.js): the far woods' surface stays lower, the crowns of the skyline trees
     // (skyline.js) stand above it; the near tile eases to the same height before its edge (no step).
     const nearLift = mix(float(15.5), float(12.5), cv.g), farLift = mix(float(HILL_WOOD.lift[0]), float(HILL_WOOD.lift[1]), cv.g);
-    const liftHeight = season.summer ? nearLift : far ? farLift : mix(nearLift, farLift, smoothstep(1100, 1700, cameraPosition.sub(pg).length()));
+    // Near tile: towards the far height with the distance and over the last 400 m before its edge, so the
+    // two meet at the same height wherever the player stands (the seam at 1.8 km, no step).
+    const toEdge = max(pg.x.abs(), pg.z.abs());
+    const liftHeight = season.summer ? nearLift : far ? farLift
+      : mix(nearLift, farLift, max(smoothstep(1000, 1600, cameraPosition.sub(pg).length()), smoothstep(nearHalf - 400, nearHalf - 30, toEdge)));
     const lift = surfaceOf(cv).mul(rise).mul(liftHeight).mul(rag);
     material.positionNode = pg.add(vec3(0, lift, 0));
     // The wall at a stand's edge (one vertex up, its neighbour on the field) takes the crown

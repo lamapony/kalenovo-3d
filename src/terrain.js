@@ -63,7 +63,7 @@ export function createTerrain(meta, dem, nearBuffer, farBuffer, { textures, ligh
   // The drawn near mesh (its triangles), for meshes that must meet it exactly (verge snow).
   const meshDem = createMeshGroundSampler({ gridSize: nearN, halfSizeM: nearHalf, centerElev }, near);
   const drawnGroundHeight = (x, z) => meshDem(x, z) + mounds.liftAt(x, z);
-  const material = createTerrainMaterial(textures, { lightDirection, groundMask, landMask, canopy });
+  const material = createTerrainMaterial(textures, { lightDirection, groundMask, landMask, canopy, nearHalf });
   const group = new THREE.Group();
   group.name = 'Copernicus DEM GLO-30 terrain';
 
