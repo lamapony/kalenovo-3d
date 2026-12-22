@@ -339,7 +339,10 @@ function spruceVariant(seed, crownBase = .5, width = 1) {
   const trunk = new THREE.CylinderGeometry(.012, .16, H - .15, 6, 2);
   trunk.translate(0, (H - .15) / 2, 0);
   const clumps = [], limbs = [];
-  const whorls = Math.round((H - crownBase) / .45);
+  // Winter: whorls every .36 m (a dense garden spruce; .45 left the sky showing between the
+  // tiers) and dark sprays near the trunk. Summer keeps the old tree exactly.
+  const winter = !season.summer;
+  const whorls = Math.round((H - crownBase) / (winter ? .36 : .45));
   for (let i = 0; i < whorls; i++) {
     const t = i / (whorls - 1), y = crownBase + t * (H - crownBase - .6) + (random() - .5) * .15;
     const nb = t > .85 ? 4 : 5 + Math.floor(random() * 2), spin = random() * Math.PI * 2;
@@ -353,6 +356,8 @@ function spruceVariant(seed, crownBase = .5, width = 1) {
       const sag = f => reach * (.34 * f - .16 * f * f * f);
       for (const [f, n, lift] of [[.92, 2, .32], [.7, 1, -.1], [.5, 2, -.35], [.3, 1, -.3]])
         clumps.push(needleCluster(random, [ca * reach * f, y - sag(f), sa * reach * f], a + (random() - .5) * .5, size * (.8 + f * .35), n, false, lift));
+      // Dark old sprays close to the trunk (the shader darkens them by their distance to it).
+      if (winter && reach > .9) clumps.push(needleCluster(random, [ca * (.25 + reach * .08), y - .12, sa * (.25 + reach * .08)], a + (random() - .5) * .8, .55 + reach * .1, 1, false, -.45));
       if (reach > 1.2) limbs.push(stripTo(limb(new THREE.Vector3(0, y, 0), new THREE.Vector3(ca * reach * .75, y - sag(.75), sa * reach * .75), .04, .015, 3), ['position', 'normal', 'uv']));
     }
   }
@@ -502,14 +507,24 @@ function materials() {
   needles.roughnessNode = mix(float(.9), float(.8), snowK);
   needles.name = 'pine needles + snow';
   // Siberian spruce (east/033): darker, bluer green than the pines, a little snow in winter.
-  const spruceNeedles = needles.clone();
+  // Winter: a fifth of the specular. The standard material's blurred sky reflection at roughness
+  // .9 put a grey-blue sheen over the dark green (hue 124..145, then -85 once the green was
+  // darker); Lambert lost the sky fill (black inside).
+  const spruceNeedles = season.summer ? needles.clone() : new THREE.MeshPhysicalNodeMaterial({ roughness: .95, side: THREE.DoubleSide, alphaTest: .45 });
+  spruceNeedles.normalNode = normalViewGeometry;
+  if (!season.summer) spruceNeedles.specularIntensityNode = float(.2);
   const stex = texture(spruceTexture(), uv());
   spruceNeedles.opacityNode = stex.a;
   // Dark: a real spruce in a sunny village photo is about L 14, C 8, h 104; the tiers' lower
   // side darker still. First snow dusts only the upper side of the tier tips (at most ~15 % from
   // the side).
-  const spruceDark = mix(float(.55), float(1), smoothstep(-.2, .6, normalWorld.y));
-  const spruceCol = stex.rgb.dot(vec3(.3, .59, .11)).mul(vec3(.075, .14, .068)).add(vec3(.005, .01, .006)).mul(spruceDark).mul(variation);
+  // Measured in the round before: sunlit tiers L 40, C 7, hue 124..145 (grey-cyan). Now a deeper,
+  // yellower green (L 18..30 in the sun, hue 100..125) and the inside near the trunk dark
+  // (L 8..15): by the distance to the axis against the cone's own radius at that height.
+  const pg = positionGeometry, coneR = max(float(.4), float(1).sub(pg.y.div(12)).clamp(0, 1).pow(1.1).mul(3.4).add(.3));
+  const inner = smoothstep(.12, .6, pg.xz.length().div(coneR));
+  const spruceDark = mix(float(.7), float(1), smoothstep(-.2, .6, normalWorld.y)).mul(mix(float(.55), float(1), inner));
+  const spruceCol = stex.rgb.dot(vec3(.3, .59, .11)).mul(vec3(.095, .15, .022)).add(vec3(.012, .02, .006)).mul(spruceDark).mul(variation);
   // Snow: thin broken lines on the upturned upper side of the outer boughs only (no patches).
   const snowLine = smoothstep(.6, .78, mx_noise_float(positionWorld.mul(vec3(5, 34, 5))));
   const spruceSnow = smoothstep(.95, .995, normalWorld.y).mul(snowLine);
