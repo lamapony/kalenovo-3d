@@ -10,9 +10,9 @@ import {
 // shaded grey, not the lit white of the fields. Every scale fades to its own mean where its
 // wavelength gets under about three pixels, so nothing shimmers and a sub-pixel wood keeps its mean.
 export const HILL_WOOD = {
-  pine: [.006, .0078, .0055], // needle crowns, lit and shaded mean
-  leafless: [.05, .043, .034], // bare birch and larch twigs, brown-grey
-  snow: [.12, .13, .15], // snow between the crowns, in their shade
+  pine: [.0052, .0084, .0042], // needle crowns, lit and shaded mean: near black-green
+  leafless: [.043, .044, .034], // bare birch and larch twigs, a warm grey
+  snow: [.12, .132, .084], // snow between the crowns, in their shade (green-leaning: the sky fill and AgX add violet)
   share: [.12, .34], // snow seen between the crowns: pine, leafless
   sunSlope: .22, // more snow between them on steep slopes facing the sun
   clump: 18, // m, groups of crowns and gaps
