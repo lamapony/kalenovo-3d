@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
+import { PART } from '../src/life/vehicles/model.js';
 import { buildParkedBoxes, parkedState, PARKED_DIMS, SNOW_SINK } from '../src/village/parked.js';
 import { glbToParkedGeometries, PARKED_TRIANGLES } from '../src/life/vehicles/glb.js';
 
@@ -18,6 +19,10 @@ test('the box fallback is finite geometry standing on the ground', () => {
     for (let i = 1; i < g.position.length; i += 3) minY = Math.min(minY, g.position[i]);
     assert.ok(Math.abs(minY) < .01, `${kind} lowest ${minY}`);
   }
+  // the car keeps the old kit's headlights (front, +z) and tail lamps (back)
+  const g = buildParkedBoxes('car'), z = part => { const a = []; for (let i = 0; i < g.vertices; i++) if (g.part[i] === part) a.push(g.position[i * 3 + 2]); return a; };
+  assert.ok(z(PART.head).length >= 16 && z(PART.head).every(v => v > 2), 'headlights at the front');
+  assert.ok(z(PART.lamp).length >= 16 && z(PART.lamp).every(v => v < -2), 'tail lamps at the back');
 });
 
 test('a parked vehicle takes the placement angle, the ground pose and sinks into the snow in winter', () => {

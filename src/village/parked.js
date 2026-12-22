@@ -53,6 +53,9 @@ export function buildParkedBoxes(kind) {
     box(W - .14, .36, 2.1, 0, 1.23, -.22, glass);
     b.set(PART.body);
     box(W + .02, .16, .12, 0, .42, L / 2 - .02, dark); box(W + .02, .16, .12, 0, .42, -L / 2 + .02, dark);
+    b.set(PART.head); for (const s of [-1, 1]) box(.3, .1, .03, s * .6, .78, L / 2 + .005, hexToLinear('#e8e2d0'));
+    b.set(PART.lamp); for (const s of [-1, 1]) box(.25, .14, .03, s * .65, .82, -L / 2 - .005, hexToLinear('#8a1d1d'));
+    b.set(PART.body);
     for (const z of [L / 2 - .85, -L / 2 + .8]) for (const s of [-1, 1]) b.wheel([s * (W / 2 - .1), .31, z], .31, .2, 'x', s, { segments: 12, colours: tyre });
   }
   return b.build();

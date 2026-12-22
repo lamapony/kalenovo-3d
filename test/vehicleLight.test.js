@@ -62,3 +62,14 @@ test('paint and glass: reflection scaled by gloss squared, the paint pulled to i
   assert.ok(lit.mesh.material.outputNode);
   plain.dispose(); lit.dispose();
 });
+
+test('cabin exit: an axis-aligned view ray never divides by zero', async () => {
+  const { boxExit } = await import('../src/life/vehicles/mesh.js');
+  for (const [p, dir] of [[0, 0], [.3, 0], [-.3, 0], [0, -0], [.2, 1e-9], [.2, -.5], [-.4, .7]]) {
+    const t = boxExit(p, dir, .8);
+    assert.ok(Number.isFinite(t) && t > 0, `${p} ${dir} -> ${t}`);
+  }
+  // an ordinary ray reaches the wall it heads for
+  assert.ok(Math.abs(boxExit(.2, .5, .8) - 1.2) < 1e-9);
+  assert.ok(Math.abs(boxExit(.2, -.5, .8) - 2) < 1e-9);
+});

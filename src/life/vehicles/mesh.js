@@ -8,7 +8,7 @@
 // slow download leaves the old vehicles driving. The world transform lives in the instance
 // attributes: the instance matrices stay identity and the bounding spheres follow the instances.
 import * as THREE from 'three/webgpu';
-import { abs, attribute, cameraPosition, clamp, cos, dot, float, max, min, mix, mx_noise_float, normalWorld, output, positionWorld, reflect, sign, sin, smoothstep, step, vec2, vec3, vec4 } from 'three/tsl';
+import { abs, attribute, cameraPosition, clamp, cos, dot, float, max, min, mix, mx_noise_float, normalWorld, output, positionWorld, reflect, sin, smoothstep, step, vec2, vec3, vec4 } from 'three/tsl';
 import { reflectedSky } from '../../village/glass.js';
 import { season } from '../../season.js';
 import { SHADOW_LAYER } from '../../village/shadowMerge.js';
@@ -191,6 +191,14 @@ export const WINDOW_BAND = Object.freeze({ uaz: [1.4, 1.86], bukhanka: [1.47, 1.
 // Share of the outside seen through two panes and the cabin (far windows), and of the horizon sky
 // that lights the seats and the inner doors (a dark cabin by day).
 export const CABIN = Object.freeze({ far: .05, seat: .03, wall: .006 });
+// Distance along a ray component `dir` from `p` to the wall at +-half it heads for. The sign is never
+// 0 (an axis-aligned view ray has dir 0 there: sign(0) made the divisor 0 and the cabin undefined).
+const JS_OPS = { sgn: v => (v >= 0 ? 1 : -1), mag: v => Math.max(Math.abs(v), 1e-3), mul: (a, b) => a * b, sub: (a, b) => a - b, div: (a, b) => a / b };
+const TSL_OPS = { sgn: v => step(0, v).mul(2).sub(1), mag: v => max(abs(v), 1e-3), mul: (a, b) => a.mul(b), sub: (a, b) => a.sub(b), div: (a, b) => a.div(b) };
+export function boxExit(p, dir, half, o = JS_OPS) {
+  const s = o.sgn(dir);
+  return o.div(o.sub(o.mul(s, half), p), o.mul(s, o.mag(dir)));
+}
 export const GLASS_REFLECT = 1;
 const HEAD_GLOW = [1, .86, .62], TAIL_GLOW = [.28, .015, .008];
 const SALT = [.36, .345, .32], SNOW = [.78, .8, .84], SLUSH = [.2, .19, .17], TREAD_SNOW = [.5, .52, .56];
@@ -293,8 +301,7 @@ export function createVehicleMaterial(type, { albedo = 1, snowFill = 0, gloss = 
     const dm = vec3(view.x.mul(c).sub(view.z.mul(sn)), view.y, view.z.mul(c).add(view.x.mul(sn)));
     const d = type.dims, hx = d.width / 2 - .1, hz = d.length / 2 - .2;
     const band = WINDOW_BAND[type.name] ?? [d.height * .62, d.height * .92];
-    const safe = v => sign(v).mul(max(abs(v), 1e-3));
-    const tx = sign(dm.x).mul(hx).sub(p.x).div(safe(dm.x)), tz = sign(dm.z).mul(hz).sub(p.z).div(safe(dm.z));
+    const tx = boxExit(p.x, dm.x, hx, TSL_OPS), tz = boxExit(p.z, dm.z, hz, TSL_OPS);
     const exitY = p.y.add(dm.y.mul(max(min(tx, tz), 0)));
     const out = smoothstep(band[0] - .03, band[0] + .03, exitY).mul(float(1).sub(smoothstep(band[1] - .08, band[1] - .02, exitY)));
     // Seat backs and head rests half a metre and a metre and a half in: they stand in front of the
