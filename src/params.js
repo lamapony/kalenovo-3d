@@ -72,8 +72,8 @@ export function parseParams(search = '', env = {}) {
   const camera = parseCamera(query.get('cam') || '');
   const tod = TODS.includes(query.get('tod')) ? query.get('tod') : 'afternoon';
   const view = VIEWS.includes(query.get('view')) ? query.get('view') : null;
-  // Tone mapping comparison switch: ?tm=agx (ACES is the default look).
-  const toneMapping = query.get('tm') === 'agx' ? 'agx' : 'aces';
+  // Tone mapping comparison switch: ?tm=aces|agx|neutral (null: the look's own, src/tone.js).
+  const toneMapping = ['agx', 'neutral', 'aces'].includes(query.get('tm')) ? query.get('tm') : null;
   const season = SEASONS.includes(query.get('season')) ? query.get('season') : 'winter';
   const fovRaw = Number(query.get('fov'));
   const fov = query.has('fov') && Number.isFinite(fovRaw) && fovRaw >= 10 && fovRaw <= 120 ? fovRaw : null;

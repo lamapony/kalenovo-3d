@@ -10,18 +10,23 @@ import { SUMMER_TIME, TIMES_OF_DAY, sceneSun, sunDirection } from './sun.js';
 import { season } from './season.js';
 import { hazeDensity } from './haze.js';
 import { SHADOW_LAYER } from './village/shadowMerge.js';
+import { acesExposure, rendererExposure, toneMappingOf } from './tone.js';
 
 // Look presets per time of day (?tod=). Colours are linear radiance before
 // exposure and tone mapping. The sun direction always comes from src/sun.js;
 // the night moon is artistic (no lunar ephemeris): a fixed direction high in
 // the south-east, so the village is lit from the side opposite the sunset.
+// Winter afternoon (round 4): AgX at exposure 1.7 puts sunlit snow at L 87..89 and its shade at
+// L 61..67 (photos 82..93 and 65..76; ACES at .7 gave ink at 36..45 and beige highlights); a less
+// orange sun keeps sunlit snow neutral to faintly warm. The village (villageGain, adaptSun in
+// village/snowFill.js) and life (lifeGain, life/dog/params.js) keep their tones of the old curve.
 export const LOOKS = {
   afternoon: {
-    light: '#ffe2b6', intensity: 8,
-    zenith: [.05, .14, .42], mid: [.3, .46, .86], horizonCool: [.5, .58, .86], horizonWarm: [1.8, 1.32, .72],
+    light: '#ffe4be', intensity: 8, toneMapping: 'agx',
+    zenith: [.025, .085, .36], mid: [.2, .34, .8], horizonCool: [.5, .58, .86], horizonWarm: [1.8, 1.32, .72],
     glow: [2.4, 1.72, .9], cloudLit: [1.95, 1.5, 1.15], cloudShade: [.34, .37, .56], coverage: .5,
-    aerial: [.15, .2, .5], fogDensity: 1 / 6500, valleyMist: .1, envIntensity: .5, hemi: ['#a4c6ff', '#e6dccd', .16],
-    exposure: .7, flakes: [1, .97, .95], sunDisc: 60, smoke: [.34, .35, .39],
+    aerial: [.1, .135, .36], fogDensity: 1 / 6500, valleyMist: .1, envIntensity: .5, hemi: ['#a4c6ff', '#e6dccd', .16],
+    exposure: 1.7, villageGain: .45, lifeGain: .38, adaptSun: .2, flakes: [1, .97, .95], sunDisc: 60, smoke: [.24, .25, .28],
   },
   sunset: {
     light: '#ffb27c', intensity: 6.5,
@@ -99,7 +104,7 @@ export function keyLightDirection(tod = 'afternoon') {
   return new THREE.Vector3(d.x, d.y, d.z).normalize();
 }
 
-export function createAtmosphere(scene, camera, { quality = 'high', tod = 'afternoon', environment = null, ground = null } = {}) {
+export function createAtmosphere(scene, camera, { quality = 'high', tod = 'afternoon', environment = null, ground = null, toneMapping = null } = {}) {
   const summerDay = season.summer && tod === 'afternoon';
   const look = summerDay ? LOOKS.summer : LOOKS[tod] ?? LOOKS.afternoon;
   const sun = sceneSun(summerDay ? SUMMER_TIME : TIMES_OF_DAY[tod] ?? TIMES_OF_DAY.afternoon);
@@ -262,7 +267,8 @@ export function createAtmosphere(scene, camera, { quality = 'high', tod = 'after
 
   let elapsed = 0;
   return {
-    tod, look, sun, lightDirection: lightDir, sky, skyGradient, light, hemi, csm, exposure: look.exposure,
+    tod, look, sun, lightDirection: lightDir, sky, skyGradient, light, hemi, csm,
+    toneMapping: toneMappingOf(look, toneMapping), exposure: rendererExposure(look, toneMappingOf(look, toneMapping)), acesExposure: acesExposure(look, toneMappingOf(look, toneMapping)),
     update(dt) {
       elapsed += dt; clock.value = elapsed;
       if (ground) fogDensity.value = hazeDensity(look, camera.position.y - ground(camera.position.x, camera.position.z));

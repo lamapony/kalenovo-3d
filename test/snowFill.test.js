@@ -101,3 +101,15 @@ test('sun dim: only bright sun-facing mid tones, none in the shade, none on whit
   let prev = 0;
   for (let x = 0; x <= 8; x += .01) { const y = x * sunDim(x); assert.ok(y >= prev - 1e-9, `falls at ${x}`); prev = y; }
 });
+
+test('only the winter afternoon carries the AgX exposure and its village, life and glass gains', async () => {
+  const { LOOKS } = await import('../src/atmosphere.js');
+  assert.equal(LOOKS.afternoon.toneMapping, 'agx');
+  for (const key of ['sunset', 'night', 'summer']) {
+    const look = LOOKS[key];
+    assert.equal(look.toneMapping, undefined, key);
+    assert.equal(look.villageGain, undefined, key);
+    assert.equal(look.lifeGain, undefined, key);
+    assert.equal(look.adaptSun, undefined, key);
+  }
+});

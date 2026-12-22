@@ -59,11 +59,17 @@ const daylight = uniform(ROOM_DAYLIGHT);
 // Lamps by the sun height (lampLook): share of all windows lit, night glow strength, day room share.
 const lampShare = uniform(1), lampGain = uniform(1), lampDayMix = uniform(0);
 const sunDir = uniform(new THREE.Vector3(0, 1, 0));
+// Day glass gain: the winter afternoon's village exposure (look.villageGain, snowFill.js) for the
+// sky reflection and the daylit room, eased (a pane reflects the bright sky, a mid tone): 1 elsewhere.
+export const GLASS_VILLAGE = .6;
+export function glassGain(villageGain = 1) { return villageGain ** GLASS_VILLAGE; }
+const dayGain = uniform(1);
 // elevation: sun height in degrees (the room's daylight fades through dusk, none at night);
 // exposure: renderer.toneMappingExposure (the room keeps its brightness on screen at sunset).
 export function setGlassSky({ skyGradient, look, elevation, exposure = .7, sunDirection } = {}) {
   skySource = skyGradient ?? null;
   daylight.value = roomDaylight(elevation, exposure, season.summer);
+  dayGain.value = glassGain(look?.villageGain ?? 1);
   const lamp = lampLook(elevation);
   lampShare.value = lamp.share; lampGain.value = lamp.gain; lampDayMix.value = lamp.day;
   if (sunDirection) sunDir.value.set(sunDirection.x, sunDirection.y, sunDirection.z).normalize();
@@ -145,7 +151,7 @@ export function glassDay() {
   // The room is lit through the window (emitted, a little more on the side the sun shines in);
   // the pane itself takes only a trace of direct light.
   const sunIn = smoothstep(0, .6, dot(n0, sunDir)).mul(.35).add(1);
-  return { colorNode: c.mul(.12), reflection: reflection.add(c.mul(daylight).mul(sunIn)), room: c };
+  return { colorNode: c.mul(.12), reflection: reflection.add(c.mul(daylight).mul(sunIn)).mul(dayGain), room: c };
 }
 
 function step2(x, edge) { return smoothstep(edge - .01, edge + .01, x); }

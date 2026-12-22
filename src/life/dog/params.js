@@ -1,4 +1,5 @@
 // Player dog parameters (data/player-dog.json): validation with a neutral fallback. Pure.
+import { acesExposure } from '../../tone.js';
 
 export const COLOR_KEYS = ['saddle', 'back', 'flanks', 'chest', 'legs', 'muzzle', 'forehead', 'earOutside',
   'earInside', 'nose', 'eyes', 'tail', 'tailTop', 'tailTip'];
@@ -61,10 +62,19 @@ export function snowFillFactor(sunElevationDeg) {
 
 // Direct-light albedo scale for the coat: fur facing the low sun gets several times the
 // light of the flat snow and would sit in the tone-map shoulder (pale, no saddle). Scales the
-// coat by the scene key light (intensity x exposure; three's ACES divides exposure by 0.6) so
+// coat by the scene key light (intensity x tone-mapper input exposure, src/tone.js) so
 // a sun-facing flank lands mid-tone: ~0.2 in the winter sun, ~0.75 in the soft summer light,
 // 1 in moonlight. Pure; 1 when unknown.
+// Life exposure: the winter afternoon's gain for coats, clothes and paint (look.lifeGain, like
+// the village's look.villageGain in village/snowFill.js), so people, animals and cars keep their
+// old tones and chroma when the snow is exposed brighter under AgX (src/tone.js). 1 for every
+// other look. Pure.
+export function lifeGain(look) {
+  const g = look?.lifeGain;
+  return Number.isFinite(g) && g > 0 ? g : 1;
+}
+
 export function coatAlbedoScale(look) {
-  const sun = look && Number.isFinite(look.intensity) && Number.isFinite(look.exposure) ? look.intensity * look.exposure / .6 : 0;
+  const sun = look && Number.isFinite(look.intensity) && Number.isFinite(look.exposure) ? look.intensity * acesExposure(look) / .6 : 0;
   return sun > 0 ? Math.max(.15, Math.min(1, (2.96 / sun) ** 1.4)) : 1;
 }

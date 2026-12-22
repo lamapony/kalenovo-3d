@@ -11,8 +11,11 @@ import { season } from './season.js';
 // Colour grade per time of day, applied in display space after tone mapping
 // (like a grade on top of a camera LUT): lift tints the shadows, gain the
 // highlights, gamma the midtones, then saturation and a split tone.
+// Winter afternoon: AgX is flatter than ACES in the mid tones, so its S-curve is steeper (1.25)
+// and saturation higher (1.25); the gain no longer warms the snow (it read pink) and the lift
+// keeps the shade blue, not cyan.
 export const GRADES = {
-  afternoon: { lift: [-.01, .0, .03], gamma: [1.0, 1.0, 1.02], gain: [1.03, 1.0, .97], saturation: 1.12, split: .035, contrast: 1.1 },
+  afternoon: { lift: [-.006, -.004, .03], gamma: [1.0, 1.0, 1.02], gain: [1.0, 1.0, .98], saturation: 1.25, split: .035, contrast: 1.25 },
   sunset: { lift: [-.005, -.01, .035], gamma: [1.02, .99, 1.0], gain: [1.06, .99, .92], saturation: 1.1, split: .05, contrast: 1.1 },
   // Overcast August photo: no S-curve, a warm milky lift in the shadows, mild saturation.
   summer: { lift: [.02, .017, .011], gamma: [1.0, 1.0, .99], gain: [1.0, .99, .97], saturation: 1.04, split: .015, contrast: 1.0 },
@@ -97,6 +100,6 @@ export function createPost(renderer, scene, camera, { quality = 'high', tod = 'a
   // Vignette: at most 16% darker in the corners.
   const edge = smoothstep(.35, .98, screenUV.sub(.5).mul(float(1.25)).length());
   pipeline.outputNode = vec4(display.mul(mix(float(1), float(.84), edge)), 1);
-  enabled.push('vignette', renderer.toneMapping === THREE.AgXToneMapping ? 'AgX' : 'ACES', 'grade');
+  enabled.push('vignette', { [THREE.AgXToneMapping]: 'AgX', [THREE.NeutralToneMapping]: 'Neutral' }[renderer.toneMapping] ?? 'ACES', 'grade');
   return { pipeline, enabled, render: () => pipeline.render() };
 }

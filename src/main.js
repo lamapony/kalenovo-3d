@@ -73,7 +73,7 @@ async function createRenderer() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, params.quality === 'high' ? 1.75 : 1.25));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.toneMapping = params.toneMapping === 'agx' ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; // set per look once the atmosphere exists
   const backend = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2';
   return backend;
 }
@@ -121,9 +121,10 @@ async function start() {
   const forest = createForest(osm.features, meta, ground, paths.exclusions, houses.rects, { plots: houses.plots, trees: houses.gardenBirches, bare: houses.gardenBare, fieldTrees: houses.fieldTrees, groundMask, canopy });
   scene.add(forest);
   const family = createFamilyMarker(houses.family);
-  const atmosphere = createAtmosphere(scene, camera, { quality: params.quality, tod: params.tod, environment, ground });
-  setSnowFill({ elevation: atmosphere.sun.elevation, look: atmosphere.look, sunDirection: atmosphere.lightDirection, exposure: atmosphere.exposure });
-  setGlassSky({ skyGradient: atmosphere.skyGradient, look: atmosphere.look, elevation: atmosphere.sun.elevation, exposure: atmosphere.exposure, sunDirection: atmosphere.lightDirection });
+  const atmosphere = createAtmosphere(scene, camera, { quality: params.quality, tod: params.tod, environment, ground, toneMapping: params.toneMapping });
+  renderer.toneMapping = { agx: THREE.AgXToneMapping, neutral: THREE.NeutralToneMapping, aces: THREE.ACESFilmicToneMapping }[atmosphere.toneMapping];
+  setSnowFill({ elevation: atmosphere.sun.elevation, look: atmosphere.look, sunDirection: atmosphere.lightDirection, exposure: atmosphere.acesExposure });
+  setGlassSky({ skyGradient: atmosphere.skyGradient, look: atmosphere.look, elevation: atmosphere.sun.elevation, exposure: atmosphere.acesExposure, sunDirection: atmosphere.lightDirection });
   // The player dog stands on the drawn roads and the curbs (the same curb lines as
   // buildings.js), not on the bare terrain under them; so do the life vehicles (also with the walker).
   const surface = params.life === 1 && (params.player === 'dog' || params.lifeDensity > 0)

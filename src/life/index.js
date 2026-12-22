@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import dogDoc from '../../data/player-dog.json' with { type: 'json' };
 import { quadrupedRig } from './rig.js';
-import { validateDog, snowFillFactor, coatAlbedoScale } from './dog/params.js';
+import { validateDog, snowFillFactor, coatAlbedoScale, lifeGain } from './dog/params.js';
 import { createDogPlayer, createEmitter, dogIntent } from './dog/player.js';
 import { createDogMesh } from './dog/mesh.js';
 import { FUR_SCALE, FUR_SHELLS } from './dog/fur.js';
@@ -68,7 +68,8 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   let traffic = null, vehicles = null; // vehicles: one mesh per type
   let actors = null, people = null, cows = null, villageDogs = null, horses = null;
   const simTime = uniform(0);
-  const look = { albedo: coatAlbedoScale(atmosphere?.look), snowFill: snowFillFactor(atmosphere?.sun?.elevation) };
+  const gain = lifeGain(atmosphere?.look);
+  const look = { albedo: coatAlbedoScale(atmosphere?.look) * gain, snowFill: snowFillFactor(atmosphere?.sun?.elevation) * gain };
   const freeze = params.lifeFreeze ?? null;
   // lifeDensity > 0 brings the live layer; vehicles only for a fleet of at least one car
   // (fleetSize rounds densities under 0.125 to none), the actors either way.
@@ -172,7 +173,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     const rig = quadrupedRig({ height: dog.heightM, length: dog.lengthM });
     const coatQuality = params.quality === 'low' ? 'low' : 'high';
     dogs = createDogMesh(dog, rig, {
-      snowFill: snowFillFactor(atmosphere?.sun?.elevation), albedo: coatAlbedoScale(atmosphere?.look),
+      snowFill: look.snowFill, albedo: look.albedo,
       coat: true, furShells: FUR_SHELLS[coatQuality], furScale: FUR_SCALE[coatQuality],
     });
     group.add(dogs.mesh);
