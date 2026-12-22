@@ -8,7 +8,7 @@
 // slow download leaves the old vehicles driving. The world transform lives in the instance
 // attributes: the instance matrices stay identity and the bounding spheres follow the instances.
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, clamp, dot, float, max, mix, mx_noise_float, normalWorld, positionWorld, reflect, smoothstep, step, vec2, vec3 } from 'three/tsl';
+import { abs, attribute, cameraPosition, clamp, cos, dot, float, max, min, mix, mx_noise_float, normalWorld, output, positionWorld, reflect, sign, sin, smoothstep, step, vec2, vec3, vec4 } from 'three/tsl';
 import { reflectedSky } from '../../village/glass.js';
 import { season } from '../../season.js';
 import { SHADOW_LAYER } from '../../village/shadowMerge.js';
@@ -172,6 +172,26 @@ const SURFACE_LOOK = [
 // reflection at full strength lay on them as a grey veil (tyres drew clay grey). Paint, glass,
 // chrome, lamps and snow keep their reflection.
 export const MATTE = Object.freeze([1, 2, 6, 7, 13, 14]);
+// Paint, painted rims and glass: their reflection of the environment and the sun scaled by
+// gloss ** PAINT_GLOSS. Their colours under the afternoon are scaled to about .06 (albedo), the
+// reflection was not: the sun's highlight washed the UAZ's sunlit side to beige (L 82, h 84 for
+// paint L 29, h 128) and the snow in the windows turned them silver. The glass keeps its sky in
+// the emissive reflection below (reflectedSky x Fresnel).
+export const PAINTED = Object.freeze([0, 10, 3]);
+export const PAINT_GLOSS = 2;
+// Colour constancy of the paint under a look with a gloss (the winter afternoon), as the village's
+// (village/snowFill.js ADAPT_SUN, OWN_CHROMA): the lit paint keeps its luminance and its
+// chromaticity is pulled this share towards the paint's own; the low warm sun turned the UAZ's
+// green olive yellow (hue 128 -> 92).
+export const PAINT_ADAPT = .7, PAINT_CHROMA = .8;
+// Window band (m above the ground: lowest and highest glass of the side windows) per type, for the
+// cabin seen through the glass: a view ray that leaves the cabin through the far side between these
+// heights sees out of the far window; below them it meets the seats and the doors.
+export const WINDOW_BAND = Object.freeze({ uaz: [1.4, 1.86], bukhanka: [1.47, 1.93], niva: [1.11, 1.5], truck: [1.47, 1.93], car: [1, 1.42] });
+// Share of the outside seen through two panes and the cabin (far windows), and of the horizon sky
+// that lights the seats and the inner doors (a dark cabin by day).
+export const CABIN = Object.freeze({ far: .05, seat: .03, wall: .006 });
+export const GLASS_REFLECT = 1;
 const HEAD_GLOW = [1, .86, .62], TAIL_GLOW = [.28, .015, .008];
 const SALT = [.36, .345, .32], SNOW = [.78, .8, .84], SLUSH = [.2, .19, .17], TREAD_SNOW = [.5, .52, .56];
 // Winter film: at most this much of the paint's colour goes to salt (at the sills and behind the
@@ -191,9 +211,10 @@ export function createVehicleMaterial(type, { albedo = 1, snowFill = 0, gloss = 
   const material = gloss === 1 ? new THREE.MeshStandardNodeMaterial({ roughness: .5, metalness: 0 })
     : new THREE.MeshPhysicalNodeMaterial({ roughness: .5, metalness: 0 });
   if (gloss !== 1) {
-    let matte = float(0);
+    let matte = float(0), painted = float(0);
     for (const k of MATTE) matte = matte.add(isS(k));
-    material.specularIntensityNode = mix(float(1), float(gloss), matte);
+    for (const k of PAINTED) painted = painted.add(isS(k));
+    material.specularIntensityNode = mix(mix(float(1), float(gloss ** PAINT_GLOSS), painted), float(gloss), matte);
   }
   const vertexColor = attribute('color', 'vec3');
   // Paint panels: the instance's paint (up to three per type) times the vertex shade.
@@ -261,13 +282,46 @@ export function createVehicleMaterial(type, { albedo = 1, snowFill = 0, gloss = 
   const toFrag = positionWorld.sub(cameraPosition), view = toFrag.div(max(toFrag.length(), 1e-4));
   const k = float(1).sub(clamp(dot(view.negate(), normalWorld), 0, 1));
   const fresnel = k.mul(k).mul(k).mul(k).mul(.6).add(.06);
-  emissive = emissive.add(reflectedSky(reflect(view, normalWorld)).mul(fresnel).mul(.75).mul(glass));
+  // Under the afternoon the reflection keeps gloss ** GLASS_REFLECT of its strength, so the cabin
+  // shows through as in a photo of a van in a sunny snow street (dark panes, the far windows).
+  emissive = emissive.add(reflectedSky(reflect(view, normalWorld)).mul(fresnel).mul(.75 * gloss ** GLASS_REFLECT).mul(glass));
+  {
+    // The cabin through the glass, in the model frame (yaw only): the view ray leaves the cabin box
+    // through the far side or end; between the window heights it sees out (the far windows, the
+    // scene through two panes), lower it meets the seat backs (a row every .9 m) and the doors.
+    const yaw = attribute('carXform', 'vec4').w, c = cos(yaw), sn = sin(yaw);
+    const dm = vec3(view.x.mul(c).sub(view.z.mul(sn)), view.y, view.z.mul(c).add(view.x.mul(sn)));
+    const d = type.dims, hx = d.width / 2 - .1, hz = d.length / 2 - .2;
+    const band = WINDOW_BAND[type.name] ?? [d.height * .62, d.height * .92];
+    const safe = v => sign(v).mul(max(abs(v), 1e-3));
+    const tx = sign(dm.x).mul(hx).sub(p.x).div(safe(dm.x)), tz = sign(dm.z).mul(hz).sub(p.z).div(safe(dm.z));
+    const exitY = p.y.add(dm.y.mul(max(min(tx, tz), 0)));
+    const out = smoothstep(band[0] - .03, band[0] + .03, exitY).mul(float(1).sub(smoothstep(band[1] - .08, band[1] - .02, exitY)));
+    // Seat backs and head rests half a metre and a metre and a half in: they stand in front of the
+    // far windows (backs up to the window foot, two head rests .25 m wide reaching .22 m above it).
+    const seatAt = t => {
+      const q = p.add(dm.mul(t));
+      const back = float(1).sub(smoothstep(band[0] - .02, band[0] + .03, q.y)).mul(smoothstep(band[0] - .7, band[0] - .6, q.y));
+      const rest = float(1).sub(smoothstep(band[0] + .19, band[0] + .24, q.y)).mul(float(1).sub(smoothstep(.1, .14, abs(abs(q.x).sub(hx * .52)))));
+      return max(back, rest).mul(step(abs(q.z), hz - .3)).mul(step(abs(q.x), hx));
+    };
+    const seat = max(seatAt(.55), seatAt(1.5));
+    const horizon = dot(reflectedSky(vec3(view.x, .05, view.z)), vec3(.2126, .7152, .0722));
+    const inside = mix(vec3(CABIN.wall), vec3(CABIN.seat * 1.05, CABIN.seat, CABIN.seat * .9), seat).mul(horizon);
+    const cabin = mix(inside, reflectedSky(view).mul(CABIN.far), out.mul(float(1).sub(seat)));
+    emissive = emissive.add(cabin.mul(float(1).sub(fresnel)).mul(glass));
+  }
   if (!season.summer && snowFill > 0) {
     // Cool bounce from the snow, mostly from below (as the dog's coat), proportional to the paint.
     const bounce = float(1).sub(max(normalWorld.y, 0).mul(.35));
     emissive = emissive.add(base.mul(vec3(...SNOW_FILL.map(v => v * snowFill))).mul(bounce).mul(float(1).sub(glass)));
   }
   material.emissiveNode = emissive;
+  if (gloss !== 1) {
+    const W = vec3(.2126, .7152, .0722), own = max(dot(faded, W), 1e-4);
+    const target = mix(vec3(own), faded, PAINT_CHROMA).mul(dot(output.rgb, W).div(own));
+    material.outputNode = vec4(mix(output.rgb, target, isPaint.mul(PAINT_ADAPT)), output.a);
+  }
   material.positionNode = vehiclePositionNode();
   material.name = `life vehicle ${type.name} (rig)`;
   return material;

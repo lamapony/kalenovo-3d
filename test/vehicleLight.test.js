@@ -42,3 +42,23 @@ test('parked vehicles take the gloss too', () => {
   assert.ok(meshes.length && meshes.every(m => m.material.type === 'MeshPhysicalNodeMaterial'));
   parked.dispose();
 });
+
+test('paint and glass: reflection scaled by gloss squared, the paint pulled to its own colour, the cabin by type', async () => {
+  const { PAINTED, PAINT_GLOSS, PAINT_ADAPT, WINDOW_BAND, CABIN, GLASS_REFLECT } = await import('../src/life/vehicles/mesh.js');
+  for (const k of ['paint', 'rim', 'glass']) assert.ok(PAINTED.includes(SURFACE[k]), k);
+  for (const k of PAINTED) assert.ok(!MATTE.includes(k));
+  assert.ok(PAINT_GLOSS >= 1 && PAINT_ADAPT > 0 && PAINT_ADAPT < 1 && GLASS_REFLECT >= 0);
+  // every drawn type has a window band inside its height, low glass under high glass
+  for (const name of ['uaz', 'niva', 'bukhanka', 'truck', 'car']) {
+    const [lo, hi] = WINDOW_BAND[name];
+    assert.ok(lo > .8 && hi > lo + .3 && hi < 2.1, name);
+  }
+  // a dark cabin: the far windows and the seats far under the outside
+  assert.ok(CABIN.wall < CABIN.seat && CABIN.seat < CABIN.far && CABIN.far <= .1);
+  // other looks (gloss 1) keep the plain standard material, no output node
+  const plain = createVehicleMesh({ type: VEHICLE_TYPES[1], capacity: 1 });
+  assert.equal(plain.mesh.material.outputNode, null);
+  const lit = createVehicleMesh({ type: VEHICLE_TYPES[1], capacity: 1, ...lifeLook(LOOKS.afternoon, 15) });
+  assert.ok(lit.mesh.material.outputNode);
+  plain.dispose(); lit.dispose();
+});
