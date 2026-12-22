@@ -129,7 +129,7 @@ test('the dark lower leg fades into the coat over 15..20 cm above the knee and t
 });
 
 test('hooves move with their lower legs (every hoof vertex is on a lower leg part, under its knee or hock)', () => {
-  for (const [g, hoof] of [[buildHorseGeometry(), '#262220'], [buildCowGeometry(), '#2a2622']]) {
+  for (const [g, hoof] of [[buildHorseGeometry(), '#4a423c'], [buildCowGeometry(), '#2a2622']]) {
     const lin = c => { const v = parseInt(c.slice(1), 16), f = x => { x /= 255; return x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }; return [f(v >> 16), f((v >> 8) & 255), f(v & 255)]; };
     const want = lin(hoof);
     let n = 0;

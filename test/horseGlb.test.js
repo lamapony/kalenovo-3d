@@ -153,3 +153,24 @@ test('life: the Blender horse replaces near and mid after loading; a failed load
   } finally { console.warn = warn; }
   assert.equal(warnings.filter(w => /horse model unusable/.test(w)).length, 1);
 });
+
+test('horse colours: the points are not pitch black; hair, hoof and muzzle skin at least 8 L apart; chestnut not a painted toy', async () => {
+  const { HORSE_COATS } = await import('../src/life/animals/horse.js');
+  const L = rgb => { const y = .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2]; return y > .008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y; };
+  const g = levels.near;
+  let hoof = null;
+  for (let i = 0; i < g.vertices && !hoof; i++) if (g.color[i * 3] >= 0 && g.position[i * 3 + 1] > .04 && g.position[i * 3 + 1] < .1) hoof = [0, 1, 2].map(k => g.color[i * 3 + k]);
+  for (const [body, points] of HORSE_COATS) {
+    // Muzzle skin: the near model's muzzle mixes .4 of the points into the body.
+    const muzzle = body.map((v, k) => v + (points[k] - v) * .4);
+    assert.ok(L(points) >= 9, `points L ${L(points).toFixed(1)}`);
+    if (L(points) < 20) { // black points (bay, dark brown); the chestnut's and the grey's are not black
+      assert.ok(L(hoof) - L(points) >= 8, `hoof L ${L(hoof).toFixed(1)} vs points ${L(points).toFixed(1)}`);
+      assert.ok(Math.abs(L(muzzle) - L(points)) >= 8, `muzzle L ${L(muzzle).toFixed(1)} vs points ${L(points).toFixed(1)}`);
+    }
+  }
+  // Chestnut body: hue (Lab) about 60..70 and chroma under 30.
+  const lab = rgb => { const f = v => (v > .008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116); const X = (.4124 * rgb[0] + .3576 * rgb[1] + .1805 * rgb[2]) / .95047, Y = .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2], Z = (.0193 * rgb[0] + .1192 * rgb[1] + .9505 * rgb[2]) / 1.08883; const a = 500 * (f(X) - f(Y)), b = 200 * (f(Y) - f(Z)); return { C: Math.hypot(a, b), h: (Math.atan2(b, a) * 180 / Math.PI + 360) % 360 }; };
+  const { C, h } = lab(HORSE_COATS[1][0]);
+  assert.ok(h > 60 && h < 72 && C < 30, `chestnut C ${C.toFixed(1)} h ${h.toFixed(0)}`);
+});

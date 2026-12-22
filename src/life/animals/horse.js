@@ -25,10 +25,14 @@ export const HORSE_DIMS = Object.freeze({ height: 1.4, length: 1.6 });
 // Bay: a warm brown body (hue about 60, measured off winter photographs) with black mane, forelock,
 // tail, ear rims and legs to the knee and hock; each animal lighter or darker (mesh.js shade, the
 // look's seed: HORSE_SHADE).
+// Points (mane, tail, lower legs) are not pitch black: the bay's L 15 and the dark brown's L 9 stay
+// 8 L or more under the hoof (L 29), so legs, fetlocks and hooves read as forms. Chestnut: hue 67,
+// C 26 (it drew as a painted toy at hue 43, C 32 in film-trail 0262; 02.jpg measures 49..55 in its
+// warm low sun, with a dark brown mane).
 export const HORSE_COATS = Object.freeze([
-  ['#7d5a3c', '#1d1a18'],
-  ['#7a4a2c', '#5a3420'],
-  ['#45301f', '#14100d'],
+  ['#7d5a3c', '#2a2420'],
+  ['#704f30', '#4a3020'],
+  ['#45301f', '#1f1915'],
   ['#9d9a94', '#5f5c58'],
 ].map(c => Object.freeze(c.map(hexToLinear))));
 // Light to dark by the animal: the body colour times HORSE_SHADE[0] .. [1].
@@ -80,7 +84,7 @@ export function horseStride(rig, amount, trot, gallop) {
   return Math.max(.3, 4 * HORSE_LEG * Math.sin(A));
 }
 
-const C = Object.fromEntries(Object.entries({ hoof: '#262220', muzzle: '#2f2825', eye: '#0f0e0d' }).map(([k, v]) => [k, hexToLinear(v)]));
+const C = Object.fromEntries(Object.entries({ hoof: '#4a423c', muzzle: '#2f2825', eye: '#0f0e0d' }).map(([k, v]) => [k, hexToLinear(v)]));
 const coat = (shade = 1, mask = 0) => [-1, shade, mask];
 const X = [1, 0, 0];
 const add = (p, d, k) => [p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k];

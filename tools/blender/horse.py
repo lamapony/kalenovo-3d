@@ -373,7 +373,7 @@ def coat_of(V, N, part):
     joint = np.where(front, FRONT['joint'], HIND['joint'])
     mask = smooth(joint + .1, joint - .03, y) * leg
     dm = np.linalg.norm(V - np.array(hp(.58, -.02)), axis=1)
-    mask = np.maximum(mask, .55 * smooth(.1, .03, dm) * isjaw)
+    mask = np.maximum(mask, .4 * smooth(.1, .03, dm) * isjaw)
     return np.clip(shade, .6, 1.2), np.clip(mask, 0, 1)
 
 
@@ -455,7 +455,7 @@ def lin(hex_):
     return [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c]
 
 
-REAL = dict(hoof=lin('#3a3430'), sole=lin('#2a2522'), eye=lin('#120f0d'), nostril=lin('#1a1513'))
+REAL = dict(hoof=lin('#4a423c'), sole=lin('#3a3430'), eye=lin('#120f0d'), nostril=lin('#1a1513'))
 
 
 def coatc(shade=1.0, mask=0.0):
@@ -695,6 +695,10 @@ class GlbWriter:
         N[bad] = [0, 1, 0]  # a vertex whose faces cancel (a piece's tip): any normal will do
         nq = np.zeros((len(V), 4), 'i1')
         nq[:, :3] = np.clip(np.round(N * 127), -127, 127)
+        C = np.array(C, np.float64)
+        real = C[:, 3] < .5  # real colours are stored as sRGB (horseGlb.js decodes them)
+        lin_ = np.clip(C[real, :3], 0, 1)
+        C[real, :3] = np.where(lin_ <= .0031308, lin_ * 12.92, 1.055 * lin_ ** (1 / 2.4) - .055)
         cq = np.clip(np.round(C * 255), 0, 255).astype('u1')
         rq = np.zeros((len(V), 4), 'u1')
         rq[:, :2] = R
@@ -777,7 +781,7 @@ def render(V, T, C, level):
     me = bpy.data.meshes.new('r' + level)
     me.from_pydata([(v[0], -v[2], v[1]) for v in V], [], [tuple(map(int, t)) for t in T])
     col = me.color_attributes.new('c', 'FLOAT_COLOR', 'POINT')
-    bay, dark = lin('#7d5a3c'), lin('#1d1a18')
+    bay, dark = lin('#7d5a3c'), lin('#2a2420')
     for i, c in enumerate(C):
         if c[3] > .5:
             rgb = [(a + (b - a) * c[2]) * c[1] * 1.25 for a, b in zip(bay, dark)]
