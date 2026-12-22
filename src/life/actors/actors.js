@@ -508,13 +508,19 @@ export function createActors({ graph, rects = [], fences = [], rails = [], groun
     a.pinned = playerNear(a, HD.clear) && moved < speed * H * .3 ? (a.pinned ?? 0) + H : Math.max(0, (a.pinned ?? 0) - H);
   }
   const playerNear = (a, m) => player !== null && Math.hypot(a.x - player.x, a.z - player.z) < m;
-  // A calm cow or horse the player presses against (within r + HD.contact) for HD.push s steps aside
-  // 2..3 m at a walk, across the dog's way (straight away when it stands). -> true while stepping.
+  // A calm cow or horse the player presses against (within r + HD.contact, its wanted way
+  // player.vx/vz, else its motion, into the animal) for HD.push s steps aside 2..3 m at a walk,
+  // across the dog's way. Standing beside it or walking past is no push. -> true while stepping.
   function stepAside(a) {
-    const contact = player !== null && Math.hypot(a.x - player.x, a.z - player.z) < a.r + HD.contact + .3;
-    a.pushT = contact ? (a.pushT ?? 0) + H : 0;
+    let mx = 0, mz = 0, push = false;
+    if (player !== null && Math.hypot(a.x - player.x, a.z - player.z) < a.r + HD.contact + .3) {
+      const intent = Number.isFinite(player.vx) && Number.isFinite(player.vz);
+      mx = intent ? player.vx * H : player.x - (lastPX ?? player.x); mz = intent ? player.vz * H : player.z - (lastPZ ?? player.z);
+      const ax = a.x - player.x, az = a.z - player.z, m = Math.hypot(mx, mz);
+      push = m > HD.pushSpeed * H && mx * ax + mz * az > .5 * m * Math.hypot(ax, az);
+    }
+    a.pushT = push ? (a.pushT ?? 0) + H : 0;
     if (!a.aside && a.pushT > HD.push && player) {
-      const mx = player.x - (lastPX ?? player.x), mz = player.z - (lastPZ ?? player.z);
       const away = Math.atan2(a.x - player.x, a.z - player.z);
       // Across the dog's line of motion, on the animal's side of it.
       const pref = Math.hypot(mx, mz) > 1e-3 ? Math.atan2(mx, mz) + (mx * (a.z - player.z) - mz * (a.x - player.x) > 0 ? -1 : 1) * Math.PI / 2 : away;
@@ -540,18 +546,24 @@ export function createActors({ graph, rects = [], fences = [], rails = [], groun
     return moveOpts;
   }
   // A fleeing animal pinned near the dog (HD.stuck s): of 24 short moves the collision step allows,
-  // the one that ends farthest from the dog; it runs on that way. -> distance moved (0: none free)
+  // the one that ends farthest from the dog; it runs on that way. Once started it squeezes on for
+  // HD.squeeze s and keeps its way (within 60 deg) until clear of the dog, so boxed in a corner it
+  // slides past the dog instead of turning back and forth. -> distance moved (0: none free)
   function squeeze(a, speed) {
-    if (a.pinned <= HD.stuck || !player) return 0;
-    const step = Math.max(speed, 1.2) * H, opts = moveOptions(a);
+    if (!player) return 0;
+    if (!playerNear(a, HD.clear + 1)) { a.sqH = null; a.sqT = 0; }
+    if (a.pinned <= HD.stuck && !(a.sqT > 0)) return 0;
+    // Squeezing it may brush past the dog (0.3 m closer than the bodies, as herdKeep pinned).
+    const step = Math.max(speed, 1.2) * H, opts = moveOptions(a, a.r + player.r - .3), keepWay = a.sqH ?? null;
     let best = -Infinity, bx = 0, bz = 0, bh = 0;
     for (let k = 0; k < 24; k++) {
       const h = k * Math.PI / 12, n = stepMovement(a, Math.sin(h) * step, Math.cos(h) * step, opts), m = Math.hypot(n.x - a.x, n.z - a.z);
       if (m < step * .4) continue;
-      const score = Math.hypot(n.x - player.x, n.z - player.z) + m;
+      const score = Math.hypot(n.x - player.x, n.z - player.z) + m + (keepWay !== null && Math.cos(h - keepWay) > .5 ? 2 : 0);
       if (score > best) { best = score; bx = n.x; bz = n.z; bh = h; }
     }
-    if (best === -Infinity) return 0;
+    if (best === -Infinity) { a.sqT = 0; return 0; }
+    a.sqH = bh; a.sqT = a.sqT > 0 ? a.sqT - H : HD.squeeze;
     const moved = Math.hypot(bx - a.x, bz - a.z);
     a.x = bx; a.z = bz;
     a.heading = wrap(a.heading + clamp(wrap(bh - a.heading), -a.K.turn * H * 2, a.K.turn * H * 2));

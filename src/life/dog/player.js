@@ -14,6 +14,12 @@ export const DOG_MOVE = Object.freeze({
 
 const SURFACE_SLOPE = .5;
 
+// The velocity the dog wants (heading x speed, kept while a body blocks it). -> out {vx, vz}
+export function dogIntent(state, out = {}) {
+  out.vx = -Math.sin(state.heading) * state.speed; out.vz = -Math.cos(state.heading) * state.speed;
+  return out;
+}
+
 export function createEmitter() {
   const handlers = new Map();
   return {

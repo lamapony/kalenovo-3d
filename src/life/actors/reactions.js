@@ -29,7 +29,7 @@ export const REACT = Object.freeze({
   // from the dog; lookFrom: they stop and look back only this far from it (closer: run on); stuck:
   // seconds without headway near the dog before another way; push: seconds the dog presses against
   // a calm animal (contact: within r + contact m) before it steps aside by aside m at the walk speed.
-  herd: Object.freeze({ wary: 20, keep: 2, clear: 3, end: 6.5, lookFrom: 6, stuck: .3, push: .3, contact: .5, aside: [2, 3], asideSpeed: Object.freeze({ cow: .9, horse: 1.2 }) }),
+  herd: Object.freeze({ wary: 20, keep: 2, clear: 3, end: 6.5, lookFrom: 6, stuck: .3, squeeze: .6, push: .3, pushSpeed: .3, contact: .5, aside: [2, 3], asideSpeed: Object.freeze({ cow: .9, horse: 1.2 }) }),
 });
 
 const range = (r, [a, b]) => a + (b - a) * r();

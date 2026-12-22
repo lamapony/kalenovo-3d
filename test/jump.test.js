@@ -228,6 +228,25 @@ test('walker: Space jumps the camera on a short arc and lands on the ground, col
   assert.ok(Math.abs(camera.position.y - hill(camera.position.x, camera.position.z) - eye) < 1e-9);
 });
 
+test('walker intent: the wanted way (m/s) while a key is held, kept while a body blocks it (cows and horses step aside from a push), 0 at rest', () => {
+  const dom = fakeDom(), camera = new THREE.PerspectiveCamera();
+  // A body right in front: every point but where the walker stands is blocked.
+  let x0 = NaN, z0 = NaN;
+  const controls = createWalkControls(camera, dom.canvas, meta, flat, [], { doc: dom.doc, win: dom.win, dynamicBlockers: (x, z) => Math.hypot(x - x0, z - z0) > 1e-9 });
+  controls.update(H);
+  x0 = camera.position.x; z0 = camera.position.z;
+  assert.deepEqual([controls.intent.vx, controls.intent.vz], [0, 0]);
+  dom.fire(dom.doc, 'keydown', { code: 'KeyW', repeat: false, target: dom.canvas });
+  for (let i = 0; i < 10; i++) controls.update(H);
+  assert.equal(Math.hypot(camera.position.x - x0, camera.position.z - z0), 0, 'blocked');
+  // Where the camera looks (level), at the walk speed 3.4 m/s.
+  const f = camera.getWorldDirection(new THREE.Vector3()), l = Math.hypot(f.x, f.z);
+  assert.ok(Math.abs(controls.intent.vx - 3.4 * f.x / l) < 1e-6 && Math.abs(controls.intent.vz - 3.4 * f.z / l) < 1e-6, `${controls.intent.vx}, ${controls.intent.vz}`);
+  dom.fire(dom.doc, 'keyup', { code: 'KeyW', target: dom.canvas });
+  controls.update(H);
+  assert.deepEqual([controls.intent.vx, controls.intent.vz], [0, 0]);
+});
+
 test('walker on touch: the #jump button jumps on the press (preventDefault), a detail-0 click too, not while help is open; the stick never sees it', () => {
   const dom = fakeDom(), camera = new THREE.PerspectiveCamera(), lands = [];
   const controls = createWalkControls(camera, dom.canvas, meta, flat, [], { doc: dom.doc, win: dom.win, onLand: e => lands.push(e) });

@@ -15,6 +15,7 @@ export function createWalkControls(camera, canvas, meta, ground, buildings, { on
   const spawn=meta.defaultSpawn, limit=meta.halfSizeM-12;
   let dragging=false, pointerId=null, yaw=0, pitch=0, eye=1.6, jumpQueued=false; // walker eye height (m)
   const jump=createJumpState();
+  const intent={vx:0,vz:0}; // the wanted way (m/s), see update
   let feet=NaN; // height of the feet (m): the ground, or the jump arc above it
   function applyLook(){ euler.set(pitch,yaw,0); camera.quaternion.setFromEuler(euler); }
   function reset(){
@@ -109,6 +110,9 @@ export function createWalkControls(camera, canvas, meta, ground, buildings, { on
         const next=stepMovement(camera.position,dx,dz,{limit,radius,houseMargin,blockedPoint,fenceIndex,dynamicBlocked:dynamicBlockers});
         camera.position.x=next.x; camera.position.z=next.z;
       }
+      // The wanted way (m/s, kept while a body blocks it): cows and horses step aside from a push.
+      intent.vx=length&&dt>0?(-Math.sin(yaw)*forward+Math.cos(yaw)*side)*speed:0;
+      intent.vz=length&&dt>0?(-Math.cos(yaw)*forward-Math.sin(yaw)*side)*speed:0;
       const g=ground(camera.position.x,camera.position.z);
       if(jumpQueued){ requestJump(jump); jumpQueued=false; }
       feet=stepJump(jump,dt,Number.isFinite(feet)?feet:g,g,STANDING,WALKER_JUMP);
@@ -116,6 +120,7 @@ export function createWalkControls(camera, canvas, meta, ground, buildings, { on
       if(jump.landed) onLand?.({fall:jump.fall,x:camera.position.x,z:camera.position.z});
       camera.position.y=Math.max(feet,g)+eye-jump.squash*EYE_DIP;
     },
+    intent,
     // The feet's height above the ground in a jump (0 on the ground).
     get lift(){ return jump.lift; }
   };

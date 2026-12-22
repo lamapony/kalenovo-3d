@@ -3,7 +3,7 @@ import { uniform } from 'three/tsl';
 import dogDoc from '../../data/player-dog.json' with { type: 'json' };
 import { quadrupedRig } from './rig.js';
 import { validateDog, snowFillFactor, coatAlbedoScale } from './dog/params.js';
-import { createDogPlayer, createEmitter } from './dog/player.js';
+import { createDogPlayer, createEmitter, dogIntent } from './dog/player.js';
 import { createDogMesh } from './dog/mesh.js';
 import { FUR_SCALE, FUR_SHELLS } from './dog/fur.js';
 import { createDogControls } from './dog/controller.js';
@@ -272,6 +272,9 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
           Object.assign(playerObstacle, { x: at.x, z: at.z, r: dogActive ? DOG_RADIUS : WALKER_RADIUS });
           Object.assign(ctx.player, { x: at.x, z: at.z });
           Object.assign(actorPlayer, playerObstacle);
+          // The player's wanted way tells cows and horses it pushes (none known: its motion).
+          if (dogActive) dogIntent(player.state, actorPlayer);
+          else { actorPlayer.vx = activeControls?.intent?.vx ?? NaN; actorPlayer.vz = activeControls?.intent?.vz ?? NaN; }
         }
         // main.js has updated the camera's matrices for this frame.
         if (camera) {
