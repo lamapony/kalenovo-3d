@@ -8,7 +8,8 @@ import { createBuildings, mainStreetLayout, laneLayout, villagePlan } from './bu
 import { vergeTops, lyingPieces, pieceMask } from './village/kit/vergeSnow.js';
 import { drapeGeometry } from './village/kit/vergeSnowMesh.js';
 import { groundShapes, maskBounds, plotShapes, rasterizeMask, walkwayStrips } from './village/kit/groundMask.js';
-import { bakeSwardTile } from './swardTile.js';
+import { bakeSwardTile, SWARD_SHARE } from './swardTile.js';
+import { createSwardGrass, swardPlaces } from './swardGrass.js';
 import { createStreetTrodden } from './snow/street.js';
 import { landCover, LAND_RES } from './village/kit/landCover.js';
 import { createForest } from './forest.js';
@@ -138,6 +139,13 @@ async function start() {
   if (!season.summer && verge.length) terrain.addToNear(drapeGeometry(verge));
   const forest = createForest(osm.features, meta, ground, paths.exclusions, houses.rects, { plots: houses.plots, trees: houses.gardenBirches, bare: houses.gardenBare, fieldTrees: houses.fieldTrees, groundMask, canopy, forestMap, wideGround: terrain.wideGroundHeight, quality: params.quality });
   scene.add(forest);
+  // Grazed tufts on the brown spots of the sward within 20 m of the camera (winter, src/swardGrass.js).
+  const swardGrass = sward ? createSwardGrass({ tile: sward, quality: params.quality, height: terrain.drawnGroundHeight,
+    ...swardPlaces({ tile: sward, shares: SWARD_SHARE, landMask, groundMask,
+      roads: paths.exclusions.map(e => ({ ...e, radius: Math.max(.5, e.radius - 2.7) })),
+      onTrodden: trodden?.userData.onTrodden ?? null,
+      skip: pieceMask(lyingPieces(street.main.plots, vergeGround(street.lines, ground), randomGenerator), .25), rects: houses.rects }) }) : null;
+  if (swardGrass) scene.add(swardGrass.mesh);
   const family = createFamilyMarker(houses.family);
   const atmosphere = createAtmosphere(scene, camera, { quality: params.quality, tod: params.tod, environment, ground, toneMapping: params.toneMapping });
   renderer.toneMapping = { agx: THREE.AgXToneMapping, neutral: THREE.NeutralToneMapping, aces: THREE.ACESFilmicToneMapping }[atmosphere.toneMapping];
@@ -250,6 +258,7 @@ async function start() {
     sounds?.update(moveSpeed(moved, mover, dt));
     camera.updateMatrixWorld();
     forest.update(camera);
+    swardGrass?.update(camera);
     for (const lod of lods) lod.update(camera);
     houses.update();
     life.update(dt, camera, controls);
