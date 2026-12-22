@@ -1,7 +1,8 @@
 // Dry winter grass tufts poking through the snow along fences, roadsides and house plinths.
 // Instanced per chunk, hidden beyond ~170 m, with a TSL wind sway (no onBeforeCompile).
 import * as THREE from 'three/webgpu';
-import { vec3, float, mix, sin, cos, time, positionLocal, positionGeometry, attribute, hash, instanceIndex, color, smoothstep, normalViewGeometry } from 'three/tsl';
+import { vec3, vec4, float, mix, sin, cos, time, positionLocal, positionGeometry, attribute, hash, instanceIndex, color, smoothstep, normalViewGeometry, cameraPosition, modelWorldMatrix, normalize, cross, max } from 'three/tsl';
+import { SNOW_COLOR } from './village/materials.js';
 import { randomGenerator } from './geo.js';
 import { inRect, fencePoint } from './village/plan.js';
 import { season } from './season.js';
@@ -48,6 +49,75 @@ function tuftGeometry(seed, sward = false, meadow = false) {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setIndex(idx);
   return g;
+}
+
+// Winter dead grass (pure numbers, tested): a loose group of two or three clumps of many thin
+// stalks of different height, grey-brown at the foot, straw-pale at the tip; some bent over or
+// broken, a few with a loose seed head; each clump's foot sunk in a small drift of snow.
+// Per vertex: position, colour (linear), edge (-1 / +1 the two sides of a stalk, 0 drift and
+// tips): the shader widens a stalk sideways to the view to at least about a pixel, so stalks far
+// off read as a soft tuft instead of shimmering sub-pixel lines.
+const FOOT = [.07, .055, .04], STRAW = [.58, .48, .3], HEAD = [.2, .15, .1];
+export const DRY_SNOW = new THREE.Color(SNOW_COLOR);
+export function dryTuftData(seed) {
+  const random = randomGenerator(seed), pos = [], col = [], edge = [], idx = [];
+  const vert = (p, c, e) => { pos.push(p[0], p[1], p[2]); col.push(c[0], c[1], c[2]); edge.push(e); return pos.length / 3 - 1; };
+  const clumps = 2 + (random() < .4 ? 1 : 0);
+  for (let k = 0; k < clumps; k++) {
+    const ca = random() * Math.PI * 2, cr = k ? .12 + random() * .14 : 0, cx = Math.cos(ca) * cr, cz = Math.sin(ca) * cr;
+    const big = k ? .55 + random() * .3 : 1;
+    // Drift: a low ring of snow around the foot (no wind: its height is near 0).
+    const dr = (.07 + random() * .05) * (big * .5 + .5), dh = .025 + random() * .02, c0 = vert([cx, dh, cz], [DRY_SNOW.r, DRY_SNOW.g, DRY_SNOW.b], 0);
+    const ring = [];
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; ring.push(vert([cx + Math.cos(a) * dr * (.8 + random() * .4), -.02, cz + Math.sin(a) * dr * (.8 + random() * .4)], [DRY_SNOW.r, DRY_SNOW.g, DRY_SNOW.b], 0)); }
+    for (let i = 0; i < 5; i++) idx.push(c0, ring[(i + 1) % 5], ring[i]);
+    const stalks = Math.round((k ? 6 : 11) + random() * 4);
+    for (let b = 0; b < stalks; b++) {
+      const a = random() * Math.PI * 2, rr = Math.sqrt(random()) * dr * .55, dx = Math.cos(a), dz = Math.sin(a);
+      const h = (.14 + random() * .4) * big, w = .003 + random() * .002, lean = .05 + random() * .3;
+      // A few broken: the upper part folds down at the kink; a few bent in an arch; some with a head.
+      const broken = random() < .14, kink = .55, head = !broken && random() < .2;
+      const ox = cx + dx * rr, oz = cz + dz * rr, px = -dz, pz = dx;
+      const pts = [];
+      for (const t of [0, .55, 1]) {
+        let off = lean * h * t * t, y = h * t;
+        if (broken && t > .55) { const u = (t - kink) * h; off = lean * h * kink * kink + u * .9; y = h * kink - u * .35; }
+        pts.push([ox + dx * off, y, oz + dz * off, t]);
+      }
+      const base = pos.length / 3;
+      for (const [x, y, z, t] of pts.slice(0, 2)) {
+        const c = FOOT.map((v, i) => v + (STRAW[i] - v) * Math.min(1, t * 1.3) ** 1.5);
+        const ww = w * (1 - t * .5);
+        vert([x + px * ww, y, z + pz * ww], c, 1); vert([x - px * ww, y, z - pz * ww], c, -1);
+      }
+      const tip = pts[2];
+      vert([tip[0], tip[1], tip[2]], STRAW, 0);
+      idx.push(base, base + 1, base + 3, base, base + 3, base + 2, base + 2, base + 3, base + 4);
+      if (head) {
+        // A loose seed head: a narrow spindle above the tip, a little darker.
+        const hl = .04 + random() * .04, hw = .006, hb = pos.length / 3;
+        vert([tip[0] + px * hw, tip[1] + hl * .3, tip[2] + pz * hw], HEAD, 1); vert([tip[0] - px * hw, tip[1] + hl * .3, tip[2] - pz * hw], HEAD, -1);
+        vert([tip[0] + dx * lean * hl * .5, tip[1] + hl, tip[2] + dz * lean * hl * .5], HEAD, 0); vert([tip[0], tip[1] - .005, tip[2]], HEAD, 0);
+        idx.push(hb + 3, hb, hb + 2, hb + 3, hb + 2, hb + 1);
+      }
+    }
+  }
+  return { pos, col, edge, idx };
+}
+function dryTuftGeometry(seed) {
+  const d = dryTuftData(seed), g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(d.pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(d.pos.length / 3).fill([0, 1, 0]).flat(), 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(d.col, 3));
+  g.setAttribute('edge', new THREE.Float32BufferAttribute(d.edge, 1));
+  g.setIndex(d.idx);
+  return g;
+}
+// Winter tufts: kept where they stand by fences, posts and plinths; free ones on the open verge
+// (roadside placement) only about one in five (by a hash of the place, no random draw), and lower.
+export function keepFreeTuft(x, z) {
+  const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
+  return v - Math.floor(v) < .22;
 }
 
 // Summer steppe weeds (vertex-coloured): a tall grass clump with seed heads, and мордовник
@@ -193,6 +263,27 @@ function grassMaterial(weeds = false, sward = false, meadow = false) {
   return m;
 }
 
+// Winter dead grass: vertex colours (foot, straw tips, seed heads, the drift), the same wind on
+// the stalks; each stalk is widened sideways to the view to at least ~0.7 px at its distance.
+function dryGrassMaterial() {
+  const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 1 });
+  const h = max(positionGeometry.y, 0);
+  const variation = hash(instanceIndex).mul(.3).add(.85);
+  m.colorNode = attribute('color', 'vec3').mul(mix(variation, float(1), smoothstep(.02, 0, h)));
+  m.normalNode = normalViewGeometry;
+  const phase = attribute('phase', 'float'), e = attribute('edge', 'float');
+  const gust = sin(time.mul(.55).add(phase.mul(.35))).mul(.5).add(.5);
+  const sway = sin(time.mul(1.9).add(phase)).mul(.06).add(gust.mul(.09));
+  const bend = h.mul(h).mul(4);
+  const p = positionLocal.add(vec3(sway.mul(bend), float(0), cos(time.mul(1.3).add(phase.mul(1.7))).mul(.03).mul(bend)));
+  const world = modelWorldMatrix.mul(vec4(p, 1)).xyz, toCam = cameraPosition.sub(world);
+  const side = normalize(cross(toCam, vec3(0, 1, 0)).add(vec3(1e-4, 0, 0)));
+  const widen = max(toCam.length().mul(.00055).sub(.0012), 0).mul(e);
+  m.positionNode = p.add(side.mul(widen));
+  m.name = 'dead grass (wind)';
+  return m;
+}
+
 export function createGrass({ plots, buildings, ground, lines = [], nearPath, meadow = [], groundMask = null }) {
   const random = randomGenerator(4401), items = [];
   // Trodden ground of the yard mask (dirt apron, drive, wicket path): no verge sward there.
@@ -210,7 +301,12 @@ export function createGrass({ plots, buildings, ground, lines = [], nearPath, me
       for (const r of bgrid.get(bkey(i, j)) || []) if (Math.abs(r.x - x) < 14 && Math.abs(r.z - z) < 14 && inRect(x, z, r, .15)) return true;
     return false;
   };
-  const push = (x, z, s = 1, sward = false) => { items.push({ x, z, y: ground(x, z), s: s * (.7 + random() * .6), a: random() * 6.28, sward }); };
+  const push = (x, z, s = 1, sward = false, free = false) => {
+    const it = { x, z, y: ground(x, z), s: s * (.7 + random() * .6), a: random() * 6.28, sward };
+    // Winter: free tufts on the open verge are rare and low (the draws above happen either way).
+    if (free && !season.summer) { if (!keepFreeTuft(x, z)) return; it.s *= .6; }
+    items.push(it);
+  };
   // Summer: tall steppe grass and мордовник along fences, verges and field edges.
   const weeds = [];
   // Weeds stay off trodden yard ground and drives (one stood in the middle of the paved drive of
@@ -242,7 +338,7 @@ export function createGrass({ plots, buildings, ground, lines = [], nearPath, me
         if (random() < .4) continue;
         const side = random() < .5 ? -1 : 1, off = line.width / 2 + .9 + random() * 2.6;
         const x = ax + (bx - ax) * d / len + nx * off * side, z = az + (bz - az) * d / len + nz * off * side;
-        if (!blocked(x, z) && !trodden(x, z)) push(x, z, 1.1);
+        if (!blocked(x, z) && !trodden(x, z)) push(x, z, 1.1, false, true);
         if (random() < .5) pushWeed(x + nx * side * (1 + random() * 3), z + nz * side * (1 + random() * 3), .2);
       }
     }
@@ -347,7 +443,7 @@ export function createGrass({ plots, buildings, ground, lines = [], nearPath, me
     const key = `${Math.floor(it.x / CHUNK)},${Math.floor(it.z / CHUNK)}`;
     let l = chunks.get(key); if (!l) chunks.set(key, l = []); l.push(it);
   }
-  const material = grassMaterial(), variants = [11, 23, 37].map(v => tuftGeometry(v));
+  const material = season.summer ? grassMaterial() : dryGrassMaterial(), variants = [11, 23, 37].map(v => season.summer ? tuftGeometry(v) : dryTuftGeometry(v));
   const swardMat = grassMaterial(false, true), swardVariants = [13, 29].map(v => tuftGeometry(v, true));
   const meadowMat = grassMaterial(false, false, true), meadowVariants = [17, 41].map(v => tuftGeometry(v, false, true));
   const weedMat = grassMaterial(true), tall = [weedGeometry(51, false)], thistles = [weedGeometry(71, true), weedGeometry(83, true)], flowers = [flowerGeometry(97)], ranks = [weedGeometry(61, 'rank'), weedGeometry(67, 'rank')];
