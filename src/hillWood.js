@@ -18,7 +18,7 @@ export const HILL_WOOD = {
   // birch about 8 L over pine, larch between, both nearly neutral; steps, not levels, are matched.
   // Many small dim places, 25 to 35 % of the slope (LOOK-FIXES2 part 1), not few bright dots.
   share: [.3, .34, .27],
-  dimSnow: 4.5, // snow between the crowns at most this much the crowns' albedo (at most 2.5 times their L)
+  dimSnow: 4.2, // snow between the crowns at most this much the crowns' albedo (at most 2.5 times their L)
   gapSize: 9, // m, noise varying the gaps' size .5 to 1.5
   larchPatch: 140, // m, the leafless wood splits into birch and larch patches (50 to 300 m)
   sunSlope: .22, // more snow between them on steep slopes facing the sun
