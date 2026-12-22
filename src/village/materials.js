@@ -6,7 +6,7 @@ import {
 } from 'three/tsl';
 import { textureSet } from '../textures.js';
 import { season } from '../season.js';
-import { glassDay } from './glass.js';
+import { glassDay, lampGlow } from './glass.js';
 
 export const SNOW_COLOR = '#eef2f6';
 
@@ -89,7 +89,7 @@ export function createVillageMaterials() {
   const tulle = mx_noise_float(vec2(wuv.x.mul(40), wuv.y.mul(3))).mul(.12).add(.88);
   const room = mix(float(.35), float(1), sideCurtain).mul(tulle).mul(smoothstep(-.1, .7, wuv.y).mul(.3).add(.7));
   const warm = mix(color('#ffb35c'), color('#ffd9a0'), tint.g);
-  glass.emissiveNode = warm.mul(room).mul(tint.r).mul(lights).mul(2.4).add(day.reflection);
+  glass.emissiveNode = lampGlow(warm.mul(room).mul(tint.r).mul(lights).mul(2.4), day.room, tint.r, { litShare: .72, lo: .55, lights }).add(day.reflection);
   glass.name = 'window glass';
   mats.glass = glass;
 

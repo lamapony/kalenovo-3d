@@ -11,7 +11,7 @@ import {
 import { textureSet } from '../../textures.js';
 import { TEXTURE_MEAN, snowCap } from '../materials.js';
 import { season } from '../../season.js';
-import { glassDay } from '../glass.js';
+import { glassDay, lampGlow } from '../glass.js';
 
 const TAU = Math.PI * 2;
 
@@ -205,7 +205,8 @@ export function createKitMaterials() {
   mats.roller = roller;
   // Window glass for the kit (village/glass.js): by day a soft reflection of the scene's sky over a
   // darker room with curtains, valance and tulle; the lamp glow (vertex colour r, g = curtain tone)
-  // keeps its old pattern of side curtains and tulle so lit windows look as before.
+  // keeps its old pattern of side curtains and tulle at night; by day and at dusk lampGlow picks the
+  // lit windows and their strength by the sun height.
   const lights = uniform(season.summer ? 0 : 1);
   const glass = new THREE.MeshStandardNodeMaterial({ roughness: .9, metalness: 0 });
   const wuv = uv();
@@ -214,7 +215,8 @@ export function createKitMaterials() {
   const day = glassDay();
   glass.colorNode = day.colorNode;
   const warm = mix(vec3(1, .62, .3), vec3(1, .84, .6), vertexColor().g);
-  glass.emissiveNode = warm.mul(vertexColor().r).mul(lights).mul(mix(float(.6), float(1.6), tulle.add(curtain.mul(.3)))).mul(2.2).add(day.reflection);
+  const night = warm.mul(vertexColor().r).mul(lights).mul(mix(float(.6), float(1.6), tulle.add(curtain.mul(.3)))).mul(2.2);
+  glass.emissiveNode = lampGlow(night, day.room, vertexColor().r, { litShare: .6, lo: .5, lights }).add(day.reflection);
   glass.name = 'kit window glass';
   mats.kitGlass = glass;
   Object.assign(mats, yardMaterials());

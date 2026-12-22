@@ -37,7 +37,7 @@ function car(ctx, c) {
   // Cabin: tapered with three stacked boxes; glass band around it.
   body.box(W - .16, .06, 1.9, 0, 1.43, -.25);
   const g = ctx.b('kitGlass');
-  g.setColor([0, .3, 0]);
+  g.setColor([0, .3, 1]); // b = 1: car glass, no curtains (village/glass.js)
   g.box(W - .14, .36, 2.1, 0, 1.23, -.22);
   const dk = ctx.b('darkMetal');
   dk.setColor([.5, .5, .5]);
@@ -58,7 +58,7 @@ function truck(ctx, c) {
   cab.box(W - .4, .85, 1.1, 0, 2.4, zc - .35);    // cab upper
   for (const s of [-1, 1]) cab.box(.35, .12, 1.2, s * (W / 2 - .2), 1.35, zc + .3); // mudguards
   const g = ctx.b('kitGlass');
-  g.setColor([0, .2, 0]);
+  g.setColor([0, .2, 1]);
   g.box(W - .38, .45, 1.12, 0, 2.5, zc - .35);
   const fr = ctx.b('darkMetal');
   fr.setColor([.4, .4, .4]);

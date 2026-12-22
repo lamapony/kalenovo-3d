@@ -34,16 +34,38 @@ export function roomDaylight(elevation, exposure = .7, summer = false) {
   return ROOM_DAYLIGHT * t * t * (3 - 2 * t) * (.7 / exposure) * (summer ? 1.2 : 1);
 }
 
+// Lamps through the day. By day about one window in five is lit (LAMP_DAY_SHARE of all windows),
+// softly: a warm room behind the same glass, curtains readable, no bloom (day = 1). From the
+// sunset on every window with a lamp is lit; at sunset the night glow is held down (gain) so a
+// lit pane is warm without a white core; at night it is exactly the night glow (gain 1, share 1).
+export const LAMP_DAY_SHARE = .2, LAMP_DUSK_GAIN = .4, LAMP_DAY = .75;
+const smooth01 = x => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+export function lampLook(elevation) {
+  const e = Number.isFinite(elevation) ? elevation : 15;
+  const day = smooth01((e - 5) / 7), dusk = smooth01((e + 4) / 6);
+  return { share: 1 - day * (1 - LAMP_DAY_SHARE), gain: 1 - (1 - LAMP_DUSK_GAIN) * dusk, day };
+}
+// The lamp value r a window needs to be lit at that share, for a builder that lights litShare of
+// its windows with r uniform in lo..1 (kit .6, .5..1; generic village .72, .55..1). Windows with a
+// fixed lamp value below the cut stay dark by day. Share >= litShare: every lamp (cut under lo).
+export function lampCut(share, litShare, lo) {
+  return Math.max(0, 1 - share / litShare * (1 - lo));
+}
+
 // The scene sky (set by setGlassSky once the atmosphere exists; read when the shader is built).
 let skySource = null;
 const ground = uniform(new THREE.Vector3(.3, .32, .36));
 const daylight = uniform(ROOM_DAYLIGHT);
+// Lamps by the sun height (lampLook): share of all windows lit, night glow strength, day room share.
+const lampShare = uniform(1), lampGain = uniform(1), lampDayMix = uniform(0);
 const sunDir = uniform(new THREE.Vector3(0, 1, 0));
 // elevation: sun height in degrees (the room's daylight fades through dusk, none at night);
 // exposure: renderer.toneMappingExposure (the room keeps its brightness on screen at sunset).
 export function setGlassSky({ skyGradient, look, elevation, exposure = .7, sunDirection } = {}) {
   skySource = skyGradient ?? null;
   daylight.value = roomDaylight(elevation, exposure, season.summer);
+  const lamp = lampLook(elevation);
+  lampShare.value = lamp.share; lampGain.value = lamp.gain; lampDayMix.value = lamp.day;
   if (sunDirection) sunDir.value.set(sunDirection.x, sunDirection.y, sunDirection.z).normalize();
   const h = look?.horizonCool ?? [.5, .58, .86];
   const l = .2126 * h[0] + .7152 * h[1] + .0722 * h[2];
@@ -62,10 +84,22 @@ function windowHash(n, salt) {
   return mx_cell_noise_float(vec3(floor(c.x.div(2.5)), floor(c.y.div(2.5)), floor(c.z.div(2.5))).add(salt));
 }
 
-// { colorNode, reflection }: a trace of the room as albedo; the room in daylight and the sky
+// Lamp emission of a window: the night glow (nightGlow, already scaled by r and the lights switch)
+// held down at dusk, or by day the window's own room (glassDay().room) lit warm; only the windows
+// whose lamp value r reaches the share's cut (lampCut) are lit.
+export function lampGlow(nightGlow, room, r, { litShare, lo, warm = vec3(1, .7, .42), lights = float(1) }) {
+  const cut = max(float(1).sub(lampShare.div(litShare).mul(1 - lo)), 0);
+  const on = r.greaterThanEqual(cut).select(float(1), float(0)).mul(r.greaterThan(0).select(float(1), float(0)));
+  const dayRoom = warm.mul(room.mul(.8).add(.28)).mul(r).mul(LAMP_DAY).mul(lights);
+  return mix(nightGlow.mul(lampGain), dayRoom, lampDayMix).mul(on);
+}
+
+// { colorNode, reflection, room }: a trace of the room as albedo; the room in daylight and the sky
 // reflection as radiance (the materials add it to their emissive).
 export function glassDay() {
   const w = uv(), tone = vertexColor().g;
+  // Vertex colour b = 1: car glass (village/kit/cars.js): plain dark glass with the reflection.
+  const drape = float(1).sub(vertexColor().b);
   const n0 = normalWorldGeometry;
   const h1 = windowHash(n0, 1.7), h2 = windowHash(n0, 5.3);
   const v = fract(tone.mul(7.13).add(h1));
@@ -76,7 +110,7 @@ export function glassDay() {
   const both = smoothstep(.3, .32, h2);
   const left = smoothstep(cw, cw.sub(.03), w.x);
   const right = smoothstep(float(1).sub(cw), float(1).sub(cw).add(.03), w.x).mul(both);
-  const curtain = max(left, right);
+  const curtain = max(left, right).mul(drape);
   const folds = sin(w.x.mul(TAU * 9).add(h1.mul(6))).mul(.5).add(.5).mul(.35).add(.65);
   const curtainColor = mix(vec3(.46, .45, .42), mix(vec3(.44, .38, .3), vec3(.36, .4, .44), step2(h2, .65)), smoothstep(.4, .6, v));
   // Top: a gathered valance in about half the windows, else a thin tulle hem.
@@ -84,12 +118,12 @@ export function glassDay() {
   const valance = smoothstep(float(1).sub(valanceH).sub(.02), float(1).sub(valanceH), w.y);
   const vfold = sin(w.x.mul(TAU * 14)).mul(.5).add(.5).mul(.25).add(.75);
   // Tulle over the whole pane in about two windows of five: sheer, a fine vertical weave.
-  const sheer = step2(h2, .6).mul(.55).add(.12);
+  const sheer = step2(h2, .6).mul(.55).add(.12).mul(drape);
   const weave = mx_noise_float(vec2(w.x.mul(46), w.y.mul(2.5)).add(h1.mul(9))).mul(.1).add(.9);
   const tulleColor = vec3(.32, .32, .31);
   let c = mix(room, tulleColor.mul(weave), sheer.mul(.5));
   c = mix(c, curtainColor.mul(folds), curtain.mul(.92));
-  c = mix(c, tulleColor.mul(1.05).mul(vfold), valance.mul(.9));
+  c = mix(c, tulleColor.mul(1.05).mul(vfold), valance.mul(.9).mul(drape));
   // Reflection: the pane normal bent by world-fixed noise (a few hundredths), then the sky.
   const p = positionWorld;
   const bend = vec3(mx_noise_float(p.mul(.9)), mx_noise_float(p.mul(.9).add(11.3)).mul(.6), mx_noise_float(p.mul(.9).add(23.1))).mul(.035);
@@ -110,7 +144,7 @@ export function glassDay() {
   // The room is lit through the window (emitted, a little more on the side the sun shines in);
   // the pane itself takes only a trace of direct light.
   const sunIn = smoothstep(0, .6, dot(n0, sunDir)).mul(.35).add(1);
-  return { colorNode: c.mul(.12), reflection: reflection.add(c.mul(daylight).mul(sunIn)) };
+  return { colorNode: c.mul(.12), reflection: reflection.add(c.mul(daylight).mul(sunIn)), room: c };
 }
 
 function step2(x, edge) { return smoothstep(edge - .01, edge + .01, x); }
