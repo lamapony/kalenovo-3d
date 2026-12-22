@@ -339,10 +339,10 @@ function spruceVariant(seed, crownBase = .5, width = 1) {
   const trunk = new THREE.CylinderGeometry(.012, .16, H - .15, 6, 2);
   trunk.translate(0, (H - .15) / 2, 0);
   const clumps = [], limbs = [];
-  // Winter: whorls every .36 m (a dense garden spruce; .45 left the sky showing between the
+  // Winter: whorls every .42 m (a dense garden spruce; .45 left the sky showing between the
   // tiers) and dark sprays near the trunk. Summer keeps the old tree exactly.
   const winter = !season.summer;
-  const whorls = Math.round((H - crownBase) / (winter ? .36 : .45));
+  const whorls = Math.round((H - crownBase) / (winter ? .42 : .45));
   for (let i = 0; i < whorls; i++) {
     const t = i / (whorls - 1), y = crownBase + t * (H - crownBase - .6) + (random() - .5) * .15;
     const nb = t > .85 ? 4 : 5 + Math.floor(random() * 2), spin = random() * Math.PI * 2;
@@ -354,10 +354,12 @@ function spruceVariant(seed, crownBase = .5, width = 1) {
       const reach = ((1 - t) ** 1.1 * 3.4 * (.75 + random() * .45) + .3) * width * stick;
       const ca = Math.cos(a), sa = Math.sin(a), size = .64 + reach * .21;
       const sag = f => reach * (.34 * f - .16 * f * f * f);
-      for (const [f, n, lift] of [[.92, 2, .32], [.7, 1, -.1], [.5, 2, -.35], [.3, 1, -.3]])
-        clumps.push(needleCluster(random, [ca * reach * f, y - sag(f), sa * reach * f], a + (random() - .5) * .5, size * (.8 + f * .35), n, false, lift));
-      // Dark old sprays close to the trunk (the shader darkens them by their distance to it).
-      if (winter && reach > .9) clumps.push(needleCluster(random, [ca * (.25 + reach * .08), y - .12, sa * (.25 + reach * .08)], a + (random() - .5) * .8, .55 + reach * .1, 1, false, -.45));
+      // Winter: the innermost clump is a dark old spray close to the trunk instead (the shader
+      // darkens it by its distance to the axis); as many cards as before.
+      for (const [f, n, lift] of [[.92, 2, .32], [.7, 1, -.1], [.5, 2, -.35], [.3, 1, -.3]]) {
+        if (winter && f === .3 && reach > .9) clumps.push(needleCluster(random, [ca * (.25 + reach * .08), y - .12, sa * (.25 + reach * .08)], a + (random() - .5) * .8, .55 + reach * .1, 1, false, -.45));
+        else clumps.push(needleCluster(random, [ca * reach * f, y - sag(f), sa * reach * f], a + (random() - .5) * .5, size * (.8 + f * .35), n, false, lift));
+      }
       if (reach > 1.2) limbs.push(stripTo(limb(new THREE.Vector3(0, y, 0), new THREE.Vector3(ca * reach * .75, y - sag(.75), sa * reach * .75), .04, .015, 3), ['position', 'normal', 'uv']));
     }
   }
@@ -527,7 +529,7 @@ function materials() {
   const pg = positionGeometry, coneR = max(float(.4), float(1).sub(pg.y.div(12)).clamp(0, 1).pow(1.1).mul(3.4).add(.3));
   const inner = smoothstep(.12, .6, pg.xz.length().div(coneR));
   const spruceDark = mix(float(.7), float(1), smoothstep(-.2, .6, normalWorld.y)).mul(mix(float(.55), float(1), inner));
-  const spruceCol = stex.rgb.dot(vec3(.3, .59, .11)).mul(vec3(.095, .15, .022)).add(vec3(.012, .02, .006)).mul(spruceDark).mul(variation);
+  const spruceCol = stex.rgb.dot(vec3(.3, .59, .11)).mul(vec3(.08, .128, .019)).add(vec3(.01, .017, .005)).mul(spruceDark).mul(variation);
   // Snow: thin broken lines on the upturned upper side of the outer boughs only (no patches).
   const snowLine = smoothstep(.6, .78, mx_noise_float(positionWorld.mul(vec3(5, 34, 5))));
   const spruceSnow = smoothstep(.95, .995, normalWorld.y).mul(snowLine);
