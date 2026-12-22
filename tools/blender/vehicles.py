@@ -512,16 +512,17 @@ def uaz(L):
 VAN = dict(length=4.46, width=1.97, height=2.06, wheelbase=2.3, track=1.44, wheelRadius=.39, wheelWidth=.24, clearance=.3)
 
 
-def van(L):
+def van(L, cab=False):
     """UAZ-452 after the measured photographs (front axle at z = zf): one loaf whose full round nose
     bulges ahead of the windshield (foremost at +1.0 m, y 1.0) and wraps round to the doors (plan
     radius .3), a step back to a wide low windshield leaning 27.5 degrees, a roof with a visor lip and
     a soft crown; lamps in shallow dishes with the indicators below them, a blank hatch and a
-    trapezoid grille standing on the bumper; the front wheel under the cab door."""
+    trapezoid grille standing on the bumper; the front wheel under the cab door. cab: only the cab of
+    the UAZ-3303 flatbed (the parked truck): it ends in a flat back wall behind the cab door."""
     d = VAN
     st, det = L['round'], L['detail']
     zf, r = d['wheelbase'] / 2, d['wheelRadius']
-    hw, zB = .975, -2.2
+    hw, zB = .975, (zf - .55 if cab else -2.2)
     zW = zf + .73                     # windshield foot at the corner
     zN = zf + 1.0                     # foremost point of the nose
     yW0, yW1 = 1.38, 1.86             # windshield glass
@@ -536,7 +537,7 @@ def van(L):
     for cz in (zf, -zf):
         zs += [cz + R * math.cos(math.radians(a)) for a in range(0, 181, 180 // (8 if det == 2 else 4))]
     zs += [-1.95, zB + .12]
-    zs = sorted(set(round(z, 4) for z in zs if z < zW - .05), reverse=True)
+    zs = sorted(set(round(z, 4) for z in zs if zB + .11 < z < zW - .05), reverse=True)
     if det == 2:
         side = [(1.42, 0.0), (1.445, .012), (1.47, 0.0), (1.92, .016)]
     elif det:
@@ -601,24 +602,30 @@ def van(L):
         parts.face([pts[a], pts[b], shell_back[b], shell_back[a]], CHROME if det else DARK, inside=(0, .78, zN - .1))
     bf = 'px nx py ny pz nz' if det else 'px nx py pz nz'
     box(shell, (-.98, .45, zN - .06), (.98, .6, zN + .05), DARK, bf)
-    box(shell, (-.98, .45, zB - .06), (.98, .6, zB + .04), DARK, bf)
+    if not cab:
+        box(shell, (-.98, .45, zB - .06), (.98, .6, zB + .04), DARK, bf)
     if det:
         box(parts, (-.26, .47, zN + .05), (.26, .58, zN + .058), PLATE, 'pz px nx py ny', classes={'px': DARK, 'nx': DARK, 'py': DARK, 'ny': DARK})
-        box(parts, (-.2, .62, zB - .012), (.2, .72, zB), PLATE, 'nz px nx py ny', classes={'px': DARK, 'nx': DARK, 'py': DARK, 'ny': DARK})
+        if not cab:
+            box(parts, (-.2, .62, zB - .012), (.2, .72, zB), PLATE, 'nz px nx py ny', classes={'px': DARK, 'nx': DARK, 'py': DARK, 'ny': DARK})
     # Side windows with rounded corners (1.47 to 1.93): cab door, side door and two saloon windows;
     # door shut lines (the cab door from +.75 to -.40 m, over the front wheel), handles, mirrors.
     xs = hw + (.004 if det else .012)
     wy = (1.47 + 1.93) / 2
     for s in (1, -1):
-        for zc, w in ((zf + .2, .66), (zf - .78, .5), (-.5, .78), (-1.36, .78)):
+        for zc, w in ((zf + .2, .66),) if cab else ((zf + .2, .66), (zf - .78, .5), (-.5, .78), (-1.36, .78)):
             pane(parts, V(s * xs, wy, zc), V(0, 0, 1) * (-s), V(0, 1, 0), w, .46, .07, max(1, st), GLASS, ring_w=.022 if det else 0, lift=.006)
         if det:
-            for zz in (zf + .75, zf - .40, -.05, -1.82):
+            for zz in (zf + .75, zf - .40) if cab else (zf + .75, zf - .40, -.05, -1.82):
                 box(parts, (min(s * hw, s * (hw + .004)), .6, zz - .004), (max(s * hw, s * (hw + .004)), 1.92, zz + .004), DARK, 'px nx')
-            for zh in (zf - .3, -.15):
+            for zh in (zf - .3,) if cab else (zf - .3, -.15):
                 box(parts, (min(s * hw, s * (hw + .025)), 1.3, zh), (max(s * hw, s * (hw + .025)), 1.325, zh + .12), CHROME)
         box(parts, (min(s * .9, s * 1.12), 1.5, zW - .2), (max(s * .9, s * 1.12), 1.52, zW - .17), DARK, 'px nx py ny pz nz' if det else 'pz px nx')
         box(parts, (min(s * 1.08, s * 1.15), 1.4, zW - .22), (max(s * 1.08, s * 1.15), 1.62, zW - .16), DARK, 'px nx py ny pz nz' if det else 'pz px nx')
+    if cab:
+        # Back wall: one small window; nothing else (the bed stands behind it).
+        pane(parts, V(0, 1.68, zB - (.005 if det else .014)), V(-1, 0, 0), V(0, 1, 0), .7, .3, .06, max(1, st), GLASS, ring_w=.02 if det else 0, lift=.006)
+        return d, [shell], [parts], None, RIM
     # Rear: two doors with rounded windows, tall tail lamps, mud flaps.
     for s in (1, -1):
         pane(parts, V(s * .42, 1.6, zB - (.005 if det else .014)), V(-1, 0, 0), V(0, 1, 0), .6, .44, .08, max(1, st), GLASS, ring_w=.02 if det else 0, lift=.006)
@@ -632,6 +639,8 @@ def van(L):
     # Underside: frame rails and axles.
     for s in (1, -1):
         box(shell, (min(s * .38, s * .5), .32, -2.0), (max(s * .38, s * .5), .52, 1.95), UNDER)
+    if cab:
+        return d, [shell], [parts], None, RIM
     for z in (-zf, zf):
         box(parts, (-.66, r - .06, z - .06), (.66, r + .06, z + .06), UNDER, 'py ny pz nz')
         box(parts, (-.12, r - .09, z - .12), (.12, r + .1, z + .12), UNDER)
@@ -1193,105 +1202,81 @@ def hub_y(r, segs):
     return r * math.cos(off)
 
 
-TRUCK = dict(length=6.4, width=2.35, height=3.1, wheelbase=2.75, track=1.82, wheelRadius=.54, wheelWidth=.3, clearance=.4)
-TRUCK_AXLES = (2.2, -.55, -1.8)
+TRUCK = dict(length=4.46, width=2.04, height=2.2, wheelbase=2.3, track=1.44, wheelRadius=.39, wheelWidth=.24, clearance=.22)
+TRUCK_AXLES = (1.15, -1.15)
+TRUCK_BED = dict(floor=1.04, hw=1.02, z0=-2.18, z1=.52, fresh=(1.05, 1.205, 1.36, 1.515), old=((1.6, 1.83), (1.88, 2.1)), post=2.17)
 
 
 def truck(L, winter=True):
-    """Three-axle army truck (tolstikhina-n-1944), +z the nose (to the gate): a dark green cab with
-    a hood and separate wings in front of a plank body; floor and low sides of fresh light boards
-    with iron brackets and hinges, above them a taller row of old grey boards on uprights, uneven
-    and partly open; a dark frame, the two rear axles close together, large chunky tyres."""
+    """UAZ-3303 flatbed (tolstikhina-n-1944), +z the nose (to the gate): the van's forward-control
+    cab (van(L, cab=True): nose, windscreen, doors, lamps) with a flat back wall, two axles under
+    it; a plank bed whose floor is 1.04 m up: light fresh sides three planks high with dark steel
+    straps, above them two rows of old grey boards with ragged ends and gaps, nailed to grey
+    uprights that reach down over the fresh planks and stand above the cab roof; frame, tank and
+    mudflaps under the bed."""
     st, det = L['round'], L['detail']
-    shell, parts = Mesh('shell'), Mesh('parts')
-    r, zb0, zb1 = TRUCK['wheelRadius'], -3.2, .2
-    # Frame, sub-frame under the bed, axles, the rear beam.
-    box(parts, (.38, .72, -3.05), (.52, .95, 3.0), UNDER)
-    box(parts, (.32, .95, -3.1), (.58, 1.2, zb1), UNDER, 'px ny pz nz')
-    for z in TRUCK_AXLES if det else ():
-        box(parts, (0, r - .08, z - .08), (.8, r + .08, z + .08), UNDER, 'px py ny pz nz')
-    box(parts, (0, .78, -3.18), (1.05, .95, -3.05), DARK, 'px py ny pz nz')
-    if det:
-        box(parts, (0, .62, -1.3), (.52, .9, -1.05), UNDER, 'px py ny pz nz')   # bogie pivot
-        box(parts, (.52, .78, .3), (.8, 1.12, 1.2), DARK, 'px py pz nz')        # tank and step
-    # Large single tyres with a chunky tread, dark rims.
-    wp = parked_wheel(r, TRUCK['wheelWidth'], L, .29, lug=.03)
-    segs = {2: 10, 1: 10, 0: 6}[det]
+    # The cab one step less round than the van's near level (the phone's 2,500 triangles).
+    _, shells, partss, _, _ = van(dict(L, round=max(1, L['round'] - 1), lamp=8) if det == 2 else L, cab=True)
+    shell, parts = shells[0], partss[0]
+    r, B = TRUCK['wheelRadius'], TRUCK_BED
+    zb0, zb1, hw, fl = B['z0'], B['z1'], B['hw'], B['floor']
+    # Wheels (static, part of the body), a chunky tread.
+    wp = parked_wheel(r, TRUCK['wheelWidth'], L, .19, lug=.02)
+    segs = {2: 10, 1: 10, 0: 6}[det]   # even: the lugs alternate
     for z in TRUCK_AXLES:
         lathe(parts, (TRUCK['track'] / 2, hub_y(r, segs), z), 'x', wp['profile'], segs, wp['classify'], wp['bump'], out_sign=1)
-    # Narrow hood with the grille face, wings over the front wheels, bumper.
-    zH0, zH1 = 3.08, 1.86
-    hood = [dict(z=zH0, hw=.5, y0=.98, y1=1.68, rb=.02, rt=.08, roof=.02), dict(z=zH0 - .05, hw=.52, y0=.98, y1=1.72, rb=.02, rt=.09, roof=.03),
-            dict(z=zH1 + .05, hw=.56, y0=.98, y1=1.8, rb=.02, rt=.1, roof=.03), dict(z=zH1, hw=.56, y0=.98, y1=1.8, rb=.02, rt=.1, roof=.03)]
-    loft(shell, hood, st, lambda c, n: None if n.y < -.6 else PAINT, cap_cls=(DARK, PAINT))
-    pane(parts, V(0, 1.33, zH0 + .007), V(1, 0, 0), V(0, 1, 0), .8, .56, .04, max(1, st), DARK, ring_w=.025 if det else 0, ring_cls=PAINT, lift=.004)
-    if det == 2:
-        for k in range(4):
-            x = .06 + k * .1
-            box(parts, (x - .012, 1.08, zH0 + .007), (x + .012, 1.58, zH0 + .02), PAINT, 'pz px nx py')
-    fz, R0, R1 = TRUCK_AXLES[0], .66, .72
-    steps = 8 if det == 2 else 5 if det else 3
-    outer = [(fz + R1 * math.cos(math.pi * k / steps), r + R1 * math.sin(math.pi * k / steps) * .75) for k in range(steps + 1)]
-    inner = [(fz - R0 * math.cos(math.pi * k / steps), r + R0 * math.sin(math.pi * k / steps) * .75) for k in range(steps + 1)]
-    extrude_x(shell, outer + inner, .58, 1.12, PAINT)
-    box(parts, (0, .62, 3.08), (1.15, .82, 3.22), DARK, 'px py ny pz nz')
-    # Headlights in the wings' front slope, looking forward.
-    lamp(parts, (.86, 1.0, fz + .5), 1, .095, .07, L['lamp'], HEAD, bezel=.02 if det == 2 else 0, bezel_cls=PAINT, simple=not det)
-    # Cab: belt at 1.78, windows to 2.32, roof at 2.52.
-    zc0, zc1 = zH1, .36
-    cab = [dict(z=z, hw=1.08, y0=1.0, y1=2.52, rb=.03, rt=.16, roof=.04, tumble=.04, side=[1.78, 2.32]) for z in (zc0, zc0 - .06, zc1 + .06, zc1)]
-
-    def cabc(c, n):
-        if n.y < -.6:
-            return UNDER
-        if abs(n.x) > .6 and 1.8 < c.y < 2.3 and .62 < c.z < 1.66:
-            return GLASS
-        return PAINT
-    loft(shell, cab, st, cabc, cap_cls=(PAINT, PAINT))
-    pane(parts, V(0, 2.07, zc0 + .008), V(1, 0, 0), V(0, 1, 0), 1.86, .46, .06, max(1, st), GLASS, ring_w=.03 if det else 0, lift=.005)
-    pane(parts, V(0, 2.1, zc1 - .008), V(-1, 0, 0), V(0, 1, 0), .9, .32, .04, max(1, st), GLASS)
+    # Frame under the bed, cross beams, tank between the axles, mudflaps, rear beam with lamps.
+    box(parts, (.3, .86, zb0 + .02), (.52, .96, zb1 - .04), UNDER, 'px nx ny pz nz')
     if det:
-        box(parts, (0, 1.82, zc0 + .008), (.014, 2.32, zc0 + .035), PAINT, 'pz px py')    # middle post
-        box(parts, (1.1, 1.0, 1.0), (1.115, 1.78, 1.03), DARK, 'px')                      # door shut line
-        box(parts, (1.12, 2.0, 1.72), (1.3, 2.35, 1.76), DARK)                            # mirror
-        box(parts, (1.06, 2.15, 1.72), (1.12, 2.18, 1.76), DARK)
-    # Bed: floor, low sides of three fresh boards, tailgate, headboard.
-    box(shell, (0, 1.2, zb0), (1.175, 1.34, zb1), WOOD, 'px py ny pz nz', classes={'ny': UNDER})
-    planks = ((1.34, 1.56), (1.58, 1.8), (1.82, 2.04)) if det else ((1.34, 2.04),)
+        for z in (-1.9, -.4):
+            box(parts, (0, .7, z - .04), (.9, .86, z + .04), UNDER, 'px ny pz nz')
+        box(parts, (.56, .42, -.6), (.92, .74, .05), DARK, 'px py ny pz nz')                 # tank
+    box(parts, (.5, .26, -1.64), (.95, .72, -1.625), RUBBER, 'px nx pz nz')                 # mudflap
+    box(parts, (0, .72, zb0 - .06), (.98, .86, zb0 + .04), DARK, 'px py ny pz nz')
+    box(parts, (.74, .74, zb0 - .07), (.94, .84, zb0 - .06), TAIL, 'nz')
+    if det:
+        box(parts, (0, .73, zb0 - .07), (.15, .85, zb0 - .062), PLATE, 'nz')
+    # Floor, then the fresh sides: three light planks, tailgate and headboard the same.
+    box(shell, (0, fl - .08, zb0), (hw, fl, zb1), WOOD, 'px py ny pz nz', classes={'ny': UNDER})
+    fr = B['fresh']
+    planks = list(zip(fr[:-1], fr[1:])) if det else [(fr[0], fr[-1])]
     for y0, y1 in planks:
-        box(parts, (1.135, y0, zb0), (1.175, y1, zb1), WOOD, 'px nx py ny pz nz')
-        box(parts, (0, y0, zb0), (1.135, y1, zb0 + .04), WOOD, 'py ny pz nz')
-    box(parts, (0, 1.34, zb1 - .05), (1.135, 2.6, zb1), WOOD, 'py pz nz')
+        y1 -= .008 if det else 0
+        box(parts, (hw - .04, y0, zb0), (hw, y1, zb1), WOOD, 'px nx py ny')
+        box(parts, (0, y0, zb0), (hw - .04, y1, zb0 + .04), WOOD, 'py ny pz nz')
+    # Headboard behind the cab: one board (hidden by the cab but for its top).
+    box(parts, (0, fr[0], zb1 - .04), (hw - .04, fr[-1], zb1), WOOD, 'py nz')
+    # Dark steel straps over the fresh planks (between the uprights), on the tailgate too.
+    posts = (.42, -.36, -1.14, -1.92) if det else (.42, -1.14)
     if det:
-        for z in (-.25, -1.05, -1.85, -2.65):
-            box(parts, (1.175, 1.3, z - .03), (1.188, 2.06, z + .03), DARK, 'px pz nz')
-        for x in (.32, .92):
-            box(parts, (x - .03, 1.3, zb0 - .013), (x + .03, 2.06, zb0), DARK, 'nz px nx')
-    # Upper row: old grey boards on uprights, uneven and partly open.
-    for z in (zb1 - .1, -.75, -1.6, -2.45, zb0 + .1):
-        lean = (hn(z, 1, 2) - .5) * .06
-        obox(parts, V(1.12, 2.57, z), V(0, 0, 1), V(lean, 1, 0), .04, .55, .04, OLDWOOD)
-    rows = [(2.2, 2.42, zb0 + .02, zb1 - .02, 0.0), (2.55, 2.75, zb0 + .02, -1.15, .015), (2.86, 3.06, -2.5, zb1 - .02, -.012)] if det else [(2.2, 3.06, zb0 + .02, zb1 - .02, 0.0)]
-    for y0, y1, z0, z1, tilt in rows:
-        obox(parts, V(1.18, (y0 + y1) / 2, (z0 + z1) / 2), V(0, tilt, 1), V(0, 1, 0), (z1 - z0) / 2, (y1 - y0) / 2, .02, OLDWOOD)
+        for z in (.05, -.75, -1.53, -2.18):
+            box(parts, (hw, fl - .06, z - .025), (hw + .008, fr[-1] + .02, z + .025), DARK, 'px pz nz py')
+        for x in (.3, .8):
+            box(parts, (x - .025, fl - .06, zb0 - .008), (x + .025, fr[-1] + .02, zb0), DARK, 'nz px nx py')
+    # Grey uprights outside the planks, their tops .05 to .15 above the cab roof (2.06).
+    for k, z in enumerate(posts):
+        top = B['post'] - .06 * hn(z, 2, 4)
+        lean = (hn(z, 1, 2) - .5) * .05
+        obox(parts, V(hw + .046, (fl + .1 + top) / 2, z), V(0, 0, 1), V(lean, 1, 0), .045, (top - fl - .1) / 2, .02, OLDWOOD)
+    # Two rows of old grey boards nailed to them, ragged ends, gaps, a little tilt.
     if det:
-        obox(parts, V(.58, 2.32, zb0 - .02), V(1, .02, 0), V(0, 1, 0), .58, .11, .02, OLDWOOD)
-        obox(parts, V(.4, 2.72, zb0 - .02), V(1, -.03, 0), V(0, 1, 0), .4, .1, .02, OLDWOOD)
-    # Tail lamps on the rear beam, a blank plate.
-    box(parts, (.78, .82, -3.2), (.98, .93, -3.18), TAIL, 'nz px py ny')
+        segs_ = (((zb1 - .02, -.55), (-.62, -1.7), (-1.78, zb0 + .1)), ((zb1 - .1, -1.0), (-1.08, zb0 + .25)))
+    else:
+        segs_ = (((zb1 - .02, zb0 + .1),), ((zb1 - .1, zb0 + .25),))
+    for (y0, y1), row in zip(B['old'], segs_):
+        for z1, z0 in row:
+            tilt = (hn(z0, y0, 5) - .5) * .03
+            obox(parts, V(hw + .004, (y0 + y1) / 2, (z0 + z1) / 2), V(0, tilt, 1), V(0, 1, 0), (z1 - z0) / 2, (y1 - y0) / 2, .012, OLDWOOD)
     if det:
-        box(parts, (.2, .8, -3.2), (.48, .93, -3.188), PLATE, 'nz')
+        # The rear: one old board across, ragged.
+        obox(parts, V(.52, 1.71, zb0 - .02), V(1, 0, 0), V(0, 1, 0), .47, .1, .015, OLDWOOD)
     if winter:
         g = {2: (2, 3), 1: (2, 3), 0: (1, 1)}[det]
-        snow_slab(parts, 0, .9, zc1 + .14, zc0 - .12, lambda x, z: 2.555 - .04 * (x / .9) ** 2, .07, g[0], g[1])
-        snow_slab(parts, 0, .4, zH1 + .08, zH0 - .06, lambda x, z: 1.71 + .12 * (zH0 - z) / (zH0 - zH1) - .02 * (x / .4) ** 2, .06, max(1, g[0] - 2), g[1])
-        snow_slab(parts, 0, 1.13, zb0 + .05, zb1 - .06, lambda x, z: 1.34, .08, g[0], g[1] + 1, edge=.2)
+        snow_slab(parts, 0, .78, .72, 1.72, lambda x, z: 2.055 - .05 * (x / .78) ** 2, .06, g[0], g[1])
+        snow_slab(parts, 0, hw - .05, zb0 + .05, zb1 - .05, lambda x, z: fl, .07, g[0], g[1] + 1, edge=.2)
         if det:
-            snow_slab(parts, .6, 1.1, fz - .45, fz + .5, lambda x, z: r + .75 * math.sqrt(max(0.0, R1 * R1 - (z - fz) ** 2)), .045, 1, 4, edge=.06, dmin=.02)
-            for x0, x1, yy, za, zz in ((1.135, 1.175, 2.04, zb0, zb1), (1.16, 1.2, 2.42, zb0 + .02, zb1 - .02), (1.16, 1.2, 2.75, zb0 + .02, -1.15), (1.16, 1.2, 3.06, -2.5, zb1 - .02)):
-                box(parts, (x0, yy, za + .04), (x1, yy + .025 + .02 * hn(yy, za, 3), zz - .04), SNOW, 'px nx py pz nz')
-            box(parts, (0, 2.04, zb0 + .004), (1.1, 2.07, zb0 + .036), SNOW, 'px py pz nz')
-            box(parts, (0, 1.8, zc0 + .012), (.95, 1.83, zc0 + .05), SNOW, 'px py pz nz')   # along the wipers
+            for yy, za, zz in ((fr[-1], zb0, zb1), (B['old'][0][1], zb0 + .1, zb1 - .02), (B['old'][1][1], zb0 + .25, zb1 - .1)):
+                box(parts, (hw - .03, yy + .002, za + .04), (hw + .026, yy + .02 + .015 * hn(yy, za, 3), zz - .04), SNOW, 'px py nx')
     return TRUCK, [shell], [parts]
 
 

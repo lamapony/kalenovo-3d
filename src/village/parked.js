@@ -1,4 +1,4 @@
-// The parked vehicles of the main-street passports (layout.js carPlacements): the army truck of
+// The parked vehicles of the main-street passports (layout.js carPlacements): the UAZ-3303 flatbed of
 // tolstikhina-n-1944 and the silver liftback of tolstikhina-n-2343, at their places with the
 // passport's colour and angle. Drawn with the life vehicles' mesh and material (life/vehicles/
 // mesh.js: near model within 40 m, the phone's within 20 m, far beyond, shadow twin within
@@ -13,7 +13,7 @@ import { groundPose } from '../life/vehicles/pose.js';
 
 // Must match tools/blender/vehicles.py TRUCK / CAR (passport length and width).
 export const PARKED_DIMS = Object.freeze({
-  truck: Object.freeze({ length: 6.4, width: 2.35, height: 3.1, wheelbase: 2.75, track: 1.82, wheelRadius: .54, wheelWidth: .3, clearance: .4, axles: [2.2, -.55, -1.8] }),
+  truck: Object.freeze({ length: 4.46, width: 2.04, height: 2.2, wheelbase: 2.3, track: 1.44, wheelRadius: .39, wheelWidth: .24, clearance: .22, axles: [1.15, -1.15] }),
   car: Object.freeze({ length: 4.4, width: 1.75, height: 1.49, wheelbase: 2.7, track: 1.5, wheelRadius: .31, wheelWidth: .2, clearance: .14, axles: [1.35, -1.35] }),
 });
 export const SHADOW_RANGE = 120;
@@ -27,23 +27,22 @@ export function buildParkedBoxes(kind) {
   const tyre = { tyre: [.02, .02, .02], hub: [.12, .12, .12], hubDark: [.05, .05, .05] };
   const box = (w, h, l, x, y, z, colour) => b.box([x - w / 2, y - h / 2, z - l / 2], [x + w / 2, y + h / 2, z + l / 2], colour);
   if (kind === 'truck') {
-    const W = 2.3, L = 6.4, zc = L / 2 - 1.1;
+    // UAZ-3303: a forward-control cab, a plank bed with the floor at 1.04 m, two axles.
+    const d = PARKED_DIMS.truck, W = d.width, L = d.length, zf = d.wheelbase / 2, cabBack = zf - .55;
     b.set(PART.paint);
-    box(W - .3, .9, 1.9, 0, 1.55, zc, white);
-    box(W - .4, .85, 1.1, 0, 2.4, zc - .35, white);
-    for (const s of [-1, 1]) box(.35, .12, 1.2, s * (W / 2 - .2), 1.35, zc + .3, white);
+    box(1.95, 1.5, L / 2 - cabBack, 0, 1.31, (L / 2 + cabBack) / 2, white);
     b.set(PART.glass);
-    box(W - .38, .45, 1.12, 0, 2.5, zc - .35, glass);
+    box(1.7, .45, .05, 0, 1.65, L / 2 - .3, glass);
     b.set(PART.body);
-    box(1.0, .25, L - .4, 0, 1.0, -.1, dark);
-    const bz = -L / 2 + 2.05, bl = 4.1;
-    box(W, .1, bl, 0, 1.2, bz, wood);
+    box(1.0, .2, L - .4, 0, .75, -.1, dark);
+    const bz0 = -L / 2 + .02, bz1 = cabBack - .08, bl = bz1 - bz0, bz = (bz0 + bz1) / 2;
+    box(W, .08, bl, 0, 1.0, bz, wood);
     for (const s of [-1, 1]) {
-      box(.06, .45, bl, s * W / 2, 1.5, bz, wood);
-      for (let k = 0; k < 2; k++) box(.05, .12, bl, s * W / 2, 1.95 + k * .32, bz, wood);
+      box(.04, .46, bl, s * (W / 2 - .02), 1.28, bz, wood);
+      for (let k = 0; k < 2; k++) box(.03, .22, bl - .3, s * (W / 2 - .01), 1.72 + k * .27, bz, wood);
     }
-    box(W, .45, .06, 0, 1.5, bz - bl / 2, wood); box(W, .45, .06, 0, 1.5, bz + bl / 2, wood);
-    for (const z of [zc + .25, -L / 2 + 1.9, -L / 2 + .75]) for (const s of [-1, 1]) b.wheel([s * (W / 2 - .3), .55, z], .55, .38, 'x', s, { segments: 12, colours: tyre });
+    box(W, .46, .04, 0, 1.28, bz0, wood);
+    for (const z of [zf, -zf]) for (const s of [-1, 1]) b.wheel([s * d.track / 2, d.wheelRadius, z], d.wheelRadius, d.wheelWidth, 'x', s, { segments: 12, colours: tyre });
   } else {
     const W = 1.72, L = 4.4;
     b.set(PART.paint);

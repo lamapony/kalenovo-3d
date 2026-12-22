@@ -69,6 +69,16 @@ export const LIKENESS = {
     ['cab door, front z', .75, .05, (ps, zf) => seams(ps, .975, .62, 2.0)[0] - zf],
     ['cab door, rear z', -.40, .05, (ps, zf) => seams(ps, .975, .62, 2.0)[1] - zf],
   ],
+  // The parked UAZ-3303 flatbed (tolstikhina-n-1944), data sheet sizes (parked.glb, near).
+  truck: [
+    ['cab roof, y', 2.055, .05, ps => max(ps.filter(paint), 'y')],
+    ['bed floor, y', 1.04, .05, ps => min(ps.filter(p => p.s === SURFACE.wood && p.ny > .9 && Math.abs(p.x) < .8), 'y')],
+    ['old board tops, y', 2.1, .05, ps => max(ps.filter(p => p.s === SURFACE.oldwood && p.ny > .9 && [.42, -.36, -1.14, -1.92].every(z => Math.abs(p.z - z) > .08)), 'y')],
+    ['upright tops above the cab roof', .1, .05, ps => max(ps.filter(p => p.s === SURFACE.oldwood), 'y') - max(ps.filter(paint), 'y')],
+    ['wheelbase', 2.3, .05, ps => { const t = ps.filter(p => p.s === SURFACE.rubber && p.y < .2); return mean(t.filter(p => p.z > 0), 'z') - mean(t.filter(p => p.z < 0), 'z'); }],
+    ['tyre radius', .39, .05, ps => max(ps.filter(p => p.s === SURFACE.rubber && p.y < 1 && Math.abs(p.x) > .55 && Math.abs(p.z - 1.15) < .5), 'y') / 2],
+    ['length', 4.46, .05, ps => max(ps, 'z') - min(ps, 'z')],
+  ],
   niva: [
     ['front panel, z', .55, .05, (ps, zf) => max(ps.filter(p => p.s === SURFACE.dark && Math.abs(p.x) < .4 && p.y > .62 && p.y < .85), 'z') - zf],
     ['belt line, y', 1.11, .05, ps => max(ps.filter(p => paint(p) && Math.abs(p.x) > .808 && Math.abs(p.nx) > .7 && p.z > -.2 && p.z < .5), 'y')],
