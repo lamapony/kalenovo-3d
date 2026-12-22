@@ -1290,7 +1290,7 @@ def liftback(L, winter=True):
     st, det = L['round'], L['detail']
     shell, parts = Mesh('shell'), Mesh('parts')
     zf, r, hw = CAR['wheelbase'] / 2, CAR['wheelRadius'], .865
-    zN, zT, R = 2.2, -2.2, .4
+    zN, zT, R = 2.2, -2.2, .35
     hood = lambda z: .7 + .22 * max(0.0, min(1.0, (zN - .05 - z) / (zN - .05 - 1.2)))
     belt = lambda z: .94 + .08 * max(0.0, min(1.0, (1.2 - z) / 3.15))
     top = lambda z: hood(z) if z > 1.2 else belt(z)
@@ -1306,16 +1306,18 @@ def liftback(L, winter=True):
     def sec(z, k=1.0, y0=None, y1=None):
         yt, yb = (top(z) if y1 is None else y1), (lo(z) if y0 is None else y0)
         return dict(z=z, hw=hw * k, y0=yb, y1=yt, rb=.06, rt=.06, crown=.02, roof=.01, side=[(min(max(.62, yb + .04), yt - .08), .008 if det and yb < .56 else 0.0)])
-    secs = [sec(zN, .86, .28, .6), sec(zN - .03, .94, .24, .67)] + [sec(z) for z in zs] + [sec(zT + .03, .96, .26, 1.03), sec(zT, .9, .3, 1.0)]
+    zE = zT + .07                    # the tail; the bumper bulges .1 beyond it
+    zs = [z for z in zs if z > zE + .2]
+    secs = [sec(zN, .86, .28, .6), sec(zN - .03, .94, .24, .67)] + [sec(z) for z in zs] + [sec(zE + .16, .99), sec(zE + .07, .95, .27, 1.04), sec(zE + .015, .86, .29, 1.02), sec(zE, .78, .32, 1.0)]
     loft(shell, secs, st, lambda c, n: UNDER if n.y < -.6 else PAINT, cap_cls=(DARK, PAINT))
-    prof = [(1.2, .93), (.95, 1.05), (.7, 1.17), (.45, 1.29), (.2, 1.4), (0.0, 1.46), (-.25, 1.49), (-.6, 1.47), (-.9, 1.4), (-1.3, 1.27), (-1.65, 1.15), (-1.95, 1.06)]
+    prof = [(1.2, .93), (.95, 1.05), (.7, 1.17), (.45, 1.29), (.2, 1.4), (-.13, 1.47), (-.29, 1.49), (-.6, 1.47), (-.9, 1.4), (-1.18, 1.31), (-1.32, 1.26), (-1.65, 1.15), (-1.95, 1.06)]
     if not det:
-        prof = [prof[i] for i in (0, 3, 6, 8, 10, 11)]
+        prof = [prof[i] for i in (0, 3, 6, 8, 11, 12)]
     gh = []
     for z, y1 in prof:
         b = belt(z)
         h = max(y1 - b, .03)
-        gh.append(dict(z=z, hw=.83 - .12 * min(1.0, h / .5), y0=b, y1=b + h, rb=.005, rt=min(.08, h * .35), tumble=.03, side=[b + h * .5]))
+        gh.append(dict(z=z, hw=.84 - .2 * min(1.0, h / .5), y0=b, y1=b + h, rb=.005, rt=min(.1, h * .4), tumble=.06, side=[b + h * .5]))
 
     def green(c, n):
         if n.y < -.5:
@@ -1324,19 +1326,26 @@ def liftback(L, winter=True):
             return GLASS
         if c.z < -.75 and n.z < -.25 and abs(c.x) < .7 and c.y > 1.09:
             return GLASS
-        if abs(n.x) > .5 and belt(c.z) + .02 < c.y < 1.38 and (-.15 < c.z < 1.05 - (c.y - .95) * 1.6 or -1.2 < c.z < -.27 or (-1.62 < c.z < -1.3 and c.y < 1.2)):
+        if abs(n.x) > .4 and belt(c.z) + .02 < c.y < 1.38 and (-.13 < c.z < 1.05 - (c.y - .95) * 1.6 or -1.18 < c.z < -.29 or (-1.62 < c.z < -1.32 and c.y < 1.2)):
             return GLASS
         return PAINT
     loft(shell, gh, st, green, cap_cls=(PAINT, PAINT))
     # Tail: spoiler lip, a glass strip, tall lamps on the corners, plates, lower intake.
-    box(parts, (0, 1.03, -1.99), (.8, 1.07, -1.9), PAINT, 'px py ny nz')
-    pane(parts, V(0, .97, zT - .007), V(-1, 0, 0), V(0, 1, 0), 1.1, .08, .02, 1, GLASS)
-    box(parts, (.64, .7, zT - .012), (.86, 1.0, zT + .22), TAIL, 'nz px py ny', classes={'py': DARK})
+    box(parts, (0, 1.02, -2.06), (.74, 1.06, -1.9), DARK, 'px py ny nz')
+    box(parts, (.64, .64, zE - .012), (.78, .97, zE + .2), TAIL, 'nz px py ny', classes={'py': DARK, 'ny': DARK})
+    box(parts, (.64, .86, zE - .02), (.78, .97, zE - .016), CHROME, 'nz')
+    box(parts, (.783, .86, zE + .05), (.787, .97, zE + .2), CHROME, 'px')
+    obox(parts, V(.0, .375, zE + .01), V(1, 0, 0), V(0, 1, 0), .76, .125, .11, PAINT)
     if det:
         box(parts, (0, .48, zT - .009), (.25, .6, zT), PLATE, 'nz')
         box(parts, (0, .44, zN - .01), (.25, .55, zN + .006), PLATE, 'pz')
         box(parts, (0, .27, zN - .02), (.45, .42, zN + .012), DARK, 'pz px')
     obox(parts, V(.55, .64, zN - .06), V(.94, 0, -.34), V(0, 1, 0), .2, .055, .02, HEAD)
+    if det:
+        for zz in (1.05, -.21, -1.25):
+            box(parts, (hw + .014, .36, zz - .004), (hw + .02, belt(zz), zz + .004), DARK, 'px')
+        for cz in (zf, -zf):
+            box(parts, (.5, .12, cz - R), (.52, r + R - .02, cz + R), DARK, 'px')
     if det:
         for zh in (.55, -.62):
             box(parts, (hw + .002, .9, zh), (hw + .022, .925, zh + .13), CHROME)
@@ -1356,7 +1365,7 @@ def liftback(L, winter=True):
                     return ya + (yb - ya) * (z - za) / (zb - za) - .03 * (x / .7) ** 2 + .004
             return prof[-1][1]
         snow_slab(parts, 0, .6, -.85, .15, roof, .07, g[0], g[1])
-        snow_slab(parts, 0, .66, 1.35, zN - .2, lambda x, z: hood(z) + .012 - .02 * (x / .66) ** 2, .05, max(1, g[0] - 1), max(1, g[1] - 2))
+        snow_slab(parts, 0, .66, 1.35, zN - .2, lambda x, z: hood(z) + .03 - .02 * (x / .66) ** 2, .05, max(1, g[0] - 1), max(1, g[1] - 2))
         if det:
             box(parts, (0, 1.07, -1.985), (.74, 1.1, -1.92), SNOW, 'px py pz nz')
             box(parts, (0, .94, 1.12), (.7, .97, 1.22), SNOW, 'px py pz nz')                # along the wipers

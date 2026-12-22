@@ -79,6 +79,16 @@ export const LIKENESS = {
     ['tyre radius', .39, .05, ps => max(ps.filter(p => p.s === SURFACE.rubber && p.y < 1 && Math.abs(p.x) > .55 && Math.abs(p.z - 1.15) < .5), 'y') / 2],
     ['length', 4.46, .05, ps => max(ps, 'z') - min(ps, 'z')],
   ],
+  // The parked silver liftback (tolstikhina-n-2343), passport length 4.4, wheelbase 2.7.
+  car: [
+    ['roof top, y', 1.49, .05, ps => max(ps.filter(paint), 'y')],
+    ['tail lip, y', 1.04, .05, ps => mean(ps.filter(p => p.s === SURFACE.dark && p.y > .95 && p.z < -1.8), 'y')],
+    ['tail lip juts out behind the rear glass (model value, guard)', .19, .05, ps => min(ps.filter(p => p.s === SURFACE.glass && p.z < -1.3 && p.ny > .3), 'z') - min(ps.filter(p => p.s === SURFACE.dark && p.y > .95), 'z')],
+    ['rear window lies back from the vertical, deg (model value, guard)', 71, 4, ps => -lean(ps.filter(p => p.s === SURFACE.glass && p.z < -.9 && p.ny > .3))],
+    ['front overhang', .85, .05, (ps, zf) => max(ps, 'z') - zf],
+    ['rear overhang (bumper)', .88, .05, (ps, zf) => -min(ps, 'z') - zf],
+    ['bumper, lower edge y', .25, .05, ps => min(ps.filter(p => paint(p) && p.z < -2.1), 'y')],
+  ],
   niva: [
     ['front panel, z', .55, .05, (ps, zf) => max(ps.filter(p => p.s === SURFACE.dark && Math.abs(p.x) < .4 && p.y > .62 && p.y < .85), 'z') - zf],
     ['belt line, y', 1.11, .05, ps => max(ps.filter(p => paint(p) && Math.abs(p.x) > .808 && Math.abs(p.nx) > .7 && p.z > -.2 && p.z < .5), 'y')],

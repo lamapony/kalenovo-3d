@@ -22,7 +22,7 @@ for (const name of CHECKED) {
 // The parked vehicles (parked.glb near level) against their data sheets and the panorama.
 const parkedTypes = Object.entries(PARKED_DIMS).map(([name, dims]) => ({ name, dims }));
 const parked = glbToParkedGeometries(readFileSync(new URL('../public/models/parked.glb', import.meta.url)), parkedTypes);
-for (const name of ['truck']) {
+for (const name of ['truck', 'car']) {
   test(`likeness: parked ${name} matches its data sheet`, () => {
     for (const { label, real, tolerance, ours } of measureLikeness(name, parked[name].near, PARKED_DIMS[name]))
       assert.ok(Math.abs(ours - real) <= tolerance + 1e-9, `${name} ${label}: ${ours.toFixed(3)} vs ${real}`);
