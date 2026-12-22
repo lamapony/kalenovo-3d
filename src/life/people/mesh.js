@@ -7,6 +7,7 @@ import { season } from '../../season.js';
 import { buildPersonGeometry, VERTEX_OFFSETS, VERTEX_STRIDE, PERSON_HEIGHT } from './model.js';
 import { personPositionNode } from './rigNode.js';
 import { createLifeInstances } from '../instanced.js';
+import { matteMaterial } from '../matte.js';
 import { calm, FILL_CHROMA } from '../paint.js';
 import { createPeopleInstanceArray, writePeopleInstance, PEOPLE_INSTANCE_OFFSETS, PEOPLE_INSTANCE_STRIDE } from './instances.js';
 
@@ -14,8 +15,8 @@ const SNOW_FILL = [.62, .66, .74];
 const RADIUS = PERSON_HEIGHT * .62;
 
 // albedo: direct-light scale (the dog's coatAlbedoScale of the scene look); snowFill: 0..1 winter
-// snow-bounce fill (the dog's snowFillFactor).
-export function createPeopleMesh({ capacity = 24, albedo = 1, snowFill = 0, clock } = {}) {
+// snow-bounce fill (the dog's snowFillFactor); gloss: ../matte.js.
+export function createPeopleMesh({ capacity = 24, albedo = 1, snowFill = 0, gloss = 1, clock } = {}) {
   const data = buildPersonGeometry();
   const array = createPeopleInstanceArray(capacity);
   const instanceBuffer = new THREE.InstancedInterleavedBuffer(array, PEOPLE_INSTANCE_STRIDE).setUsage(THREE.DynamicDrawUsage);
@@ -32,7 +33,7 @@ export function createPeopleMesh({ capacity = 24, albedo = 1, snowFill = 0, cloc
   const isSlot = id => step(id - .5, slot).sub(step(id + .5, slot));
   const paint = attribute('pplCoat', 'vec4').xyz.mul(isSlot(1)).add(attribute('pplLegs', 'vec4').xyz.mul(isSlot(2))).add(attribute('pplHat', 'vec4').xyz.mul(isSlot(3)));
   const baseColor = mix(shade, calm(paint).mul(shade), step(.5, slot));
-  const material = new THREE.MeshStandardNodeMaterial({ roughness: .92, metalness: 0 });
+  const material = matteMaterial({ gloss, roughness: .92, metalness: 0 });
   material.colorNode = albedo === 1 ? baseColor : baseColor.mul(albedo);
   if (!season.summer && snowFill > 0) {
     // Cool bounce from the snow, mostly from below (as the dog's coat), proportional to the colour.

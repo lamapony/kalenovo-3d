@@ -74,6 +74,15 @@ export function lifeGain(look) {
   return Number.isFinite(g) && g > 0 ? g : 1;
 }
 
+// The player's coat under a look: gain, the life exposure, a step higher so the light legs and tail
+// still read light on the brighter snow; chroma, what AgX takes from the cream of the light fur is
+// given back (life/paint.js calm). A look without its own values keeps lifeGain and the plain
+// colours. Pure.
+export function coatLook(look) {
+  const value = (v, fallback) => (Number.isFinite(v) && v > 0 ? v : fallback);
+  return { gain: value(look?.coatGain, lifeGain(look)), chroma: value(look?.coatChroma, 1) };
+}
+
 export function coatAlbedoScale(look) {
   const sun = look && Number.isFinite(look.intensity) && Number.isFinite(look.exposure) ? look.intensity * acesExposure(look) / .6 : 0;
   return sun > 0 ? Math.max(.15, Math.min(1, (2.96 / sun) ** 1.4)) : 1;
