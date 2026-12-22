@@ -412,7 +412,7 @@ def uaz(L):
         pane(parts, V(0, y, zP + .006), V(1, 0, 0), V(0, 1, 0), w, h, .035, max(1, st), DARK, ring_w=.016 if det == 2 else 0, ring_cls=CHROME if y > .9 else PAINT, lift=.005)
     if det:
         for k in (-1, 0, 1):
-            pane(parts, V(k * .2, .715, zP + .002), V(1, 0, 0), V(0, 1, 0), .14, .028, .01, 1, DARK)
+            pane(parts, V(k * .2, .715, zP + .007), V(1, 0, 0), V(0, 1, 0), .14, .028, .01, 1, DARK)
     for s in (1, -1):
         lamp(parts, (s * .62, .92, zP - .02), 1, .095, .06, L['lamp'], HEAD, bezel=.022 if det == 2 else 0, bezel_cls=CHROME, simple=not det)
         if det:
@@ -460,14 +460,25 @@ def uaz(L):
         x = s * (hw + .002)
         if det == 2:
             for (zt, zb, yb) in ((zW - .03, zW - .03, .5), (-.19, -.07, .5), (-.92, -.8, .72)):
-                c = V(x, (belt + yb) / 2, (zt + zb) / 2)
-                obox(parts, c, V(0, 0, 1), V(0, belt - yb, zt - zb), .004, math.hypot(belt - yb, zt - zb) / 2, .003, DARK)
+                # Pieces along the side's own chords (side points .62 and the 1.1 crease, y0 .48
+                # and the belt between the arches), 6 mm outside them: never in the paint's plane.
+                def sx(y):
+                    t = (y - .48) / (belt - .48)
+                    return hw + .01 * 4 * t * (1 - t)
+                knots = [(.62, sx(.62)), (1.1, sx(1.1) + .008), (belt - .035, sx(belt - .035))]
+                chord = lambda y: next(xa + (xb - xa) * (y - ya) / (yb_ - ya) for (ya, xa), (yb_, xb) in zip(knots, knots[1:]) if y <= yb_ + 1e-9) if y >= .62 else knots[0][1]
+                ys = [yb] + [k for k, _ in knots[1:-1] if yb < k < belt - .035] + [belt - .035]
+                for ya, yb2 in zip(ys, ys[1:]):
+                    za, zb2 = zb + (zt - zb) * (ya - yb) / (belt - .035 - yb), zb + (zt - zb) * (yb2 - yb) / (belt - .035 - yb)
+                    xa, xb = chord(ya) + .006, chord(yb2) + .006
+                    vv = V(xb - xa, yb2 - ya, zb2 - za)
+                    obox(parts, V(s * (xa + xb) / 2, (ya + yb2) / 2, (za + zb2) / 2), V(0, 0, 1), V(s * vv.x, vv.y, vv.z) * -s, .004, vv.length / 2, .002, DARK, faces=5)
         if det >= 1:
             for z0 in (zW - .06, -.11) if det == 2 else ():
                 for hy in (.72, 1.12):
                     box(parts, (min(s * hw, x + s * .02), hy, z0 - .05), (max(s * hw, x + s * .02), hy + .06, z0 + .012), PAINT)
             for zh in (-.12, -.82):
-                box(parts, (min(s * hw, x + s * .025), 1.2, zh + .02), (max(s * hw, x + s * .025), 1.225, zh + .13), CHROME)
+                box(parts, (min(s * hw, x + s * .038), 1.2, zh + .02), (max(s * hw, x + s * .038), 1.225, zh + .13), CHROME)
             box(parts, (min(s * hw, x + s * .006), .8, -.34), (max(s * hw, x + s * .006), .9, -.25), PAINT, 'px nx py ny pz nz', classes={'py': DARK, 'ny': DARK, 'pz': DARK, 'nz': DARK})
         if det:
             box(parts, (min(s * .87, s * 1.0), 1.4, zW - .12), (max(s * .87, s * 1.0), 1.42, zW - .1), DARK)
@@ -524,8 +535,12 @@ def van(L):
         zs += [cz + R * math.cos(math.radians(a)) for a in range(0, 181, 180 // (8 if det == 2 else 4))]
     zs += [-1.95, zB + .12]
     zs = sorted(set(round(z, 4) for z in zs if z < zW - .05), reverse=True)
-    if det:
+    if det == 2:
         side = [(1.42, 0.0), (1.445, .012), (1.47, 0.0), (1.92, .016)]
+    elif det:
+        # No belt crease on the phone level: its collapse merged the crease ring (12 mm out) with
+        # the ring at the window foot and left the wall under the glass in the glass's plane.
+        side = [(1.42, 0.0), (1.47, 0.0), (1.92, .016)]
     else:
         side = [1.445, 1.92]
 
@@ -571,9 +586,9 @@ def van(L):
             obox(parts, V(s * .3, yW0 + .05, zW + .03 + rake(yW0 + .05, 0)), V(1, 0, 0), tilt, .24, .006, .008, DARK)
     # Face: lamps in shallow dishes, indicators below, a blank hatch, the trapezoid grille on the bumper.
     for s in (1, -1):
-        lamp(parts, (s * .61, 1.0, zN - .03), 1, .085, .05, L['lamp'], HEAD, bezel=.03 if det == 2 else 0, bezel_cls=DARK, simple=not det)
+        lamp(parts, (s * .61, 1.0, zN - .022), 1, .085, .05, L['lamp'], HEAD, bezel=.03 if det == 2 else 0, bezel_cls=DARK, simple=not det)
         if det:
-            lamp(parts, (s * .61, .75, zN - .025), 1, .038, .03, max(6, L['lamp'] // 2), AMBER, ring_cls=CHROME)
+            lamp(parts, (s * .61, .75, zN - .017), 1, .038, .03, max(6, L['lamp'] // 2), AMBER, ring_cls=CHROME)
     if det:
         pane(parts, V(0, 1.18, zN - .012), V(1, 0, 0), V(0, 1, -.15), .44, .12, .02, 1, PAINT, ring_w=.01, ring_cls=DARK, lift=.004)
     gy0, gy1, gz0, gz1 = .6, .96, zN + .004, zN + .012
@@ -609,7 +624,7 @@ def van(L):
         if det:
             box(parts, (min(s * .72, s * .95), .3, -zf - .5), (max(s * .72, s * .95), .62, -zf - .49), RUBBER)
     if det:
-        box(parts, (-.004, .64, zB - .012), (.004, 1.9, zB), DARK, 'nz')
+        box(parts, (-.004, .74, zB - .012), (.004, 1.9, zB), DARK, 'nz')
     if not det:
         return d, [shell], [parts], wheel_profile(r, d['wheelWidth'], L, r_rim=.19), RIM
     # Underside: frame rails and axles.
@@ -709,15 +724,15 @@ def niva(L):
     tilt = V(0, 1, tl).normalized()
     yc = (1.19 + 1.55) / 2
     pane(parts, V(0, yc, zB + (yc - belt) * tl - (.004 if det else .012)), V(-1, 0, 0), tilt, 1.06, (1.55 - 1.19) / tilt.y, .06, max(1, st), GLASS, ring_w=.02 if det else 0, lift=.006)
-    box(parts, (-.75, .62, zP - .01), (.75, .85, zP), DARK, 'pz')
+    box(parts, (-.75, .62, zP - .01), (.75, .85, zP + .007), DARK, 'pz')
     for s in (1, -1):
-        lamp(parts, (s * .6, .735, zP - .02), 1, .08, .05, L['lamp'], HEAD, bezel=.015 if det else 0, bezel_cls=DARK, simple=not det)
+        lamp(parts, (s * .6, .735, zP - .005), 1, .08, .05, L['lamp'], HEAD, bezel=.015 if det else 0, bezel_cls=DARK, simple=not det)
         if det:
             box(parts, (s * .6 - .1, .865, zP - .03), (s * .6 + .1, .91, zP + .004), AMBER, 'pz py ny px nx', classes={'py': DARK, 'ny': DARK, 'px': DARK, 'nx': DARK})
         box(parts, (s * .62 - .13, .62, zB - .015), (s * .62 + .13, .78, zB + .02), TAIL, 'nz px nx py ny' if det else 'nz', classes={'px': DARK, 'nx': DARK, 'py': DARK, 'ny': DARK})
     if det:
         for k in range(3):
-            box(parts, (-.46, .66 + k * .06, zP), (.46, .68 + k * .06, zP + .008), DARK, 'pz py ny')
+            box(parts, (-.46, .66 + k * .06, zP + .007), (.46, .68 + k * .06, zP + .015), DARK, 'pz py ny')
     bf = 'px nx py ny pz nz' if det else 'px nx py pz nz'
     box(shell, (-.84, .4, zP - .03), (.84, .54, zf + .62), DARK, bf)
     box(shell, (-.84, .4, zB - .06), (.84, .54, zB + .02), DARK, bf)
