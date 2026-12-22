@@ -74,7 +74,8 @@ function outline(A, B, step) {
   return pts.filter((p, i) => !(i > 0 && same(pts[i - 1], p)));
 }
 
-export const DRAPE = Object.freeze({ depth: [.025, .045], bare: .2, bareDrop: .03, rimSink: .015, step: 1 });
+// buried: a piece lower than this is buried, no bare spots, its drift wider (no straight edge).
+export const DRAPE = Object.freeze({ depth: [.025, .045], bare: .2, bareDrop: .03, rimSink: .015, step: 1, buried: .08 });
 
 // Snow drape over one lying piece: { positions (x, y, z), indices, bounds }. ground: the height the
 // piece lies on (verge.js); drawn: the height of the drawn terrain mesh (terrain.js
@@ -98,9 +99,9 @@ export function vergeDrape(p, ground, seed, drawn = ground) {
   // Centre: the middle of the top under the mean depth.
   const centre = topAt(0, 0), dMean = (DRAPE.depth[0] + DRAPE.depth[1]) / 2;
   const ci = push(centre[0], centre[1] + dMean, centre[2]);
-  const rings = [];
+  const rings = [], buried = p.h < DRAPE.buried;
   for (const q of pts) {
-    const drift = noise(q.s), bare = drift < DRAPE.bare, d = DRAPE.depth[0] + (DRAPE.depth[1] - DRAPE.depth[0]) * smooth(depthNoise(q.s));
+    const drift = noise(q.s), bare = !buried && drift < DRAPE.bare, d = DRAPE.depth[0] + (DRAPE.depth[1] - DRAPE.depth[0]) * smooth(depthNoise(q.s));
     const ring = [];
     // Inner ring: on the top, inset from the edge.
     const iu = Math.max(-(A + inner), Math.min(A + inner, q.u + q.nu * inner)), iv = Math.max(-(B + inner), Math.min(B + inner, q.v + q.nv * inner));
@@ -113,7 +114,7 @@ export function vergeDrape(p, ground, seed, drawn = ground) {
     // Outside: the drift falls to the ground over m metres, wider where it drifts and where the
     // piece stands higher, and runs under the terrain at the rim.
     const rise = Math.max(0, te[1] - drawn(te[0], te[2]));
-    const m = bare ? .25 + 2 * rise : .35 + .4 * drift + 2.5 * rise;
+    const m = bare ? .25 + 2 * rise : (buried ? .6 + .5 * drift : .35 + .4 * drift) + 2.5 * rise;
     for (const t of OUT) {
       const [wx, , wz] = poseToWorld(p, q.u + q.nu * t * m, p.top, q.v + q.nv * t * m);
       const g = drawn(wx, wz);

@@ -89,8 +89,9 @@ for (const season of ['winter', 'summer']) {
 
 test('verge snow: a soft edge drifted over most of the outline, the dark side bare only on short stretches, rim under the drawn terrain', () => {
   setSeason('winter');
-  let bare = 0, edges = 0, rimAbove = 0;
+  let bare = 0, edges = 0, rimAbove = 0, lowBare = 0, low = 0;
   for (const { v } of lyingPieces(main.plots, vg, randomGenerator)) {
+    if (v.h < DRAPE.buried) low++;
     const [t] = vergeTops([{ verge: [v] }], vg, randomGenerator, { winter: true, drawn });
     const P = t.positions;
     // Spokes: centre, then 4 rings per outline point (inner, edge, two outside).
@@ -99,13 +100,16 @@ test('verge snow: a soft edge drifted over most of the outline, the dark side ba
       const at = j => [P[(1 + k * 4 + j) * 3], P[(1 + k * 4 + j) * 3 + 1], P[(1 + k * 4 + j) * 3 + 2]];
       const inner = at(0), edge = at(1), rim = at(3);
       edges++;
-      if (edge[1] < inner[1] - DRAPE.depth[0]) bare++;
+      if (edge[1] < inner[1] - DRAPE.depth[0]) { bare++; if (v.h < DRAPE.buried) lowBare++; }
       if (rim[1] > drawn(rim[0], rim[2]) - .01) rimAbove++;
     }
   }
   assert.ok(edges > 250, `${edges} outline points`);
   assert.ok(bare / edges > .05 && bare / edges < .35, `bare share ${(bare / edges).toFixed(2)}`);
   assert.equal(rimAbove, 0, 'the rim runs under the ground');
+  // A piece lower than 8 cm is buried: no bare spot shows its dark side (s-2144's 5 cm slab).
+  assert.ok(low > 0, 'the street has low pieces');
+  assert.equal(lowBare, 0, 'no bare spot on a piece lower than 8 cm');
 });
 
 test('the same pose for the drawn piece, its snow and the walk surface (one random stream, as before)', () => {
