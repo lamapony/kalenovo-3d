@@ -10,7 +10,7 @@ import { context, groundStats, T, mul } from '../house.js';
 import { buildOutbuilding } from '../house.js';
 import { buildKitOutbuilding } from './house.js';
 import { season } from '../../season.js';
-import { bareTree, emitTube, emitCard, emitSnowLine, emitFootSnow, tubeSides, gardenOutline, CROWN } from './bareTree.js';
+import { bareTree, emitTube, emitCard, emitSnowLine, emitFootSnow, tubeSides, gardenOutline, ovalDistance, CROWN } from './bareTree.js';
 
 // Lumpy crown blobs, built once (low poly, smooth normals).
 let blobs = null;
@@ -166,6 +166,27 @@ function tree(B, ground, r, random, shrub, crowns = null, bare = null, roots = n
 const BARK = lin('#4a423c');
 // Finer wood and twigs: the bark's tone once forest.js's shade (about 1.2) is on.
 export const BARE_WOOD = lin('#463d37'), BARE_TWIG = lin('#4b403a');
+// Twig card colours: each card its own (else the crown is one brown mass). Depth: .4 of the twig
+// tone in the heart and at the foot of the crown, 1 at the rim, by the card's place in the oval;
+// own tone .75..1.25 and about one card in twelve a pale grey old twig, both from a hash of the
+// tree's seed and the card's index (no random stream moves); a greyer hue than the wood. In the
+// lower third of shrubs and clumps a third of the cards go, so single stems, snow and daylight
+// show through. Returns null for a card left out.
+export const CARD_TWIG = lin('#4a4541'), OLD_TWIG = lin('#8d8985');
+export function cardHash(seed, i, k) {
+  let h = Math.imul(seed | 0, 0x9e3779b1) ^ Math.imul(i + 1, 0x85ebca77) ^ Math.imul(k + 1, 0xc2b2ae3d);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+}
+export function cardColor(c, i, seed, o, thin) {
+  const m = [c.p[0] + c.d[0] * c.h * .5, c.p[1] + c.d[1] * c.h * .5, c.p[2] + c.d[2] * c.h * .5];
+  const up = (m[1] - (o.cy - o.rv)) / (2 * o.rv);
+  if (thin && up < 1 / 3 && cardHash(seed, i, 2) < .34) return null;
+  if (cardHash(seed, i, 1) < 1 / 12) return OLD_TWIG;
+  const rim = Math.min(Math.sqrt(ovalDistance(o, m)), Math.min(1, Math.max(0, up * 2.2)));
+  const k = (.4 + .6 * Math.min(1, Math.max(0, rim)) ** 1.5) * (.75 + .5 * cardHash(seed, i, 0));
+  return [CARD_TWIG[0] * k, CARD_TWIG[1] * k, CARD_TWIG[2] * k];
+}
 function bareGarden(B, ground, r, random, { shrub, bush, s, y0, rot, lift, foot }, bare) {
   if (lift || r.local.oldPart || !bare) return;
   const lean = bush ? 0 : (random() - .5) * .3;
@@ -194,7 +215,11 @@ function bareGarden(B, ground, r, random, { shrub, bush, s, y0, rot, lift, foot 
     } else emitTube(b, shrub || b.gen === 0 ? 3 : tubeSides(b.gen, quality), b.gen >= 2 ? BARE_TWIG : BARE_WOOD, fine);
   });
   const centre = [outline.cx, outline.cy, outline.cz];
-  for (const c of t.cards) emitCard(c, centre, BARE_TWIG, fine);
+  const seed = r.local.seed ?? 1, thin = shrub || bush || !!r.local.clump;
+  t.cards.forEach((c, i) => {
+    const col = cardColor(c, i, seed, outline, thin);
+    if (col) emitCard(c, centre, col, fine);
+  });
   for (const f of t.snow) emitFootSnow(f, fine);
   // Far: the summer crown's place and transform (forest.js impostor).
   const far = S ? { ...rec, x: r.x, z: r.z, scale: S * .55, shrub: false, bush: false } : rec;

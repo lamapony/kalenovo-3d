@@ -493,7 +493,8 @@ function impostorMaterials() {
   const bare = season.summer ? birch.clone() : new THREE.MeshPhysicalNodeMaterial({ side: THREE.DoubleSide, alphaTest: .5, roughness: 1 });
   if (!season.summer) bare.specularIntensityNode = float(0);
   bare.opacityNode = mix(max(bt, twigs.mul(step(float(.1), n2))), twigNoise.mul(disc), top);
-  bare.colorNode = vec3(.05, .042, .036);
+  // The near tree's mean: per-card twig colours (yardBuild.js cardColor), greyer than before.
+  bare.colorNode = vec3(.049, .043, .039);
   bare.name = 'bare garden impostor';
   // Crossed cards light like the canopy above them on both faces (DoubleSide would flip the
   // normal of back faces downward and leave one card of every tree black).
