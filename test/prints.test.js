@@ -2,7 +2,7 @@
 // where the snow is not, same input same prints, no extra random draws.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPrintRing, createPrintFeeder, crossed, pawTouchdown, PRINT, PRINT_STRIDE, TYRE_STEP } from '../src/snow/prints.js';
+import { createPrintRing, createPrintFeeder, crossed, pawTouchdown, ANIMAL_FEET, PRINT, PRINT_STRIDE, TYRE_STEP } from '../src/snow/prints.js';
 import { advancePhase, gaitTarget, strideLength, quadrupedRig } from '../src/life/rig.js';
 
 const flat = () => 0, deep = () => 1;
@@ -154,4 +154,32 @@ test('paws land where the rig puts the feet at touchdown, for the dog of its own
   const want = pawTouchdown(rig, 0, s.gait), got = prints(ring);
   assert.equal(got.length, 1);
   assert.ok(Math.abs(got[0][2] - (s.z - want.f)) < 1e-6 && Math.abs(got[0][0] - want.r) < 1e-6, `${got[0][0]}, ${got[0][2]}`);
+});
+
+// The drawn animals face -z (animals/instances.js yaw = heading + pi): their front soles are at
+// model z < 0. The feeder's feet must lie under the drawn soles of the rest pose (within 4 cm).
+test('cow, horse and village dog prints lie under the drawn feet (merge with the new models)', async () => {
+  const { buildCowGeometry } = await import('../src/life/animals/model.js');
+  const { buildHorseGeometry } = await import('../src/life/animals/horse.js');
+  const { buildDogGeometry } = await import('../src/life/dog/model.js');
+  const { validateDog } = await import('../src/life/dog/params.js');
+  const { readFileSync } = await import('node:fs');
+  const { dog } = validateDog(JSON.parse(readFileSync(new URL('../data/player-dog.json', import.meta.url), 'utf8')));
+  const models = { cow: buildCowGeometry({ level: 'near' }), horse: buildHorseGeometry({}), dog: buildDogGeometry(dog, quadrupedRig({ height: dog.heightM, length: dog.lengthM })) };
+  for (const [kind, g] of Object.entries(models)) {
+    const soles = { front: [], hind: [] };
+    for (let i = 0; i < g.position.length / 3; i++) if (g.position[i * 3 + 1] < .03) (g.position[i * 3 + 2] < 0 ? soles.front : soles.hind).push([Math.abs(g.position[i * 3]), -g.position[i * 3 + 2]]);
+    const mean = (a, j) => a.reduce((s, p) => s + p[j], 0) / a.length, f = ANIMAL_FEET[kind];
+    assert.ok(Math.abs(mean(soles.front, 1) - f.front) < .04, `${kind} front ${mean(soles.front, 1)}`);
+    assert.ok(Math.abs(mean(soles.hind, 1) - f.hind) < .04, `${kind} hind ${mean(soles.hind, 1)}`);
+    assert.ok(Math.abs(mean([...soles.front, ...soles.hind], 0) - f.wide) < .03, `${kind} wide`);
+  }
+  // A walking cow of scale 1.05: every print on one of its four drawn feet (heading 0: forward +z).
+  const ring = createPrintRing(200), feeder = createPrintFeeder(ring, { surface: deep, height: flat });
+  const a = { kind: 'cow', x: 0, z: 0, heading: 0, scale: 1.05 };
+  for (let t = 0; t < 100; t++) { a.z += .05; feeder.actor(a, t); }
+  const f = ANIMAL_FEET.cow;
+  for (const p of prints(ring)) {
+    assert.ok(Math.abs(Math.abs(p[0]) - f.wide * 1.05) < 1e-4, `across ${p[0]}`);
+  }
 });

@@ -29,6 +29,44 @@ function patchesOn(plots, gates, points) {
   return out;
 }
 
+// A stroke stops short of a parked vehicle (layout.js plot.cars: x, z, l, w, angle; drawn with yaw
+// = -angle, +z forward) and goes on beyond it: the part whose edge comes within `margin` of the
+// footprint is cut out, sampled every .2 m; pieces shorter than .6 m are dropped.
+export function clearOfCars(strokes, cars, margin = .15) {
+  if (!cars.length) return strokes;
+  const boxes = cars.map(c => ({ x: c.x, z: c.z, fx: Math.sin(-c.angle), fz: Math.cos(-c.angle), hl: c.l / 2, hw: c.w / 2 }));
+  const inside = (x, z, pad) => boxes.some(b => {
+    const dx = x - b.x, dz = z - b.z;
+    return Math.abs(dx * b.fx + dz * b.fz) < b.hl + pad && Math.abs(dx * b.fz - dz * b.fx) < b.hw + pad;
+  });
+  const out = [];
+  for (const s of strokes) {
+    const pad = s.width / 2 + margin, pts = s.points;
+    if (!pts.some(p => boxes.some(b => Math.hypot(p[0] - b.x, p[1] - b.z) < b.hl + b.hw + pad + 2))) { out.push(s); continue; }
+    const pieces = [];
+    let run = [], len = 0;
+    const close = () => { if (run.length >= 2 && len >= .6) pieces.push(run); run = []; len = 0; };
+    for (let i = 0; i < pts.length; i++) {
+      const [bx, bz] = pts[i], a = pts[i - 1];
+      const n = a ? Math.max(1, Math.ceil(Math.hypot(bx - a[0], bz - a[1]) / .2)) : 1;
+      for (let k = 1; k <= n; k++) {
+        const t = k / n, x = a ? a[0] + (bx - a[0]) * t : bx, z = a ? a[1] + (bz - a[1]) * t : bz;
+        if (inside(x, z, pad)) { close(); continue; }
+        // keep the stroke's own points; a cut end is the last free sample
+        const last = run[run.length - 1];
+        if (k === n || !run.length || (n > 1 && inside(a[0] + (bx - a[0]) * (k + 1) / n, a[1] + (bz - a[1]) * (k + 1) / n, pad))) {
+          if (last) len += Math.hypot(x - last[0], z - last[1]);
+          run.push([x, z]);
+        }
+      }
+    }
+    close();
+    if (pieces.length === 1 && pieces[0].length === pts.length) { out.push(s); continue; }
+    pieces.forEach((points, k) => out.push({ ...s, points, seed: s.seed + k * 7919 }));
+  }
+  return out;
+}
+
 // Every main-street stroke, for the mesh and for the old prints along the paths (snow/prints.js).
 export function streetStrokes(street, walkway) {
   const ways = street.lines.map(l => l.points ?? l); // the main street's lines (passports.js streetLines)
@@ -52,7 +90,8 @@ export function streetStrokes(street, walkway) {
       noPavement: s => !range || s < range[0] - 2 || s > range[1] + 2,
     }));
   });
-  return { gates, strokes };
+  // The parked vehicles of the passports stand on them (gates of n-2343 and n-1944).
+  return { gates, strokes: clearOfCars(strokes, street.main.plots.flatMap(p => p.cars ?? [])) };
 }
 
 export function createStreetTrodden(street, walkway, { drawn, verge }) {

@@ -72,3 +72,23 @@ test('a footpath starts at every wicket and at every gate of a plot without a wi
   }
   assert.ok(checked >= 15, `${checked} gates checked`);
 });
+
+test('no trodden stroke runs under a parked vehicle (gates of n-2343 and n-1944)', () => {
+  const cars = street.main.plots.flatMap(p => p.cars ?? []);
+  assert.ok(cars.length >= 2);
+  const { strokes } = streetStrokes(street, null);
+  for (const c of cars) {
+    const fx = Math.sin(-c.angle), fz = Math.cos(-c.angle);
+    let near = 0;
+    for (const s of strokes) for (let i = 1; i < s.points.length; i++) {
+      const [ax, az] = s.points[i - 1], [bx, bz] = s.points[i];
+      for (let k = 0; k <= 10; k++) {
+        const dx = ax + (bx - ax) * k / 10 - c.x, dz = az + (bz - az) * k / 10 - c.z;
+        const u = Math.abs(dx * fx + dz * fz) - c.l / 2, v = Math.abs(dx * fz - dz * fx) - c.w / 2;
+        if (Math.hypot(dx, dz) < 8) near++;
+        assert.ok(u > s.width / 2 || v > s.width / 2, `${c.id}: a ${s.kind} stroke under it`);
+      }
+    }
+    assert.ok(near > 0, `${c.id}: the strokes beside it are kept`);
+  }
+});

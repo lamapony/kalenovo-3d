@@ -19,6 +19,16 @@ export const TYRE_STEP = .45;
 
 // Half a walking stride (m): a diagonal pair of feet lands this often.
 const HALF_STRIDE = { dog: .32, cow: .65, horse: .8 };
+// Where the drawn animals stand (m, at scale 1, measured off the rest pose's soles: village dog
+// dog/model.js, cow animals/model.js, horse animals/horse.js): front and hind feet along the
+// heading, the feet's half spacing across.
+export const ANIMAL_FEET = Object.freeze({
+  dog: Object.freeze({ front: .25, hind: -.19, wide: .08 }),
+  cow: Object.freeze({ front: .49, hind: -.5, wide: .17 }),
+  horse: Object.freeze({ front: .475, hind: -.605, wide: .16 }),
+});
+// People: a boot's half spacing across (people/model.js hip joint, m at scale 1).
+export const BOOT_WIDE = .1;
 const WHEELS = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
 const mix = (a, b, t) => a + (b - a) * t;
 
@@ -116,10 +126,11 @@ export function createPrintFeeder(ring, { surface, height, eye = null, reach = 4
       if (w.d < len) return;
       w.d -= len; w.side = -w.side;
       const fx = Math.sin(a.heading), fz = Math.cos(a.heading), rx = fz, rz = -fx;
-      if (!animal) { put(a.x + rx * .1 * w.side, a.z + rz * .1 * w.side, a.heading, kind, t); return; }
-      const half = a.kind === 'dog' ? .22 : .7, wide = a.kind === 'dog' ? .07 : .22;
-      put(a.x + fx * half + rx * wide * w.side, a.z + fz * half + rz * wide * w.side, a.heading, kind, t);
-      put(a.x - fx * half - rx * wide * w.side, a.z - fz * half - rz * wide * w.side, a.heading, kind, t);
+      const sc = a.scale ?? 1;
+      if (!animal) { const b = BOOT_WIDE * sc * w.side; put(a.x + rx * b, a.z + rz * b, a.heading, kind, t); return; }
+      const f = ANIMAL_FEET[a.kind], front = f.front * sc, hind = f.hind * sc, wide = f.wide * sc * w.side;
+      put(a.x + fx * front + rx * wide, a.z + fz * front + rz * wide, a.heading, kind, t);
+      put(a.x + fx * hind - rx * wide, a.z + fz * hind - rz * wide, a.heading, kind, t);
     },
     // A vehicle: pilot state {x, z, heading} at its middle, dims {wheelbase, track}.
     vehicle(v, s, dims, t) {
