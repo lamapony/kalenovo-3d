@@ -119,7 +119,11 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     });
     if (counts.people) { people = createPeopleMesh({ capacity: counts.people, clock: simTime, quality: params.quality === 'low' ? 'low' : 'high', ...look }); group.add(people.mesh); }
     if (counts.cows) {
-      cows = createAnimalMesh({ name: 'life cows', data: buildCowGeometry(), rig: cowRig(), coats: COW_COATS, capacity: counts.cows, radius: 1.6, lift: .7, clock: simTime, ...look });
+      const levels = params.quality === 'low' ? [['mid', 20]] : [['near', 12], ['mid', 35]];
+      cows = createAnimalMesh({
+        name: 'life cows', data: buildCowGeometry({ level: 'far' }), levels: levels.map(([level, distance]) => ({ data: buildCowGeometry({ level }), distance })),
+        rig: cowRig(), coats: COW_COATS, coatMode: 'cow', horns: true, capacity: counts.cows, radius: 1.6, lift: .7, clock: simTime, ...look,
+      });
       group.add(cows.mesh);
     }
     if (counts.horses) {

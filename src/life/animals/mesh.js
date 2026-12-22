@@ -3,7 +3,8 @@
 // dog/model.js, its coat remapped from dark to light by luminance into the instance's two colours).
 // Instances and the shadow twin as in ../instanced.js; hidden with no instance.
 import * as THREE from 'three/webgpu';
-import { attribute, dot, float, max, mix, normalWorld, smoothstep, step, vec3 } from 'three/tsl';
+import { abs, attribute, clamp, dot, float, fwidth, length, max, mix, mx_noise_float, normalWorld, positionGeometry, smoothstep, step, vec3 } from 'three/tsl';
+import { PART } from '../dog/model.js';
 import { season } from '../../season.js';
 import { VERTEX_OFFSETS, VERTEX_STRIDE } from '../dog/model.js';
 import { quadrupedPositionNode } from '../dog/rigNode.js';
@@ -22,25 +23,63 @@ function pick(list, index) {
   return c;
 }
 
-// data: packed quadruped geometry (dog/model.js layout); rig: its quadrupedRig; coats: [[base, patch]]
-// for 'markers' (cow paint markers) or [[dark, light]] for 'luma' (remap of real colours between
-// luma[0] and luma[1]); radius: bounding radius of one animal; lift: centre height above its feet.
-export function createAnimalMesh({ name, data, rig, coats, coatMode = 'markers', luma = [0, 1], capacity = 4, radius = 1.5, lift = .6, albedo = 1, snowFill = 0, gloss = 1, clock } = {}) {
-  const array = createAnimalInstanceArray(capacity);
-  const instanceBuffer = new THREE.InstancedInterleavedBuffer(array, ANIMAL_INSTANCE_STRIDE).setUsage(THREE.DynamicDrawUsage);
+// The cow's coat from the rest position (attribute restPosition, the same vertex data): patches
+// from two octaves of noise with an edge one pixel wide at any distance (fwidth), ragged by the
+// finer octave, each animal its own pattern (seed); a white belly and blaze for coats that have
+// one; a short winter coat: a fine nap, rougher along the spine and the neck. paint: lifePaint
+// (x coat index, z the animal's pattern seed).
+export function cowCoat(coats, paint) {
+  const rest = attribute('restPosition', 'vec3'), seed = paint.z;
+  const a = pick(coats.map(c => c[0]), paint.x), b = pick(coats.map(c => c[1]), paint.x);
+  const patches = pickScalar(coats.map(c => c[2]), paint.x), belly = pickScalar(coats.map(c => c[3]), paint.x);
+  const off = vec3(seed.mul(37.1), seed.mul(11.7), seed.mul(23.3));
+  const fine = mx_noise_float(rest.mul(6.5).add(off.yzx)).mul(.3);
+  const v = mx_noise_float(rest.mul(vec3(1.7, 2.1, 1.5)).add(off)).add(fine).sub(float(.5).sub(patches).mul(1.1));
+  const sharp = x => clamp(x.div(max(fwidth(x), 1e-4)).mul(.5).add(.5), 0, 1);
+  const patch = sharp(v).mul(step(.01, patches));
+  // White belly (under ~.74 m, ragged) and a blaze down the face.
+  const under = sharp(float(.74).add(fine.mul(.2)).sub(rest.y));
+  const blaze = sharp(float(.035).add(fine.mul(.05)).sub(abs(rest.x))).mul(step(rest.z, -.98)).mul(step(.85, rest.y));
+  const white = max(under, blaze).mul(belly);
+  const nap = mx_noise_float(rest.mul(vec3(40, 14, 40)).add(off)).mul(mix(float(.04), float(.09), smoothstep(1.15, 1.3, rest.y)));
+  return mix(a, b, max(patch, white)).mul(nap.add(1));
+}
+const pickScalar = (list, index) => { let c = float(list[0]); list.slice(1).forEach((v, k) => { c = mix(c, float(v), step(k + .5, index)); }); return c; };
+
+function vertexGeometry(data, lift, radius) {
   const geometry = new THREE.BufferGeometry();
   const vertexBuffer = new THREE.InterleavedBuffer(data.interleaved, VERTEX_STRIDE);
   for (const [attr, [offset, size]] of Object.entries(VERTEX_OFFSETS))
     geometry.setAttribute(attr, new THREE.InterleavedBufferAttribute(vertexBuffer, size, offset));
+  // The rest position again under its own name (after the positionNode, positionGeometry is the posed one).
+  geometry.setAttribute('restPosition', new THREE.InterleavedBufferAttribute(vertexBuffer, 3, VERTEX_OFFSETS.position[0]));
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, lift, 0), radius);
+  return geometry;
+}
+
+// data: packed quadruped geometry (dog/model.js layout), the far model; levels: nearer models
+// [{ data, distance }] (instanced.js); rig: its quadrupedRig; coats: [[base, patch]] for 'markers'
+// (paint markers, blue the mask), [[base, second, patches, belly]] for 'cow' (cowCoat) or
+// [[dark, light]] for 'luma' (remap of real colours between luma[0] and luma[1]); horns: fold the
+// horn vertices (pivot2 off the head pivot) into the skull where the instance's lifePaint.y is 0;
+// radius: bounding radius of one animal; lift: centre height above its feet.
+export function createAnimalMesh({ name, data, levels = [], rig, coats, coatMode = 'markers', luma = [0, 1], horns = false, capacity = 4, radius = 1.5, lift = .6, albedo = 1, snowFill = 0, gloss = 1, clock } = {}) {
+  const array = createAnimalInstanceArray(capacity);
+  const instanceBuffer = new THREE.InstancedInterleavedBuffer(array, ANIMAL_INSTANCE_STRIDE).setUsage(THREE.DynamicDrawUsage);
+  const geometry = vertexGeometry(data, lift, radius);
   for (const [attr, offset] of Object.entries(ANIMAL_INSTANCE_OFFSETS))
     geometry.setAttribute(attr, new THREE.InterleavedBufferAttribute(instanceBuffer, 4, offset));
-  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, lift, 0), radius);
 
-  const vc = attribute('color', 'vec3'), paint = attribute('lifePaint', 'vec4').x;
-  const a = pick(coats.map(c => c[0]), paint), b = pick(coats.map(c => c[1]), paint);
+  const vc = attribute('color', 'vec3'), paintV = attribute('lifePaint', 'vec4'), paint = paintV.x;
   let baseColor;
-  if (coatMode === 'markers') baseColor = mix(vc, mix(a, b, vc.z).mul(vc.y), step(vc.x, -.5));
-  else baseColor = mix(a, b, smoothstep(luma[0], luma[1], dot(vc, vec3(...LUMA))));
+  if (coatMode === 'cow') baseColor = mix(vc, cowCoat(coats, paintV).mul(vc.y), step(vc.x, -.5));
+  else if (coatMode === 'markers') {
+    const a = pick(coats.map(c => c[0]), paint), b = pick(coats.map(c => c[1]), paint);
+    baseColor = mix(vc, mix(a, b, vc.z).mul(vc.y), step(vc.x, -.5));
+  } else {
+    const a = pick(coats.map(c => c[0]), paint), b = pick(coats.map(c => c[1]), paint);
+    baseColor = mix(a, b, smoothstep(luma[0], luma[1], dot(vc, vec3(...LUMA))));
+  }
   baseColor = calm(baseColor);
   const material = matteMaterial({ gloss, roughness: .95, metalness: 0 });
   material.colorNode = albedo === 1 ? baseColor : baseColor.mul(albedo);
@@ -48,10 +87,19 @@ export function createAnimalMesh({ name, data, rig, coats, coatMode = 'markers',
     const bounce = float(1).sub(max(normalWorld.y, 0).mul(.35));
     material.emissiveNode = calm(baseColor, FILL_CHROMA / PAINT_CHROMA).mul(vec3(...SNOW_FILL.map(v => v * snowFill))).mul(bounce);
   }
-  material.positionNode = quadrupedPositionNode(rig, clock);
+  // Hornless animals: the horn vertices (their base in pivot2, off the head's pivot) fold to the base.
+  const displace = horns ? () => {
+    const pivot = attribute('pivot', 'vec3'), pivot2 = attribute('pivot2', 'vec3'), part = attribute('part', 'float');
+    const isHorn = step(.001, length(pivot2.sub(pivot))).mul(step(PART.head - .5, part)).mul(step(part, PART.head + .5));
+    return pivot2.sub(positionGeometry).mul(isHorn).mul(float(1).sub(paintV.y));
+  } : undefined;
+  material.positionNode = quadrupedPositionNode(rig, clock, { displace });
   material.name = `${name} (rig)`;
 
-  const life = createLifeInstances({ geometry, material, capacity, name, radius, lift, array, instanceBuffer, write: writeAnimalInstance });
+  const life = createLifeInstances({
+    geometry, material, capacity, name, radius, lift, array, instanceBuffer, write: writeAnimalInstance,
+    levels: levels.map(l => ({ geometry: vertexGeometry(l.data, lift, radius), distance: l.distance })), stride: ANIMAL_INSTANCE_STRIDE, offsets: ANIMAL_INSTANCE_OFFSETS,
+  });
   return {
     ...life,
     triangles: data.triangles,

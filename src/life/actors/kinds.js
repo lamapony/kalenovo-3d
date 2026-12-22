@@ -55,11 +55,38 @@ export const PAINTS = Object.freeze({
 });
 // Headwear variants (people mesh parts shown by the instance flag).
 export const HEADWEAR = Object.freeze({ none: 0, scarf: 1, cap: 2, hat: 3 });
-// Cow coats (cow mesh paints by index): black and white, brown, red and white.
-export const COW_PAINTS = 3;
+// Cow coats (cow mesh paints by index, animals/model.js COW_COATS): black and white, red and white,
+// plain red, brown, black with a white belly and blaze, pale fawn.
+export const COW_PAINTS = 6;
+// Horns belong to the single cow, about half of them (from its look seed, no extra random draw).
+export const cowHorns = seed => (Math.floor(seed * 997) % 2 === 0 ? 1 : 0);
 // Horse coats (horse mesh paints by index, animals/horse.js HORSE_COATS): bay, chestnut, dark brown,
-// light grey.
+// light grey. The village's horses are mostly bay (the owner): from the look's first draw u, bay
+// .55, chestnut .2, dark brown .21, grey .04; a group keeps at least two bay in three (herdLook), so
+// about 70 % over many seeds.
 export const HORSE_PAINTS = 4;
+export const HORSE_BAY = 0;
+export const horseCoat = u => (u < .55 ? 0 : u < .75 ? 1 : u < .96 ? 2 : 3);
+// A look adjusted to the animals already in its herd or group (no random draw, so nobody's route
+// or clothes shift): a cow takes the next coat no earlier cow of its herd has (no coat twice in a
+// herd of up to six) and the second cow of a herd the other horn state from the first (so a herd
+// has some with and some without); the second horse is bay if the first is not, the third bay if
+// fewer than two of the first three would be. others: actors made so far.
+export function herdLook(a, look, others) {
+  if (a.kind === 'cow' && a.herd !== undefined) {
+    const herd = others.filter(o => o.kind === 'cow' && o.herd === a.herd);
+    const taken = new Set(herd.map(o => o.look.paint));
+    let paint = look.paint;
+    for (let k = 0; k < COW_PAINTS && taken.has(paint); k++) paint = (paint + 1) % COW_PAINTS;
+    const horns = herd.length === 1 ? 1 - herd[0].look.horns : look.horns;
+    return { ...look, paint, horns };
+  }
+  if (a.kind === 'horse') {
+    const group = others.filter(o => o.kind === 'horse'), bay = group.filter(o => o.look.paint === HORSE_BAY).length;
+    if ((group.length === 1 && bay === 0) || (group.length === 2 && bay < 2)) return { ...look, paint: HORSE_BAY };
+  }
+  return look;
+}
 // Village dog coats (luminance remap of the dog's coat): [dark, light] pairs.
 export const DOG_PAINTS = Object.freeze([
   lin(['#1c1a18', '#a0805a']), // black and tan

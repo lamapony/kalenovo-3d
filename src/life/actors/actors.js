@@ -38,7 +38,7 @@ import { nearestOnGraph } from '../graph/laneGraph.js';
 import { viewCone } from '../traffic/traffic.js';
 import { createPointHash, createRectIndex, createRoadIndex } from './space.js';
 import { createRails } from './rails.js';
-import { KINDS, PEOPLE_ORDER, PAINTS, HEADWEAR, COW_PAINTS, DOG_PAINTS, HORSE_PAINTS } from './kinds.js';
+import { KINDS, PEOPLE_ORDER, PAINTS, HEADWEAR, COW_PAINTS, DOG_PAINTS, cowHorns, horseCoat, herdLook } from './kinds.js';
 import { REACT, personHears, attending, lookYaw, waveEnvelope, stepAwayTarget, sideOf, fleeSide, dogHears, barkPose, horseRunSpeed } from './reactions.js';
 import { horseRig, horseGait, horseStride, HORSE_GRAZE } from '../animals/horse.js';
 
@@ -187,7 +187,7 @@ export function createActors({ graph, rects = [], fences = [], rails = [], groun
       react: null, headYaw: 0, attend: 0, wave: 0, flee: null, answer: null, bark: 0,
       ...extra,
     };
-    a.look = looks(a);
+    a.look = herdLook(a, looks(a), actors);
     a.obstacle.actor = a;
     actors.push(a);
     return a;
@@ -195,8 +195,8 @@ export function createActors({ graph, rects = [], fences = [], rails = [], groun
 
   function looks(a) {
     const r = a.rnd;
-    if (a.kind === 'cow') return { paint: Math.floor(r() * COW_PAINTS) % COW_PAINTS, seed: r() };
-    if (a.kind === 'horse') return { paint: Math.floor(r() * HORSE_PAINTS) % HORSE_PAINTS, seed: r() };
+    if (a.kind === 'cow') { const paint = Math.floor(r() * COW_PAINTS) % COW_PAINTS, seed = r(); return { paint, seed, horns: cowHorns(seed) }; }
+    if (a.kind === 'horse') { const paint = horseCoat(r()), seed = r(); return { paint, seed, shade: seed }; }
     if (a.kind === 'dog') return { paint: Math.floor(r() * DOG_PAINTS.length) % DOG_PAINTS.length, seed: r() };
     const child = a.kind === 'child', granny = a.kind === 'granny';
     const coat = pick(r, child ? PAINTS.childCoat : PAINTS.coat), legs = pick(r, PAINTS.legs);
