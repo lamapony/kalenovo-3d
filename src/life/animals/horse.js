@@ -1,4 +1,4 @@
-// Procedural low-poly village horse (945 triangles) for the life layer (free-roaming, no tack), drawn like the cow
+// Procedural low-poly village horse (977 triangles) for the life layer (free-roaming, no tack), drawn like the cow
 // (model.js) through createAnimalMesh with the dog's quadruped rig (dog/rigNode.js): the same parts,
 // joint pivots and vertex layout. Pure, no three.js. Frame: facing -Z, +X right, ground y = 0.
 // Parts used differently from the dog and the cow:
@@ -178,32 +178,50 @@ export function buildHorseGeometry() {
     ], { sides: 4, color: (t) => coat(.92, t > .5 ? .5 : 0), caps: [false, true], capTip: [null, [s * .07, base[1] + .14, base[2] + .015]] });
   }
 
-  // Legs: slim, a knee in front and a hock behind (the gaskin slopes back to it), dark lower legs
-  // (mask 1), round hooves.
-  const lower = (x, z0, rings) => b.loft(rings.map(([y, dz, hw, hh]) => sec(x, y, z0 + dz, hw, hh)), { sides: 6, color: t => coat(.9, t < .2 ? .85 : 1), caps: [false, false] });
+  // Legs: slim, a knee in front and a hock behind (the gaskin slopes back to it), dark lower legs,
+  // round hooves. Each leg is one loft, one skin over the knee or hock: the rings above the joint
+  // belong to the upper leg, the joint ring and the rings below to the lower leg (ringParts), so the
+  // band above the joint stretches when the rig bends it and no open ring ever shows the snow. The
+  // fade ring 18 cm above the joint keeps the band long enough that the inside of a bend never
+  // folds through it. The dark of the lower leg (mask 1) fades into the coat between the joint ring
+  // and the fade ring. The hock ring is deeper at the back (its point).
+  const FADE = .18;
+  const leg = (rings, upperPart, lowerPart) => b.loft(rings.map(r => r.s), {
+    sides: 8, caps: [false, false], ringParts: rings.map(r => (r.low ? lowerPart : upperPart)),
+    color: t => { const r = rings[Math.round(t * (rings.length - 1))]; return coat(r.shade, r.mask); },
+  });
   // Hoof: closed at the top (a lid at the coronet, the lower leg's open end inside it), so the
   // culled back faces never show the snow through a gap between leg and hoof.
   const hoof = (x, z) => b.loft([sec(x, .085, z, .05, .055), sec(x, 0, z, .062, .07)], { sides: 6, color: () => C.hoof, caps: [true, true] });
   for (const [up, low, s] of [[PART.legFLu, PART.legFLl, -1], [PART.legFRu, PART.legFRl, 1]]) {
     const x = s * FRONT.x, z = FRONT.z;
-    b.setPart(up, [x, FRONT.top, z]);
-    b.loft([sec(x, FRONT.top, z, .095, .12), sec(x, FRONT.joint + .02, z, .055, .06)], {
-      sides: 8, color: t => coat(.95, t > .7 ? .5 : 0), caps: [false, false],
-    });
-    b.setPart(low, [x, FRONT.joint, z], [x, FRONT.top, z]);
-    lower(x, z, [[FRONT.joint + .03, 0, .058, .064], [.16, .005, .052, .06], [.08, -.012, .044, .05]]);
+    const upperPart = { part: up, pivot: [x, FRONT.top, z], pivot2: [x, FRONT.top, z] };
+    const lowerPart = { part: low, pivot: [x, FRONT.joint, z], pivot2: [x, FRONT.top, z] };
+    leg([
+      { s: sec(x, FRONT.top, z, .095, .12), shade: .95, mask: 0 },
+      { s: sec(x, FRONT.joint + FADE, z, .067, .078), shade: .95, mask: 0 },
+      { s: sec(x, FRONT.joint, z, .058, .066), shade: .9, mask: .9, low: true },
+      { s: sec(x, .07, z - .013, .044, .05), shade: .9, mask: 1, low: true },
+    ], upperPart, lowerPart);
+    b.setPart(low, lowerPart.pivot, lowerPart.pivot2);
     hoof(x, z - .015);
   }
   for (const [up, low, s] of [[PART.legHLu, PART.legHLl, -1], [PART.legHRu, PART.legHRl, 1]]) {
-    const x = s * HIND.x;
-    b.setPart(up, [x, HIND.top, HIND.z]);
-    // Thigh: round (8 sides), the stifle and the gaskin a ring each.
-    b.loft([sec(x, HIND.top + .04, HIND.z - .02, .115, .21), sec(x, .93, HIND.z + .03, .1, .16), sec(x, .82, HIND.z + .08, .085, .12), sec(x, HIND.joint + .02, HIND.hockZ, .05, .075)], {
-      sides: 8, color: t => coat(.95, t > .75 ? .5 : 0), caps: [false, false],
-    });
-    b.setPart(low, [x, HIND.joint, HIND.hockZ], [x, HIND.top, HIND.z]);
-    lower(x, HIND.hockZ, [[HIND.joint + .03, .015, .05, .08], [.16, -.035, .052, .06], [.08, -.05, .044, .05]]);
-    hoof(x, HIND.hockZ - .055);
+    const x = s * HIND.x, hz = HIND.hockZ;
+    const upperPart = { part: up, pivot: [x, HIND.top, HIND.z], pivot2: [x, HIND.top, HIND.z] };
+    const lowerPart = { part: low, pivot: [x, HIND.joint, hz], pivot2: [x, HIND.top, HIND.z] };
+    // Thigh: round, the stifle and the gaskin a ring each, then the hock (its point at the back:
+    // the ring's +Z half is deeper), the cannon and the pastern sloping forward into the hoof.
+    leg([
+      { s: sec(x, HIND.top + .04, HIND.z - .02, .115, .21), shade: .95, mask: 0 },
+      { s: sec(x, .93, HIND.z + .03, .1, .16), shade: .95, mask: 0 },
+      { s: sec(x, HIND.joint + FADE, hz - .045, .07, .1), shade: .95, mask: 0 },
+      { s: sec(x, HIND.joint, hz + .005, .05, .065, { hhUp: .065, hhDown: .085 }), shade: .9, mask: .9, low: true },
+      { s: sec(x, .16, hz - .035, .052, .06), shade: .9, mask: 1, low: true },
+      { s: sec(x, .07, hz - .052, .044, .05), shade: .9, mask: 1, low: true },
+    ], upperPart, lowerPart);
+    b.setPart(low, lowerPart.pivot, lowerPart.pivot2);
+    hoof(x, hz - .055);
   }
 
   // Tail: from the top of the croup, a full fall of hair down to the hocks.

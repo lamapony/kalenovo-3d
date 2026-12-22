@@ -82,10 +82,13 @@ export function buildCowGeometry() {
   ];
   for (const [up, low, s, z, top, joint] of legs) {
     const x = s * .17, hind = z > 0;
-    b.setPart(up, [x, top, z]);
-    b.loft([sec(x, top, z, .1, hind ? .16 : .12), sec(x, joint, z, .065, .07)], { sides: 6, color: () => coat(.95), caps: [false, false] });
-    b.setPart(low, [x, joint, z], [x, top, z]);
-    b.loft([sec(x, joint + .02, z, .06, .065), sec(x, .1, z - .01, .05, .055)], { sides: 6, color: () => coat(.9), caps: [false, false] });
+    // One skin over the knee or hock: the joint ring belongs to the lower leg (ringParts), so the
+    // band above it stretches when the rig bends the joint and no open ring shows the snow.
+    const upper = { part: up, pivot: [x, top, z], pivot2: [x, top, z] }, lower = { part: low, pivot: [x, joint, z], pivot2: [x, top, z] };
+    b.loft([sec(x, top, z, .1, hind ? .16 : .12), sec(x, joint, z, .065, .07), sec(x, .09, z - .01, .05, .055)], {
+      sides: 6, color: t => coat(t > .25 ? .9 : .95), caps: [false, false], ringParts: [upper, lower, lower],
+    });
+    b.setPart(low, lower.pivot, lower.pivot2);
     b.box([x, .05, z - .02], [.1, .1, .13], C.hoof, 'px nx pz nz ny py');
   }
 
