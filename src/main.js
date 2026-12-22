@@ -13,6 +13,8 @@ import { landCover, LAND_RES } from './village/kit/landCover.js';
 import { createForest } from './forest.js';
 import { readForestMap, coverTexture } from './forestMap.js';
 import { createCanopyGrid } from './canopy.js';
+import { pickSkylineTrees } from './skyline.js';
+import { createSkylineMesh } from './skylineMesh.js';
 import { createAtmosphere } from './atmosphere.js';
 import { setSnowFill } from './village/snowFill.js';
 import { setGlassSky } from './village/glass.js';
@@ -129,6 +131,10 @@ async function start() {
   if (!season.summer && verge.length) terrain.addToNear(drapeGeometry(verge));
   const forest = createForest(osm.features, meta, ground, paths.exclusions, houses.rects, { plots: houses.plots, trees: houses.gardenBirches, bare: houses.gardenBare, fieldTrees: houses.fieldTrees, groundMask, canopy, forestMap, wideGround: terrain.wideGroundHeight, quality: params.quality });
   scene.add(forest);
+  // Winter hills: the saw of tree tops on the ridges round the village, picked once from the street
+  // at house 45 (the player stays within about a kilometre of it); none without the forest map.
+  const skyline = season.summer ? null : createSkylineMesh(pickSkylineTrees({ map: forestMap, ground: terrain.wideGroundHeight, origin: { x: 252, z: 273, eye: 1.5 }, nearHalf: dem.near.halfSizeM, quality: params.quality }));
+  if (skyline) scene.add(skyline);
   const family = createFamilyMarker(houses.family);
   const atmosphere = createAtmosphere(scene, camera, { quality: params.quality, tod: params.tod, environment, ground, toneMapping: params.toneMapping });
   renderer.toneMapping = { agx: THREE.AgXToneMapping, neutral: THREE.NeutralToneMapping, aces: THREE.ACESFilmicToneMapping }[atmosphere.toneMapping];

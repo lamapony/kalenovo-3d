@@ -313,7 +313,9 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
       const sunDir = vec2(glintLight.x, glintLight.z).normalize();
       const hill = hillWood({
         p, cover: coverK, leafless: leaflessK, pixel: distance.mul(2).div(cameraProjectionMatrix.element(1).element(1).mul(screenSize.y)),
-        slope, sunFacing: clamp(vec2(n.x, n.z).dot(sunDir).mul(4), 0, 1), ground: winterGround,
+        // Bare hill ground under the first snow (the photo: steep grass slopes white), not the dry grass
+        // the near ground shows on its steeper slopes.
+        slope, sunFacing: clamp(vec2(n.x, n.z).dot(sunDir).mul(4), 0, 1), ground: mix(winterGround, snow, smoothstep(900, 1500, distance).mul(.8)),
       });
       const hillK = far ? float(1) : smoothstep(500, 1000, distance);
       colour = mix(colour, hill.colour, hillK);

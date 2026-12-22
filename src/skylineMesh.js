@@ -1,0 +1,66 @@
+import * as THREE from 'three/webgpu';
+import {
+  Fn, abs, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, float, fract, fwidth, instancedBufferAttribute,
+  max, mix, normalize, positionGeometry, screenSize, sin, smoothstep, sqrt, uv, vec3, vec4,
+} from 'three/tsl';
+import { HILL_WOOD } from './hillWood.js';
+
+// The skyline trees (skyline.js) as one instanced draw of upright quads turned to the camera about
+// their own axis: a pine (tiers narrowing to the top) or a leafless crown (an oval), drawn in the
+// fragment shader, no texture. At least about 1.2 pixels wide at any distance, so the saw of tops
+// never breaks up into single pixels; lit like the ground (Lambert, no sheen), fogged with the
+// scene, no shadows. trees: Float32Array of 5 floats a tree (skyline.js).
+export function createSkylineMesh(trees) {
+  const count = trees.length / 5;
+  if (!count) return null;
+  const a = new Float32Array(count * 4), b = new Float32Array(count * 2);
+  for (let i = 0; i < count; i++) {
+    a.set([trees[i * 5], trees[i * 5 + 1], trees[i * 5 + 2], trees[i * 5 + 3]], i * 4);
+    const seed = Math.sin(i * 12.9898) * 43758.5453;
+    b.set([trees[i * 5 + 4], seed - Math.floor(seed)], i * 2);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0], 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+  geometry.setIndex([0, 1, 2, 0, 2, 3]);
+  const tree = instancedBufferAttribute(new THREE.InstancedBufferAttribute(a, 4));
+  const kind = instancedBufferAttribute(new THREE.InstancedBufferAttribute(b, 2));
+
+  const material = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide });
+  const base = tree.xyz, height = tree.w;
+  const toCam = cameraPosition.sub(base);
+  const right = normalize(vec3(toCam.z, 0, toCam.x.negate()));
+  const pixel = toCam.length().mul(2).div(cameraProjectionMatrix.element(1).element(1).mul(screenSize.y));
+  const width = max(height.mul(mix(float(.34), float(.5), kind.x)), pixel.mul(1.2));
+  material.positionNode = base.add(right.mul(positionGeometry.x.mul(width))).add(vec3(0, positionGeometry.y.mul(height), 0));
+  // Facing up and a little to the eye: lit like the wood's surface under it.
+  const flat = normalize(vec3(toCam.x, 0, toCam.z));
+  material.normalNode = cameraViewMatrix.mul(vec4(normalize(vec3(0, 1, 0).add(flat.mul(.6))), 0)).xyz.normalize();
+
+  const shape = Fn(() => {
+    const v = uv().y, x = abs(uv().x.sub(.5));
+    // Pine: tiers, each wider at its foot, narrowing to a spire; seed shifts the tiers.
+    const tiers = fract(float(1).sub(v).mul(4.5).add(kind.y));
+    const pine = float(1).sub(v).pow(.9).mul(.5).mul(tiers.mul(.3).add(.7));
+    // Leafless: an oval crown over the lower third.
+    const o = v.sub(.58).div(.42);
+    const oval = sqrt(max(float(1).sub(o.mul(o)), 0)).mul(.48).mul(sin(v.mul(23).add(kind.y.mul(9))).mul(.08).add(.92));
+    const w = mix(pine, oval, kind.x).sub(x);
+    return smoothstep(fwidth(w).negate(), fwidth(w), w);
+  });
+  // The wood's own mean (crowns with the snow seen between them, hillWood.js), so a crest of trees
+  // in front of a further slope is no darker than the wood it stands in.
+  const W = HILL_WOOD, mean = (c, k) => c.map((v, i) => v * (1 - W.share[k]) + W.snow[i] * W.share[k]);
+  const snowy = mix(vec3(...mean(W.pine, 0)), vec3(...mean(W.leafless, 1)), kind.x);
+  material.colorNode = snowy;
+  material.opacityNode = shape();
+  material.alphaTest = .5;
+  material.alphaToCoverage = true;
+
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.count = count;
+  mesh.frustumCulled = false;
+  mesh.castShadow = mesh.receiveShadow = false;
+  mesh.name = `Skyline trees (${count})`;
+  return mesh;
+}

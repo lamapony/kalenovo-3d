@@ -18,7 +18,7 @@ export const HILL_WOOD = {
   clump: 18, // m, groups of crowns and gaps
   crown: 5.5, // m, one crown
   single: 9, // m, cell of a single tree beside a wood edge
-  lift: [9, 7.5], // m, canopy surface of the far woods: pine, leafless (trees above it: skyline.js)
+  lift: [7, 6], // m, canopy surface of the far woods: pine, leafless (trees above it: skyline.js)
 };
 
 // Fades a pattern of wavelength `metres` to its mean below about three pixels a wavelength.
@@ -46,7 +46,7 @@ export function hillWood({ p, cover, leafless, pixel, slope, sunFacing, ground }
 
   // Snow between the crowns: the share by kind and sunny steepness, broken into clumps and crowns.
   const share = mix(float(W.share[0]), float(W.share[1]), leafless).add(smoothstep(.12, .32, slope).mul(sunFacing).mul(W.sunSlope));
-  const clumps = mx_noise_float(vec3(p.mul(1 / W.clump), 1.3)).mul(1.5).add(mx_noise_float(vec3(p.mul(1 / 60), 8.2)).mul(.6));
+  const clumps = mx_noise_float(vec3(p.mul(1 / W.clump), 1.3)).mul(1.2).add(mx_noise_float(vec3(p.mul(1 / 60), 8.2)).mul(.3));
   const patchy = clamp(share.mul(clumps.mul(keep(pixel, W.clump)).add(1)), 0, 1);
   const f1 = mx_worley_noise_float(p.div(W.crown));
   const gap = smoothstep(float(.95).sub(patchy.mul(.75)), float(1.05).sub(patchy.mul(.75)), f1);
