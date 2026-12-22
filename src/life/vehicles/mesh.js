@@ -8,7 +8,7 @@
 // slow download leaves the old vehicles driving. The world transform lives in the instance
 // attributes: the instance matrices stay identity and the bounding spheres follow the instances.
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, clamp, dot, float, max, mix, mx_noise_float, normalGeometry, normalWorld, positionGeometry, positionWorld, reflect, smoothstep, step, vec2, vec3 } from 'three/tsl';
+import { attribute, cameraPosition, clamp, dot, float, max, mix, mx_noise_float, normalWorld, positionWorld, reflect, smoothstep, step, vec2, vec3 } from 'three/tsl';
 import { reflectedSky } from '../../village/glass.js';
 import { season } from '../../season.js';
 import { SHADOW_LAYER } from '../../village/shadowMerge.js';
@@ -55,6 +55,10 @@ export function createVehicleMesh({ type = VEHICLE_TYPES[0], capacity = 6, albed
     if (!vertexBuffer) { vertexBuffer = new THREE.InterleavedBuffer(data.interleaved, VERTEX_STRIDE); vertexBuffers.set(data, vertexBuffer); }
     for (const [name, [offset, size]] of Object.entries(VERTEX_OFFSETS))
       geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(vertexBuffer, size, offset));
+    // The model-frame position and normal again under their own names for the material: read after
+    // the positionNode, positionGeometry/normalGeometry are the posed world ones (same buffer).
+    geometry.setAttribute('vehiclePosition', new THREE.InterleavedBufferAttribute(vertexBuffer, 3, VERTEX_OFFSETS.position[0]));
+    geometry.setAttribute('vehicleNormal', new THREE.InterleavedBufferAttribute(vertexBuffer, 3, VERTEX_OFFSETS.normal[0]));
     for (const [name, offset] of Object.entries(VEHICLE_INSTANCE_OFFSETS))
       geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(instanceBuffer, 4, offset));
     geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), radius);
@@ -161,7 +165,11 @@ const SURFACE_LOOK = [
   [.42, 0], [.62, 0], [.88, 0], [.06, 0], [.12, 0], [.28, .85], [.9, 0], [.95, 0], [.22, 0], [.5, 0], [.55, 0], [.3, 0],
 ];
 const HEAD_GLOW = [1, .86, .62], TAIL_GLOW = [.28, .015, .008];
-const SALT = [.36, .345, .32], SNOW = [.78, .8, .84];
+const SALT = [.36, .345, .32], SNOW = [.78, .8, .84], SLUSH = [.2, .19, .17], TREAD_SNOW = [.5, .52, .56];
+// Winter film: at most this much of the paint's colour goes to salt (at the sills and behind the
+// wheels), and nothing from this height (m) up: just under the door handles.
+export const SALT_MAX = .33;
+export const SALT_TOP = Object.freeze({ uaz: 1.0, niva: .82, bukhanka: 1.05 });
 
 // The life vehicles' material: vertex colours (albedo with baked AO), paint panels in the
 // instance's paint, roughness and metal by surface class, glass that reflects the scene's sky,
@@ -179,7 +187,8 @@ export function createVehicleMaterial(type, { albedo = 1, snowFill = 0, lights =
   let paint = vec3(...type.paints[0]);
   type.paints.slice(1, 3).forEach((c, k) => { paint = mix(paint, vec3(...c), step(k + .5, paintIndex)); });
   // Sun-faded, a little uneven: model-fixed noise (it moves with the body), paler on top.
-  const p = positionGeometry, n = normalGeometry;
+  const p = attribute('vehiclePosition', 'vec3'), n = attribute('vehicleNormal', 'vec3'), pivot = attribute('pivot', 'vec3');
+  const wheel = step(PART.wheelFL - .5, part).mul(step(part, PART.wheelRR + .5));
   const blot = mx_noise_float(p.mul(2.3).add(paintIndex.mul(7.1)));
   const fade = max(max(n.y, 0).mul(.08).add(blot.mul(.05)), 0);
   const faded = mix(paint, vec3(dot(paint, vec3(.2126, .7152, .0722))), fade.mul(1.6)).mul(float(1).add(fade));
@@ -191,18 +200,40 @@ export function createVehicleMaterial(type, { albedo = 1, snowFill = 0, lights =
   rough = rough.add(blot.mul(.06).mul(isPaint));
   const glass = is(PART.glass);
   if (!season.summer) {
-    // Road salt and dirt: from the sills up to about 0.9 m, more behind the wheels, patchy.
-    const d = type.dims, wz = d.wheelbase / 2;
-    // 1 at the wheel's rim, 0 from 0.6 m beyond it (ascending edges: WGSL and GLSL leave low >= high undefined).
-    const behind = z0 => float(1).sub(smoothstep(0, .6, vec2(p.z.sub(z0).add(.25), p.y.sub(d.wheelRadius)).length().sub(d.wheelRadius)));
-    const low = float(1).sub(smoothstep(.28, .95, p.y));
-    const film = clamp(low.add(behind(wz).mul(.5)).add(behind(-wz).mul(.6)), 0, 1)
-      .mul(mx_noise_float(p.mul(vec3(5, 9, 3))).mul(.35).add(.75)).mul(float(1).sub(glass));
+    const d = type.dims, wz = d.wheelbase / 2, r = d.wheelRadius;
+    // Road salt on the body (model frame: it rides with the car): a sill band with an uneven,
+    // streaky upper edge, and splash fans that start at the back of each tyre and spread back and
+    // up in spots; at most SALT_MAX of the colour, nothing from SALT_TOP up, none on glass, lamps or wheels.
+    const edge = float(r * 1.35).add(mx_noise_float(vec2(p.z.mul(2.2), p.x.mul(.7))).mul(.07))
+      .add(max(mx_noise_float(vec2(p.z.mul(17), p.x.mul(3))), 0).mul(.18));
+    const sill = float(1).sub(smoothstep(edge.sub(.22), edge, p.y)).mul(mx_noise_float(p.mul(vec3(7, 20, 5))).mul(.25).add(.8));
+    const spots = smoothstep(.05, .45, mx_noise_float(p.mul(vec3(13, 21, 9))));
+    const fan = z0 => {
+      const back = float(z0).sub(p.z); // metres behind the axle
+      return smoothstep(-.1, .15, back).mul(float(1).sub(smoothstep(.35, 1.0, back)))
+        .mul(float(1).sub(smoothstep(r * 1.1, r * 1.9, p.y.sub(back.mul(.25)))));
+    };
+    const splash = max(fan(wz), fan(-wz)).mul(mix(float(.3), float(1), spots));
+    const top = float(1).sub(smoothstep(SALT_TOP[type.name] - .15, SALT_TOP[type.name], p.y));
     const onLamp = is(PART.head).add(is(PART.lamp));
-    base = mix(base, vec3(...SALT), film.mul(.42).mul(float(1).sub(onLamp.mul(.6))));
+    const under = isS(7);
+    const film = clamp(mix(max(sill, splash), float(.5), under), 0, 1).mul(top).mul(float(1).sub(glass)).mul(float(1).sub(wheel)).mul(float(1).sub(onLamp));
+    base = mix(base, vec3(...SALT), film.mul(SALT_MAX));
     rough = mix(rough, float(.85), film.mul(.6));
-    // Snow dust on low ledges facing up (bumpers, sills, steps).
-    const ledge = smoothstep(.75, .95, n.y).mul(float(1).sub(smoothstep(.55, .8, p.y))).mul(mx_noise_float(p.mul(11)).mul(.5).add(.5));
+    // Tyres stay rubber: slush in patches only in the tread grooves and on the outer sidewall by the
+    // shoulder, snow in some grooves, salt in patches on the rims.
+    const radial = vec2(p.y.sub(pivot.y), p.z.sub(pivot.z)).length(), axial = p.x.sub(pivot.x).abs();
+    const patch = smoothstep(.1, .5, mx_noise_float(p.sub(pivot).mul(vec3(6, 11, 11)).add(pivot.mul(3.1))));
+    const rubber = isS(2).mul(wheel);
+    const groove = step(radial, r - .006).mul(step(axial, d.wheelWidth * .3));
+    const shoulder = smoothstep(r - .085, r - .06, radial).mul(float(1).sub(smoothstep(r - .03, r - .015, radial))).mul(step(d.wheelWidth * .42, axial));
+    base = mix(base, vec3(...SLUSH), rubber.mul(shoulder.add(groove)).mul(patch).mul(.55));
+    base = mix(base, vec3(...TREAD_SNOW), rubber.mul(groove).mul(patch).mul(smoothstep(.55, .8, mx_noise_float(p.sub(pivot).mul(23)))).mul(.6));
+    const rim = wheel.mul(float(1).sub(isS(2)));
+    base = mix(base, vec3(...SALT), rim.mul(patch).mul(.3));
+    rough = mix(rough, float(.9), rubber.mul(patch).mul(.5));
+    // Snow dust on low ledges facing up (bumpers, sills, steps); not on the wheels.
+    const ledge = smoothstep(.75, .95, n.y).mul(float(1).sub(smoothstep(.55, .8, p.y))).mul(mx_noise_float(p.mul(11)).mul(.5).add(.5)).mul(float(1).sub(wheel));
     base = mix(base, vec3(...SNOW), ledge.mul(.55));
   }
   material.colorNode = mix(albedo === 1 ? base : base.mul(albedo), vec3(.012, .013, .014), glass);

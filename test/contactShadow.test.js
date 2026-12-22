@@ -40,3 +40,20 @@ test('contact shadows: one instanced mesh, count follows the adds, capacity hold
   assert.equal(c.mesh.visible, false);
   c.dispose();
 });
+
+test('contact shadows: a car is dark over its footprint and darkest where the tyres touch', async () => {
+  const { carContactAlpha } = await import('../src/life/contactShadow.js');
+  // The van as life/index.js packs it: half sizes of the quad, half wheelbase and half track.
+  const along = 1.04 * 2.38 * .97, across = 1.1 * 1.085 * .98, car = { along, across, wheelZ: 1.15, wheelX: .72 };
+  const at = (x, z) => carContactAlpha(x / across, z / along, car);
+  // Road brightness under it is (1 - alpha): at most 60 % under the middle, 40 % at a tyre.
+  assert.ok(1 - at(0, 0) <= .6, `middle ${at(0, 0)}`);
+  for (const [x, z] of [[.72, 1.15], [-.72, 1.15], [.72, -1.15], [-.72, -1.15]]) assert.ok(1 - at(x, z) <= .4, `tyre ${at(x, z)}`);
+  assert.ok(at(.72, 1.15) > at(0, 0));
+  // Soft: nothing at the quad's rim, less at the body edge than inside.
+  assert.ok(at(across, 0) < .01 && at(0, along) < .01);
+  assert.ok(at(0, along * .85) < at(0, along * .4));
+  const a = new Float32Array(CONTACT_STRIDE);
+  writeContact(a, 0, 0, 0, 0, CONTACT.car, () => 0, { x: 0, z: 0 }, { sx: 1, sz: 2, wheelZ: 1.15, wheelX: .72 });
+  assert.deepEqual([a[10], a[11]].map(v => +v.toFixed(2)), [1.15, .72]);
+});

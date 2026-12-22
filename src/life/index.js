@@ -135,8 +135,8 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   // Contact shadows under every actor, car and the player dog (contactShadow.js): one draw.
   const contactCapacity = 1 + (traffic ? max : 0) + (actors ? actors.actors.length + 8 : 0);
   const contacts = traffic || actors || (enabled && params.player === 'dog') ? createContactShadows(contactCapacity) : null;
-  const contactOpts = { scale: 1, sx: 1, sz: 1, lift: 0 };
-  const resetOpts = () => { contactOpts.scale = 1; contactOpts.sx = 1; contactOpts.sz = 1; contactOpts.lift = 0; return contactOpts; };
+  const contactOpts = { scale: 1, sx: 1, sz: 1, lift: 0, wheelZ: 0, wheelX: 0 };
+  const resetOpts = () => { contactOpts.scale = 1; contactOpts.sx = 1; contactOpts.sz = 1; contactOpts.lift = 0; contactOpts.wheelZ = 0; contactOpts.wheelX = 0; return contactOpts; };
   // Instance states of the actors at their drawn pose (arrays reused frame to frame).
   const pose = {}, personStates = [], cowStates = [], dogStates = [], horseStates = [], pool = { person: [], cow: [], dog: [], horse: [] };
   function drawActors() {
@@ -171,6 +171,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       const o = resetOpts(), f = v.type.footprint, i = v.instance;
       if (!i) continue;
       o.sz = f.halfLength * .97; o.sx = f.halfWidth * .98;
+      o.wheelZ = v.type.dims.wheelbase / 2; o.wheelX = v.type.dims.track / 2;
       contacts.add(i.x, i.z, i.yaw, CONTACT.car, height, eye, o);
     }
   }
