@@ -66,13 +66,13 @@ export function parkedState(c, ground, { winter = true } = {}) {
 }
 
 // placements: plot.cars of the main-street layout; ground(x, z) the drawn ground.
-export function createParkedVehicles({ placements, ground, quality = 'high', albedo = 1, snowFill = 0, winter = true }) {
+export function createParkedVehicles({ placements, ground, quality = 'high', albedo = 1, snowFill = 0, gloss = 1, winter = true }) {
   const group = new THREE.Group();
   group.name = 'parked vehicles';
   const items = placements.map(c => {
     const kind = c.vehicle === 'truck' ? 'truck' : 'car';
     const type = { name: kind, dims: PARKED_DIMS[kind], paints: [hexToLinear(c.color ?? (kind === 'truck' ? '#4f5a3a' : '#b4b7b9'))], build: () => buildParkedBoxes(kind) };
-    const mesh = createVehicleMesh({ type, capacity: 1, albedo, snowFill, lights: 0, quality });
+    const mesh = createVehicleMesh({ type, capacity: 1, albedo, snowFill, gloss, lights: 0, quality });
     mesh.mesh.name = `parked ${kind}`;
     group.add(mesh.mesh);
     return { kind, type, mesh, state: parkedState(c, ground, { winter }) };

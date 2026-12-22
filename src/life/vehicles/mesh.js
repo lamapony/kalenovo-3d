@@ -39,11 +39,12 @@ export function splitByDistance(states, eye, { distance, enabled = true, was, ne
 // albedo: direct-light scale of the paint (the dog's coatAlbedoScale of the scene look), so the
 // muted green stays muted under the bright snow exposure; snowFill: 0..1 winter snow-bounce fill
 // (the dog's snowFillFactor), so faces in shade keep their colour instead of going black;
-// quality: 'high' (near model within 40 m) or 'low' (the mid model within 20 m).
-export function createVehicleMesh({ type = VEHICLE_TYPES[0], capacity = 6, albedo = 1, snowFill = 0, lights = 0, quality = 'high' } = {}) {
+// gloss: share of the usual reflection on the matte surfaces (MATTE), the look's lifeGain, as the
+// coats (life/matte.js); quality: 'high' (near model within 40 m) or 'low' (the mid model within 20 m).
+export function createVehicleMesh({ type = VEHICLE_TYPES[0], capacity = 6, albedo = 1, snowFill = 0, gloss = 1, lights = 0, quality = 'high' } = {}) {
   const fallback = type.build(), dims = type.dims;
   const radius = Math.hypot(dims.length / 2 + .2, dims.width / 2, dims.height);
-  const material = createVehicleMaterial(type, { albedo, snowFill, lights });
+  const material = createVehicleMaterial(type, { albedo, snowFill, gloss, lights });
 
   // One vertex buffer per model, shared by the levels that draw it (far mesh and shadow twin).
   const vertexBuffers = new WeakMap();
@@ -166,6 +167,11 @@ const SURFACE_LOOK = [
   // The parked ones: snow, fresh boards, old grey boards.
   [.8, 0], [.82, 0], [.9, 0],
 ];
+// Surface classes that take the look's gloss (glb.js SURFACE): dark plastic, rubber, canvas, the
+// underside and the boards. Their colours are scaled by lifeGain in the winter afternoon; the 4 %
+// reflection at full strength lay on them as a grey veil (tyres drew clay grey). Paint, glass,
+// chrome, lamps and snow keep their reflection.
+export const MATTE = Object.freeze([1, 2, 6, 7, 13, 14]);
 const HEAD_GLOW = [1, .86, .62], TAIL_GLOW = [.28, .015, .008];
 const SALT = [.36, .345, .32], SNOW = [.78, .8, .84], SLUSH = [.2, .19, .17], TREAD_SNOW = [.5, .52, .56];
 // Winter film: at most this much of the paint's colour goes to salt (at the sills and behind the
@@ -178,11 +184,17 @@ export const SALT_TOP = Object.freeze({ uaz: 1.0, niva: .82, bukhanka: 1.05, tru
 // tail lamps glowing red while braking; winter: road salt and dirt growing towards the sills and
 // behind the wheels, snow dust on low ledges, the snow-bounce fill; lights (0..1, headlightGlow):
 // headlights on and tail lamps faint at dusk and night.
-export function createVehicleMaterial(type, { albedo = 1, snowFill = 0, lights = 0 } = {}) {
+export function createVehicleMaterial(type, { albedo = 1, snowFill = 0, gloss = 1, lights = 0 } = {}) {
   const part = attribute('part', 'float'), surface = attribute('surface', 'float');
   const is = id => step(id - .5, part).sub(step(id + .5, part));
   const isS = id => step(id - .5, surface).sub(step(id + .5, surface));
-  const material = new THREE.MeshStandardNodeMaterial({ roughness: .5, metalness: 0 });
+  const material = gloss === 1 ? new THREE.MeshStandardNodeMaterial({ roughness: .5, metalness: 0 })
+    : new THREE.MeshPhysicalNodeMaterial({ roughness: .5, metalness: 0 });
+  if (gloss !== 1) {
+    let matte = float(0);
+    for (const k of MATTE) matte = matte.add(isS(k));
+    material.specularIntensityNode = mix(float(1), float(gloss), matte);
+  }
   const vertexColor = attribute('color', 'vec3');
   // Paint panels: the instance's paint (up to three per type) times the vertex shade.
   const paintIndex = attribute('carWheel', 'vec4').z;

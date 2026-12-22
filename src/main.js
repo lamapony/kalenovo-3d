@@ -19,7 +19,7 @@ import { createPost } from './post.js';
 import { createStats } from './debug.js';
 import { createLife } from './life/index.js';
 import { createParkedVehicles } from './village/parked.js';
-import { coatAlbedoScale, snowFillFactor } from './life/dog/params.js';
+import { lifeLook } from './life/dog/params.js';
 import { releaseOnUnload } from './life/lifecycle.js';
 import { createSoundEngine } from './audio/engine.js';
 import { createGameSounds, moveSpeed } from './audio/sounds.js';
@@ -142,7 +142,7 @@ async function start() {
   // The two parked vehicles of the passports: the old boxes until parked.glb has loaded.
   const parked = createParkedVehicles({
     placements: houses.plots.flatMap(p => p.cars ?? []), ground, quality: params.quality === 'low' ? 'low' : 'high',
-    albedo: coatAlbedoScale(atmosphere.look), snowFill: snowFillFactor(atmosphere.sun.elevation), winter: !season.summer,
+    ...lifeLook(atmosphere.look, atmosphere.sun.elevation), winter: !season.summer,
   });
   scene.add(parked.group);
   // Disposes on a real unload only; a back/forward cached page keeps its live layer. The parked

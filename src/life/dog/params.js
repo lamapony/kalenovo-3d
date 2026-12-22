@@ -87,3 +87,11 @@ export function coatAlbedoScale(look) {
   const sun = look && Number.isFinite(look.intensity) && Number.isFinite(look.exposure) ? look.intensity * acesExposure(look) / .6 : 0;
   return sun > 0 ? Math.max(.15, Math.min(1, (2.96 / sun) ** 1.4)) : 1;
 }
+
+// The light of life under a look and sun height (degrees): albedo (key light x lifeGain), snow
+// fill (x lifeGain) and gloss (the reflection of the matte surfaces, lifeGain). The live layer and
+// the parked vehicles share it, so a parked car sits in the same light as a moving one. Pure.
+export function lifeLook(look, elevation) {
+  const gain = lifeGain(look);
+  return { albedo: coatAlbedoScale(look) * gain, snowFill: snowFillFactor(elevation) * gain, gloss: gain };
+}
