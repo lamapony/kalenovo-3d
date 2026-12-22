@@ -45,6 +45,35 @@ test('person proportions: measured off winter street photographs, shares of the 
   }
 });
 
+// Width over both sleeves at a height: the triangles of torso and arms cut by the plane y.
+function sliceWidth(g, y) {
+  let m = 0;
+  for (let t = 0; t < g.vertices; t += 3) {
+    if (![PART.torso, PART.armL, PART.armR].includes(g.part[t])) continue;
+    for (const [a, b] of [[t, t + 1], [t + 1, t + 2], [t + 2, t]]) {
+      const ya = g.position[a * 3 + 1], yb = g.position[b * 3 + 1];
+      if ((ya - y) * (yb - y) > 0 || ya === yb) continue;
+      const k = (y - ya) / (yb - ya);
+      m = Math.max(m, Math.abs(g.position[a * 3] + (g.position[b * 3] - g.position[a * 3]) * k));
+    }
+  }
+  return 2 * m;
+}
+
+test('person sleeves: slim at the shoulder, widest between elbow and forearm (a coat seen from behind, shares of the full height, within .03)', () => {
+  // LOOK-FIXES 1a: shoulder .80 -> .24 to .27, upper arm .72 -> .29 to .31, elbow .61 -> .33 to
+  // .36, cuff .47 -> .36 to .38. The far level (a few pixels tall) keeps its silhouette.
+  for (const level of ['near', 'mid']) {
+    const g = buildPersonGeometry({ level });
+    let full = 0;
+    for (let i = 0; i < g.vertices; i++) if (g.part[i] === PART.cap) full = Math.max(full, g.position[i * 3 + 1]);
+    for (const [h, want] of [[.8, .255], [.72, .3], [.61, .345], [.47, .37]]) {
+      const w = sliceWidth(g, h * full) / full;
+      assert.ok(Math.abs(w - want) <= .03, `${level} at ${h}: ${w.toFixed(3)} vs ${want}`);
+    }
+  }
+});
+
 test('person boots: one solid with the leg in every phase (same part as the shin, trousers tucked inside), cloth over the knee', () => {
   for (const level of Object.keys(LEVELS)) {
     const g = buildPersonGeometry({ level });

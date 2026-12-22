@@ -168,25 +168,37 @@ export function buildPersonGeometry({ level = 'near' } = {}) {
     // bends 15 degrees forward at the elbow (FORE: z per metre below it). With a cuff (near, mid)
     // it ends above it and the cuff, narrower, gathers in under its end.
     const FORE = .27, fz = y => .008 + (1.1 - y) * FORE, end = L.rings ? .9 : .86;
+    // Measured off a woman in a black coat seen from behind (LOOK-FIXES 1a): the width over both
+    // sleeves grows from the shoulder (.24 to .27 of the full height) over the upper arm (.29 to
+    // .31) and the elbow (.33 to .36) to the cuff (.36 to .38): slim at the shoulder, thickest
+    // between elbow and forearm, the arm hanging a little away from the body.
     const sleeve = keep([
-      at(s * .14, 1.44, 0, .04, .06, { d: 2 }),
-      at(s * .2, 1.385, 0, .072, .088, { d: 1 }),
-      at(s * .232, 1.31, 0, .088, .094),
-      at(s * .25, 1.22, .002, .082, .088, { d: 2 }),
-      at(s * .254, 1.1, .008, .078, .084, { hhDown: .092 }),
-      at(s * .255, .98, fz(.98), .072, .076, { d: 2 }),
-      at(s * .255, end, fz(end), .067, .071),
-      at(s * .255, end - .005, fz(end), .05, .054, { d: 1 }),
+      at(s * .16, 1.45, 0, .06, .062, { d: 1 }),
+      at(s * .2, 1.4, 0, .066, .08),
+      at(s * .21, 1.3, 0, .064, .084, { d: 2 }),
+      at(s * .228, 1.2, .002, .068, .086, { d: 2 }),
+      at(s * .242, 1.09, .008, .072, .088, { hhDown: .094 }),
+      at(s * .254, .98, fz(.98), .075, .08, { d: 2 }),
+      at(s * .262, end, fz(end), .07, .074),
+      at(s * .262, end - .005, fz(end), .052, .056, { d: 1 }),
     ]);
-    piece(sleeve, { sides: L.limb, caps: [false, true], capColor: [null, L.rings ? null : C.mitten], color: (t, up) => paint(SLOT.coat, (t > .95 ? .7 : 1 - .08 * t) * (1 - .05 * Math.max(0, up))) });
+    if (L.quilt) {
+      // The jacket's quilting runs on across the sleeve at the same heights.
+      for (const y of [1.33, 1.25, 1.16, 1.06, .96]) {
+        const k = sleeve.findIndex(r => r.c[1] < y), r0 = sleeve[k - 1], r1 = sleeve[k], t = (r0.c[1] - y) / (r0.c[1] - r1.c[1]);
+        const lerp = (a, c) => a + (c - a) * t;
+        sleeve.splice(k, 0, at(lerp(r0.c[0], r1.c[0]), y, lerp(r0.c[2], r1.c[2]), lerp(r0.hw, r1.hw) - .006, lerp(r0.hh, r1.hh) - .006, { quilt: 1, hhDown: lerp(r0.hhDown ?? r0.hh, r1.hhDown ?? r1.hh) - .006 }));
+      }
+    }
+    piece(sleeve, { sides: L.limb, caps: [false, true], capColor: [null, L.rings ? null : C.mitten], color: (t, up) => paint(SLOT.coat, (t > .95 ? .7 : (1 - .08 * t) * (sleeve[Math.round(t * (sleeve.length - 1))].quilt ? .86 : 1)) * (1 - .05 * Math.max(0, up))) });
     // Cuff band (hard edges) and mitten.
-    if (L.rings) piece([at(s * .255, .897, fz(.897), .058, .062), at(s * .255, .855, fz(.855), .055, .059)], { sides: L.limb, caps: [false, false], color: () => paint(SLOT.coat, .88) });
+    if (L.rings) piece([at(s * .265, .897, fz(.897), .06, .064), at(s * .265, .855, fz(.855), .057, .061)], { sides: L.limb, caps: [false, false], color: () => paint(SLOT.coat, .88) });
     if (L.rings) piece([
-      at(s * .255, .87, fz(.87), .045, .05),
-      at(s * .256, .8, fz(.8) + .004, .05, .056),
-      at(s * .255, .74, fz(.74) + .005, .044, .05),
-    ], { sides: Math.max(4, L.limb - 2), caps: [false, true], capTip: [null, [s * .255, .71, fz(.71) + .005]], color: () => C.mitten }, true);
-    if (L.face) piece([at(s * .234, .82, fz(.82) + .039, .016, .018, { right: [0, 1, 0], up: [s, 0, 0] }), at(s * .227, .77, fz(.77) + .047, .015, .016, { right: [0, 1, 0], up: [s, 0, 0] })].map(r => ({ ...r, right: X, up: Z })),
+      at(s * .265, .87, fz(.87), .045, .05),
+      at(s * .266, .8, fz(.8) + .004, .05, .056),
+      at(s * .265, .74, fz(.74) + .005, .044, .05),
+    ], { sides: Math.max(4, L.limb - 2), caps: [false, true], capTip: [null, [s * .265, .71, fz(.71) + .005]], color: () => C.mitten }, true);
+    if (L.face) piece([at(s * .244, .82, fz(.82) + .039, .016, .018, { right: [0, 1, 0], up: [s, 0, 0] }), at(s * .237, .77, fz(.77) + .047, .015, .016, { right: [0, 1, 0], up: [s, 0, 0] })].map(r => ({ ...r, right: X, up: Z })),
       { sides: 4, caps: [false, true], color: () => C.mitten }, true);
   }
 
@@ -247,6 +259,27 @@ export function buildPersonGeometry({ level = 'near' } = {}) {
     ring(1.69, .124, .1, .135, -.02, { d: 2 }),
     ring(1.745, .095, .078, .108, -.022),
   ]), { sides: L.hat, caps: [false, true], capTip: [null, [0, 1.785, -.03]], color: (t, up) => paint(SLOT.hat, (t < .1 ? .82 : .92 + .08 * t) * (up > .6 && t < .5 ? .8 : 1)) }, true);
+  // The face opening's own rounded rim (near): a soft band of cloth about 1.5 cm thick round the
+  // face, standing about 2.2 cm in front of the cheeks, over the hairline, the temples and the sides
+  // of the cheeks down under the chin, sloping back into the hood, so the hood's cut through the
+  // face never shows (LOOK-FIXES 1b).
+  if (L.rings > 1) {
+    const HEAD = [[1.45, .05, .05, 0], [1.5, .056, .06, .005], [1.53, .064, .086, .004], [1.565, .074, .096, .002], [1.6, .081, .1, 0],
+      [1.637, .084, .09, 0], [1.665, .085, .101, -.002], [1.7, .079, .092, -.004], [1.722, .062, .068, -.006]];
+    const front = (x, y) => {
+      const k = Math.max(1, Math.min(HEAD.length - 1, HEAD.findIndex(r => r[0] >= y))), a = HEAD[k - 1], c = HEAD[k];
+      const t = Math.max(0, Math.min(1, (y - a[0]) / (c[0] - a[0]))), l = (i) => a[i] + (c[i] - a[i]) * t;
+      return l(3) + l(2) * Math.sqrt(Math.max(0, 1 - (x / l(1)) ** 2));
+    };
+    const N = 18, rim = [], back = .866, out = .5;
+    for (let i = 0; i <= N; i++) {
+      const th = (i % N) / N * Math.PI * 2, cx = Math.cos(th), sy = Math.sin(th);
+      const x = .066 * cx, y = 1.6025 + .0975 * sy, z = front(x, y) + .022;
+      const rad = [cx, sy, 0], right = [cx * out, sy * out, -back], hw = .026;
+      rim.push({ c: [x + right[0] * (hw - .006), y + right[1] * (hw - .006), z + right[2] * (hw - .006)], hw, hh: .0075, right, up: [cx * back, sy * back, out], rad });
+    }
+    piece(rim, { sides: 6, caps: [false, false], color: (t, up) => paint(SLOT.hat, .9 + .08 * Math.max(0, up)) }, true);
+  }
   // Scarf knot under the chin.
   if (L.rings > 1) piece([at(0, 1.5, .065, .035, .025), at(0, 1.45, .075, .028, .02)], { sides: 5, caps: [true, true], color: () => paint(SLOT.hat, .8) }, true);
 
