@@ -21,6 +21,7 @@ import { addStandCover } from './canopy.js';
 import { createVillageWoods } from './villageWoods.js';
 import { fillCanopy } from './canopy.js';
 import { PHOTO_2013, createMounds } from './mounds.js';
+import { hangingSprays } from './spruceSprays.js';
 
 // Where the owner's 2013 meadow photo was taken, and the pit mounds seen in it (src/mounds.js).
 const pit = createMounds();
@@ -90,6 +91,21 @@ function needleCluster(random, c, a, size, n, top = false, lift = 0, tuft = fals
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   g.setIndex(idx);
   return g.toNonIndexed();
+}
+
+// Upright spray cards (src/spruceSprays.js) as one non-indexed geometry; the spray picture's stem
+// (u) runs down the card from its top edge.
+function sprayGeometry(cards) {
+  const pos = [], nor = [], uvs = [];
+  for (const { corners, normal } of cards) {
+    const uv = [[0, 0], [0, 1], [1, 1], [1, 0]];
+    for (const i of [0, 1, 2, 0, 2, 3]) { pos.push(...corners[i]); nor.push(...normal); uvs.push(...uv[i]); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  return g;
 }
 
 // Tree card pictures (src/cardTextures.js) as data textures with their own mip chain: every level
@@ -339,7 +355,7 @@ function spruceVariant(seed, crownBase = .5, width = 1) {
   // The trunk runs on as a thin leader above the top tier.
   const trunk = new THREE.CylinderGeometry(.012, .16, H - .15, 6, 2);
   trunk.translate(0, (H - .15) / 2, 0);
-  const clumps = [], limbs = [];
+  const clumps = [], limbs = [], rings = [];
   // Winter: whorls every .42 m (a dense garden spruce; .45 left the sky showing between the
   // tiers) and dark sprays near the trunk. Summer keeps the old tree exactly.
   const winter = !season.summer;
@@ -347,6 +363,7 @@ function spruceVariant(seed, crownBase = .5, width = 1) {
   for (let i = 0; i < whorls; i++) {
     const t = i / (whorls - 1), y = crownBase + t * (H - crownBase - .6) + (random() - .5) * .15;
     const nb = t > .85 ? 4 : 5 + Math.floor(random() * 2), spin = random() * Math.PI * 2;
+    rings.push({ y, reach: ((1 - t) ** 1.1 * 3.4 * .975 + .3) * width });
     for (let k = 0; k < nb; k++) {
       const a = spin + k / nb * Math.PI * 2 + (random() - .5) * .5;
       // Cone outline, ragged: now and then a bough sticks out, one in ten is short (a gap where
@@ -357,14 +374,17 @@ function spruceVariant(seed, crownBase = .5, width = 1) {
       const sag = f => reach * (.34 * f - .16 * f * f * f);
       // Winter: the innermost clump is a dark old spray close to the trunk instead (the shader
       // darkens it by its distance to the axis); as many cards as before.
-      for (const [f, n, lift] of [[.92, 2, .32], [.7, 1, -.1], [.5, 2, -.35], [.3, 1, -.3]]) {
-        if (winter && f === .3 && reach > .9) clumps.push(needleCluster(random, [ca * (.25 + reach * .08), y - .12, sa * (.25 + reach * .08)], a + (random() - .5) * .8, .55 + reach * .1, 1, false, -.45));
-        else clumps.push(needleCluster(random, [ca * reach * f, y - sag(f), sa * reach * f], a + (random() - .5) * .5, size * (.8 + f * .35), n, false, lift));
+      // Winter: no flat clump at .3 (the hanging sprays below take the inside of the tier).
+      for (const [f, n, lift] of winter ? [[.92, 2, .32], [.7, 1, -.1], [.5, 2, -.35]] : [[.92, 2, .32], [.7, 1, -.1], [.5, 2, -.35], [.3, 1, -.3]]) {
+        clumps.push(needleCluster(random, [ca * reach * f, y - sag(f), sa * reach * f], a + (random() - .5) * .5, size * (.8 + f * .35), n, false, lift));
       }
       if (reach > 1.2) limbs.push(stripTo(limb(new THREE.Vector3(0, y, 0), new THREE.Vector3(ca * reach * .75, y - sag(.75), sa * reach * .75), .04, .015, 3), ['position', 'normal', 'uv']));
     }
   }
   clumps.push(needleCluster(random, [0, H - .75, 0], random() * 6.28, .5, 4, true));
+  // Winter: curtains of twigs hanging from the boughs all the way round (src/spruceSprays.js), so
+  // the trunk shows only at the foot. Own random stream: the boughs keep their places.
+  if (winter) clumps.push(sprayGeometry(hangingSprays(rings, randomGenerator(seed + 7), (r, f) => r * (.34 * f - .16 * f * f * f))));
   return { bark: mergeGeometries([stripTo(trunk, ['position', 'normal', 'uv']), ...limbs]), crown: mergeGeometries(clumps), H };
 }
 
@@ -498,6 +518,11 @@ function materials() {
   const ybt = texture(barkSet.color, buv).rgb;
   youngBark.colorNode = mix(ybt, vec3(ybt.dot(vec3(.3, .59, .11))), .75).mul(vec3(.78, .74, .68)).mul(variation);
   youngBark.name = 'young pine bark';
+  // Garden spruce bark: the young bark, in winter near black-brown above 1.2 m (inside the crown
+  // the trunk and boughs are in deep shade; the photo shows a lighter trunk only at the foot).
+  const spruceBark = youngBark.clone();
+  if (!season.summer) spruceBark.colorNode = youngBark.colorNode.mul(mix(vec3(1), vec3(.32, .28, .26), smoothstep(1, 1.4, positionGeometry.y)));
+  spruceBark.name = 'spruce bark';
 
   // Needle cards: alpha-tested tuft texture, tinted per height and instance; back faces keep
   // the outward bent normal (no flip), so both sides of a card light like the crown.
@@ -608,7 +633,7 @@ function materials() {
   const far = new THREE.MeshStandardNodeMaterial({ roughness: 1, flatShading: true });
   far.colorNode = snowCap(attribute('color', 'vec3').mul(variation), { threshold: .45 });
   far.name = 'tree far LOD';
-  return { pineBark, youngBark, needles, spruceNeedles, youngNeedles, birch, haze, leaves, bare, far };
+  return { pineBark, youngBark, spruceBark, needles, spruceNeedles, youngNeedles, birch, haze, leaves, bare, far };
 }
 
 // --------------------------------------------------------------- forest ----
@@ -1011,7 +1036,7 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     for (const [key, list] of byBase) {
       const [base, width] = key.split('|').map(Number);
       const v = spruceVariant(5100, base, width);
-      group.add(makeMesh(v.bark, mats.youngBark, list, o), makeMesh(v.crown, mats.spruceNeedles, list, o));
+      group.add(makeMesh(v.bark, mats.spruceBark, list, o), makeMesh(v.crown, mats.spruceNeedles, list, o));
     }
   }
   // Stand chunks the thinned street band touches: their trees keep far impostors (no canopy there).
