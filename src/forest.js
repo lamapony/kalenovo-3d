@@ -16,6 +16,7 @@ import { season } from './season.js';
 import { forestAt } from './forestMap.js';
 import { createStands } from './forestStands.js';
 import { hash01, KIND, STAND } from './forestPlace.js';
+import { drawSpruce, drawPine, drawBirch, coverageMips } from './cardTextures.js';
 import { addStandCover } from './canopy.js';
 import { fillCanopy } from './canopy.js';
 import { PHOTO_2013, createMounds } from './mounds.js';
@@ -90,39 +91,44 @@ function needleCluster(random, c, a, size, n, top = false, lift = 0, tuft = fals
   return g.toNonIndexed();
 }
 
-// Needle tuft texture (drawn once on a canvas): a twig along u with paired needle strokes
-// fanning forward, denser and longer in the middle, side shoots; alpha = needles.
+// Tree card pictures (src/cardTextures.js) as data textures with their own mip chain: every level
+// keeps level 0's covered share at the material's alpha threshold, so thin strokes neither vanish
+// far off nor swell (no texels-per-pixel factor in the materials). 1024 texels wide, 512 on the
+// phone (cardScale, set by createForest from the quality). Rows go bottom-up like a canvas texture.
+let cardScale = 1;
+function cardTexture(draw, W, H, seed, threshold, srgb) {
+  W = Math.round(W * cardScale); H = Math.round(H * cardScale);
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d', { willReadFrequently: true });
+  draw(g, W, H, randomGenerator(seed));
+  const img = g.getImageData(0, 0, W, H).data, data = new Uint8Array(W * H * 4), row = W * 4;
+  for (let y = 0; y < H; y++) data.set(img.subarray((H - 1 - y) * row, (H - y) * row), y * row);
+  const mips = coverageMips(data, W, H, threshold);
+  const tex = new THREE.DataTexture(data, W, H, THREE.RGBAFormat);
+  tex.mipmaps = mips;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+// Scots pine shoots (stand pines, roadside and village pines): needles 5..7 cm in brushes.
 let needleTex = null;
 function needleTexture() {
-  if (needleTex) return needleTex;
-  const S = 256, cv = document.createElement('canvas');
-  cv.width = cv.height = S;
-  const g = cv.getContext('2d'), random = randomGenerator(911);
-  g.clearRect(0, 0, S, S);
-  g.lineCap = 'round';
-  const twig = (x0, y0, x1, y1, reach, count) => {
-    g.strokeStyle = '#5a3f2a'; g.lineWidth = 3; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
-    const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
-    for (let i = 0; i < count; i++) {
-      const t = random(), px = x0 + dx * t, py = y0 + dy * t, env = Math.sin(Math.PI * Math.min(1, t * 1.15));
-      for (const s of [-1, 1]) {
-        const ang = s * (.5 + random() * .7), r = reach * (.45 + .55 * env) * (.7 + random() * .5);
-        const ca = Math.cos(ang), sa = Math.sin(ang), ex = px + (ux * ca - uy * sa) * r, ey = py + (uy * ca + ux * sa) * r;
-        const l = 70 + random() * 70;
-        g.strokeStyle = `rgb(${l * .55 | 0},${l | 0},${l * .45 | 0})`; g.lineWidth = 1.6 + random() * 1.2;
-        g.beginPath(); g.moveTo(px, py); g.lineTo(ex, ey); g.stroke();
-      }
-    }
-  };
-  twig(10, S / 2, S - 20, S / 2 + 6, 70, 260);
-  for (const [t, s] of [[.35, -1], [.5, 1], [.65, -1], [.75, 1]]) {
-    const x = 10 + (S - 30) * t, y = S / 2 + 6 * t;
-    twig(x, y, x + 60, y + s * 70, 34, 70);
-  }
-  needleTex = new THREE.CanvasTexture(cv);
-  needleTex.colorSpace = THREE.SRGBColorSpace;
-  needleTex.anisotropy = 4;
-  return needleTex;
+  return needleTex ??= cardTexture(drawPine, 1024, 512, 917, .45, true);
+}
+// Spruce bough spray (garden spruces): needles 1.5..2.5 cm on combed side twigs.
+let spruceTex = null;
+function spruceTexture() {
+  return spruceTex ??= cardTexture(drawSpruce, 1024, 512, 911, .45, true);
+}
+// Birch and larch twigs of the stands (data like twigTexture: R shade, G snow, A coverage).
+let birchTwigTex = null;
+function birchTwigTexture() {
+  return birchTwigTex ??= cardTexture((g, W, H, r) => drawBirch(g, W, r), 1024, 1024, 5353, .5, false);
 }
 
 // Young pine brush texture (drawn once): overlapping bursts of short needles radiating from
@@ -370,9 +376,9 @@ function youngPineVariant(seed) {
 
 // Siberian spruce in a front garden (Street View east/033): ~12 m, a narrow dense cone
 // (base width ~0.4 of the height) of dark drooping tiers from ~1 m up to a thin spire; the trunk
-// only shows at the foot. Whorls every ~0.55 m, each bough a sagging tier: a wide card fan at the
-// tip hanging lower than the bough, a smaller one half way in, one at the stem (about a third of
-// the old 7,300 triangles; same places and sizes).
+// only shows at the foot. Each bough a sagging tier: a wide card fan at the
+// tip turned up 15..25 degrees, smaller ones along it like tiles (whorls every 0.45 m; same places
+// and sizes).
 // width: crown reach factor (passport tree.crownWidth; the east/033 spruce is narrower than the cone).
 function spruceVariant(seed, crownBase = .5, width = 1) {
   const random = randomGenerator(seed);
@@ -381,7 +387,7 @@ function spruceVariant(seed, crownBase = .5, width = 1) {
   const trunk = new THREE.CylinderGeometry(.012, .16, H - .15, 6, 2);
   trunk.translate(0, (H - .15) / 2, 0);
   const clumps = [], limbs = [];
-  const whorls = Math.round((H - crownBase) / .55);
+  const whorls = Math.round((H - crownBase) / .45);
   for (let i = 0; i < whorls; i++) {
     const t = i / (whorls - 1), y = crownBase + t * (H - crownBase - .6) + (random() - .5) * .15;
     const nb = t > .85 ? 4 : 5 + Math.floor(random() * 2), spin = random() * Math.PI * 2;
@@ -393,7 +399,7 @@ function spruceVariant(seed, crownBase = .5, width = 1) {
       const reach = ((1 - t) ** 1.1 * 3.4 * (.75 + random() * .45) + .3) * width * stick;
       const ca = Math.cos(a), sa = Math.sin(a), size = .64 + reach * .21;
       const sag = f => reach * (.34 * f - .16 * f * f * f);
-      for (const [f, n, lift] of [[.92, 2, .18], [.7, 2, -.45], [.46, 2, -.6], [.22, 1, -.3]])
+      for (const [f, n, lift] of [[.92, 2, .32], [.7, 1, -.1], [.5, 2, -.35], [.3, 1, -.3]])
         clumps.push(needleCluster(random, [ca * reach * f, y - sag(f), sa * reach * f], a + (random() - .5) * .5, size * (.8 + f * .35), n, false, lift));
       if (reach > 1.2) limbs.push(stripTo(limb(new THREE.Vector3(0, y, 0), new THREE.Vector3(ca * reach * .75, y - sag(.75), sa * reach * .75), .04, .015, 3), ['position', 'normal', 'uv']));
     }
@@ -545,15 +551,17 @@ function materials() {
   needles.name = 'pine needles + snow';
   // Siberian spruce (east/033): darker, bluer green than the pines, a little snow in winter.
   const spruceNeedles = needles.clone();
+  const stex = texture(spruceTexture(), uv());
+  spruceNeedles.opacityNode = stex.a;
   // Dark: a real spruce in a sunny village photo is about L 14, C 8, h 104; the tiers' lower
   // side darker still. First snow dusts only the upper side of the tier tips (at most ~15 % from
   // the side).
   const spruceDark = mix(float(.55), float(1), smoothstep(-.2, .6, normalWorld.y));
-  const spruceCol = tex.rgb.dot(vec3(.3, .59, .11)).mul(vec3(.075, .105, .055)).add(vec3(.006, .009, .006)).mul(spruceDark).mul(variation);
+  const spruceCol = stex.rgb.dot(vec3(.3, .59, .11)).mul(vec3(.075, .14, .068)).add(vec3(.005, .01, .006)).mul(spruceDark).mul(variation);
   // Snow: thin broken lines on the upturned upper side of the outer boughs only (no patches).
   const snowLine = smoothstep(.6, .78, mx_noise_float(positionWorld.mul(vec3(5, 34, 5))));
   const spruceSnow = smoothstep(.95, .995, normalWorld.y).mul(snowLine);
-  spruceNeedles.colorNode = season.summer ? needleCol.mul(vec3(.62, .7, .78)) : mix(spruceCol, color(SNOW_COLOR), spruceSnow.mul(.35));
+  spruceNeedles.colorNode = season.summer ? stex.rgb.mul(tint).mul(.85).mul(vec3(.62, .7, .78)) : mix(spruceCol, color(SNOW_COLOR), spruceSnow.mul(.35));
   spruceNeedles.name = 'spruce needles + snow';
   // Young pines on the hillocks are a fresh mid green, a touch yellower than the old street
   // pines (owner photo 2013).
@@ -635,6 +643,7 @@ function materials() {
 // options.forestMap (src/forestMap.js): where the real forest stands (ESA WorldCover 2021, Copernicus
 // Sentinel-2), and the share of leafless trees in it.
 export function createForest(features, meta, ground, exclusions, buildings, options = {}) {
+  cardScale = options.quality === 'low' ? .5 : 1;
   const plots = options.plots || [];
   const map = options.forestMap;
   const random = randomGenerator(918), trees = [], half = meta.halfSizeM - 15;
@@ -1033,7 +1042,7 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     const cx = Math.floor((x + dx) / STAND.chunk), cz = Math.floor((z + dz) / STAND.chunk);
     farChunks.set(`${cx},${cz}`, [cx, cz]);
   }
-  const stands = map ? createStands({ map, keep: standKeep, ground: options.wideGround ?? ground, needleTex: needleTexture(), twigTex: twigTexture(), leafTex: birchLeafTexture(), summer: season.summer, quality: options.quality, extra, farChunks: [...farChunks.values()], farBand: streetWithin45 }) : null;
+  const stands = map ? createStands({ map, keep: standKeep, ground: options.wideGround ?? ground, needleTex: needleTexture(), twigTex: birchTwigTexture(), leafTex: birchLeafTexture(), summer: season.summer, quality: options.quality, extra, farChunks: [...farChunks.values()], farBand: streetWithin45 }) : null;
   if (stands) group.add(stands.group);
   // Called once per frame with the view camera (main.js): plants and builds the stands' chunks
   // near it (all the first frame needs on the first call) and picks their levels.

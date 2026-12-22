@@ -113,3 +113,15 @@ test('chunkDistance and chunkLevels write into a given object (no allocation per
   assert.equal(chunkLevels(out, lv), lv);
   assert.deepEqual(lv, chunkLevels(chunkDistance(2, 0, 50, 0, 50)));
 });
+
+test('card mip chain keeps the covered share of level 0 at every level', async () => {
+  const { coverageMips, coveredShare, halve } = await import('../src/cardTextures.js');
+  // Thin soft strokes on 128 x 64 (one texel wide, every fifth row): a box filter alone thins them.
+  const W = 128, H = 64, d = new Uint8Array(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (y % 5 === 0) d[(y * W + x) * 4 + 3] = 160 + (x * 37 % 96);
+  const share = coveredShare(d, .45), mips = coverageMips(d, W, H, .45);
+  assert.equal(mips.length, 8);
+  assert.equal(mips.at(-1).width, 1);
+  for (const m of mips.slice(0, 3)) assert.ok(Math.abs(coveredShare(m.data, .45) - share) < .05, `level ${m.width}: ${coveredShare(m.data, .45)} vs ${share}`);
+  assert.ok(coveredShare(halve(halve(d, W, H).data, W / 2, H / 2).data, .45) < share * .5, 'a plain box filter thins the strokes');
+});

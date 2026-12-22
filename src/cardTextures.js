@@ -1,0 +1,197 @@
+// Tree card pictures (pure drawing on any 2D canvas context, no three.js) and a mip chain that
+// keeps each level's covered share (alpha-tested strokes neither vanish far off nor swell).
+//
+// Sizes are in texels of the card the picture lands on (src/forest.js, src/forestStands.js):
+//   spruce spray 1024 x 512 on a card of about 1.2 m: 1.2 mm a texel, needles 1.5..2.5 cm;
+//   pine shoots 1024 x 512 on a card of about 1.2 m: needles 5..7 cm in brushes on the shoot tips;
+//   birch twigs 1024 x 1024 on a card of about 2.4 m: 2.3 mm a texel, twigs .3..0.9 m, 1..1.5 px.
+// Strokes are collected per colour bucket and stroked once (thousands of needles in a few calls).
+
+// Stroke buckets: buckets[k] is an array of segments x0, y0, x1, y1 drawn with style k.
+function strokeAll(g, buckets, styles, width) {
+  g.lineCap = 'round';
+  for (let k = 0; k < buckets.length; k++) {
+    const s = buckets[k];
+    if (!s.length) continue;
+    g.strokeStyle = styles[k]; g.lineWidth = typeof width === 'function' ? width(k) : width;
+    g.beginPath();
+    for (let i = 0; i < s.length; i += 4) { g.moveTo(s[i], s[i + 1]); g.lineTo(s[i + 2], s[i + 3]); }
+    g.stroke();
+  }
+}
+
+// Spruce: the flat spray of a bough. A stem along u (left to right), 14..18 side twigs on each side
+// at 45..60 degrees forward, the longest at a third of the stem, each with 2..5 shorter twigs of its
+// own; needles 1.5..2.5 cm close on both sides of every twig. Sky between the side twigs.
+export function drawSpruce(g, W, H, random) {
+  const k = W / 1024; // texel scale (512 wide on the phone)
+  const needles = [[], [], [], []], wood = [[], []];
+  const NEEDLE = 15 * k, GAP = 2.6 * k;
+  const twig = (x0, y0, a, len, bucket) => {
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const x1 = x0 + ca * len, y1 = y0 + sa * len;
+    wood[bucket].push(x0, y0, x1, y1);
+    for (let d = GAP; d < len; d += GAP * (.8 + random() * .4)) {
+      const px = x0 + ca * d, py = y0 + sa * d, taper = 1 - .45 * (d / len) ** 2;
+      for (const s of [-1, 1]) {
+        const na = a + s * (.95 + random() * .35), nl = NEEDLE * (.75 + random() * .5) * taper;
+        needles[(random() * 4) | 0].push(px, py, px + Math.cos(na) * nl, py + Math.sin(na) * nl);
+      }
+    }
+    // Needles round the tip.
+    for (let i = 0; i < 3; i++) { const na = a + (i - 1) * .5; needles[(random() * 4) | 0].push(x1, y1, x1 + Math.cos(na) * NEEDLE * .7, y1 + Math.sin(na) * NEEDLE * .7); }
+  };
+  const x0 = 30 * k, x1 = W - 40 * k, yc = H * .5, L = x1 - x0;
+  wood[0].push(x0, yc, x1, yc + 6 * k);
+  twig(x1 - 8 * k, yc + 6 * k, 0, 36 * k, 1);
+  const per = 14 + Math.floor(random() * 5);
+  for (const side of [-1, 1]) for (let i = 0; i < per; i++) {
+    const t = (i + .3 + random() * .5) / per, px = x0 + L * t, py = yc + 6 * k * t;
+    // Longest at a third of the stem, short at the base and the tip; reach limited by the card.
+    const env = t < 1 / 3 ? .45 + .55 * t * 3 : 1 - .75 * (t - 1 / 3) * 1.5;
+    const len = Math.min(H * .46, 250 * k * env * (.8 + random() * .35));
+    const a = side * (.8 + random() * .25); // 45..60 degrees forward
+    twig(px, py, a, len, 1);
+    // 2..5 shorter twigs of its own, forward again.
+    const subs = 2 + Math.floor(random() * 4);
+    for (let j = 0; j < subs; j++) {
+      const f = .2 + .6 * (j + random() * .6) / subs, sx = px + Math.cos(a) * len * f, sy = py + Math.sin(a) * len * f;
+      const sa = a + (random() < .5 ? -1 : 1) * (.7 + random() * .25) * (j % 2 ? 1 : -1);
+      twig(sx, sy, sa, len * (.28 + random() * .2) * (1 - f * .5), 1);
+    }
+  }
+  strokeAll(g, needles, ['rgb(52,92,48)', 'rgb(64,108,58)', 'rgb(44,80,44)', 'rgb(76,118,66)'], 1.7 * k);
+  strokeAll(g, wood, ['rgb(84,62,44)', 'rgb(70,56,42)'], i => (i ? 1.6 : 4) * k);
+}
+
+// Scots pine: 7..9 shoots fork from the stem and turn up (towards v = 1, the card's upper edge),
+// each with a round brush of 5..7 cm needles on its last 15..25 cm and bare wood behind it.
+export function drawPine(g, W, H, random) {
+  const k = W / 1024, MM = 1024 / 1200 * k; // texels per mm (card about 1.2 m)
+  const needles = [[], [], [], []], wood = [];
+  const x0 = 24 * k, yc = H * .55, x1 = W * .62;
+  wood.push(x0, yc, x1, yc - 10 * k);
+  const shoots = 7 + Math.floor(random() * 3);
+  for (let i = 0; i < shoots; i++) {
+    const t = .25 + .75 * (i + random() * .5) / shoots, sx = x0 + (x1 - x0) * t, sy = yc - 10 * k * t;
+    const side = i % 2 ? -1 : 1, a0 = side * (.5 + random() * .4) * (1 - t * .3);
+    const len = (230 + random() * 170) * MM; // 23..40 cm shoot
+    // A shoot bends toward up (-y in canvas = v up) along its length.
+    let px = sx, py = sy, a = a0;
+    const steps = 6, pts = [];
+    for (let s = 0; s < steps; s++) {
+      a += (-Math.PI / 2 * .35 - a) * .18;
+      const nx = px + Math.cos(a) * len / steps, ny = py + Math.sin(a) * len / steps;
+      wood.push(px, py, nx, ny); pts.push([nx, ny, a]);
+      px = nx; py = ny;
+    }
+    // Brush on the last 15..25 cm: needles from points along it, 5..7 cm long, all round.
+    const brush = (150 + random() * 100) * MM, from = len - brush;
+    for (let s = 0; s < 60; s++) {
+      const f = (from + random() * brush) / len, idx = Math.min(steps - 1, Math.floor(f * steps)), [bx, by, ba] = pts[idx];
+      const back = (1 - (f * steps - idx)) * len / steps, cx = bx - Math.cos(ba) * back, cy = by - Math.sin(ba) * back;
+      for (let n = 0; n < 4; n++) {
+        const na = ba + (random() - .5) * Math.PI * 1.7, nl = (50 + random() * 20) * MM * (.55 + .45 * Math.abs(Math.sin(na - ba)));
+        needles[(random() * 4) | 0].push(cx, cy, cx + Math.cos(na) * nl, cy + Math.sin(na) * nl);
+      }
+    }
+    // The leading tip: a tight upright tuft.
+    for (let n = 0; n < 14; n++) { const na = a + (random() - .5) * 1.4, nl = 55 * MM; needles[(random() * 4) | 0].push(px, py, px + Math.cos(na) * nl, py + Math.sin(na) * nl); }
+  }
+  strokeAll(g, [wood], ['rgb(96,72,52)'], 3.2 * k);
+  strokeAll(g, needles, ['rgb(58,96,52)', 'rgb(70,110,60)', 'rgb(48,84,46)', 'rgb(84,120,70)'], 1.8 * k);
+}
+
+// Birch: R = shade of the wood, G = snow, A = coverage (data, as the old twig texture); u < 1/16
+// solid wood for tubes. A thin limb from the bottom centre (v = 0, where the card sits on its
+// branch) up, and from it 120..200 nearly straight twigs of .3..0.9 m hanging in a soft curve,
+// 1..1.5 px wide, paler towards the tip (higher R).
+export function drawBirch(g, S, random) {
+  const k = S / 1024, PX = 1024 / 2400 * k; // texels per mm (card about 2.4 m)
+  g.fillStyle = 'rgb(255,0,0)'; g.fillRect(0, 0, Math.ceil(S / 16), S);
+  const shades = [[], [], [], []], limb = [];
+  // The limb: from the bottom centre (canvas y = S) up, leaning a little.
+  const lx0 = S * .56, ly0 = S - 2, lx1 = S * .5, ly1 = S * .08;
+  const steps = 10, pts = [];
+  let px = lx0, py = ly0;
+  for (let s = 1; s <= steps; s++) {
+    const f = s / steps, nx = lx0 + (lx1 - lx0) * f + Math.sin(f * 5 + random()) * 6 * k, ny = ly0 + (ly1 - ly0) * f;
+    limb.push(px, py, nx, ny); pts.push([nx, ny]); px = nx; py = ny;
+  }
+  const n = 170 + Math.floor(random() * 30);
+  for (let i = 0; i < n; i++) {
+    const f = .1 + .9 * random(), fi = f * steps - 1, i0 = Math.max(0, Math.floor(fi)), i1 = Math.min(steps - 1, i0 + 1), w = Math.max(0, fi - i0);
+    const bx = pts[i0][0] + (pts[i1][0] - pts[i0][0]) * w, by = pts[i0][1] + (pts[i1][1] - pts[i0][1]) * w;
+    const len = (300 + random() * 600) * PX * (1 - f * .35), side = random() < .5 ? -1 : 1;
+    // Leaves the limb up and out, then hangs: the angle turns down along the twig (soft curve),
+    // on its own side of the limb.
+    let a = -Math.PI / 2 + side * (.45 + random() * .75), x = bx, y = by;
+    const down = side > 0 ? Math.PI / 2 : -Math.PI * 1.5, segs = 7;
+    for (let s = 0; s < segs; s++) {
+      if (s > 0) a += (down - a) * (.09 + random() * .06) + (random() - .5) * .05;
+      const nx = x + Math.cos(a) * len / segs, ny = y + Math.sin(a) * len / segs;
+      const pale = Math.min(3, (s / segs * 3.6) | 0);
+      shades[pale].push(x, y, nx, ny);
+      // Short spurs hanging off the twig.
+      if (s > 1 && random() < .55) {
+        const sa = a + (random() - .5) * .9 + .3 * Math.sign(down - a), sl = len * (.08 + random() * .1);
+        shades[Math.min(3, pale + 1)].push(nx, ny, nx + Math.cos(sa) * sl, ny + Math.sin(sa) * sl + sl * .3);
+      }
+      x = nx; y = ny;
+    }
+  }
+  strokeAll(g, [limb], ['rgb(150,0,0)'], 3 * k);
+  strokeAll(g, shades, ['rgb(150,0,0)', 'rgb(180,0,0)', 'rgb(210,0,0)', 'rgb(240,0,0)'], 1.4 * k);
+}
+
+// Share of texels whose alpha (0..255, RGBA data) is at or above the threshold (0..1).
+export function coveredShare(data, threshold) {
+  const t = threshold * 255;
+  let c = 0;
+  for (let i = 3; i < data.length; i += 4) if (data[i] >= t) c++;
+  return c / (data.length / 4);
+}
+
+// The next mip level (half size, box filter): colour weighted by alpha (no dark fringes from
+// empty texels), alpha the plain mean.
+export function halve(src, w, h) {
+  const W = Math.max(1, w >> 1), H = Math.max(1, h >> 1), out = new Uint8Array(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let r = 0, gg = 0, b = 0, a = 0, n = 0;
+    for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
+      const sx = Math.min(w - 1, x * 2 + dx), sy = Math.min(h - 1, y * 2 + dy), i = (sy * w + sx) * 4, al = src[i + 3] + 1;
+      r += src[i] * al; gg += src[i + 1] * al; b += src[i + 2] * al; a += src[i + 3]; n += al;
+    }
+    const o = (y * W + x) * 4;
+    out[o] = r / n; out[o + 1] = gg / n; out[o + 2] = b / n; out[o + 3] = a / 4;
+  }
+  return { data: out, width: W, height: H };
+}
+
+// Scales a level's alpha (in place) so that its covered share at the threshold matches `share`.
+export function matchCoverage(data, threshold, share) {
+  if (share <= 0) return 1;
+  // Alpha histogram: the share above any scaled threshold is a sum over 256 bins.
+  const hist = new Uint32Array(256), n = data.length / 4;
+  for (let i = 3; i < data.length; i += 4) hist[data[i]]++;
+  const count = s => { const t = Math.ceil(threshold * 255 / s - 1e-9); let c = 0; for (let a = Math.max(0, t); a < 256; a++) c += hist[a]; return c / n; };
+  let lo, hi;
+  if (count(1) < share) { hi = 2; while (count(hi) < share && hi < 256) hi *= 2; lo = hi / 2; for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (count(m) < share) lo = m; else hi = m; } }
+  else { lo = .5; while (count(lo) > share && lo > 1 / 256) lo /= 2; hi = lo * 2; for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (count(m) > share) hi = m; else lo = m; } }
+  const s = Math.abs(count(lo) - share) < Math.abs(count(hi) - share) ? lo : hi;
+  for (let i = 3; i < data.length; i += 4) data[i] = Math.min(255, Math.round(data[i] * s));
+  return s;
+}
+
+// The whole chain from level 0 (RGBA, rows bottom-up as uploaded): every level keeps level 0's
+// covered share at the threshold. -> [{ data, width, height }] starting with level 0.
+export function coverageMips(data, width, height, threshold) {
+  const share = coveredShare(data, threshold), out = [{ data, width, height }];
+  let cur = out[0];
+  while (cur.width > 1 || cur.height > 1) {
+    const next = halve(cur.data, cur.width, cur.height);
+    matchCoverage(next.data, threshold, share);
+    out.push(next); cur = next;
+  }
+  return out;
+}

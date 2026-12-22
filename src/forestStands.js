@@ -154,31 +154,58 @@ export function birchModel(seed, { reduced = false, low = false } = {}) {
   const random = randomGenerator(seed), H = MODEL_H.birch, s = sink();
   const lean = new THREE.Vector3((random() - .5) * .9, 0, (random() - .5) * .9);
   const axisAt = y => new THREE.Vector3(lean.x * (y / H) ** 2, y, lean.z * (y / H) ** 2);
-  const white = [.82, .8, .76];
-  const fork = random() < .35;
-  tube(s, axisAt(0), axisAt(H * .55), .17, .1, reduced ? 4 : 7, white);
-  tube(s, axisAt(H * .55), axisAt(H * .95), .1, .03, reduced ? 3 : 5, white);
-  if (fork && !reduced) {
-    const a = random() * 6.28, o = axisAt(H * .5), e = o.clone().addScaledVector(dir(a, 3.2), H * .42);
-    tube(s, o, e, .08, .025, 4, white);
+  const white = [.82, .8, .76], grey = [.5, .44, .4];
+  // The crown is an egg from .35 to 1.0 of the height, widest at .55: card normals come from it,
+  // so a crown is lit from one side as a whole.
+  const egg = { y: H * .6, ry: H * .36, r: 2.9 };
+  const eggNormal = p => { const c = axisAt(egg.y); return new THREE.Vector3((p.x - c.x) / egg.r ** 2, (p.y - c.y) / egg.ry ** 2 + .02, (p.z - c.z) / egg.r ** 2).normalize(); };
+  // The trunk: white to .6, then thinner and grey-brown, running out into twigs at about .85.
+  tube(s, axisAt(0), axisAt(H * .6), .17, .085, reduced ? 4 : 7, white);
+  tube(s, axisAt(H * .6), axisAt(H * .86), .085, .02, reduced ? 3 : 5, grey);
+  if (random() < .35 && !reduced) {
+    const a = random() * 6.28, o = axisAt(H * .5), e = o.clone().addScaledVector(dir(a, 2.6), H * .36);
+    tube(s, o, e, .06, .02, 4, white);
   }
-  const nb = reduced ? 4 : 5 + Math.floor(random() * 3);
+  // 8..12 limbs leaving the trunk at 30..45 degrees from the vertical and reaching up, thinner
+  // than a third of the trunk there; along each, cards of hanging twigs.
+  const nb = reduced ? 5 : low ? 8 : 8 + Math.floor(random() * 3), spin = random() * 6.28;
   for (let i = 0; i < nb; i++) {
-    const y = H * (.4 + .48 * i / nb), a = random() * Math.PI * 2, len = (2.2 + random() * 1.4) * (1 - i / nb * .4);
-    const start = axisAt(y), d = dir(a, 1.6 + random() * .9), end = start.clone().addScaledVector(d, len);
-    if (!reduced) tube(s, start, end, .045, .012, 3, white);
-    const nc = reduced ? 2 : low ? 4 : 5;
+    const t = (i + random() * .6) / nb, y = H * (.36 + .44 * t), a = spin + i * 2.4 + (random() - .5) * .6;
+    const up = 1 / Math.tan((30 + random() * 10) * Math.PI / 180), d = dir(a, up);
+    const len = (1.7 + random() * .8) * (1 - t * .4);
+    const start = axisAt(y), end = start.clone().addScaledVector(d, len);
+    const rt = (.17 - .1 * y / H) / 3.2;
+    if (!reduced) tube(s, start, end, rt, .012, 3, grey);
+    const nc = reduced ? 1 : low ? 2 : 3;
     for (let k = 0; k < nc; k++) {
-      const f = reduced ? .4 + k * .3 : .3 + .7 * k / (nc - 1), o = start.clone().lerp(end, f);
-      // Twigs hang a little from the outer limb (down and out), sprays rise near the axis.
-      const cd = reduced ? dir(a + (random() - .5) * 1.2, 1 + random() * .8) : dir(a + (random() - .5) * 1.6, .6 - f * 1.1 + (random() - .5) * .5);
-      const l = reduced ? 2.2 + random() * .8 : (1.1 + random() * .45) * (low ? 1.1 : 1);
-      card(s, o, cd, l, l * (.6 + random() * .15), random() * Math.PI, .55 + f * .45, 1, axisAt);
+      const l = reduced ? 3 : 2.2 + random() * .2;
+      // The crown ends at the tree's height: a card that would rise above it sits further in.
+      const room = Math.max(0, (H * .99 - y - l * d.y) / (len * d.y));
+      const f = Math.min(reduced ? .5 : .3 + .7 * k / Math.max(1, nc - 1), room), o = start.clone().lerp(end, f);
+      birchCard(s, o, d, l, (k - (nc - 1) / 2) * .9 + (random() - .5) * .4, .5 + f * .5, eggNormal);
     }
   }
-  if (reduced) card(s, axisAt(H * .8), dir(random() * 6.28, 4), 2.6, 1.8, 0, 1, 1, axisAt);
-  else for (let k = 0; k < 2; k++) card(s, axisAt(H * (.87 + k * .05)), dir(random() * 6.28, 2.5), 1.2, .8, random() * Math.PI, 1, 1, axisAt);
+  // The top: twigs where the trunk runs out.
+  const tops = reduced ? 1 : 3;
+  for (let k = 0; k < tops; k++) birchCard(s, axisAt(H * .78), dir(spin + k * 2.1, 5), reduced ? 3 : 2.3, k * 1.05, 1, eggNormal);
   return toGeometry(s);
+}
+// A birch twig card (drawBirch: the limb along v from the card's base, twigs hanging back down it):
+// it stands in the vertical plane through its limb direction d, turned by roll about d, so the
+// twigs hang down; u spans the card across (.125..1 of the texture, past the wood strip).
+function birchCard(s, o, d, len, roll, out, normalAt) {
+  const flat = new THREE.Vector3(d.x, 0, d.z);
+  const across0 = flat.lengthSq() > 1e-4 ? new THREE.Vector3(0, 1, 0).cross(flat).normalize().cross(d).normalize() : new THREE.Vector3(1, 0, 0);
+  const across = across0.applyAxisAngle(d, roll), wid = len * .875;
+  // The texture's limb sits at u = .53: the card's base point lies on the limb.
+  const quad = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => {
+    const p = o.clone().addScaledVector(d, v * len).addScaledVector(across, (u - .47) * wid);
+    return { p, n: normalAt(p), u: .125 + .875 * u, v };
+  });
+  for (const i of [0, 1, 2, 0, 2, 3]) {
+    const q = quad[i];
+    s.pos.push(q.p.x, q.p.y, q.p.z); s.nor.push(q.n.x, q.n.y, q.n.z); s.uv.push(q.u, q.v); s.col.push(out, 1, 0);
+  }
 }
 
 // Impostor: two crossed upright cards and a flat one at crown height (from above the crowns
@@ -239,9 +266,8 @@ export function standMaterials({ needleTex, twigTex, leafTex, summer }) {
     const needleSummer = needle.mul(vec3(1.25, 1.3, 1.05));
     const col = mix(summer ? needleSummer : mix(needle, color(SNOW_COLOR), snowK(.6)), wood, isWood);
     m.colorNode = col;
-    // Coverage raised by the texels per pixel: mip levels thin the needles out far off.
-    const texels = clamp(uv().y.fwidth().mul(256 / 3), 1, 3);
-    m.opacityNode = mix(t.a.mul(texels), float(1), isWood).mul(levelMask(lo, hi));
+    // The card's own mip chain keeps its covered share at every level (forest.js cardTexture).
+    m.opacityNode = mix(t.a, float(1), isWood).mul(levelMask(lo, hi));
     // Cards keep their bent normal on both faces; wood its own.
     m.normalNode = normalViewGeometry;
     m.name = `stand pine ${level}`;
@@ -263,14 +289,18 @@ export function standMaterials({ needleTex, twigTex, leafTex, summer }) {
     const white = smoothstep(.6, .75, vertexColor().r);
     const marks = smoothstep(.5, .62, mx_noise_float(positionGeometry.mul(vec3(2.2, 16, 2.2)))).mul(.8);
     const cracks = float(1).sub(smoothstep(.4, 2.2, foot.add(mx_noise_float(positionGeometry.mul(vec3(9, 1.5, 9))).mul(.9))));
-    const bark = float(1).sub(max(marks, cracks.mul(.88)).mul(white));
-    const woodCol = vertexColor().mul(variation.mul(.3).add(.75)).mul(bark);
+    const bark = float(1).sub(marks.mul(white));
+    // The foot: rough brown-grey plates with black cracks, not a flat black (the shade fill lifted a
+    // flat black foot to the tone of the snow behind it, so the white trunk seemed to float).
+    const plates = smoothstep(.1, .45, mx_noise_float(positionGeometry.mul(vec3(11, 2.2, 11))));
+    const footBark = mix(vec3(.035, .03, .028), vec3(.2, .16, .13), plates);
+    const woodCol = mix(vertexColor().mul(variation.mul(.3).add(.75)).mul(bark), footBark, cracks.mul(.92).mul(white));
     const snow = summer ? float(0) : mix(t.g.mul(smoothstep(.2, .7, normalWorld.y)).mul(.45), smoothstep(.75, .95, normalWorld.y).mul(.6), isW);
     const leaves = t.rgb.mul(vec3(1, 1.05, .9)).mul(inner);
     m.colorNode = summer ? mix(leaves, woodCol, isW) : mix(mix(twig.mul(shade).mul(twigInner), woodCol, isW), color(SNOW_COLOR), snow);
     // Coverage raised by the texels per pixel: far off the twigs stay a haze, no shimmer.
     // Winter: the cut sits high on the strokes' soft edge, so near by a twig is its core only.
-    const texels = summer ? float(1.3) : clamp(uv().y.fwidth().mul(256 / 2.2), 1, 3.5).mul(.82);
+    const texels = summer ? float(1.3) : float(1);
     m.opacityNode = mix(t.a.mul(texels), float(1), isW).mul(levelMask(lo, hi));
     m.normalNode = mix(normalViewGeometry.add(vec3(0, 0, .9)).normalize(), normalViewGeometry, isW);
     m.name = `stand leafless ${level}`;
