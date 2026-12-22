@@ -1346,7 +1346,7 @@ def liftback(L, winter=True):
     # Tail: spoiler lip, a glass strip, tall lamps on the corners, plates, lower intake.
     box(parts, (0, 1.03, -1.99), (.8, 1.07, -1.9), PAINT, 'px py ny nz')
     pane(parts, V(0, .97, zT - .007), V(-1, 0, 0), V(0, 1, 0), 1.1, .08, .02, 1, GLASS)
-    box(parts, (.6, .66, zT - .012), (.86, 1.02, zT + .25), TAIL, 'nz px py ny', classes={'py': DARK})
+    box(parts, (.64, .7, zT - .012), (.86, 1.0, zT + .22), TAIL, 'nz px py ny', classes={'py': DARK})
     if det:
         box(parts, (0, .48, zT - .009), (.25, .6, zT), PLATE, 'nz')
         box(parts, (0, .44, zN - .01), (.25, .55, zN + .006), PLATE, 'pz')
