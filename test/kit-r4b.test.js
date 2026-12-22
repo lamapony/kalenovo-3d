@@ -30,9 +30,9 @@ test('every type has a crown in the proportions of the ref windows', () => {
     assert.ok(parts.some(p => p.role === 'insert') || name === 'west-032' || name === 'east-004', `${name} carries a contrasting insert`);
     assert.ok(parts.every(p => ['frame', 'crown', 'insert'].includes(p.role)));
   }
-  // Pediments: a level cornice across the whole width and a small pediment on it; frieze types
-  // and the arches have no triangle.
-  const ped = n => nalichnikParts(n, .92, 1.22).parts.some(p => p.tag === 'pediment' && !p.arch);
+  // Pediments: the cornice moulding itself bends up into the gable (LOOK-FIXES 1); frieze types
+  // and the arches have no gable.
+  const ped = n => nalichnikParts(n, .92, 1.22).parts.some(p => p.tag === 'moulding');
   assert.ok(ped('east-005') && ped('east-016') && ped('east-030') && !ped('east-007') && !ped('east-012'));
   assert.ok(nalichnikParts('east-004', .92, 1.22).parts.some(p => p.arch));
 });

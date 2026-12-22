@@ -235,8 +235,10 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
   // Casement: 3-bay modern plastic window when panes === 3 (house 45 upper window), else T-shaped переплёт.
   const sb = ctx.b('painted', at(x, y0, glassZ + .022));
   sb.setColor(frameC);
-  sb.box(ww, .055, .04, 0, .028, 0); sb.box(ww, .055, .04, 0, wh - .028, 0);
-  sb.box(.055, wh, .04, -ww / 2 + .028, wh / 2, 0); sb.box(.055, wh, .04, ww / 2 - .028, wh / 2, 0);
+  // The sash is painted like its casing (the paint mark; none on the family house).
+  const sashU = { uo: casingU(nal && nalichnikType(nal, spec.id) && spec.id !== 'tolstikhina-45' ? paintWear(spec.id) : null, false) };
+  sb.box(ww, .055, .04, 0, .028, 0, sashU); sb.box(ww, .055, .04, 0, wh - .028, 0, sashU);
+  sb.box(.055, wh, .04, -ww / 2 + .028, wh / 2, 0, sashU); sb.box(.055, wh, .04, ww / 2 - .028, wh / 2, 0, sashU);
   if (panes === 3 && blind) {
     const x1 = -ww / 2 + ww * .2, x2 = -ww / 2 + ww * .72;
     sb.box(.065, wh, .04, x1, wh / 2, .004);
@@ -250,9 +252,9 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
     // Modern multi-pane PVC window (east/022-024 S wide 3-pane shop windows): crisp vertical mullions.
     for (let i = 1; i < panes; i++) sb.box(.06, wh, .042, -ww / 2 + ww * i / panes, wh / 2, .005);
   } else {
-    sb.box(.045, wh * .68, .035, 0, wh * .34, .004);
-    sb.box(ww, .05, .035, 0, wh * .68, .004);
-    if (ww > .8) sb.box(.04, wh * .32, .03, -ww * .18, wh * .84, .004);
+    sb.box(.045, wh * .68, .035, 0, wh * .34, .004, sashU);
+    sb.box(ww, .05, .035, 0, wh * .68, .004, sashU);
+    if (ww > .8) sb.box(.04, wh * .32, .03, -ww * .18, wh * .84, .004, sashU);
   }
   const z = surf + .016;
   const typed = nal && nalichnikType(nal, spec.id);
@@ -349,7 +351,7 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
   const sh = W.shutters;
   const panels = sh?.panels ?? (typed ? NALICHNIK_TYPES[typed].panels : 'raised');
   if (sh && shutters && sh.type === 'wooden' && typed) {
-    typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, NALICHNIK_TYPES[typed].rows ?? 3, surf, wear);
+    typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, NALICHNIK_TYPES[typed].rows ?? 3, surf, wear, NALICHNIK_TYPES[typed].border);
   } else if (sh && shutters && sh.type === 'wooden' && panels !== 'raised') {
     // Shutters of plain casings: plain boarded leaves, leaves with three outlined
     // panels (white or a second colour), or leaves with three filled inset panels.
@@ -480,18 +482,19 @@ function typedNalichnik(ctx, at, x, y0, z, ww, wh, nal, typeName, wear, seed) {
 // Shutters of a typed наличник. Frame (stiles and rails) and panels set 1.7 cm back with a
 // moulding round each, tall, low, tall in the proportion 3:2:3 (two equal panels for rows 2);
 // plain: boards with two battens. Open leaves are as high as the sash and cover the side
-// boards of the casing; closed ones meet with a gap in the opening, an iron bar across.
-function typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, rows, surf, wear) {
+// boards of the casing; closed ones meet in a 4 mm joint, an iron bar across (not on raised).
+function typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, rows, surf, wear, border) {
   const UV = casingU(wear, false), UH = casingU(wear, true);
-  const shC = lin(sh.color), closed = !!sh.closed, pw = ww / 2 - (closed ? .006 : 0), ph = wh, fd = .035;
+  const shC = lin(sh.color), closed = !!sh.closed, pw = ww / 2 - (closed ? .002 : 0), ph = wh, fd = .035;
   const pc = lin(sh.panelColor ?? (panels === 'inset' ? '#e6d4b4' : '#e6e5df'));
-  const mould = panels === 'raised' ? brighten(shC, 1.18, .015) : pc;
+  // Raised: no line at all, the recessed panel shows by its shadow.
+  const mould = panels === 'raised' ? shC : pc;
   const zz = closed ? surf + .004 : z + .004 + CASING.depth + .004;
   const leaf = ctx.b('painted', at(x, y0, zz)), dd = ctx.b('paintedFine', at(x, y0, zz), 'detail');
   const share = rows === 2 ? [1, 1] : [3, 2, 3], sum = share.reduce((a, v) => a + v, 0);
   const sw = .055, rh = .055, inner = ph - rh * (share.length + 1);
   for (const side of [-1, 1]) {
-    const cx = closed ? side * (ww / 4 + .003) : side * (ww / 2 + pw / 2 + .004), x0 = cx - pw / 2;
+    const cx = closed ? side * (ww / 4 + .001) : side * (ww / 2 + pw / 2 + .004), x0 = cx - pw / 2;
     leaf.setColor(shC);
     if (panels === 'plain') {
       emitTris(leaf, boxTris({ x: cx, y: 0, w: pw, h: ph, d: fd * .8, z: 0 }), UV);
@@ -519,7 +522,7 @@ function typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, rows, surf, wear) 
       } else {
         // A moulding round the panel.
         dd.setColor(mould);
-        const t = .02, d = .007;
+        const t = border ? border * pw : .02, d = .007;
         emitTris(dd, shapeTris([[a, py], [b2, py], [b2, py + t], [a, py + t]], pz, d, { sides: false }), UH);
         emitTris(dd, shapeTris([[a, py + h - t], [b2, py + h - t], [b2, py + h], [a, py + h]], pz, d, { sides: false }), UH);
         emitTris(dd, shapeTris([[a, py + t], [a + t, py + t], [a + t, py + h - t], [a, py + h - t]], pz, d, { sides: false }), UV);
@@ -532,7 +535,7 @@ function typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, rows, surf, wear) 
     const hx = closed ? side * (ww / 2 - .07) : side * (ww / 2 + pw - .07);
     for (const hy of [ph * .16, ph * .84]) emitTris(dd, shapeTris([[hx - .06, hy - .011], [hx + .06, hy - .011], [hx + .06, hy + .011], [hx - .06, hy + .011]], fd, .003, { sides: false }), UH);
   }
-  if (closed && panels !== 'plain') {
+  if (closed && panels !== 'plain' && panels !== 'raised') {
     // Iron bar across the closed leaves, painted over darker.
     dd.setColor(brighten(shC, .5));
     emitTris(dd, boxTris({ x: 0, y: ph * .5 - .018, w: ww + .14, h: .036, d: .01, z: fd + .002 }), UH);

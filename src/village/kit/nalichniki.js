@@ -39,16 +39,16 @@ import { bez, scrollLine, partBounds, strokeOutline } from './casingGeom.js';
 export const NALICHNIK_TYPES = {
   'east-003': { cornice: 1.16, frieze: .21, ped: { foot: .59, rise: .29, hollow: 0 }, band: .08, steps: 2, straight: true, carve: 'plaque', apron: 'none', drops: false, panels: 'plain', roles: { cornice: 'insert' } },
   'east-004': { cornice: 1.17, frieze: .23, arch: { width: .9, rise: .25 }, carve: 'fleur', apron: 'none', drops: false, panels: 'plain' },
-  'east-005': { cornice: 1.07, frieze: .15, ped: { foot: .53, rise: .26, hollow: 0 }, band: .06, straight: true, line: 'under', carve: 'scrolls', apron: 'ogee', drops: true, panels: 'raised' },
-  'east-007': { cornice: 1.28, flare: true, frieze: .30, heavy: true, carve: 'diamond', apron: 'none', drops: false, panels: 'plain' },
-  'east-012': { cornice: 1.20, flare: true, frieze: .19, carve: 'herringbone', apron: 'none', drops: false, panels: 'outlined' },
+  'east-005': { cornice: 1.07, frieze: .15, ped: { foot: .53, rise: .26, hollow: 0 }, band: .06, straight: true, line: 'under', carve: 'scrolls', apron: 'board', drops: true, panels: 'raised' },
+  'east-007': { cornice: 1.28, flare: true, frieze: .30, heavy: true, carve: 'diamond', apron: 'legs', drops: false, panels: 'plain' },
+  'east-012': { cornice: 1.20, flare: true, frieze: .19, carve: 'herringbone', apron: 'none', drops: false, panels: 'outlined', border: .17 },
   'east-016': { cornice: 1.36, frieze: .29, ped: { foot: .43, rise: .19, hollow: 0 }, line: 'top', carve: 'darts', apron: 'none', drops: true, dropRole: 'insert', panels: 'outlined' },
   'east-019': { cornice: 1.22, frieze: .15, carve: 'bars', apron: 'none', drops: false, panels: 'outlined' },
-  'east-027': { cornice: 1.60, frieze: .30, wings: { rise: .22 }, archHead: true, carve: 'rosettes', apron: 'none', drops: false, panels: 'inset', rows: 2 },
-  'east-030': { cornice: 1.25, frieze: .18, ped: { foot: .30, rise: .17, hollow: .55 }, line: 'under', carve: 'vase', apron: 'scallop', drops: true, panels: 'outlined' },
-  'west-002': { cornice: 1.13, frieze: .22, ped: { foot: .34, rise: .24, hollow: .6 }, straight: true, carve: 'band', apron: 'ogee', drops: true, panels: 'raised' },
-  'west-024': { cornice: 1.28, frieze: .25, ped: { foot: .45, rise: .13, hollow: 0 }, steps: 2, carve: 'diamond-ped', apron: 'none', drops: false, panels: 'outlined' },
-  'west-032': { cornice: 1.20, frieze: .28, ped: { foot: .51, rise: .30, hollow: 0 }, band: .06, carve: 'none', apron: 'none', drops: false, panels: 'plain', roles: { cornice: 'insert' } },
+  'east-027': { cornice: 1.60, frieze: .30, wings: { rise: .22 }, archHead: true, carve: 'rosettes', apron: 'board', drops: false, panels: 'inset', rows: 2 },
+  'east-030': { cornice: 1.25, frieze: .18, ped: { foot: .30, rise: .17, hollow: .55 }, line: 'under', carve: 'vase', apron: 'scallop', drops: true, panels: 'outlined', border: .17 },
+  'west-002': { cornice: 1.13, frieze: .22, ped: { foot: .34, rise: .24, hollow: .6 }, straight: true, carve: 'band', apron: 'ogee', drops: true, dropL: .2, panels: 'raised' },
+  'west-024': { cornice: 1.28, frieze: .25, ped: { foot: .45, rise: .13, hollow: 0 }, steps: 2, carve: 'diamond-ped', apron: 'legs', drops: false, panels: 'outlined' },
+  'west-032': { cornice: 1.20, frieze: .28, ped: { foot: .51, rise: .30, hollow: 0 }, band: .06, carve: 'none', apron: 'legs', drops: false, panels: 'plain', roles: { cornice: 'insert' } },
 };
 export const NALICHNIK_TYPE_NAMES = Object.keys(NALICHNIK_TYPES);
 
@@ -272,8 +272,12 @@ export function nalichnikParts(typeName, ww, wh) {
     for (let i = 0; i < n; i++) for (let k = 1; k <= 4; k++) { const a = Math.PI * k / 4; pts.push([x0 + sw * i + sw * (1 - Math.cos(a)) / 2, ay - ah * .5 - Math.sin(a) * ah * (i === (n - 1) / 2 ? .5 : .35)]); }
     pts.push([W / 2 - .01, ay]);
     parts.push(shape(pts, .028, 0, 'frame', { tag: 'apron' }));
+  } else if (T.apron === 'board' || T.apron === 'legs') {
+    // A plain lower board; 'legs': the side boards run on below it as two short legs.
+    parts.push(box(0, ay - .05 * W, W, .05 * W, .028, 0, 'frame', { tag: 'apron' }));
+    if (T.apron === 'legs') for (const s of [-1, 1]) parts.push(box(s * (W / 2 - cw / 2), ay - .14 * W, cw, .09 * W, cd, 0, 'frame', { tag: 'leg' }));
   }
-  if (T.drops) for (const s of [-1, 1]) parts.push(drop(s * (W / 2 - .05 * W), ay, .1 * W, .17 * W, .04, 0, T.dropRole ?? 'frame'));
+  if (T.drops) for (const s of [-1, 1]) parts.push(drop(s * (W / 2 - .05 * W), ay, .1 * W, (T.dropL ?? .17) * W, .04, 0, T.dropRole ?? 'frame'));
   layer(parts);
   return { parts, top, W, wingSpan };
 }

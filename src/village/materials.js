@@ -40,7 +40,7 @@ export function pbrMaterial({ set, scale = [1, 1], tintNode = null, uvNode = nul
   if (tintNode) albedo = albedo.mul(tintNode);
   // Worn oil paint on the window casings and shutters (marked in their uv), nothing elsewhere.
   let roughWear = null;
-  if (wear) { const w = casingWear(albedo); albedo = w.xyz; roughWear = w.w; }
+  if (wear) { const w = casingWear(albedo, tintNode ?? vec3(1)); albedo = w.xyz; roughWear = w.w; }
   if (snow) albedo = snowCap(albedo, { threshold: snowThreshold });
   m.colorNode = albedo;
   if (useNormal) m.normalNode = normalMap(texture(t.normal, uvS), vec2(normalScale, normalScale));

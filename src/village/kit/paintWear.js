@@ -11,7 +11,9 @@ const WEATHER = [-.45, 0, .89];
 // Bare wood where the paint is gone: grey, weathered (linear albedo).
 const GREY_WOOD = [.2, .19, .17];
 
-export const casingWear = Fn(([albedo]) => {
+// tint: the paint's own colour; the paint covers the wood texture's brown (most of it).
+export const PAINT_COVER = .65;
+export const casingWear = Fn(([albedo, tint]) => {
   const res = vec4(vec3(albedo), 1).toVar();
   const u = uv().x;
   // Metres per pixel, taken before the branch (derivatives need uniform control flow): the fine
@@ -43,7 +45,7 @@ export const casingWear = Fn(([albedo]) => {
     const rim = smoothstep(thr.sub(.06), thr, c).sub(chip).mul(float(1).sub(smoothstep(.004, .012, fp)));
     const grain = mx_noise_float(vec3(across.mul(90), along.mul(1.5), 5.3)).mul(.25).mul(float(1).sub(smoothstep(.004, .012, fp))).add(.9);
     const wood = vec3(...GREY_WOOD).mul(grain);
-    let col = vec3(albedo).mul(brush.add(1)).mul(float(1).sub(crack.mul(.4))).mul(float(1).sub(rim.mul(.18)));
+    let col = mix(vec3(albedo), vec3(tint), PAINT_COVER).mul(brush.add(1)).mul(float(1).sub(crack.mul(.4))).mul(float(1).sub(rim.mul(.18)));
     col = mix(col, wood, chip);
     // Soft gloss of the oil paint (roughness x .8), bare wood rough.
     res.assign(vec4(col, mix(float(.8), float(1.15), chip)));
