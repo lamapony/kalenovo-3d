@@ -173,6 +173,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     const rig = quadrupedRig({ height: dog.heightM, length: dog.lengthM });
     const coatQuality = params.quality === 'low' ? 'low' : 'high';
     const coat = coatLook(atmosphere?.look);
+    // The reflection keeps the lower life gain, not the coat's: it is what greys the dark saddle.
     dogs = createDogMesh(dog, rig, {
       snowFill: look.snowFill * coat.gain / gain, albedo: look.albedo * coat.gain / gain, gloss: look.gloss, chroma: coat.chroma,
       coat: true, furShells: FUR_SHELLS[coatQuality], furScale: FUR_SCALE[coatQuality],
