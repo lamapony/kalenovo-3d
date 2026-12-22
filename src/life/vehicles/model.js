@@ -4,11 +4,13 @@
 // with smooth side normals, vertex colours (linear). Every vertex carries `part` (PART) and `pivot`
 // (its wheel centre; origin for the body), so the rig can spin and steer the wheels.
 
-// paint: body panels in the instance's paint (vehicles/types.js palettes; the vertex colour is a shade).
-export const PART = Object.freeze({ body: 0, wheelFL: 1, wheelFR: 2, wheelRL: 3, wheelRR: 4, lamp: 5, glass: 6, paint: 7 });
-// One interleaved vertex buffer: position 3, normal 3, color 3, part 1, pivot 3.
-export const VERTEX_STRIDE = 13;
-export const VERTEX_OFFSETS = Object.freeze({ position: [0, 3], normal: [3, 3], color: [6, 3], part: [9, 1], pivot: [10, 3] });
+// paint: body panels in the instance's paint (vehicles/types.js palettes; the vertex colour is a shade);
+// lamp: tail lamps (brake glow); head: headlights (lit at dusk and night on the moving vehicles).
+export const PART = Object.freeze({ body: 0, wheelFL: 1, wheelFR: 2, wheelRL: 3, wheelRR: 4, lamp: 5, glass: 6, paint: 7, head: 8 });
+// One interleaved vertex buffer: position 3, normal 3, color 3, part 1, pivot 3, surface 1 (the
+// Blender models' surface class, glb.js SURFACE; 0 painted steel on the procedural fallbacks).
+export const VERTEX_STRIDE = 14;
+export const VERTEX_OFFSETS = Object.freeze({ position: [0, 3], normal: [3, 3], color: [6, 3], part: [9, 1], pivot: [10, 3], surface: [13, 1] });
 // Measured UAZ-469 proportions (m), rounded.
 export const VEHICLE_DIMS = Object.freeze({ length: 4.1, width: 1.8, height: 2.0, wheelbase: 2.38, track: 1.44, wheelRadius: .39, wheelWidth: .24, clearance: .3 });
 
@@ -119,7 +121,7 @@ export function createBuilder() {
     },
     build() {
       const vertices = pos.length / 3, interleaved = new Float32Array(vertices * VERTEX_STRIDE);
-      const src = { position: pos, normal: nor, color: col, part, pivot };
+      const src = { position: pos, normal: nor, color: col, part, pivot, surface: new Array(vertices).fill(0) };
       for (const [name, [offset, size]] of Object.entries(VERTEX_OFFSETS))
         for (let i = 0; i < vertices; i++) for (let k = 0; k < size; k++) interleaved[i * VERTEX_STRIDE + offset + k] = src[name][i * size + k];
       return { interleaved, vertices, triangles: vertices / 3, position: new Float32Array(pos), part: new Float32Array(part), pivot: new Float32Array(pivot) };
@@ -144,7 +146,9 @@ export function buildUazGeometry(colors = UAZ_COLORS, dims = VEHICLE_DIMS) {
   for (const s of [-1, 1]) b.box([s > 0 ? .64 : -hw + .01, .84, .72], [s > 0 ? hw - .01 : -.64, .93, zBody - .02], K.body, 'px nx py ny pz nz');
   // Grille slots and round-ish headlights in the front panel, thin bumpers, tail lamps.
   b.box([-.34, .68, zBody - .04], [.34, 1.02, zBody - .015], K.grille, 'pz');
+  b.set(PART.head);
   for (const s of [-1, 1]) b.box([s * .5 - .09, .82, zBody - .04], [s * .5 + .09, .98, zBody - .005], K.lamp, 'pz');
+  b.set(PART.body);
   b.box([-hw, .46, zBody - .04], [hw, .57, hl], K.dark, 'px nx py ny pz nz');
   b.box([-hw, .46, -hl], [hw, .57, -zBody + .04], K.dark, 'px nx py ny pz nz');
   // Windshield frame and glass, the tall glass band of the cab, its pillars, a thin top.

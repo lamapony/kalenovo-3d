@@ -30,6 +30,14 @@ test('life=1 with houses: 14 people, 4 cows, 3 dogs and 4 cars at density 1, one
     if (m.name === 'life dogs') { assert.ok(m.castShadow); continue; }
     const twin = m.children[0];
     assert.ok(!m.castShadow && twin?.isInstancedMesh && twin.castShadow && twin.layers.mask === 1 << SHADOW_LAYER, m.name);
+    if (m.name.startsWith('life vehicles')) {
+      // Vehicles: far mesh, its shadow twin and a near mesh (vehicles/mesh.js); each has its own
+      // instance buffer, the twin draws the far mesh's vertex data.
+      const near = m.children[1];
+      assert.ok(near?.isInstancedMesh && !near.castShadow && near.layers.mask === m.layers.mask && near.material === m.material, m.name);
+      assert.ok(twin.geometry.attributes.position.data === m.geometry.attributes.position.data && twin.material === m.material && twin.count <= m.count + near.count, m.name);
+      continue;
+    }
     assert.ok(twin.geometry === m.geometry && twin.material === m.material && twin.count <= m.count, m.name);
   }
   const big = make({ lifeDensity: 2 }).stats();
@@ -129,15 +137,17 @@ test('life.dispose disposes people, cows, village dogs, vehicles and their shado
     }
   });
   const meshDisposes = new Map();
-  for (const m of [...instancedParents, ...twins]) {
+  for (const m of new Set([...instancedParents, ...twins])) {
     const orig = m.dispose.bind(m);
     meshDisposes.set(m, 0);
     m.dispose = () => { meshDisposes.set(m, meshDisposes.get(m) + 1); orig(); };
   }
-  assert.equal(twins.length, 7, '3 vehicle types + people + cows + village dogs + horses each have a shadow twin');
+  // 3 vehicle types + people + cows + village dogs + horses each have a shadow twin; the vehicle
+  // types also a near mesh (vehicles/mesh.js).
+  assert.equal(twins.length, 10, 'shadow twins and the vehicles\' near meshes');
   // The player's coat is shading on the dog mesh, no shell mesh (FUR_SHELLS 0).
   assert.equal(coats.length, 0, 'the player dog draws no coat shells');
-  assert.equal(geos.size, 9, '7 instanced kinds + player dog + contact shadows');
+  assert.equal(geos.size, 15, '7 instanced kinds (vehicles three each: far, near, shadow) + player dog + contact shadows');
   assert.equal(mats.size, 9);
 
   life.dispose();

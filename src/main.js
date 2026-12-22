@@ -247,6 +247,8 @@ async function start() {
   previous = performance.now(); // the loop's first dt starts now, not at the warm-up frame
   renderer.setAnimationLoop(frame);
   sound?.start();
+  // The Blender vehicles load after the first frame is on screen (the procedural ones drive till then).
+  requestAnimationFrame(() => life?.loadVehicles?.());
   status.hidden = true; enter.disabled = false;
   announce(document.querySelector('#announce'), 'Пейзаж готов. Начать прогулку');
   console.info(`Kalenovo: ${backend}, ${params.quality} quality (${post.enabled.join(', ')}), ${params.tod}; sun ${atmosphere.sun.elevation.toFixed(1)}° high, azimuth ${atmosphere.sun.azimuth.toFixed(0)}°; ${houses.rects.length} deduplicated houses, ${paths.exclusions.length} path segments.`);

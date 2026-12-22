@@ -15,6 +15,7 @@ export const TRIANGLE_RANGE = Object.freeze([1000, 2200]);
 const COMPONENTS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
 const TYPES = {
   5126: [Float32Array, 1], 5125: [Uint32Array, 0], 5123: [Uint16Array, 65535], 5121: [Uint8Array, 255],
+  5122: [Int16Array, 32767], 5120: [Int8Array, 127], // signed: KHR_mesh_quantization (vehicles.glb)
 };
 
 export function parseGlb(buffer) {
@@ -33,8 +34,8 @@ export function parseGlb(buffer) {
   return { json, bin };
 }
 
-// Accessor -> plain array of numbers (normalized integers mapped to 0..1).
-function readAccessor({ json, bin }, index) {
+// Accessor -> plain array of numbers (normalized integers mapped to 0..1, signed ones to -1..1).
+export function readAccessor({ json, bin }, index) {
   const acc = json.accessors?.[index];
   if (!acc) throw new Error(`accessor ${index}`);
   const [Type, scale] = TYPES[acc.componentType] ?? [];
@@ -43,23 +44,27 @@ function readAccessor({ json, bin }, index) {
   const bv = json.bufferViews[acc.bufferView], stride = bv.byteStride ?? Type.BYTES_PER_ELEMENT * size;
   const base = (bv.byteOffset ?? 0) + (acc.byteOffset ?? 0), out = new Array(acc.count * size);
   const view = new DataView(bin.buffer, bin.byteOffset, bin.byteLength);
-  const get = { 5126: o => view.getFloat32(o, true), 5125: o => view.getUint32(o, true), 5123: o => view.getUint16(o, true), 5121: o => view.getUint8(o) }[acc.componentType];
+  const get = {
+    5126: o => view.getFloat32(o, true), 5125: o => view.getUint32(o, true), 5123: o => view.getUint16(o, true), 5121: o => view.getUint8(o),
+    5122: o => view.getInt16(o, true), 5120: o => view.getInt8(o),
+  }[acc.componentType];
   const norm = acc.normalized && scale > 1 ? scale : 1;
+  const low = norm > 1 && (acc.componentType === 5122 || acc.componentType === 5120) ? -1 : -Infinity;
   if (base + stride * (acc.count - 1) + Type.BYTES_PER_ELEMENT * size > bin.byteLength) throw new Error(`accessor ${index} range`);
   for (let i = 0; i < acc.count; i++)
-    for (let c = 0; c < size; c++) out[i * size + c] = get(base + i * stride + c * Type.BYTES_PER_ELEMENT) / norm;
+    for (let c = 0; c < size; c++) out[i * size + c] = Math.max(low, get(base + i * stride + c * Type.BYTES_PER_ELEMENT) / norm);
   return { data: out, size };
 }
 
 // Column-major 4x4 helpers (glTF convention).
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-function multiply(a, b) {
+export const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+export function multiply(a, b) {
   const out = new Array(16);
   for (let c = 0; c < 4; c++)
     for (let r = 0; r < 4; r++) out[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
   return out;
 }
-function localMatrix(node) {
+export function localMatrix(node) {
   if (node.matrix) return node.matrix;
   const [x, y, z, w] = node.rotation ?? [0, 0, 0, 1], [sx, sy, sz] = node.scale ?? [1, 1, 1], [tx, ty, tz] = node.translation ?? [0, 0, 0];
   return [

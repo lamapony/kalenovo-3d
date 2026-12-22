@@ -30,6 +30,10 @@ import { cullInstances, ACTOR_DRAW_DISTANCE, VEHICLE_DRAW_DISTANCE, SHADOW_DISTA
 // The player dog is the Blender model (public/models/player-dog.glb) once it has loaded and
 // validated; until then it draws at scale 0, and on any failure it is the procedural model.
 // loadDogModel(dog) -> Promise<geometry> | null (null: procedural) is injectable for tests.
+// The vehicles are the Blender models (public/models/vehicles.glb, vehicles/glb.js) once
+// life.loadVehicles() (main.js, after the first frame) has fetched and validated them; until then,
+// and for any type that fails, the procedural ones drive. loadVehicleModels(types, lods) ->
+// Promise<{[type]: levels}> | null (null: procedural) is injectable for tests.
 // surface(x, z): the drawn walk surface (roads, verge lips, curbs; paths.walkSurface) the dog
 // stands on and its camera keeps clear of; the terrain ground without it.
 // Lane graph (graph/laneGraph.js) of the drawn roads: built from osm (features already aligned as in
@@ -56,7 +60,7 @@ import { cullInstances, ACTOR_DRAW_DISTANCE, VEHICLE_DRAW_DISTANCE, SHADOW_DISTA
 // turn to it, wave or step aside; cows trot to the far verge; horses run off and look back; village dogs bark back (life.on
 // 'villageBark' {x, z, distance} for main.js's sound) and trot over; a stopped or slow car near the
 // dog gives one short reply beep (sound/horn.js replyPlan). Nothing reacts under lifeFreeze.
-export function createLife({ params = {}, meta, ground = () => 0, surface = null, osm = null, houses, atmosphere, renderer = null, loadDogModel = defaultDogModel, sound = null } = {}) {
+export function createLife({ params = {}, meta, ground = () => 0, surface = null, osm = null, houses, atmosphere, renderer = null, loadDogModel = defaultDogModel, loadVehicleModels = defaultVehicleModels, sound = null } = {}) {
   const enabled = params.life === 1;
   const group = new THREE.Group();
   group.name = 'life';
@@ -80,7 +84,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     // Cars and actors step together (freeze is handled here, so both hold at the same time).
     traffic = createTraffic({ graph, ground: surface ?? ground, seed: params.lifeSeed ?? 1, max, view });
     // One InstancedMesh per vehicle type the fleet can spawn, capacity the fleet (hidden at count 0).
-    vehicles = traffic.types.map(type => createVehicleMesh({ type, capacity: max, ...look }));
+    vehicles = traffic.types.map(type => createVehicleMesh({ type, capacity: max, quality: params.quality === 'low' ? 'low' : 'high', ...look }));
     for (const m of vehicles) group.add(m.mesh);
   }
   // Eye and visibility of distance culling: the camera once known, the start spawn before.
@@ -93,7 +97,13 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     cullInstances(states, eye, { draw: distance, shadow: SHADOW_DISTANCE, visible: ctx.visible }, culled);
     mesh.update(culled.list, culled.casters);
   };
-  function drawVehicles() { for (const m of vehicles) draw(m, traffic.instancesOf(m.type), VEHICLE_DRAW_DISTANCE); }
+  function drawVehicles() {
+    for (const m of vehicles) {
+      cullInstances(traffic.instancesOf(m.type), eye, { draw: VEHICLE_DRAW_DISTANCE, shadow: SHADOW_DISTANCE, visible: ctx.visible }, culled);
+      m.update(culled.list, culled.casters, eye);
+    }
+  }
+  let vehicleLoad = null;
   if (vehicles) drawVehicles();
   // Actors need the house and fence colliders (main.js passes houses); without them, cars only.
   if (live && houses?.rects) {
@@ -311,6 +321,16 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     blockers,
     // Settles once the player dog model is final (glb or procedural fallback).
     get ready() { return ready; },
+    // Fetches the Blender vehicles once (main.js calls it after the first frame); resolves to the
+    // number of types switched (0 on failure, the procedural ones keep driving).
+    loadVehicles() {
+      if (vehicleLoad) return vehicleLoad;
+      const loading = vehicles && !disposed ? loadVehicleModels(traffic.types, params.quality === 'low' ? ['mid', 'far'] : ['near', 'far']) : null;
+      vehicleLoad = Promise.resolve(loading)
+        .then(models => (disposed || !models ? 0 : vehicles.filter(m => models[m.type] && m.setModels(models[m.type])).length))
+        .catch(error => { if (!disposed) console.warn(`life: vehicle models unusable (${error?.message ?? error}), keeping the procedural vehicles`); return 0; });
+      return vehicleLoad;
+    },
     dispose() {
       if (disposed) return;
       disposed = true;
@@ -349,6 +369,15 @@ function lumaRange(color) {
 const START_YAW = 1.75;
 // Player radii as vehicle obstacles, and the margin of the vehicle footprint for the player's centre.
 const DOG_RADIUS = .3, WALKER_RADIUS = .35, BLOCK_MARGIN = .3;
+
+// Browser only; ?vehicleModel=procedural keeps the procedural vehicles. A type whose levels fail
+// validation keeps its procedural model (one warning).
+function defaultVehicleModels(types, lods) {
+  if (typeof document === 'undefined' || typeof location === 'undefined') return null;
+  if (new URLSearchParams(location.search).get('vehicleModel') === 'procedural') return null;
+  const onError = (error, type) => console.warn(`life: ${type} model unusable (${error?.message ?? error}), keeping the procedural one`);
+  return import('./vehicles/glb.js').then(m => m.fetchVehicleModels(`${import.meta.env.BASE_URL}models/vehicles.glb`, types, { lods, onError }));
+}
 
 // Browser only; ?dogModel=procedural keeps the procedural dog.
 function defaultDogModel(dog) {
