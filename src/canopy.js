@@ -79,10 +79,11 @@ export function addStandRamp(grid, ramp = EDGE_RAMP) {
     const comp = [s]; seen[s] = 1; stack.push(s);
     while (stack.length) {
       const k = stack.pop(), x = k % n, z = (k - x) / n;
-      for (const m of [x > 0 ? k - 1 : -1, x < n - 1 ? k + 1 : -1, z > 0 ? k - n : -1, z < n - 1 ? k + n : -1]) {
-        if (m < 0 || seen[m] || !d[m * 4 + 2]) continue;
-        seen[m] = 1; stack.push(m); comp.push(m);
-      }
+      const visit = m => { if (!seen[m] && d[m * 4 + 2]) { seen[m] = 1; stack.push(m); comp.push(m); } };
+      if (x > 0) visit(k - 1);
+      if (x < n - 1) visit(k + 1);
+      if (z > 0) visit(k - n);
+      if (z < n - 1) visit(k + n);
     }
     if (comp.length < minCells) for (const k of comp) small[k] = 1;
   }

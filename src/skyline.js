@@ -101,6 +101,10 @@ export function pickEdgeTrees({ grid, ground, quality = 'high' }) {
   const { width: n, cell, x0, z0, data } = grid, out = [];
   const cols = Math.floor(n * cell / E.spacing);
   for (let j = 0; j < cols; j++) for (let i = 0; i < cols; i++) {
+    // Quick reject (same result): the jittered point's four cells include the cell of the
+    // unjittered centre (within jitter + cell / 2 < cell on each axis), so that one must be wood.
+    const cx = Math.floor((i + .5) * E.spacing / cell), cz = Math.floor((j + .5) * E.spacing / cell);
+    if (cx >= n || cz >= n || !data[(cz * n + cx) * 4 + 2]) continue;
     const x = x0 + (i + .5 + (hash2(i, j, 53) - .5) * 2 * E.jitter / E.spacing) * E.spacing;
     const z = z0 + (j + .5 + (hash2(i, j, 59) - .5) * 2 * E.jitter / E.spacing) * E.spacing;
     const gx = Math.floor((x - x0) / cell), gz = Math.floor((z - z0) / cell);
