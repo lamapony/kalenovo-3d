@@ -63,6 +63,20 @@ function turn(d, a, phi, up) {
 // Detail by quality: segments of a tree limb; a shrub's stems (from, to) and how many of them carry wood.
 export const SHRUB = { high: { stems: [16, 22], wood: 4 }, low: { stems: [15, 17], wood: 2 } };
 export const LIMB_SEGS = { high: 4, low: 2 };
+// A limb's tip: radius at the very end (.5 cm thick), reached over at most its last LIMB_TIP m.
+export const TIP_R = .0025, LIMB_TIP = .8;
+
+// The point of a polyline nearest to q.
+function nearestOn(pts, q) {
+  let best = pts[0], bd = Infinity;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i], ab = sub(pts[i + 1], a), l2 = ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2 || 1;
+    const t = Math.max(0, Math.min(1, ((q[0] - a[0]) * ab[0] + (q[1] - a[1]) * ab[1] + (q[2] - a[2]) * ab[2]) / l2)), p = add(a, ab, t);
+    const d = len(sub(p, q));
+    if (d < bd) { bd = d; best = p; }
+  }
+  return best;
+}
 
 // spec: { seed, kind: 'tree' | 'shrub' | 'old', x, z, ground, outline (gardenOutline(t, CROWN)), quality, foot }.
 export function bareTree({ seed, kind = 'tree', x, z, ground, outline, quality = 'high', foot = null }) {
@@ -82,7 +96,7 @@ export function bareTree({ seed, kind = 'tree', x, z, ground, outline, quality =
   const fits = (q, loose) => ovalDistance(limitOuter, q) <= 1 || (loose && q[1] < limitOuter.cy && Math.hypot(q[0] - o.cx, q[2] - o.cz) <= limitOuter.rh * .6);
   const card = (p, d, h, rollAngle = null, cap = .45 * size, loose = false) => {
     const hl = Math.min(h, cap), hh = loose && fits(add(p, d, hl), true) ? hl : clampLength(limitOuter, p, d, hl, 1);
-    if (hh < .05) return false;
+    if (hh < .05) return null;
     let s;
     if (rollAngle === null) s = norm(cross(d, turn([0, 1, 0], 1.2, crand() * 6.28, 0)));
     else {
@@ -94,8 +108,8 @@ export function bareTree({ seed, kind = 'tree', x, z, ground, outline, quality =
     const c = { p, d, s: len(s) ? s : [1, 0, 0], w: hh * (rollAngle === null ? .42 + crand() * .16 : loose ? .5 + crand() * .12 : .8 + crand() * .15), h: hh };
     // Whole card inside the outer oval: shrink it about its base until every corner is.
     for (let k = 0; k < 12 && cardCorners(c).some(q => !fits(q, loose)); k++) { c.w *= .85; c.h *= .85; }
-    if (cardCorners(c).every(q => fits(q, loose)) && c.h >= .04) { cards.push(c); return true; }
-    return false;
+    if (cardCorners(c).every(q => fits(q, loose)) && c.h >= .04) { cards.push(c); return c; }
+    return null;
   };
   if (kind === 'shrub') {
     // Currant or bird cherry: SHRUB stems of .6..1.4 cm from a foot of 20..40 cm, each leaning out
@@ -161,15 +175,8 @@ export function bareTree({ seed, kind = 'tree', x, z, ground, outline, quality =
     }
     return pts;
   };
-  const at = (pts, t) => { const m = pts.length - 1, f = t * m, i = Math.min(m - 1, Math.floor(f)), u = f - i; return pts[i].map((v, k) => v + (pts[i + 1][k] - v) * u); };
   const pushR = (pts, rs, gen, parent, atIdx) => { branches.push({ pts, r: rs, gen, parent, at: atIdx }); return branches.length - 1; };
   let roll = 0;
-  // A twig card from t along branch bi, out along its direction turned aside by 10..35 degrees.
-  const twigCard = (bi, t, h) => {
-    const b = branches[bi], m = b.pts.length - 1, bd = norm(sub(b.pts[m], b.pts[0]));
-    const d = turn(bd, .17 + crand() * .44, crand() * 6.28, .1);
-    card(at(b.pts, t), d, h, roll++ % 2 ? Math.PI / 2 + (crand() - .5) * .5 : (crand() - .5) * .5);
-  };
   // Trunk: from the foot to the fork, crooked a little, hardly tapering.
   const fx = foot ? foot[0] : x, fz = foot ? foot[1] : z;
   const forkY = ground + H * (.18 + random() * .07), k = foot ? .45 : 1;
@@ -209,34 +216,57 @@ export function bareTree({ seed, kind = 'tree', x, z, ground, outline, quality =
     // The tube: LIMB_SEGS pieces (on high one per joint, at most 6, so side wood starts at a joint);
     // the side branches sit at joints every 70 cm (high) or 1 m (low) along the limb's real path.
     const limbLen = (fine.length - 1) * h, nj = Math.min(6, Math.max(LIMB_SEGS[high ? 'high' : 'low'], Math.ceil(limbLen / (high ? .7 : 1))));
-    const segs = high ? nj : LIMB_SEGS.low, pts = [];
+    const segs = nj, pts = [];
     for (let j = 0; j <= segs; j++) pts.push(fine[Math.round(j / segs * (fine.length - 1))]);
-    const m = pts.length - 1, rb = Math.min(.0225 * H, .65 * branches[trunk].r[ai]);
-    const limb = pushR(pts, pts.map((_, j) => rb * (1 - .8 * j / m)), 0, trunk, ai);
+    // The limb ends inside a twig card that goes on in its own direction (at most 10 degrees off);
+    // a tip where no card fits is pulled back (the last piece shortened, then dropped).
+    let tipCard = null;
+    for (let tries = 0; tries < 10 && !tipCard; tries++) {
+      const mm = pts.length - 1, tdir = norm(sub(pts[mm], pts[mm - 1]));
+      tipCard = card(pts[mm], turn(tdir, .05 + crand() * .12, crand() * 6.28, 0), limbLen * (.3 + crand() * .15), roll++ % 2 ? Math.PI / 2 + (crand() - .5) * .5 : (crand() - .5) * .5);
+      if (tipCard) break;
+      const seg = len(sub(pts[mm], pts[mm - 1]));
+      if (seg > .2) pts[mm] = add(pts[mm - 1], tdir, seg * .6); else if (pts.length > 2) pts.pop(); else break;
+    }
+    if (!tipCard) continue;
+    // Thinner out along the limb, and over the last piece (at most .8 m, LIMB_TIP) down to TIP_R.
+    const m0 = pts.length - 1, rb = Math.min(.0225 * H, .65 * branches[trunk].r[ai]);
+    const radii = pts.map((_, j) => (j === m0 ? Math.min(TIP_R, rb * .2) : rb * (1 - .8 * j / m0)));
+    const last = len(sub(pts[m0], pts[m0 - 1]));
+    if (last > LIMB_TIP) {
+      const k = 1 - LIMB_TIP / last;
+      pts.splice(m0, 0, add(pts[m0 - 1], sub(pts[m0], pts[m0 - 1]), k));
+      radii.splice(m0, 0, rb * (1 - .8 * (m0 - 1 + k) / m0));
+    }
+    const limb = pushR(pts, radii, 0, trunk, ai);
+    tipCard.on = { branch: limb };
     const onFine = f => { const g = f * (fine.length - 1), i0 = Math.min(fine.length - 2, Math.floor(g)), u = g - i0; return fine[i0].map((v, k) => v + (fine[i0 + 1][k] - v) * u); };
     // Side branches at the joints from .15 of the limb on, alternating: a short first piece of wood
     // (high, where thick enough to read), then the twig card carries it on; a third order as cards.
     for (let j = 1; j < nj; j++) {
-      const f = j / nj, p = onFine(f), side = j % 2 ? 1 : -1, pd = norm(sub(onFine(Math.min(1, f + .5 / nj)), onFine(Math.max(0, f - .5 / nj))));
+      if (high && j >= m0) break;
+      const f = j / nj, p = nearestOn(pts, onFine(f)), side = j % 2 ? 1 : -1, pd = norm(sub(onFine(Math.min(1, f + .5 / nj)), onFine(Math.max(0, f - .5 / nj))));
       const dir = turn(pd, (40 + random() * 20) * Math.PI / 180, (side > 0 ? 0 : Math.PI) + (random() - .5) * 1.2, .15);
       const L = limbLen * (.35 + random() * .15) * (1 - .35 * f);
       const rHere = rb * (1 - .8 * f), rs = Math.min(.009 * H, .65 * rHere);
-      let base = p;
+      let base = p, owner = limb, wood = 0;
       const bd = dir;
       if (high && rs >= .016 && f < .6) {
         const sp = crooked(pts[j], dir, L * .45, 1, 0, 0);
-        if (sp.length > 1) { pushR(sp, [Math.min(rs, .65 * branches[limb].r[j]), rs * .7], 1, limb, j); base = sp[1]; }
+        if (sp.length > 1) { owner = pushR(sp, [Math.min(rs, .65 * branches[limb].r[j]), rs * .7], 1, limb, j); base = sp[1]; wood = len(sub(sp[1], sp[0])); }
       }
       // The rest of the side branch: a card along it, one or two more turned off it (the third order).
-      card(base, turn(bd, (random() - .5) * .2, random() * 6.28, .05), L * (high ? .95 : 1.2), roll++ % 2 ? Math.PI / 2 : 0);
+      const sc = card(base, turn(bd, (random() - .5) * .2, random() * 6.28, .05), L * (high ? .95 : 1.2), roll++ % 2 ? Math.PI / 2 : 0);
+      if (sc) sc.on = { branch: owner };
       for (const sgn of high && f < .7 ? [1, -1] : [side]) {
         const d3 = turn(bd, (40 + random() * 20) * Math.PI / 180, (sgn > 0 ? 0 : Math.PI) + (random() - .5) * 1.2, .12);
-        const p3 = base !== p ? add(base, bd, -L * .2 * random()) : add(base, bd, L * (.2 + random() * .25));
-        card(p3, d3, L * (.65 + random() * .25), roll++ % 2 ? Math.PI / 2 + (crand() - .5) * .5 : (crand() - .5) * .5);
+        // The third order sits on wood: back along the side branch's wood, or along the side card's own twig.
+        const k3 = random();
+        const p3 = wood ? add(base, bd, -Math.min(wood, L * .2) * k3) : sc ? add(sc.p, sc.d, Math.min(sc.h * .8, L * (.2 + k3 * .25))) : p;
+        const c3 = card(p3, d3, L * (.65 + random() * .25), roll++ % 2 ? Math.PI / 2 + (crand() - .5) * .5 : (crand() - .5) * .5);
+        if (c3) c3.on = wood ? { branch: owner } : sc ? { card: cards.indexOf(sc) } : { branch: limb };
       }
     }
-    // The limb's own tip.
-    twigCard(limb, 1, limbLen * (.3 + crand() * .15));
   }
   return { branches, cards, snow };
 }

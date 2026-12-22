@@ -162,10 +162,10 @@ test('bare trees: side branches along the whole limb, a child never thicker than
       // No pole: the longest stretch of a limb without twigs or a side branch (from the fork,
       // between them, to the tip) is under 2.8 m (the brief: never 3 m; below the summer crown the
       // limb is bare, as twigs may not leave it), under 1.6 m inside the crown, and the outer half always has twigs.
-      const kids = t.branches.filter(c => c.parent === bi).map(c => c.at / (b.pts.length - 1));
+      const kids = t.branches.filter(c => c.parent === bi).map(c => project({ p: b.pts[c.at] }));
       const at = [0, ...[...along, ...kids].sort((a, c) => a - c), 1];
       const gap = Math.max(...at.slice(1).map((v, k) => v - at[k])) * L;
-      assert.ok(gap < 2.8, `${r.id}: ${gap.toFixed(2)} m of limb without a twig`);
+      assert.ok(gap < 2.8, `${r.id}: ${gap.toFixed(2)} m of limb without a twig ${quality} L=${L.toFixed(2)} at=${at.map(v => v.toFixed(2))} pts=${b.pts.length}`);
       // Inside the summer crown (the twigs may not leave it) the gaps are short.
       const outer = gardenOutline({ x: r.x, y: 0, z: r.z, scale: r.local.scale ?? 1, angle: (r.local.seed % 628) / 100, shrub: false, bush: false }, OUTLINE);
       const enter = b.pts.findIndex(p => ovalDistance(outer, p) <= 1) / (b.pts.length - 1);
@@ -226,5 +226,56 @@ test('bare shrubs: 14..22 stems from a foot of 20..40 cm, each bent out in two p
     assert.ok(new Set(dirs.map(a => Math.round(a * 4))).size >= 8, `${r.id}: stems all lean the same few ways`);
     assert.equal(t.snow.length, 1);
     assert.ok(t.snow[0].r >= .2 && t.snow[0].h > 0 && t.snow[0].h <= .1);
+  }
+});
+
+// LOOK-FIXES part 2: limbs end thin inside a twig card going on their way; card bases sit on wood.
+function distToPolyline(pts, q) {
+  let best = Infinity;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i], b = pts[i + 1], ab = b.map((v, k) => v - a[k]), l2 = ab.reduce((s, v) => s + v * v, 0) || 1;
+    const t = Math.max(0, Math.min(1, ab.reduce((s, v, k) => s + v * (q[k] - a[k]), 0) / l2));
+    best = Math.min(best, Math.hypot(...a.map((v, k) => v + ab[k] * t - q[k])));
+  }
+  return best;
+}
+const seedSpecs = () => {
+  const out = [];
+  for (let seed = 1; seed <= 200; seed++) for (const kind of ['tree', 'old']) {
+    const S = 2 + (seed % 7) * .5, x = seed * 3.1, z = -seed * 1.7;
+    const outline = kind === 'old' ? { cx: x, cy: 1.15 * S * 1.6, cz: z, rh: S * 1.6, rv: .8 * S * 1.6 } : gardenOutline({ x, y: 0, z, scale: .6 + (seed % 9) * .12, angle: seed * .7, shrub: false, bush: false }, CROWN);
+    out.push({ seed, kind, x, z, ground: 0, outline, quality: seed % 4 ? 'high' : 'low' });
+  }
+  return out;
+};
+
+test('bare trees: every limb tapers over its last .8 m to .5 cm and ends inside a twig card going on its way (200 seeds)', () => {
+  for (const spec of seedSpecs()) {
+    const t = bareTree(spec);
+    t.branches.forEach((b, i) => {
+      if (b.gen !== 0 || b.parent < 0) return;
+      const m = b.pts.length - 1, id = `${spec.kind} ${spec.seed} limb ${i}`;
+      assert.ok(b.r[m] <= .0025 + 1e-9, `${id}: tip ${b.r[m]}`);
+      for (let j = 1; j <= m; j++) assert.ok(b.r[j] <= b.r[j - 1] + 1e-9, `${id} thickens`);
+      const lastLen = Math.hypot(...b.pts[m].map((v, k) => v - b.pts[m - 1][k]));
+      assert.ok(lastLen <= .8 + 1e-6, `${id}: last piece ${lastLen.toFixed(2)} m`);
+      const dir = b.pts[m].map((v, k) => (v - b.pts[m - 1][k]) / lastLen);
+      const tip = t.cards.find(c => c.on?.branch === i && Math.hypot(...c.p.map((v, k) => v - b.pts[m][k])) < 1e-9);
+      assert.ok(tip, `${id}: no card at the tip`);
+      assert.ok(tip.d.reduce((s, v, k) => s + v * dir[k], 0) > Math.cos(12 * Math.PI / 180), `${id}: tip card turns off`);
+    });
+  }
+});
+
+test('bare trees: the base of every tree card sits on wood, at most 2 cm from the axis it belongs to (200 seeds)', () => {
+  for (const spec of seedSpecs()) {
+    const t = bareTree(spec);
+    t.cards.forEach((c, i) => {
+      const id = `${spec.kind} ${spec.seed} card ${i}`;
+      assert.ok(c.on, `${id}: no owner`);
+      const d = c.on.branch !== undefined ? distToPolyline(t.branches[c.on.branch].pts, c.p)
+        : distToPolyline([t.cards[c.on.card].p, t.cards[c.on.card].p.map((v, k) => v + t.cards[c.on.card].d[k] * t.cards[c.on.card].h)], c.p);
+      assert.ok(d <= .02, `${id}: ${d.toFixed(3)} m off its wood`);
+    });
   }
 });
