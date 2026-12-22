@@ -138,53 +138,67 @@ export function drawPine(g, W, H, random) {
 }
 
 // Birch: R = shade of the wood, G = snow, A = coverage (data, as the garden twig texture); u < 1/16
-// solid wood for tubes. A thin limb from the bottom centre (v = 0, where the card sits on its
-// branch) up, and from it 120..200 nearly straight twigs of .3..0.9 m hanging in a soft curve,
-// 1..1.5 px wide, paler towards the tip (higher R). Returns the same strokes as a list
+// solid wood for tubes. The end of a limb from the bottom centre (v = 0, where the card sits on its
+// limb) up: it forks three or four times (each child .6..0.78 of its parent, 15..35 degrees apart,
+// the forks at uneven places), and along every piece side twigs leave on both sides at uneven
+// distances; fine twigs are dark and only their last 20..50 cm hang (the ends bend down a little).
+// Nothing in rows: angles, places and lengths all by chance. Returns the strokes as a list
 // ({ strokes, groups }, see strokeLevels) in rows bottom-up, so the mip levels can be drawn again.
 export function drawBirch(g, S, random) {
   const k = S / 1024, PX = 1024 / 2400 * k; // texels per mm (card about 2.4 m)
   g.fillStyle = 'rgb(255,0,0)'; g.fillRect(0, 0, Math.ceil(S / 16), S);
-  const shades = [[], [], [], []], limb = [], list = [];
-  let group = 0;
-  const rec = (x0, y0, x1, y1, w, r) => list.push({ x0, y0: S - y0, x1, y1: S - y1, w, r, g: 0, group });
-  const SH = [150, 180, 210, 240];
-  // The limb: from the bottom centre (canvas y = S) up, leaning a little.
-  const lx0 = S * .56, ly0 = S - 2, lx1 = S * .5, ly1 = S * .08;
-  const steps = 10, pts = [];
-  let px = lx0, py = ly0;
-  for (let s = 1; s <= steps; s++) {
-    const f = s / steps, nx = lx0 + (lx1 - lx0) * f + Math.sin(f * 5 + random()) * 6 * k, ny = ly0 + (ly1 - ly0) * f;
-    limb.push(px, py, nx, ny); rec(px, py, nx, ny, 3 * k, 150); pts.push([nx, ny]); px = nx; py = ny;
-  }
-  const n = 170 + Math.floor(random() * 30), groups = [{ size: 3 * k * (ly0 - ly1) }];
-  for (let i = 0; i < n; i++) {
-    group = i + 1;
-    const f = .1 + .9 * random(), fi = f * steps - 1, i0 = Math.max(0, Math.floor(fi)), i1 = Math.min(steps - 1, i0 + 1), w = Math.max(0, fi - i0);
-    const bx = pts[i0][0] + (pts[i1][0] - pts[i0][0]) * w, by = pts[i0][1] + (pts[i1][1] - pts[i0][1]) * w;
-    const len = (300 + random() * 600) * PX * (1 - f * .35), side = random() < .5 ? -1 : 1;
-    groups.push({ size: 1.4 * k * len });
-    // Leaves the limb up and out, then hangs: the angle turns down along the twig (soft curve),
-    // on its own side of the limb.
-    let a = -Math.PI / 2 + side * (.45 + random() * .75), x = bx, y = by;
-    const down = side > 0 ? Math.PI / 2 : -Math.PI * 1.5, segs = 7;
+  const list = [], groups = [];
+  // Canvas rows top-down while drawing (y = S at the base); the list is stored bottom-up.
+  const rec = (x0, y0, x1, y1, w, r, group) => list.push({ x0, y0: S - y0, x1, y1: S - y1, w, r, g: 0, group });
+  const minX = S / 16 + 4 * k;
+  // One piece: from (x, y) at angle a (canvas: -PI/2 is up), length len, width w0 -> w1; pieces of
+  // a few segments that turn a little at random, the last part bending down by `hang`.
+  const piece = (x, y, a, len, w0, w1, r, group, hang) => {
+    const segs = Math.max(2, Math.round(len / (40 * k))), pts = [[x, y]];
     for (let s = 0; s < segs; s++) {
-      if (s > 0) a += (down - a) * (.09 + random() * .06) + (random() - .5) * .05;
-      const nx = x + Math.cos(a) * len / segs, ny = y + Math.sin(a) * len / segs;
-      const pale = Math.min(3, (s / segs * 3.6) | 0);
-      shades[pale].push(x, y, nx, ny); rec(x, y, nx, ny, 1.4 * k, SH[pale]);
-      // Short spurs hanging off the twig.
-      if (s > 1 && random() < .55) {
-        const sa = a + (random() - .5) * .9 + .3 * Math.sign(down - a), sl = len * (.08 + random() * .1);
-        const ex = nx + Math.cos(sa) * sl, ey = ny + Math.sin(sa) * sl + sl * .3;
-        shades[Math.min(3, pale + 1)].push(nx, ny, ex, ey); rec(nx, ny, ex, ey, 1.4 * k, SH[Math.min(3, pale + 1)]);
-      }
-      x = nx; y = ny;
+      const f = (s + .5) / segs;
+      a += (random() - .5) * .16;
+      if (hang && f > 1 - hang) a += Math.atan2(Math.sin(Math.PI / 2 - a), Math.cos(Math.PI / 2 - a)) * .16; // towards down
+      const nx = Math.max(minX, Math.min(S - 2, x + Math.cos(a) * len / segs)), ny = Math.max(2, Math.min(S - 2, y + Math.sin(a) * len / segs));
+      rec(x, y, nx, ny, w0 + (w1 - w0) * f, r + (240 - r) * f * .6, group);
+      x = nx; y = ny; pts.push([x, y]);
     }
-  }
-  strokeAll(g, [limb], ['rgb(150,0,0)'], 3 * k);
-  strokeAll(g, shades, ['rgb(150,0,0)', 'rgb(180,0,0)', 'rgb(210,0,0)', 'rgb(240,0,0)'], 1.4 * k);
-  return { strokes: list, groups: groups.map((q, i) => ({ ...q, id: i, parent: i ? 0 : -1 })) };
+    return { pts, a };
+  };
+  let id = 0;
+  const branch = (x, y, a, len, w, depth, parent) => {
+    const me = id++;
+    groups.push({ id: me, parent, size: w * len });
+    const { pts, a: end } = piece(x, y, a, len, w, Math.max(1.2 * k, w * .6), depth ? 120 + depth * 25 : 110, me, depth >= 3 ? .35 : 0);
+    // Side twigs on both sides at uneven distances (no rows), short, the tips hanging a little.
+    for (let d = len * (.08 + random() * .12); d < len * .92; d += len * (.035 + random() * .08)) {
+      const i = Math.min(pts.length - 2, Math.floor(d / len * (pts.length - 1)));
+      const [sx, sy] = pts[i], [tx, ty] = pts[i + 1], dir = Math.atan2(ty - sy, tx - sx);
+      const side = random() < .5 ? -1 : 1, sl = (100 + random() * 230) * PX * (1 - depth * .1);
+      const sid = id++;
+      groups.push({ id: sid, parent: me, size: 1.3 * k * sl });
+      const tw = piece(sx, sy, dir + side * (.5 + random() * .7), sl, 1.3 * k, 1.2 * k, 190, sid, .45);
+      // Its own fine twigs, both sides, by chance.
+      for (let q = 0, nq = 1 + Math.floor(random() * 3); q < nq; q++) {
+        const j = Math.min(tw.pts.length - 2, Math.floor((.25 + .6 * random()) * (tw.pts.length - 1))), [fx, fy] = tw.pts[j], [gx, gy] = tw.pts[j + 1];
+        const fid = id++, fl = sl * (.3 + random() * .25);
+        groups.push({ id: fid, parent: sid, size: 1.2 * k * fl });
+        piece(fx, fy, Math.atan2(gy - fy, gx - fx) + (random() < .5 ? -1 : 1) * (.5 + random() * .6), fl, 1.2 * k, 1.2 * k, 215, fid, .5);
+      }
+    }
+    if (depth >= 4 || len < 120 * PX) return;
+    // Fork at the end (two children) or once more before it (one child from the side).
+    const [ex, ey] = pts.at(-1);
+    const spread = (15 + random() * 20) * Math.PI / 180, cl = len * (depth ? .6 + random() * .18 : .85 + random() * .15);
+    branch(ex, ey, end - spread * (.4 + random() * .6), cl, Math.max(1.3 * k, w * .7), depth + 1, me);
+    branch(ex, ey, end + spread * (.4 + random() * .6), cl * (.8 + random() * .2), Math.max(1.3 * k, w * .7), depth + 1, me);
+    if (random() < .8) { const [mx, my] = pts[Math.floor(pts.length / 2)]; branch(mx, my, end + (random() < .5 ? -1 : 1) * (.6 + random() * .4), cl * .7, Math.max(1.3 * k, w * .6), depth + 2, me); }
+  };
+  branch(S * .53, S - 2, -Math.PI / 2 + (random() - .5) * .2, S * (.2 + random() * .05), 3 * k, 0, -1);
+  // Canvas preview (the texture itself is drawn from the list by strokeLevels).
+  g.lineCap = 'round';
+  for (const s of list) { g.strokeStyle = `rgb(${Math.round(s.r)},0,0)`; g.lineWidth = s.w; g.beginPath(); g.moveTo(s.x0, S - s.y0); g.lineTo(s.x1, S - s.y1); g.stroke(); }
+  return { strokes: list, groups };
 }
 
 // Garden twig (winter apple and bird-cherry crowns, village/kit/bareTree.js): a card of about

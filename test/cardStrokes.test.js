@@ -77,7 +77,7 @@ test('garden twig card: a piece is drawn only with the piece it grows from; wood
 
 test('birch card: levels after the first are drawn again from its strokes, same share, no specks', () => {
   const pic = drawBirch(fakeContext(), 1024, randomGenerator(5353));
-  assert.ok(pic.strokes.length > 1000);
+  assert.ok(pic.strokes.length > 1000, `${pic.strokes.length} strokes`);
   const level0 = strokeLevel(pic, 1024, 1024);
   const levels = strokeLevels(pic, 1024, { level0 });
   const share = coveredShare(level0.data, .5);
