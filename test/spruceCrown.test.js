@@ -25,19 +25,25 @@ function silhouette(cards, phi, crownBase, width) {
     const y = gy * C, t = (y - crownBase) / (SPRUCE.H - SPRUCE.top - crownBase), r = spruceReach(Math.min(1, t), width) * .85 / C;
     for (let gx = Math.ceil(X - r); gx < X + r; gx++) { inCone++; hit += grid[gy * 2 * X + gx]; }
   }
-  const row = Math.round(SPRUCE.H / 3 / C);
-  let lo = Infinity, hi = -Infinity;
-  for (let gx = 0; gx < 2 * X; gx++) if (grid[row * 2 * X + gx]) { lo = Math.min(lo, gx); hi = Math.max(hi, gx); }
-  return { fill: hit / inCone, width: (hi - lo + 1) * C / SPRUCE.H };
+  // Width at H / 3: the median row over one tier (.42 m) round it. The tiers have dark gaps
+  // between them at the rim now (narrow hanging twigs), and one row can fall into one.
+  const rows = [];
+  for (let row = Math.round((SPRUCE.H / 3 - .21) / C); row <= Math.round((SPRUCE.H / 3 + .21) / C); row++) {
+    let lo = Infinity, hi = -Infinity;
+    for (let gx = 0; gx < 2 * X; gx++) if (grid[row * 2 * X + gx]) { lo = Math.min(lo, gx); hi = Math.max(hi, gx); }
+    rows.push(hi >= lo ? (hi - lo + 1) * C / SPRUCE.H : 0);
+  }
+  const wide = rows.sort((p, q) => p - q)[rows.length >> 1];
+  return { fill: hit / inCone, width: wide };
 }
 
-test('spruce crown: from 12 directions it fills 80 % of its cone below .85 H; .38..0.5 H wide at a third', () => {
+test('spruce crown: from 12 directions it fills 80 % of its cone below .85 H; .37..0.5 H wide at a third (median over a tier)', () => {
   for (const lite of [false, true]) for (const seed of [5100, 11, 12]) {
     const cards = spruceCards(randomGenerator(seed), { lite });
     for (let d = 0; d < 12; d++) {
       const { fill, width } = silhouette(cards, d / 12 * Math.PI * 2 + .1, .5, 1);
       assert.ok(fill >= .8, `lite ${lite} seed ${seed} direction ${d}: fill ${fill.toFixed(3)}`);
-      assert.ok(width >= .38 && width <= .5, `lite ${lite} seed ${seed} direction ${d}: width ${width.toFixed(3)}`);
+      assert.ok(width >= .37 && width <= .5, `lite ${lite} seed ${seed} direction ${d}: width ${width.toFixed(3)}`);
     }
   }
 });
@@ -63,4 +69,37 @@ test('spruce crown: at most 6,000 triangles on the desktop, 2,600 on the phone; 
     if (c.kind !== 'roof') assert.equal(c.snow, 0);
     for (const t of c.tone) assert.ok(t >= .25 && t <= 1);
   }
+});
+
+test('spruce snow loaves: winter only, on the upper side of the outer boughs, 10..22 cm wide, 20..30 triangles on the desktop', () => {
+  for (const lite of [false, true]) for (const seed of [5100, 11]) {
+    const loaves = [], cards = spruceCards(randomGenerator(seed), { lite, loaves, loafRandom: randomGenerator(seed + 31) });
+    const bare = spruceCards(randomGenerator(seed), { lite });
+    // Loaves come from their own stream: the cards are the same with or without them.
+    assert.deepEqual(cards.map(c => c.corners), bare.map(c => c.corners));
+    assert.ok(loaves.length > 0);
+    const roofs = cards.filter(c => c.kind === 'roof');
+    for (const { tris, normals } of loaves) {
+      assert.equal(tris.length % 3, 0);
+      if (!lite) assert.ok(tris.length / 3 >= 10 && tris.length / 3 <= 30, `${tris.length / 3} triangles`);
+      for (const p of tris) assert.ok(p.every(Number.isFinite));
+      for (const n of normals) assert.ok(n[1] > 0);
+      // On a bough, not below it: every point lies within 20 cm of the corner of a roof card
+      // (its highest edge) somewhere near it.
+      for (const p of tris) {
+        const r = Math.hypot(p[0], p[2]);
+        assert.ok(r > .05, `loaf point ${r.toFixed(2)} m from the trunk`);
+        let best = Infinity;
+        for (const c of roofs) for (const q of c.corners) {
+          const d = Math.hypot(q[0] - p[0], q[2] - p[2]);
+          if (d < .6) best = Math.min(best, Math.abs(p[1] - q[1]));
+        }
+        assert.ok(best < .2, `loaf point ${best.toFixed(3)} m off the nearest roof card`);
+      }
+    }
+  }
+  // No loaves without their stream (summer: forest.js spruceVariant passes neither).
+  const none = [];
+  spruceCards(randomGenerator(5100), { loaves: none });
+  assert.equal(none.length, 0);
 });

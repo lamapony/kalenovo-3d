@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   texture, uv, vec2, vec3, float, mix, smoothstep, positionGeometry, positionWorld, normalWorld, mx_noise_float,
-  attribute, color, hash, instanceIndex, normalMap, normalView, normalViewGeometry, abs, step, max, cameraViewMatrix, vec4,
+  attribute, color, hash, instanceIndex, normalMap, normalView, normalViewGeometry, abs, step, max, min, cameraViewMatrix, vec4,
   clamp, vertexColor,
 } from 'three/tsl';
 import { addSnowFill } from './village/snowFill.js';
@@ -342,12 +342,16 @@ function spruceVariant(seed, crownBase = .5, width = 1, lite = false) {
   // The trunk runs on as a thin leader above the top tier.
   const trunk = new THREE.CylinderGeometry(.012, .16, H - .15, 6, 2);
   trunk.translate(0, (H - .15) / 2, 0);
-  const cards = spruceCards(randomGenerator(seed), { crownBase, width, lite });
+  // Winter: snow loaves on the boughs (their own stream), in the same draw: colour g = 2 marks
+  // them solid snow (spruceNeedles).
+  const loaves = season.summer ? null : [];
+  const cards = spruceCards(randomGenerator(seed), { crownBase, width, lite, loaves, loafRandom: randomGenerator(seed + 31) });
   const pos = [], nor = [], uvs = [], col = [];
   const uv = [[0, 0], [0, 1], [1, 1], [1, 0]];
-  for (const { corners, normal, tone, snow, hash } of cards) {
-    for (const i of [0, 1, 2, 0, 2, 3]) { pos.push(...corners[i]); nor.push(...normal); uvs.push(...uv[i]); col.push(tone[i], snow, hash); }
+  for (const { corners, normal, tone, snow, hash, uv: cuv } of cards) {
+    for (const i of [0, 1, 2, 0, 2, 3]) { pos.push(...corners[i]); nor.push(...normal); uvs.push(...(cuv ?? uv)[i]); col.push(tone[i], snow, hash); }
   }
+  for (const { tris, normals } of loaves ?? []) for (let i = 0; i < tris.length; i++) { pos.push(...tris[i]); nor.push(...normals[i]); uvs.push(.5, .5); col.push(1, 2, 0); }
   const crown = new THREE.BufferGeometry();
   crown.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   crown.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -514,20 +518,25 @@ function materials() {
   spruceNeedles.normalNode = normalViewGeometry;
   if (!season.summer) spruceNeedles.specularIntensityNode = float(.2);
   const stex = texture(spruceTexture(), uv());
-  spruceNeedles.opacityNode = stex.a;
+  // Colour g = 2: a snow loaf (solid, no card picture).
+  const sv = attribute('color', 'vec3');
+  const loaf = step(1.5, sv.y);
+  spruceNeedles.opacityNode = max(stex.a, loaf);
   // The panorama's spruce (east/033) is about L 14, C 11..16 in the crown. The card's own
   // blue-green to brown-green needles (cardTextures.js drawSpruce), the tone of the card corner
   // (.35 at the trunk .. 1 at the tips: the hollows between the tiers dark), darker on the
   // lower side, one card in four a little browner (hash).
-  const sv = attribute('color', 'vec3');
   const brown = mix(vec3(1), vec3(1.12, 1, .78), step(.75, sv.z));
   const spruceDark = mix(float(.6), float(1), smoothstep(-.3, .6, normalWorld.y)).mul(sv.x);
   const spruceCol = stex.rgb.mul(vec3(.32, .5, .34)).mul(brown).mul(spruceDark).mul(variation);
-  // Snow pads on the roof of the outer boughs only (g), where the face looks up, broken by a
-  // world-fixed noise with soft edges (15..25 % of the crown seen from the side).
-  const padNoise = mx_noise_float(positionWorld.mul(vec3(1.3, 2.2, 1.3))).mul(.5).add(.5).add(mx_noise_float(positionWorld.mul(6)).mul(.1));
-  const spruceSnow = smoothstep(.31, .58, padNoise.add(normalWorld.y.sub(.6).mul(.3))).mul(sv.y).mul(smoothstep(.25, .6, normalWorld.y));
-  spruceNeedles.colorNode = season.summer ? stex.rgb.mul(tint).mul(vec3(.85, 1.05, .95)).mul(sv.x.mul(.5).add(.5)) : mix(spruceCol, color(SNOW_COLOR), spruceSnow.mul(.85));
+  // The snow lies in loaves on the boughs (spruceVariant); the roof cards of the outer boughs
+  // (g = 1) only take a dusting: at most .25, in spots of 3..6 cm fixed in the world, where the
+  // face looks up, and none in the outer quarter of the card (uv), so no tooth turns white.
+  const cuv = uv(), edge = min(min(cuv.x, cuv.y), min(float(1).sub(cuv.x), float(1).sub(cuv.y)));
+  const dust = smoothstep(.62, .8, mx_noise_float(positionWorld.mul(22)).mul(.5).add(.5)).mul(.25)
+    .mul(min(sv.y, 1)).mul(smoothstep(.25, .6, normalWorld.y)).mul(smoothstep(.25, .32, edge));
+  const spruceSnow = max(dust, loaf);
+  spruceNeedles.colorNode = season.summer ? stex.rgb.mul(tint).mul(vec3(.85, 1.05, .95)).mul(sv.x.mul(.5).add(.5)) : mix(spruceCol, color(SNOW_COLOR), spruceSnow);
   spruceNeedles.name = 'spruce needles + snow';
   // Young pines on the hillocks are a fresh mid green, a touch yellower than the old street
   // pines (owner photo 2013).
