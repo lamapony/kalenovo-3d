@@ -111,8 +111,28 @@ function drop(x, y, w, l, d, z, role) {
   return shape([...right, ...left, [x - w / 2, y]], d, z, role, { tag: 'drop' });
 }
 
-// Parts of one наличник. ww/wh: glazed opening. Returns { parts, top, W }.
-export function nalichnikParts(typeName, ww, wh) {
+// Parts of one наличник. ww/wh: glazed opening; room: wall above the opening's bottom up to the
+// eaves (the crown keeps CROWN_CLEAR under it: frieze and gable shrink together, the window
+// stays). Returns { parts, top, W }.
+export const CROWN_CLEAR = .05;
+export function nalichnikParts(typeName, ww, wh, room = Infinity) {
+  const out = nalichnikParts1(typeName, ww, wh), yF = wh + .06;
+  if (!(out.top > room - CROWN_CLEAR) || out.top <= yF) return out;
+  // Squash the crown (every part from the frieze up) towards the frieze's foot; strokes keep
+  // their width, so the moulding keeps its thickness.
+  const k = Math.max(.2, (room - CROWN_CLEAR - yF) / (out.top - yF)), sq = y => yF + (y - yF) * k;
+  for (const p of out.parts) {
+    if (partBounds(p)[1] < yF - 1e-6) continue;
+    if (p.kind === 'box') { p.y = sq(p.y); p.h *= k; }
+    else if (p.kind === 'sweep') p.prof = p.prof.map(([y, ...r]) => [sq(y), ...r]);
+    else if (p.kind === 'stroke') { p.line = p.line.map(([x, y]) => [x, sq(y)]); if (p.ml) p.ml = p.ml.map(([x, y]) => [x, sq(y)]); }
+    else if (p.pts) p.pts = p.pts.map(([x, y]) => [x, sq(y)]);
+    if (p.h != null && p.kind !== 'box') p.h *= k;
+  }
+  out.top = sq(out.top);
+  return out;
+}
+function nalichnikParts1(typeName, ww, wh) {
   const T = NALICHNIK_TYPES[typeName];
   if (!T) return { parts: [], top: wh, W: ww };
   const cw = CASING.side, cd = CASING.depth, W = ww + 2 * cw, parts = [], R = T.roles ?? {};

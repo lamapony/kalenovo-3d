@@ -193,3 +193,21 @@ test('pediment types: one bent moulding over one field, nothing above it, fretwo
     }
   }
 });
+
+// LOOK-FIXES part 4: under the eaves the crown keeps 5 cm of wall above its apex; frieze and
+// gable shrink together, the window stays, the fretwork stays on the field.
+test('crown under the eaves: 5 cm free above the apex, frieze and gable shrink together', () => {
+  for (const name of NALICHNIK_TYPE_NAMES) for (const extra of [.12, .2, .3, .45, 2]) {
+    const ww = .92, wh = 1.22, room = wh + .06 + extra, full = nalichnikParts(name, ww, wh), got = nalichnikParts(name, ww, wh, room);
+    assert.ok(got.top <= Math.max(room - .05, wh + .06 + .2 * (full.top - wh - .06)) + 1e-6, `${name} room ${extra}: top ${got.top.toFixed(3)}`);
+    if (full.top <= room - .05) assert.deepEqual(got, full, `${name}: untouched when there is room`);
+    // Below the frieze nothing moves.
+    const low = full.parts.map((p, i) => partBounds(p)[1] < wh + .06 - 1e-6 ? i : -1).filter(i => i >= 0);
+    for (const i of low) assert.deepEqual(got.parts[i], full.parts[i], name);
+    const field = got.parts.find(p => p.tag === 'frieze');
+    // (Strokes keep their width: on a crown squashed under half its height the fretwork may touch the edge.)
+    if (NALICHNIK_TYPES[name].ped && extra >= .3) for (const p of got.parts.filter(p => p.role === 'insert' && !['moulding', 'moulding-step', 'line', 'drop'].includes(p.tag))) {
+      for (const q of outline(p)) assert.ok(inside(field.pts, q, .006), `${name} room ${extra}: ${p.tag ?? p.kind} off the field`);
+    }
+  }
+});
