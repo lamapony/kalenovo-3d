@@ -48,3 +48,20 @@ test('all vehicle files together stay under 480 KB', () => {
   const total = ['vehicles.glb', 'parked.glb'].reduce((n, f) => n + statSync(new URL(`../public/models/${f}`, import.meta.url)).size, 0);
   assert.ok(total <= 480 * 1024, `${total} bytes`);
 });
+
+test('dispose is idempotent, and a load still pending then swaps nothing in', async () => {
+  const { createParkedVehicles } = await import('../src/village/parked.js');
+  const placements = [{ vehicle: 'truck', x: 0, z: 0, angle: 0 }, { vehicle: 'car', x: 9, z: 0, angle: 0 }];
+  const parked = createParkedVehicles({ placements, ground: () => 0 });
+  let resolve;
+  const fetchImpl = () => new Promise(r => { resolve = r; });
+  const pending = parked.load('parked.glb', fetchImpl);
+  await new Promise(r => setTimeout(r, 20));
+  parked.dispose();
+  assert.equal(parked.group.children.length, 0);
+  assert.doesNotThrow(() => parked.dispose());
+  resolve({ ok: true, arrayBuffer: async () => bytes() });
+  assert.equal(await pending, false);
+  assert.equal(parked.loaded, false);
+  assert.equal(await parked.load('parked.glb', fetchImpl), false);
+});

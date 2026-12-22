@@ -79,6 +79,7 @@ export function createParkedVehicles({ placements, ground, quality = 'high', alb
     return { kind, type, mesh, state: parkedState(c, ground, { winter }) };
   });
   const list = [];
+  let disposed = false;
   return {
     group,
     get count() { return items.length; },
@@ -93,18 +94,24 @@ export function createParkedVehicles({ placements, ground, quality = 'high', alb
     },
     // After the first frame: fetch and swap in the Blender models; any failure keeps the boxes.
     async load(url, fetchImpl = globalThis.fetch) {
-      if (!items.length) return false;
+      if (!items.length || disposed) return false;
       const { glbToParkedGeometries } = await import('../life/vehicles/glb.js');
       const response = await fetchImpl(url, { priority: 'low' });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const models = glbToParkedGeometries(await response.arrayBuffer(), items.map(i => i.type), { winter, onError: (error, name) => console.warn(`Kalenovo: parked ${name} stays a box (${error.message})`) });
+      const buffer = await response.arrayBuffer();
+      if (disposed) return false; // released while loading: nothing to swap into
+      const models = glbToParkedGeometries(buffer, items.map(i => i.type), { winter, onError: (error, name) => console.warn(`Kalenovo: parked ${name} stays a box (${error.message})`) });
       for (const item of items) {
         const m = models[item.kind];
         if (m) item.mesh.setModels({ near: m.near, mid: m.near, far: m.far });
       }
       return true;
     },
+    get disposed() { return disposed; },
+    // Idempotent; a load still pending afterwards swaps nothing in.
     dispose() {
+      if (disposed) return;
+      disposed = true;
       for (const item of items) { group.remove(item.mesh.mesh); item.mesh.dispose(); }
     },
   };

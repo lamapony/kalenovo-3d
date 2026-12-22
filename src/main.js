@@ -144,8 +144,9 @@ async function start() {
     albedo: coatAlbedoScale(atmosphere.look), snowFill: snowFillFactor(atmosphere.sun.elevation), winter: !season.summer,
   });
   scene.add(parked.group);
-  // Disposes on a real unload only; a back/forward cached page keeps its live layer.
-  disposeLife = releaseOnUnload(life, window);
+  // Disposes on a real unload only; a back/forward cached page keeps its live layer. The parked
+  // vehicles go with it (and on device loss or a setup error).
+  disposeLife = releaseOnUnload(life, window, [parked]);
   // ?lifeDebug=lanes: debug view of the lane graph createLife built, its own chunk loaded only with the switch.
   if (params.lifeDebug === 'lanes' && life.graph) {
     const { createLaneDebug } = await import('./life/graph/debug.js');
