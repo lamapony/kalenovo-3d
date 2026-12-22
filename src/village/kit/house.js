@@ -9,7 +9,8 @@ import { trimTemplates } from '../templates.js';
 import { lin, jitter } from '../materials.js';
 import { context, groundStats, wallFrames, T, RY, S, mul, basis } from '../house.js';
 import { season } from '../../season.js';
-import { nalichnikType, nalichnikParts, NALICHNIK_TYPES } from './nalichniki.js';
+import { nalichnikType, nalichnikParts, NALICHNIK_TYPES, CASING } from './nalichniki.js';
+import { partTris, shapeTris, boxTris } from './casingGeom.js';
 import { emitRoofSnow, edgeKinds, slipOf, sheetOf, snowDepth, ribPeriod, meltRing } from './roofSnow.js';
 import { resolveHouse, roofGeometry, ridgeToHouse, windowSlots, boardPolygons, hashString, annexFootprint, chimneyPositions, PLATE_LIFT } from './spec.js';
 
@@ -343,8 +344,10 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
   }
   const sh = W.shutters;
   const panels = sh?.panels ?? (typed ? NALICHNIK_TYPES[typed].panels : 'raised');
-  if (sh && shutters && sh.type === 'wooden' && panels !== 'raised') {
-    // Shutters of the typed наличники: plain boarded leaves, leaves with three outlined
+  if (sh && shutters && sh.type === 'wooden' && typed) {
+    typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, NALICHNIK_TYPES[typed].rows ?? 3, surf);
+  } else if (sh && shutters && sh.type === 'wooden' && panels !== 'raised') {
+    // Shutters of plain casings: plain boarded leaves, leaves with three outlined
     // panels (white or a second colour), or leaves with three filled inset panels.
     const shC = lin(sh.color), closed = sh.closed, pw = closed ? ww / 2 : ww / 2 + .02, ph = closed ? wh : wh + .06;
     const pc = lin(sh.panelColor ?? (panels === 'inset' ? '#e6d4b4' : '#e6e5df'));
@@ -353,7 +356,7 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
     const dd = ctx.b('painted', at(x, y0, zz + .02), 'detail');
     leaf.setColor(shC); dd.setColor(pc);
     for (const side of [-1, 1]) {
-      const cx = closed ? side * ww / 4 : side * (ww / 2 + (typed ? .1 : .13) + pw / 2 + .005);
+      const cx = closed ? side * ww / 4 : side * (ww / 2 + .13 + pw / 2 + .005);
       leaf.box(pw - .01, ph, .035, cx, wh / 2, 0);
       if (panels === 'plain') {
         const seam = ctx.b('painted', at(x, y0, zz + .019), 'detail');
@@ -432,17 +435,6 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
   }
 }
 
-// Prism from a convex 2D polygon (window-local x, y) standing `d` proud of z.
-function prism(b, pts, z, d) {
-  const front = pts.map(([px, py]) => [px, py, z + d]);
-  fan(b, front, pts.map(([px, py]) => [px, py]), [0, 0, 1]);
-  const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
-  for (let i = 0; i < pts.length; i++) {
-    const p = pts[i], q = pts[(i + 1) % pts.length];
-    fan(b, [[p[0], p[1], z], [q[0], q[1], z], [q[0], q[1], z + d], [p[0], p[1], z + d]], [[0, 0], [1, 0], [1, .05], [0, .05]], [(p[0] + q[0]) / 2 - cx, (p[1] + q[1]) / 2 - cy, 0], .85);
-  }
-}
-
 // Insert colour: the passport insertColor, else white on dark crowns and a deep shade of the
 // crown on light ones (the white-crowned east-030 type then gets its blue filigree shadow).
 function insertTint(nal) {
@@ -451,22 +443,89 @@ function insertTint(nal) {
   return l < .35 ? lin('#e7e6e0') : c.map(v => v * .35);
 }
 
+// Triangles of a casing part into a builder: uv in metres across the face (front faces x, y;
+// faces looking up or down x, z; side faces z, y), so the paint's brush lines run along the board.
+function emitTris(b, tris, ox = 0, oy = 0) {
+  for (const t of tris) {
+    const ax = t[1][0] - t[0][0], ay = t[1][1] - t[0][1], az = t[1][2] - t[0][2], bx = t[2][0] - t[0][0], by = t[2][1] - t[0][1], bz = t[2][2] - t[0][2];
+    const nx = Math.abs(ay * bz - az * by), ny = Math.abs(az * bx - ax * bz), nz = Math.abs(ax * by - ay * bx);
+    const uv = nz >= nx && nz >= ny ? q => [q[0] + ox, q[1] + oy] : ny >= nx ? q => [q[0] + ox, q[2] + oy] : q => [q[2] + ox, q[1] + oy];
+    b.triangle(t, t.map(uv));
+  }
+}
+
 // A typed наличник (nalichniki.js) on the window at (x, y0) of a wall frame.
 function typedNalichnik(ctx, at, x, y0, z, ww, wh, nal, typeName) {
-  const T0 = trimTemplates(), C = T0.carved;
   const tint = { frame: lin(nal.color), crown: lin(nal.crown ?? nal.color), insert: insertTint(nal) };
   const { parts } = nalichnikParts(typeName, ww, wh);
+  const near = ctx.b('painted', at(x, y0, z + .004)), detail = ctx.b('paintedFine', at(x, y0, z + .004), 'detail');
   for (const p of parts) {
-    const detail = p.role === 'insert' || p.kind === 'tpl';
-    const b = ctx.b('painted', at(x, y0, z + .004), detail ? 'detail' : 'near');
+    const b = p.lod === 'detail' ? detail : near;
     b.setColor(tint[p.role]);
-    if (p.kind === 'box') b.box(p.w, p.h, p.d, p.x, p.y + p.h / 2, p.z + p.d / 2);
-    else if (p.kind === 'poly') prism(b, p.pts, p.z, p.d);
-    else if (p.kind === 'tpl') {
-      const g = p.tpl === 'pediment' ? C.crowns[1] : p.tpl === 'kokoshnik' ? C.crowns[0] : C.apron;
-      const gw = p.tpl === 'pediment' ? 1.12 : p.tpl === 'kokoshnik' ? 1.08 : 1, gh = p.tpl === 'pediment' ? .51 : p.tpl === 'kokoshnik' ? .63 : 1;
-      b.geometry(g, mul(T(p.x, p.y, p.z), S(p.w / gw, p.h / gh, 1)));
+    // Low quality (phone): outlines and fretwork without their side walls (mouldings keep theirs).
+    emitTris(b, partTris(ctx.low && p.kind !== 'sweep' && p.kind !== 'box' ? { ...p, sides: false } : p));
+  }
+}
+
+// Shutters of a typed наличник. Frame (stiles and rails) and panels set 1.7 cm back with a
+// moulding round each, tall, low, tall in the proportion 3:2:3 (two equal panels for rows 2);
+// plain: boards with two battens. Open leaves are as high as the sash and cover the side
+// boards of the casing; closed ones meet with a gap in the opening, an iron bar across.
+function typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, rows, surf) {
+  const shC = lin(sh.color), closed = !!sh.closed, pw = ww / 2 - (closed ? .006 : 0), ph = wh, fd = .035;
+  const pc = lin(sh.panelColor ?? (panels === 'inset' ? '#e6d4b4' : '#e6e5df'));
+  const mould = panels === 'raised' ? brighten(shC, 1.18, .015) : pc;
+  const zz = closed ? surf + .004 : z + .004 + CASING.depth + .004;
+  const leaf = ctx.b('painted', at(x, y0, zz)), dd = ctx.b('paintedFine', at(x, y0, zz), 'detail');
+  const share = rows === 2 ? [1, 1] : [3, 2, 3], sum = share.reduce((a, v) => a + v, 0);
+  const sw = .055, rh = .055, inner = ph - rh * (share.length + 1);
+  for (const side of [-1, 1]) {
+    const cx = closed ? side * (ww / 4 + .003) : side * (ww / 2 + pw / 2 + .004), x0 = cx - pw / 2;
+    leaf.setColor(shC);
+    if (panels === 'plain') {
+      emitTris(leaf, boxTris({ x: cx, y: 0, w: pw, h: ph, d: fd * .8, z: 0 }));
+      dd.setColor(brighten(shC, .62));
+      for (let i = 1; i < 3; i++) emitTris(dd, shapeTris([[x0 + pw * i / 3 - .004, .03], [x0 + pw * i / 3 + .004, .03], [x0 + pw * i / 3 + .004, ph - .03], [x0 + pw * i / 3 - .004, ph - .03]], fd * .8, .0015, { sides: false }));
+      leaf.setColor(brighten(shC, .92));
+      for (const hy of [ph * .18, ph * .8]) emitTris(leaf, boxTris({ x: cx, y: hy - .035, w: pw - .05, h: .07, d: .022, z: fd * .8 }));
+      continue;
     }
+    // The leaf's body (it alone casts the shadow), its face is the panels' plane, 1.7 cm behind
+    // the frame of stiles and rails laid on it.
+    const pz = fd - .017, iw = pw - 2 * sw;
+    emitTris(leaf, boxTris({ x: cx, y: 0, w: pw, h: ph, d: pz, z: 0 }));
+    dd.setColor(shC);
+    for (const s of [-1, 1]) emitTris(dd, boxTris({ x: cx + s * (pw / 2 - sw / 2), y: 0, w: sw, h: ph, d: .017, z: pz }));
+    let y = 0;
+    for (let i = 0; i <= share.length; i++) {
+      dd.setColor(shC);
+      emitTris(dd, boxTris({ x: cx, y, w: iw, h: rh, d: .017, z: pz }));
+      if (i === share.length) break;
+      const h = inner * share[i] / sum, py = y + rh, a = cx - iw / 2, b2 = cx + iw / 2;
+      if (panels === 'inset') {
+        dd.setColor(pc);
+        emitTris(dd, shapeTris([[a, py], [b2, py], [b2, py + h], [a, py + h]], pz, .001, { sides: false }));
+      } else {
+        // A moulding round the panel.
+        dd.setColor(mould);
+        const t = .02, d = .007;
+        emitTris(dd, shapeTris([[a, py], [b2, py], [b2, py + t], [a, py + t]], pz, d, { sides: false }));
+        emitTris(dd, shapeTris([[a, py + h - t], [b2, py + h - t], [b2, py + h], [a, py + h]], pz, d, { sides: false }));
+        emitTris(dd, shapeTris([[a, py + t], [a + t, py + t], [a + t, py + h - t], [a, py + h - t]], pz, d, { sides: false }));
+        emitTris(dd, shapeTris([[b2 - t, py + t], [b2, py + t], [b2, py + h - t], [b2 - t, py + h - t]], pz, d, { sides: false }));
+      }
+      y = py + h;
+    }
+    // Two strap hinges on the outer edge, painted over with the leaf.
+    dd.setColor(brighten(shC, .7));
+    const hx = closed ? side * (ww / 2 - .07) : side * (ww / 2 + pw - .07);
+    for (const hy of [ph * .16, ph * .84]) emitTris(dd, shapeTris([[hx - .06, hy - .011], [hx + .06, hy - .011], [hx + .06, hy + .011], [hx - .06, hy + .011]], fd, .003, { sides: false }));
+  }
+  if (closed && panels !== 'plain') {
+    // Iron bar across the closed leaves.
+    const bar = ctx.b('darkMetal', at(x, y0, zz + fd + .002), 'detail');
+    bar.setColor([.7, .7, .7]);
+    emitTris(bar, boxTris({ x: 0, y: ph * .5 - .018, w: ww + .14, h: .036, d: .01, z: 0 }));
   }
 }
 
@@ -1033,7 +1092,7 @@ function satelliteDish(ctx, spec, dish) {
 
 // ----------------------------------------------------------------- house ----
 
-export function buildKitHouse(B, ground, plot) {
+export function buildKitHouse(B, ground, plot, { quality = 'high' } = {}) {
   const p = plot.passport, spec = resolveHouse(p);
   const random = randomGenerator(hashString(p.id) ^ 0x51ed);
   const { frame } = plot, angle = frame.angle;
@@ -1042,6 +1101,7 @@ export function buildKitHouse(B, ground, plot) {
   const gs = groundStats(pre, ground, w, d);
   const base = gs.max + spec.basement;
   const ctx = context(B, frame.x, frame.z, base, angle);
+  ctx.low = quality === 'low';
   const gsMin = gs.min - base;
   spec.door = pick(random, ['#5d4532', '#6b4b33', '#4f5d4a', '#7a5a3c']);
   const frames = wallFrames(w, d);

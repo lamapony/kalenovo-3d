@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { NALICHNIK_TYPES, NALICHNIK_TYPE_NAMES, nalichnikType, nalichnikParts } from '../src/village/kit/nalichniki.js';
+import { partBounds } from '../src/village/kit/casingGeom.js';
 import { resolveHouse } from '../src/village/kit/spec.js';
 import { gateOverlay } from '../src/village/kit/fencePatterns.js';
 import { layoutMainStreet, facadeBlockers, FACADE_FENCE_LOW } from '../src/village/kit/layout.js';
@@ -21,18 +22,19 @@ test('the schema enum lists every library type', () => {
 
 test('every type has a crown in the proportions of the ref windows', () => {
   for (const name of NALICHNIK_TYPE_NAMES) {
-    const ww = .92, wh = 1.22, { parts, top } = nalichnikParts(name, ww, wh);
+    const ww = .92, wh = 1.22, { parts, top, W } = nalichnikParts(name, ww, wh);
     const rise = top - wh;
-    assert.ok(rise > .2 * wh && rise < .62 * wh, `${name} crown rise ${rise.toFixed(2)}`);
-    const xs = parts.flatMap(p => p.kind === 'poly' ? p.pts.map(q => q[0]) : p.kind === 'box' ? [p.x - p.w / 2, p.x + p.w / 2] : [p.x - p.w / 2, p.x + p.w / 2]);
-    assert.ok(Math.max(...xs) - Math.min(...xs) < ww + .62, `${name} not wider than the casing plus a small overhang`);
-    assert.ok(parts.some(p => p.role === 'insert'), `${name} carries a contrasting insert`);
+    assert.ok(rise > .2 * wh && rise < .7 * wh, `${name} crown rise ${rise.toFixed(2)}`);
+    const xs = parts.flatMap(p => { const b = partBounds(p); return [b[0], b[2]]; });
+    assert.ok(Math.max(...xs) - Math.min(...xs) < 1.62 * W + .02, `${name} not wider than its cornice`);
+    assert.ok(parts.some(p => p.role === 'insert') || name === 'west-032' || name === 'east-004', `${name} carries a contrasting insert`);
     assert.ok(parts.every(p => ['frame', 'crown', 'insert'].includes(p.role)));
   }
-  // Crowns differ in silhouette: the arch types are polygons with many points, pediments triangles.
-  const tri = n => nalichnikParts(n, .92, 1.22).parts.filter(p => p.kind === 'poly' && p.pts.length === 3 && p.role === 'crown').length;
-  assert.ok(tri('east-005') >= 1 && tri('east-016') >= 1 && tri('east-007') === 0 && tri('east-012') === 0);
-  assert.ok(nalichnikParts('east-027', .92, 1.22).parts.some(p => p.kind === 'poly' && p.pts.length > 6));
+  // Pediments: a level cornice across the whole width and a small pediment on it; frieze types
+  // and the arches have no triangle.
+  const ped = n => nalichnikParts(n, .92, 1.22).parts.some(p => p.tag === 'pediment' && !p.arch);
+  assert.ok(ped('east-005') && ped('east-016') && ped('east-030') && !ped('east-007') && !ped('east-012'));
+  assert.ok(nalichnikParts('east-004', .92, 1.22).parts.some(p => p.arch));
 });
 
 test('types resolve from the passport, the crown shape or the id; plain trims stay plain', () => {

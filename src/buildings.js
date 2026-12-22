@@ -121,6 +121,9 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
   Object.assign(mats, kit.mats);
   // Winter snow-bounce fill on every opaque village surface (not glass, roof snow, dark openings).
   for (const [key, m] of Object.entries(mats)) if (!NO_SNOW_FILL.has(key)) addSnowFill(m);
+  // Laid-on fretwork of the наличники: the painted material in its own meshes that cast no
+  // shadow (a few hundred small triangles a window would otherwise go into every cascade).
+  mats.paintedFine = mats.painted;
   const B = new TiledBuilders(TILE, NEAR_TILE);
 
   const chimneys = [];
@@ -141,7 +144,7 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
   let family = null;
   for (const plot of main.plots) {
     if (!plot.house) continue;
-    const r = buildKitHouse(B, ground, plot);
+    const r = buildKitHouse(B, ground, plot, { quality: options.quality });
     place(plot.house, r);
     mainRects.push(...r.extraRects);
     if (plot.id === FAMILY_HOUSE_ID) family = { rect: plot.house, top: r.top, label: 'Толстихина, 45' };
@@ -209,7 +212,7 @@ export function createBuildings(osm, gba, meta, ground, options = {}) {
     const material = mats[builder.materialKey];
     if (!material) throw new Error(`Unknown village material ${builder.materialKey}`);
     const mesh = new THREE.Mesh(undefined, material); // geometry set by addCaster or the merge below
-    mesh.castShadow = !['glass', 'kitGlass', 'cover', 'foliage', 'woodpile', 'greenhouseCover'].includes(builder.materialKey);
+    mesh.castShadow = !['glass', 'kitGlass', 'cover', 'foliage', 'woodpile', 'greenhouseCover', 'paintedFine'].includes(builder.materialKey);
     mesh.receiveShadow = true;
     mesh.name = `${builder.materialKey} ${builder.tile} ${builder.lod}`;
     triangles += builder.idx.n / 3; drawCalls++;

@@ -1,32 +1,50 @@
-// Наличники of улица Толстихина: a small library of window-trim types, each named after the
-// street-imagery frame it was measured from (crops of the ref windows, round 4b). Pure (no
-// three.js): a type resolves to a list of parts in window-local metres, x across the window
-// (0 = centre), y up from the bottom of the glazed opening (0) to its top (wh), z out of the wall
-// from the casing face. Parts are convex polygons (prisms) or boxes, plus a few pierced templates
-// from templates.js. Roles pick the colour: 'frame' (casing, sill), 'crown' (crown boards) and
-// 'insert' (the contrasting carving: filigree, darts, diamonds, outlines, crests).
+// Наличники of улица Толстихина: a library of window-casing types, each named after the street
+// imagery frame it was measured from (round "windows": every type drawn anew from its crop).
+// Pure (no three.js): a type resolves to a list of parts in window-local metres, x across the
+// window (0 = centre), y up from the bottom of the glazed opening (0) to its top (wh), z out of
+// the wall from the casing base. Parts: boxes, outlines extruded off the wall ('shape', 'poly'),
+// mouldings swept across the window ('sweep': cove, fillet, bead) and fretwork strokes ('stroke':
+// a centre line sawn out of a board of width w). casingGeom.js turns them into triangles.
+// Roles pick the colour: 'frame' (casing, sill, apron), 'crown' (frieze, cornice, pediment) and
+// 'insert' (the laid-on fretwork and the contrasting lines). `lod: 'detail'` parts are drawn near.
 //
-//  east-003  small pediment on a deep frieze board, white outline and plaque (also west-032)
-//  east-004  tall round arch (кокошник) over closed shutters, a small rosette
-//  east-005  pediment with a pierced filigree fan on a white cornice band, drop ears at the sill
-//  east-007  flat projecting cornice over a plain frieze with a diamond plaque
-//  east-012  low carved frieze (white leaf darts) under a thin cornice (also east-019)
-//  east-016  pediment over a frieze carrying a diamond between two darts, white drops
-//  east-027  segmental arch with a curled crest on top, teal with cream
-//  east-030  white pediment with pierced filigree, scalloped apron under the sill (also west-002)
-//  west-024  stepped pediment with horns, white diamond and darts, two-tone
+// Every pediment type follows one scheme seen on the whole street: a level cornice across the
+// whole width and in its middle a small steep pediment whose shoulders rise out of the cornice
+// line; below the cornice a frieze board. Shares of the casing width W (outer edges of the side
+// boards), measured on the crops (OUT/real/<type>.png):
+//
+//  type      cornice  pediment foot  rise  frieze  carving
+//  east-003  1.16     .59            .29   .21     white edges and cornice, plaque (blue)
+//  east-004  1.17     arch .90       .25   .23     round arch board, three-lobed crest
+//  east-005  1.07     .53            .28   .15     pierced triangle of scrolls .5 W, bead line
+//  east-007  1.28     -              -     .30     heavy flat cornice, diamond plaque
+//  east-012  1.20     -              -     .19     leaf darts (herringbone) to a middle dot
+//  east-016  1.36     .43            .19   .29     diamond between two darts, white edges, drops
+//  east-019  1.22     -              -     .15     white bars and round dots
+//  east-027  1.60     wings          .22   .30     arched head, winged crest, cluster, rosettes
+//  east-030  1.25 (cove flare)  .30    .17   .18     two leaf darts each side of a small vase
+//  west-002  1.13     .34            .24   .22     scroll band .74 W rising into the pediment
+//  west-024  1.28     .45 + horns    .13   .25     diamond in the pediment, darts in the frieze
+//  west-032  1.20     .51            .30   .28     white edges and cornice on a turquoise frieze
 import { hashString } from './spec.js';
+import { bez, scrollLine, partBounds } from './casingGeom.js';
 
+// ped: pediment { foot, rise, hollow (0 straight sides .. 1 deep hollow), horns };
+// arch: round arch board over the cornice; wings: the winged crest of east-027.
+// roles: colour role of cornice / pediment field / pediment edge where not the default.
 export const NALICHNIK_TYPES = {
-  'east-003': { crown: 'plaque', apron: 'none', panels: 'plain' },
-  'east-004': { crown: 'round-arch', apron: 'none', panels: 'plain' },
-  'east-005': { crown: 'filigree', apron: 'ears', panels: 'plain', band: 'crown' },
-  'east-007': { crown: 'cornice', apron: 'none', panels: 'plain' },
-  'east-012': { crown: 'frieze', apron: 'none', panels: 'outlined' },
-  'east-016': { crown: 'dart', apron: 'ears', panels: 'outlined' },
-  'east-027': { crown: 'arch-crest', apron: 'none', panels: 'inset' },
-  'east-030': { crown: 'filigree', apron: 'scallop', panels: 'outlined', band: 'crown' },
-  'west-024': { crown: 'dart', apron: 'none', panels: 'outlined', horns: true },
+  'east-003': { cornice: 1.16, frieze: .21, ped: { foot: .59, rise: .29, hollow: 0 }, carve: 'plaque', apron: 'none', drops: false, panels: 'plain', roles: { cornice: 'insert', edge: 'insert' } },
+  'east-004': { cornice: 1.17, frieze: .23, arch: { width: .9, rise: .25 }, carve: 'fleur', apron: 'none', drops: false, panels: 'plain' },
+  'east-005': { cornice: 1.07, frieze: .15, ped: { foot: .53, rise: .28, hollow: 0 }, carve: 'scrolls', apron: 'ogee', drops: true, panels: 'raised' },
+  'east-007': { cornice: 1.28, frieze: .30, heavy: true, carve: 'diamond', apron: 'none', drops: false, panels: 'plain' },
+  'east-012': { cornice: 1.20, frieze: .19, carve: 'herringbone', apron: 'none', drops: false, panels: 'outlined' },
+  'east-016': { cornice: 1.36, frieze: .29, ped: { foot: .43, rise: .19, hollow: 0 }, carve: 'darts', apron: 'none', drops: true, dropRole: 'insert', panels: 'outlined', roles: { edge: 'insert' } },
+  'east-019': { cornice: 1.22, frieze: .15, carve: 'bars', apron: 'none', drops: false, panels: 'outlined' },
+  'east-027': { cornice: 1.60, frieze: .30, wings: { rise: .22 }, archHead: true, carve: 'rosettes', apron: 'none', drops: false, panels: 'inset', rows: 2 },
+  'east-030': { cornice: 1.25, flare: true, frieze: .18, ped: { foot: .30, rise: .17, hollow: .55 }, carve: 'vase', apron: 'scallop', drops: true, panels: 'outlined' },
+  'west-002': { cornice: 1.13, frieze: .22, ped: { foot: .34, rise: .24, hollow: .6 }, carve: 'band', apron: 'ogee', drops: true, panels: 'raised' },
+  'west-024': { cornice: 1.28, frieze: .25, ped: { foot: .45, rise: .13, hollow: 0, horns: true }, carve: 'diamond-ped', apron: 'none', drops: false, panels: 'outlined' },
+  'west-032': { cornice: 1.20, frieze: .28, ped: { foot: .51, rise: .30, hollow: 0 }, carve: 'none', apron: 'none', drops: false, panels: 'plain', roles: { cornice: 'insert', edge: 'insert' } },
 };
 export const NALICHNIK_TYPE_NAMES = Object.keys(NALICHNIK_TYPES);
 
@@ -41,112 +59,245 @@ export function nalichnikType(nal, id = '') {
   return pool[hashString(id) % pool.length];
 }
 
-const box = (x, y, w, h, d, z, role) => ({ kind: 'box', x, y, w, h, d, z, role });
-const poly = (pts, d, z, role) => ({ kind: 'poly', pts, d, z, role });
-const diamond = (x, y, w, h, z, role) => poly([[x, y - h / 2], [x + w / 2, y], [x, y + h / 2], [x - w / 2, y]], .015, z, role);
-// Thin bar between two points (a rotated box as a 4-point polygon).
-function bar(a, b, t, d, z, role) {
-  const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l * t / 2, ny = dx / l * t / 2;
-  return poly([[a[0] - nx, a[1] - ny], [b[0] - nx, b[1] - ny], [b[0] + nx, b[1] + ny], [a[0] + nx, a[1] + ny]], d, z, role);
+// Casing dimensions shared with house.js (shutters cover the side boards when open).
+export const CASING = { side: .1, depth: .045, head: .06, sillY: -.035, cornH: .065, cornP: .08 };
+
+const box = (x, y, w, h, d, z, role, extra) => ({ kind: 'box', x, y, w, h, d, z, role, ...extra });
+const shape = (pts, d, z, role, extra) => ({ kind: 'shape', pts, d, z, role, ...extra });
+const stroke = (line, w, d, z, role, extra) => ({ kind: 'stroke', line, w, d, z, role, lod: 'detail', ...extra });
+const diamond = (x, y, w, h, d, z, role, extra) => shape([[x, y - h / 2], [x + w / 2, y], [x, y + h / 2], [x - w / 2, y]], d, z, role, extra);
+const disc = (x, y, r, d, z, role, n = 8) => shape(Array.from({ length: n }, (_, i) => [x + Math.cos(i / n * Math.PI * 2) * r, y + Math.sin(i / n * Math.PI * 2) * r]), d, z, role, { lod: 'detail' });
+// Leaf dart (lens) from a to b, widest .35 along, half width hw.
+function dart(a, b, hw, d, z, role) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy), nx = -dy / l * hw, ny = dx / l * hw;
+  const m = [a[0] + dx * .35, a[1] + dy * .35], m2 = [a[0] + dx * .7, a[1] + dy * .7];
+  return shape([a, [m[0] - nx, m[1] - ny], [m2[0] - nx * .6, m2[1] - ny * .6], b, [m2[0] + nx * .6, m2[1] + ny * .6], [m[0] + nx, m[1] + ny]], d, z, role, { lod: 'detail' });
 }
-function arc(cx, y, w, rise, n = 10) {
-  // Segmental arch polygon (convex): chord w at height y, rise above it.
-  const r = (w * w / 4 + rise * rise) / (2 * rise), cy = y + rise - r, a0 = Math.asin(Math.min(1, w / 2 / r));
-  const pts = [];
-  for (let i = 0; i <= n; i++) { const a = -a0 + 2 * a0 * i / n; pts.push([cx + Math.sin(a) * r, cy + Math.cos(a) * r]); }
-  return pts;
+const mirror = line => line.map(([x, y]) => [-x, y]).reverse();
+
+// One side of a pediment from its foot (-F, y) to the apex (0, y + R); hollow pulls the control
+// point down to the cornice line, so the shoulder rises out of it and the side is concave.
+function pedSide(F, y, R, hollow, n = 4) {
+  const mid = [-F / 2, y + R / 2], low = [-F * .42, y];
+  const c = [mid[0] + (low[0] - mid[0]) * hollow * 1.6, mid[1] + (low[1] - mid[1]) * Math.min(1, hollow * 1.6)];
+  return bez([-F, y], c, [0, y + R], hollow ? n : 1);
 }
 
-// Fan of leaf petals: base centre (x, y), half width rx, height ry; 7 petals and a half rosette.
-export function fanInsert(x, y, rx, ry, z, n = 7) {
-  const out = [];
-  for (let i = 0; i < n; i++) {
-    const a = Math.PI * (i + .5) / n, ux = Math.cos(a), uy = Math.sin(a);
-    const len = 1 - .25 * Math.abs(ux), tipX = x + ux * rx * len, tipY = y + uy * ry * len;
-    const midX = x + ux * rx * len * .55, midY = y + uy * ry * len * .55, px = -uy * .028, py = ux * .028;
-    out.push(poly([[x + ux * .05, y + uy * .05], [midX + px, midY + py], [tipX, tipY], [midX - px, midY - py]], .015, z, 'insert'));
+// Cornice moulding profile: bead under it, a cove (flaring when `flare`), a fillet and the top.
+function cornice(y, h0, h1, front, heavy) {
+  const hc = CASING.cornH * (heavy ? 1.3 : 1), p = CASING.cornP * (heavy ? 1.3 : 1), prof = [];
+  prof.push([y - .014, front, h0], [y - .014, front + .012, h0], [y - .004, front + .014, h0], [y, front + .006, h0]);
+  for (let i = 0; i <= 3; i++) {
+    const t = i / 3 * Math.PI / 2;
+    prof.push([y + hc * Math.sin(t), front + .006 + p * (1 - Math.cos(t)), h0 + (h1 - h0) * (1 - Math.cos(t))]);
   }
-  const disc = [];
-  for (let i = 0; i <= 8; i++) { const a = Math.PI * i / 8; disc.push([x + Math.cos(a) * .065, y + Math.sin(a) * .065]); }
-  out.push(poly(disc, .02, z, 'insert'));
-  return out;
+  const zf = front + .006 + p;
+  prof.push([y + hc + .022, zf, h1]);
+  if (heavy) prof.push([y + hc + .022, zf + .02, h1], [y + hc + .05, zf + .02, h1]);
+  return { prof, top: prof.at(-1)[0], front: prof.at(-1)[1] };
 }
 
-// Parts of one наличник. ww/wh: glazed opening. Returns { parts, top } (top: highest y).
+// Turned drop («ушко») hanging below the sill: half profile (radius share, depth share).
+const DROP = [[1, 0], [1, -.12], [.55, -.2], [1, -.42], [.6, -.62], [.22, -.84], [0, -1]];
+function drop(x, y, w, l, d, z, role) {
+  const right = DROP.map(([r, t]) => [x + r * w / 2, y + t * l]);
+  const left = DROP.slice(1, -1).map(([r, t]) => [x - r * w / 2, y + t * l]).reverse();
+  return shape([...right, ...left, [x - w / 2, y]], d, z, role, { tag: 'drop' });
+}
+
+// Parts of one наличник. ww/wh: glazed opening. Returns { parts, top, W }.
 export function nalichnikParts(typeName, ww, wh) {
   const T = NALICHNIK_TYPES[typeName];
-  if (!T) return { parts: [], top: wh };
-  const cw = .1, W = ww + 2 * cw, parts = [];
-  // Casing: narrow side boards, a head board, a sill with a drip.
-  parts.push(box(-ww / 2 - cw / 2, -.06, cw, wh + .14, .04, 0, 'frame'), box(ww / 2 + cw / 2, -.06, cw, wh + .14, .04, 0, 'frame'));
-  parts.push(box(0, wh, W, .08, .04, 0, 'frame'));
-  parts.push(box(0, -.08, W + .12, .05, .12, .02, 'frame'), box(0, -.12, W, .04, .03, 0, 'frame'));
-  const y0 = wh + .08, k = Math.min(1.25, Math.max(.8, wh / 1.25)); // crown scale follows the window height
-  let top = y0;
-  if (T.crown === 'filigree') {
-    const band = T.band;
-    parts.push(box(0, y0, W + .08, .1 * k, .045, 0, band), box(0, y0 + .1 * k, W + .16, .04, .1, .02, band));
-    const y1 = y0 + .14 * k, ph = .3 * k, hw = W / 2 + .02;
-    parts.push(poly([[-hw, y1], [hw, y1], [0, y1 + ph]], .035, 0, 'crown'));
-    parts.push(bar([-hw - .02, y1], [0, y1 + ph + .02], .04, .02, .035, band), bar([0, y1 + ph + .02], [hw + .02, y1], .04, .02, .035, band));
-    // Carved fan (веер) in the pediment: leaf petals radiating from a half rosette at the
-    // middle of the base, the white board showing between them.
-    parts.push(...fanInsert(0, y1 + .02, Math.min(W * .36, ph * 1.05), ph * .78, .036));
-    parts.push(box(0, y1 + ph, .05, .11 * k, .04, 0, band));
-    top = y1 + ph + .11 * k;
-  } else if (T.crown === 'dart') {
-    const fh = .14 * k;
-    parts.push(box(0, y0, W + .04, fh, .04, 0, 'crown'), box(0, y0 + fh, W + .14, .04, .1, .02, 'crown'));
-    const y1 = y0 + fh + .04, ph = (T.horns ? .27 : .24) * k, hw = W / 2 + .03;
-    parts.push(poly([[-hw, y1], [hw, y1], [0, y1 + ph]], .035, 0, 'crown'));
-    if (T.horns) for (const s of [-1, 1]) parts.push(poly([[s * hw, y1], [s * (hw + .07), y1 + .09 * k], [s * (hw - .06), y1 + .03]], .035, 0, 'crown'));
-    const fy = y0 + fh / 2;
-    parts.push(diamond(0, fy, .13, .085 * k, .042, 'insert'));
-    for (const s of [-1, 1]) parts.push(poly(s < 0 ? [[-.1, fy], [-W / 2 + .07, fy - .025], [-W / 2 + .07, fy + .025]] : [[.1, fy], [W / 2 - .07, fy + .025], [W / 2 - .07, fy - .025]], .015, .042, 'insert'));
-    parts.push(diamond(0, y1 + ph * .38, .1, .08 * k, .037, 'insert'));
-    if (!T.horns) parts.push(bar([-hw - .02, y1], [0, y1 + ph + .02], .035, .015, .035, 'insert'), bar([0, y1 + ph + .02], [hw + .02, y1], .035, .015, .035, 'insert'));
-    top = y1 + ph;
-  } else if (T.crown === 'plaque') {
-    const fh = .2 * k;
-    parts.push(box(0, y0, W + .04, fh, .04, 0, 'crown'));
-    parts.push(box(0, y0 + .01, W + .06, .025, .045, .002, 'insert'), box(0, y0 + fh - .03, W + .1, .035, .06, .002, 'insert'));
-    parts.push(box(0, y0 + fh * .42, .16, .06 * k, .012, .042, 'insert'));
-    const y1 = y0 + fh, ph = .19 * k, hw = W / 2 + .05;
-    parts.push(poly([[-hw, y1], [hw, y1], [0, y1 + ph]], .035, 0, 'crown'));
-    parts.push(bar([-hw - .02, y1], [0, y1 + ph + .02], .04, .02, .035, 'insert'), bar([0, y1 + ph + .02], [hw + .02, y1], .04, .02, .035, 'insert'));
-    top = y1 + ph + .02;
-  } else if (T.crown === 'cornice') {
-    const fh = .24 * k;
-    parts.push(box(0, y0, W + .1, .03, .07, .01, 'crown'), box(0, y0 + .03, W + .04, fh, .04, 0, 'crown'));
-    parts.push(box(0, y0 + .03 + fh, W + .2, .07, .16, .04, 'crown'));
-    parts.push(diamond(0, y0 + .03 + fh / 2, .2, .09 * k, .042, 'insert'));
-    top = y0 + .1 + fh;
-  } else if (T.crown === 'frieze') {
-    const fh = .15 * k;
-    parts.push(box(0, y0, W + .06, fh, .04, 0, 'crown'), box(0, y0 + fh, W + .16, .05, .12, .03, 'crown'));
-    const n = Math.max(3, Math.round(W / .2)), fy = y0 + fh / 2;
-    for (let i = 0; i < n; i++) { const x = -W / 2 + .08 + (W - .16) * (i + .5) / n; parts.push(diamond(x, fy, Math.min(.13, (W - .16) / n * .8), .045 * k, .042, 'insert')); }
-    top = y0 + fh + .05;
-  } else if (T.crown === 'arch-crest' || T.crown === 'round-arch') {
-    const round = T.crown === 'round-arch', bh = .07 * k;
-    parts.push(box(0, y0, W + .04, bh, .04, 0, 'crown'));
-    const rise = (round ? .32 : .2) * k, pts = arc(0, y0 + bh, W + .04, rise);
-    parts.push(poly(pts, .035, 0, 'crown')); // the chord closes the polygon
-    top = y0 + bh + rise;
-    if (round) parts.push(diamond(0, y0 + bh + rise * .45, .12, .12, .037, 'insert'));
-    else {
-      parts.push({ kind: 'tpl', tpl: 'kokoshnik', x: 0, y: top - .06, w: .56, h: .26 * k, z: .02, role: 'insert' });
-      for (const s of [-1, 1]) parts.push(diamond(s * (W / 2 - .02), y0 + bh + .04, .1, .07, .04, 'insert'));
-      top += .2 * k;
+  if (!T) return { parts: [], top: wh, W: ww };
+  const cw = CASING.side, cd = CASING.depth, W = ww + 2 * cw, parts = [], R = T.roles ?? {};
+  // Side boards with a bead along the opening, the head board over it.
+  for (const s of [-1, 1]) {
+    parts.push(box(s * (ww / 2 + cw / 2), CASING.sillY, cw, wh - CASING.sillY, cd, 0, 'frame', { tag: 'side' }));
+  }
+  if (T.archHead) {
+    // Arched head (east-027): a board over the corners of the opening, its lower edge an arch.
+    const rise = .14 * W, pts = [[-W / 2, wh + .06], [-W / 2, wh], [-ww / 2, wh], [-ww / 2, wh - rise]];
+    for (let i = 1; i < 8; i++) { const a = Math.PI * i / 8; pts.push([-Math.cos(a) * ww / 2, wh - rise + Math.sin(a) * (rise - .02)]); }
+    pts.push([ww / 2, wh - rise], [ww / 2, wh], [W / 2, wh], [W / 2, wh + .06]);
+    parts.push(shape(pts, cd * .8, 0, 'frame', { tag: 'head' }));
+  } else parts.push(box(0, wh, W, .06, cd, 0, 'frame', { tag: 'head' }));
+  // Frieze board, then the cornice.
+  const yF = wh + .06, fH = T.frieze * W, hw = T.cornice * W / 2;
+  parts.push(box(0, yF, W + .02, fH, cd + .005, 0, 'crown', { tag: 'frieze' }));
+  const front = cd + .005, yC = yF + fH;
+  let top, corniceTop = yC, corniceFront = front, pedY = 0, wingSpan = 0;
+  if (T.wings) {
+    // Winged crest (east-027): the frieze's top swings up to the middle; a cream moulding in
+    // three steps follows it from both ends, a cluster in the middle, a rosette each side.
+    const R0 = T.wings.rise * W, A = .45 * R0, steps = 3, arcY = x => yC + A * (1 - (x / hw) ** 2);
+    const arcTop = [];
+    for (let i = 0; i <= 8; i++) { const x = -W / 2 - .01 + i / 8 * (W + .02); arcTop.push([x, arcY(x) - .004]); }
+    parts.push(shape([[-W / 2 - .01, yC], [W / 2 + .01, yC], ...arcTop.reverse()], front, 0, 'crown', { tag: 'crest-board' }));
+    for (let k = 0; k < steps; k++) {
+      // Each step a board 4 cm high following the arc, the upper ones shorter and further out.
+      const span = hw - k * .07 * W, dy = .012 + k * .034, line = [[-span, arcY(-span) + dy + .04]];
+      for (let i = 0; i <= 4; i++) { const x = -span + .05 + i / 4 * (span - .05); line.push([x, arcY(x) + dy]); }
+      parts.push(stroke([...line, ...mirror(line).slice(1)], .036, .018 + k * .008, front, 'insert', { lod: k === 2 ? 'detail' : undefined, tag: 'wings' }));
+      if (!k) wingSpan = 2 * span;
+    }
+    const cy = arcY(0) + .012 + 2 * .034 + .02;
+    parts.push(disc(0, cy, .045 * W, .03, front + .026, 'insert'));
+    for (const s of [-1, 1]) parts.push(dart([s * .03, cy], [s * .14 * W, cy + .08 * W], .03 * W, .026, front + .026, 'insert'));
+    parts.push(dart([0, cy + .02], [0, cy + .14 * W], .035 * W, .026, front + .026, 'insert'));
+    for (const s of [-1, 1]) parts.push(disc(s * .25 * W, yF + fH * .55, .05 * W, .02, front, 'insert'));
+    top = cy + .14 * W;
+  } else {
+    const C = cornice(yC, T.flare ? W / 2 + .01 : hw, hw, front, T.heavy);
+    parts.push({ kind: 'sweep', prof: C.prof, z: 0, role: R.cornice ?? 'crown', tag: 'cornice' });
+    top = corniceTop = C.top; corniceFront = C.front;
+    if (T.ped) {
+      const P = T.ped, F = P.foot * W / 2, Rr = P.rise * W, y = C.top;
+      const side = pedSide(F, y, Rr, P.hollow);
+      // The board starts 1.2 cm down inside the cornice, so no face lies on the cornice's top.
+      const pts = [[-F - .03, y - .012], [-F - .03, y], ...side, ...mirror(side), [F + .03, y], [F + .03, y - .012]];
+      pedY = y;
+      if (P.horns) { pts.splice(2, 0, [-F - .06, y + .05 * W], [-F - .02, y + .02]); pts.splice(pts.length - 2, 0, [F + .02, y + .02], [F + .06, y + .05 * W]); }
+      parts.push(shape(pts, .04, 0, 'crown', { tag: 'pediment' }));
+      parts.push(stroke([...side, ...mirror(side).slice(1)], .028, .02, .04, R.edge ?? 'crown', { lod: undefined, tag: 'ped-edge', sides: false }));
+      top = y + Rr + .025;
+    } else if (T.arch) {
+      const aw = T.arch.width * W / 2, rise = T.arch.rise * W, y = C.top, pts = [];
+      for (let i = 0; i <= 10; i++) { const a = Math.PI * i / 10; pts.push([Math.cos(a) * aw, y + Math.sin(a) * rise]); }
+      parts.push(shape(pts.reverse(), .04, 0, 'crown', { tag: 'pediment', arch: true }));
+      parts.push(stroke(pts, .026, .018, .04, 'crown', { tag: 'ped-edge' }));
+      top = y + rise + .013;
     }
   }
-  if (T.apron === 'ears' || T.apron === 'scallop') {
-    for (const s of [-1, 1]) {
-      const x = s * (W / 2 + .02);
-      parts.push(box(x, -.24, .06, .12, .03, .01, T.apron === 'ears' && T.crown === 'dart' ? 'insert' : 'frame'));
-      parts.push(diamond(x, -.27, .08, .09, .012, T.apron === 'ears' && T.crown === 'dart' ? 'insert' : 'frame'));
+  // Fretwork and lines laid on (insert role).
+  const zF = front, zP = .04;
+  const fy = yF + fH / 2, ped = T.ped && { F: T.ped.foot * W / 2, R: T.ped.rise * W, y: pedY };
+  switch (T.carve) {
+    case 'scrolls': { // east-005: pierced triangle of scrolls .5 W x .24 W, a bead line under the cornice
+      const yb = ped.y + .015, w = .5 * W, h = .24 * W;
+      parts.push(stroke([[-w / 2, yb], [w / 2, yb]], .018, .016, zP, 'insert'));
+      parts.push(stroke([[0, yb], [0, yb + h * .82]], .02, .016, zP, 'insert'));
+      parts.push(diamond(0, yb + h * .88, .05 * W, .07 * W, .016, zP, 'insert', { lod: 'detail' }));
+      for (const s of [-1, 1]) {
+        parts.push(stroke(scrollLine(s * .14 * W, yb + .07 * W, .06 * W, s < 0 ? 0 : Math.PI, .8, s < 0 ? 1 : -1, 9), .016, .016, zP, 'insert'));
+        parts.push(stroke(scrollLine(s * .07 * W, yb + .155 * W, .035 * W, s < 0 ? 0 : Math.PI, .75, s < 0 ? 1 : -1, 7), .014, .016, zP, 'insert'));
+        parts.push(stroke(scrollLine(s * .215 * W, yb + .03 * W, .028 * W, s < 0 ? Math.PI / 2 : Math.PI / 2, .7, s < 0 ? 1 : -1, 6), .013, .016, zP, 'insert'));
+      }
+      parts.push(stroke([[-hw + .03, yC - .022], [hw - .03, yC - .022]], .012, .008, zF, 'insert', { tag: 'bead' }));
+      break;
     }
+    case 'band': { // west-002: a long scroll band .74 W, its middle stem rising into the pediment
+      const w = .74 * W, a = .022 * W;
+      for (const s of [-1, 1]) {
+        const line = [];
+        for (let i = 0; i <= 10; i++) { const t = i / 10; line.push([s * (.05 * W + t * (w / 2 - .05 * W)), fy + a * Math.sin(t * Math.PI * 3)]); }
+        parts.push(stroke(s < 0 ? line.reverse() : line, .014, .014, zF, 'insert'));
+        for (const [t, up] of [[1 / 6, 1], [.5, -1], [5 / 6, 1]]) {
+          const x = s * (.05 * W + t * (w / 2 - .05 * W));
+          parts.push(stroke(scrollLine(x + s * .02 * W, fy + up * (a + .02 * W), .022 * W, up > 0 ? -Math.PI / 2 : Math.PI / 2, .75, up * s > 0 ? -1 : 1, 6), .011, .014, zF, 'insert'));
+        }
+      }
+      parts.push(stroke([[0, fy - fH * .3], [0, ped.y + ped.R * .55]], .018, .016, zF, 'insert'));
+      parts.push(diamond(0, ped.y + ped.R * .6, .05 * W, .08 * W, .016, zP, 'insert', { lod: 'detail' }));
+      for (const s of [-1, 1]) parts.push(stroke(scrollLine(s * .045 * W, ped.y + ped.R * .25, .03 * W, s < 0 ? 0 : Math.PI, .7, s < 0 ? 1 : -1, 6), .012, .014, zP, 'insert'));
+      break;
+    }
+    case 'vase': { // east-030: two leaf darts each side of a small vase in the frieze
+      const vh = fH * .78, vw = .075 * W, y0 = fy - vh / 2;
+      parts.push(shape([[-vw * .3, y0], [vw * .3, y0], [vw * .18, y0 + vh * .15], [vw * .5, y0 + vh * .45], [vw * .42, y0 + vh * .7], [vw * .22, y0 + vh * .82], [vw * .36, y0 + vh], [-vw * .36, y0 + vh], [-vw * .22, y0 + vh * .82], [-vw * .42, y0 + vh * .7], [-vw * .5, y0 + vh * .45], [-vw * .18, y0 + vh * .15]], .016, zF, 'insert', { lod: 'detail' }));
+      for (const s of [-1, 1]) {
+        parts.push(dart([s * .07 * W, fy], [s * .27 * W, fy + fH * .18], fH * .2, .014, zF, 'insert'));
+        parts.push(dart([s * .3 * W, fy], [s * .5 * W, fy - fH * .12], fH * .18, .014, zF, 'insert'));
+      }
+      parts.push(stroke([[-hw + .03, yC - .022], [hw - .03, yC - .022]], .012, .008, zF, 'insert', { tag: 'bead' }));
+      break;
+    }
+    case 'darts': { // east-016: a diamond between two darts
+      parts.push(diamond(0, fy, .07 * W, .075 * W, .014, zF, 'insert', { lod: 'detail' }));
+      for (const s of [-1, 1]) parts.push(dart([s * .055 * W, fy], [s * .38 * W, fy], fH * .12, .014, zF, 'insert'));
+      parts.push(stroke([[-hw + .01, corniceTop - .01], [hw - .01, corniceTop - .01]], .014, .006, corniceFront, 'insert', { tag: 'bead', lod: undefined }));
+      break;
+    }
+    case 'diamond-ped': { // west-024: a diamond in the pediment, darts in the frieze
+      parts.push(diamond(0, ped.y + ped.R * .45, .1 * W, .1 * W, .014, zP, 'insert', { lod: 'detail' }));
+      for (const s of [-1, 1]) parts.push(dart([s * .07 * W, fy], [s * .4 * W, fy - fH * .05], fH * .14, .014, zF, 'insert'));
+      break;
+    }
+    case 'plaque': parts.push(box(0, fy - .035 * W, .16 * W, .07 * W, .012, zF, 'insert', { lod: 'detail' })); break;
+    case 'diamond': parts.push(diamond(0, fy, .2 * W, .09 * W, .014, zF, 'insert', { lod: 'detail' })); break;
+    case 'herringbone': { // east-012: leaf darts pointing to a middle dot
+      parts.push(disc(0, fy, .025 * W, .014, zF, 'insert'));
+      for (const s of [-1, 1]) {
+        parts.push(stroke([[s * .06 * W, fy], [s * .42 * W, fy]], .012, .012, zF, 'insert'));
+        for (let i = 0; i < 3; i++) {
+          const x = s * (.12 + i * .1) * W;
+          parts.push(stroke([[x + s * .05 * W, fy + fH * .28], [x, fy], [x + s * .05 * W, fy - fH * .28]], .012, .012, zF, 'insert'));
+        }
+      }
+      break;
+    }
+    case 'bars': { // east-019: white bars and round dots
+      for (const s of [-1, 1]) {
+        parts.push(box(s * .3 * W, fy + fH * .12, .3 * W, .02, .01, zF, 'insert', { lod: 'detail' }));
+        parts.push(box(s * .3 * W, fy - fH * .22, .3 * W, .02, .01, zF, 'insert', { lod: 'detail' }));
+        parts.push(disc(s * .08 * W, fy, .03 * W, .014, zF, 'insert'));
+      }
+      parts.push(disc(0, fy, .035 * W, .014, zF, 'insert'));
+      break;
+    }
+    case 'fleur': { // east-004: a three-lobed crest on the arch
+      const y = parts.find(p => p.tag === 'pediment').pts.at(-1)[1] + T.arch.rise * W;
+      parts.push(dart([0, y - .02], [0, y + .1 * W], .03 * W, .028, .04, 'crown'));
+      for (const s of [-1, 1]) parts.push(stroke(scrollLine(s * .05 * W, y + .02 * W, .035 * W, s < 0 ? 0 : Math.PI, .7, s < 0 ? 1 : -1, 6), .016, .023, .04, 'crown'));
+      top = y + .1 * W;
+      break;
+    }
+    default: break;
   }
-  if (T.apron === 'scallop') parts.push({ kind: 'tpl', tpl: 'apron', x: 0, y: -.13, w: W - .04, h: .5, z: .01, role: 'frame' });
-  return { parts, top };
+  // Lower end: a thin sill, an apron (ogee or scalloped edge) and turned drops at both sides.
+  const sy = CASING.sillY, hs = W / 2 + .035;
+  parts.push({ kind: 'sweep', prof: [[sy - .03, cd, hs], [sy - .03, .085, hs], [sy - .008, .09, hs], [sy, .075, hs], [sy + .004, .05, hs]], z: 0, role: 'frame', tag: 'sill' });
+  const ay = sy - .03, ah = .1 * W;
+  if (T.apron === 'ogee') {
+    const half = [[-W / 2 + .01, ay], [-W / 2 + .01, ay - ah * .35], ...bez([-W / 2 + .01, ay - ah * .35], [-.3 * W, ay - ah * .35], [-.26 * W, ay - ah * .68], 3).slice(1), ...bez([-.26 * W, ay - ah * .68], [-.22 * W, ay - ah], [-.12 * W, ay - ah], 3).slice(1)];
+    parts.push(shape([...half, ...mirror(half)], .028, 0, 'frame', { tag: 'apron' }));
+  } else if (T.apron === 'scallop') {
+    const pts = [[-W / 2 + .01, ay], [-W / 2 + .01, ay - ah * .5]], n = 5, x0 = -W / 2 + .01, sw = (W - .02) / n;
+    for (let i = 0; i < n; i++) for (let k = 1; k <= 4; k++) { const a = Math.PI * k / 4; pts.push([x0 + sw * i + sw * (1 - Math.cos(a)) / 2, ay - ah * .5 - Math.sin(a) * ah * (i === (n - 1) / 2 ? .5 : .35)]); }
+    pts.push([W / 2 - .01, ay]);
+    parts.push(shape(pts, .028, 0, 'frame', { tag: 'apron' }));
+  }
+  if (T.drops) for (const s of [-1, 1]) parts.push(drop(s * (W / 2 - .05 * W), ay, .1 * W, .17 * W, .04, 0, T.dropRole ?? 'frame'));
+  layer(parts);
+  return { parts, top, W, wingSpan };
+}
+
+// Laid-on pieces that touch on the same board get thicknesses 1.2 mm apart (greedy by their
+// boxes), so no two front faces lie in one plane.
+function layer(parts) {
+  const done = [];
+  for (const p of parts) {
+    if (p.kind === 'box' || p.kind === 'sweep' || !p.d) continue;
+    const b = partBounds(p), near = done.filter(q => Math.abs(q.p.z - p.z) < 1e-6 && q.b[0] < b[2] && q.b[2] > b[0] && q.b[1] < b[3] && q.b[3] > b[1]);
+    let k = 0;
+    while (near.some(q => Math.abs(q.p.z + q.p.d - (p.z + p.d + k * .0012)) < 6e-4)) k++;
+    p.d += k * .0012;
+    done.push({ p, b });
+  }
+}
+
+// Shares of the casing width measured off the parts (for the tests against the table above).
+export function nalichnikMeasure(typeName, ww = .9, wh = 1.25) {
+  const { parts, W, wingSpan } = nalichnikParts(typeName, ww, wh);
+  const cornice = parts.find(p => p.tag === 'cornice'), frieze = parts.find(p => p.tag === 'frieze'), ped = parts.find(p => p.tag === 'pediment');
+  const out = { frieze: frieze.h / W };
+  if (cornice) out.cornice = 2 * Math.max(...cornice.prof.map(q => q[2])) / W;
+  else out.cornice = wingSpan / W;
+  if (ped && !ped.arch) {
+    const y = ped.pts[1][1], ys = ped.pts.map(q => q[1]);
+    // Foot: where the sides meet the cornice line (the shoulder points sit on it).
+    const feet = ped.pts.filter(q => Math.abs(q[1] - y) < 1e-9).map(q => Math.abs(q[0]));
+    out.foot = 2 * Math.min(...feet.filter(v => v > .03 * W)) / W;
+    out.rise = (Math.max(...ys) - y) / W;
+  }
+  return out;
 }

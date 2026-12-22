@@ -42,7 +42,7 @@ export const ENUMS = {
   outbuildingMaterial: ['boards', 'metal', 'siding', 'log'],
   vergeItem: ['slab', 'stone', 'board', 'heap'],
   // Round 4b: наличник library (src/village/kit/nalichniki.js) and shutter panels.
-  nalichnikType: ['east-003', 'east-004', 'east-005', 'east-007', 'east-012', 'east-016', 'east-027', 'east-030', 'west-024'],
+  nalichnikType: ['east-003', 'east-004', 'east-005', 'east-007', 'east-012', 'east-016', 'east-019', 'east-027', 'east-030', 'west-002', 'west-024', 'west-032'],
   shutterPanels: ['raised', 'outlined', 'inset', 'plain'],
   gateMaterial: ['metal', 'wood'],
   dormerKind: ['gable', 'skylight', 'inset'],
