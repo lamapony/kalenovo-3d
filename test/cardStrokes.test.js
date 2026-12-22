@@ -30,14 +30,14 @@ test('garden twig card: 1024 texels, every level drawn again keeps the covered s
   const share = coveredShare(levels[0].data, .5);
   // The picture area (u >= 1/8) is about a tenth covered: wood 6..8 mm, twigs 1.5..4 mm on 1.1 m.
   assert.ok(share > .11 && share < .3, `share ${share}`);
-  for (const l of levels.filter(l => l.width >= 16)) {
+  for (const l of levels.filter(l => l.width >= 4)) {
     const s = coveredShare(l.data, .5);
     assert.ok(Math.abs(s - share) <= .02, `level ${l.width}: ${s} vs ${share}`);
   }
   // The phone chain starts at 512 with the same share.
   const phone = strokeLevels(pic, 1024, { from: 1 });
   assert.equal(phone[0].width, 512);
-  for (const l of phone.filter(l => l.width >= 16)) assert.ok(Math.abs(coveredShare(l.data, .5) - share) <= .02);
+  for (const l of phone.filter(l => l.width >= 4)) assert.ok(Math.abs(coveredShare(l.data, .5) - share) <= .02);
 });
 
 test('garden twig card: lines stay lines at every level (at least 1.3 texels, almost no lone specks)', () => {
