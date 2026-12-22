@@ -214,7 +214,7 @@ test('horse colours: the points are not pitch black; hair, hoof and muzzle skin 
   assert.ok(Math.abs(L(HORSE_COATS[0][1]) - 20) < 2, `bay points L ${L(HORSE_COATS[0][1]).toFixed(1)}`);
 });
 
-test('drawn hair locks: 40..70 hairs a lock, closed at the root, tones .6..1.5 of the mean, every stroke in its own lock', () => {
+test('drawn hair locks: 70..110 hairs a lock, closed at the root, tones .6..1.5 of the mean, every stroke in its own lock', () => {
   const W = 256 * HAIR_LOCKS, H = 512, segs = [], tones = new Set();
   let style = '';
   const g = {
@@ -226,7 +226,7 @@ test('drawn hair locks: 40..70 hairs a lock, closed at the root, tones .6..1.5 o
   };
   const counts = drawHairLocks(g, W, H, randomGenerator(4021));
   assert.equal(counts.length, HAIR_LOCKS);
-  for (const n of counts) assert.ok(n >= 40 && n <= 70, `hairs ${n}`);
+  for (const n of counts) assert.ok(n >= 70 && n <= 110, `hairs ${n}`);
   const levels = [...tones].map(t => Number(t.match(/\d+/)[0]) / 255 * HAIR_TONE_SCALE);
   assert.ok(Math.min(...levels) >= .59 && Math.max(...levels) <= 1.51 && Math.max(...levels) - Math.min(...levels) > .8, `tones ${levels}`);
   // Roots on the top row; no stroke crosses into the next lock (u sampled per lock).

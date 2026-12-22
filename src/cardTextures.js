@@ -198,7 +198,7 @@ export function coverageMips(data, width, height, threshold) {
 
 // Horse hair locks (mane, forelock, tail, winter fringe: animals/mesh.js horseHair): LOCKS locks
 // side by side, each W / LOCKS x H, the root at the top (row 0), the tip at the bottom. A lock:
-// 40..70 hairs from a closed root, gently curved, running together into 4..8 tips of different
+// 70..110 hairs from a closed root, gently curved, running together into 4..8 tips (.8..1 of the card)
 // length, a few single hairs beside it; each hair's tone .6..1.5 of the mean, light and dark side
 // by side. RGB: tone / HAIR_TONE_SCALE (grey), alpha the coverage. Returns the hair count per lock.
 export const HAIR_LOCKS = 4;
@@ -215,7 +215,7 @@ export function drawHairLocks(g, W, H, random) {
     const bend = (random() - .5) * .25 * lw;
     const tips = Array.from({ length: tipsN }, (_, i) => ({
       x: x0 + lw * (.2 + .6 * (i + .2 + random() * .6) / tipsN),
-      y: H * (.62 + .36 * random()),
+      y: H * (.8 + .19 * random()),
     }));
     const hair = (sx, ex, ey, wob, single) => {
       // Quadratic-ish curve: root sx at the top, a bow, ending at (ex, ey); tone per hair.
@@ -231,7 +231,7 @@ export function drawHairLocks(g, W, H, random) {
         px = x; py = y;
       }
     };
-    const n = 40 + Math.floor(random() * 31);
+    const n = 70 + Math.floor(random() * 41);
     for (let i = 0; i < n; i++) {
       const tip = tips[Math.floor(random() * tipsN)];
       // Closed at the root: roots spread over the middle .7 of the lock, hairs fan into a tip.

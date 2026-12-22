@@ -631,7 +631,7 @@ def pieces(level):
         pc.loft(rings if fine else [rings[0], rings[2]], name, lambda t, a: coatc(.66 if math.sin(a) < -.3 else .95, .55 * smooth(.6, 1, t)), 8 if fine else 4, tip=base + tilt * .125)
     # Hair cards (B): flat strips, v = 0 at the root .. 1 at the tip in COLOR_0.r (.5 + .5 v); the
     # material draws the strands along them and cuts the ragged tips (animals/mesh.js horseHair).
-    # Mane: 50 cards from the crest, most falling to the left side, about a fifth to the right, 30..38 cm
+    # Mane: 50 cards from the crest, most falling to the left side, about a fifth to the right, 36..46 cm
     # (shorter near the poll), in 4 pieces bending with the neck, 1.5 cm over the skin at the root
     # and lifting off to 3.5 cm at the tip; under them (near) a second, shorter layer, and short
     # hairs standing up along the crest. Each card shows one drawn lock (lock_of).
@@ -651,12 +651,14 @@ def pieces(level):
         jj = j if fine else int(j * 50 / n)
         sv = .24 + .64 * (jj + .2 + .6 * hash1(jj)) / 50
         side = -1 if hash1(jj + 7) > .2 else 1
-        length = (.30 + .08 * hash1(jj + 40)) * (.75 if sv > .78 else 1)
-        mane_card(jj, side, length, .015, (.06 + .02 * hash1(jj + 60)) * (1.3 if not fine else 1))
+        # 36..46 cm and 9..12 cm wide (look 3, B: the mane covers about half the neck's side at its
+        # middle, the cards overlap, so it is no row of spikes one sees through).
+        length = (.36 + .10 * hash1(jj + 40)) * (.75 if sv > .78 else 1)
+        mane_card(jj, side, length, .015, (.09 + .03 * hash1(jj + 60)) * (1.3 if not fine else 1))
     if fine:
         for j in range(24):  # the under layer: shorter, closer to the skin
             jj = 500 + j * 2
-            mane_card(jj, -1 if hash1(jj + 7) > .2 else 1, .2 + .06 * hash1(jj + 40), .01, .055)
+            mane_card(jj, -1 if hash1(jj + 7) > .2 else 1, .26 + .08 * hash1(jj + 40), .01, .085)
         for j in range(16):  # short hairs standing up along the crest
             top = crest_top(.26 + .6 * (j + .5) / 16)
             q0 = top - NECK_UP * .01
