@@ -7,6 +7,7 @@ import * as THREE from 'three/webgpu';
 import { randomGenerator } from '../../geo.js';
 import { trimTemplates } from '../templates.js';
 import { lin, jitter, SNOW_COLOR } from '../materials.js';
+import { paintTint } from './paint.js';
 import { context, groundStats, wallFrames, T, RY, S, mul, basis } from '../house.js';
 import { season } from '../../season.js';
 import { nalichnikType, nalichnikParts, NALICHNIK_TYPES, CASING, CROWN_GAP, paintWear, casingU, casingSnow } from './nalichniki.js';
@@ -230,7 +231,7 @@ export function leafRoom(win, wins) {
 
 function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 0, random, crown = 0, shutters = true, cut = true, panes = 0, blind = false, room = Infinity, leafRoom: lr = [Infinity, Infinity] }) {
   const at = (lx, ly, lz) => mul(frameM, T(lx, ly, lz));
-  const W = spec.windows, frameC = lin(W.frame), nal = W.nalichnik, nalC = nal ? lin(nal.color) : frameC;
+  const W = spec.windows, frameC = lin(W.frame), nal = W.nalichnik, nalC = nal ? paintTint(nal.color) : frameC;
   const T0 = trimTemplates();
   // Log and clapboard walls are cut around the opening (recessed glass); box walls (siding,
   // brick, plaster) are not, so their glass sits just proud of the wall face.
@@ -338,7 +339,7 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
     if (nal.style !== 'plain') {
       // Fretwork: pierced crown on the shelf, drops under it, cut side boards over the casing,
       // and (fully carved style) a pierced apron under the sill.
-      const C = T0.carved, crownC = lin(nal.crown ?? nal.color);
+      const C = T0.carved, crownC = paintTint(nal.crown ?? nal.color);
       const ci = { kokoshnik: 0, pediment: 1, trapezoid: 2 }[nal.shape] ?? (nal.style === 'carved' ? 0 : crown % 3);
       // Crowns scaled to the street imagery: about the casing width and a low profile (the
       // earlier 1.4 m lace read oversized next to the photos).
@@ -350,7 +351,7 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
       const sh = W.shutters;
       if (sh && sh.type === 'wooden') {
         const ins = ctx.b('painted', at(x, y0 + wh + .232, z + .018), 'detail');
-        ins.setColor(lin(sh.color));
+        ins.setColor(paintTint(sh.color));
         ins.box(k * .44, ky * (ci === 0 ? .34 : .28), .012, 0, ky * (ci === 0 ? .27 : .2), 0);
       }
       const dr = ctx.b('painted', at(x, y0 + wh + .178, z + .1), 'detail');
@@ -380,8 +381,8 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
   } else if (sh && shutters && sh.type === 'wooden' && panels !== 'raised') {
     // Shutters of plain casings: plain boarded leaves, leaves with three outlined
     // panels (white or a second colour), or leaves with three filled inset panels.
-    const shC = lin(sh.color), closed = sh.closed, pw = closed ? ww / 2 : ww / 2 + .02, ph = closed ? wh : wh + .06;
-    const pc = lin(sh.panelColor ?? (panels === 'inset' ? '#e6d4b4' : '#e6e5df'));
+    const shC = paintTint(sh.color), closed = sh.closed, pw = closed ? ww / 2 : ww / 2 + .02, ph = closed ? wh : wh + .06;
+    const pc = paintTint(sh.panelColor ?? (panels === 'inset' ? '#e6d4b4' : '#e6e5df'));
     const zz = closed ? surf + .004 : z - .004;
     const leaf = ctx.b('painted', at(x, y0, zz));
     const dd = ctx.b('painted', at(x, y0, zz + .02), 'detail');
@@ -408,7 +409,7 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
       }
     }
   } else if (sh && shutters && sh.type === 'wooden') {
-    const shC = lin(sh.color), molding = sh.closed ? brighten(shC, .72) : nal && Math.abs(nalC[0] - shC[0]) + Math.abs(nalC[2] - shC[2]) > .08 ? nalC : brighten(shC, 1.4, .02);
+    const shC = paintTint(sh.color), molding = sh.closed ? brighten(shC, .72) : nal && Math.abs(nalC[0] - shC[0]) + Math.abs(nalC[2] - shC[2]) > .08 ? nalC : brighten(shC, 1.4, .02);
     const closed = sh.closed, pw = closed ? ww / 2 : ww / 2 + .03, ph = closed ? wh : wh + .06;
     const zz = closed ? surf + .004 : z - .004;
     const leaf = ctx.b('painted', at(x, y0, zz));
@@ -469,8 +470,8 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
 // Insert colour: the passport insertColor, else white on dark crowns and a deep shade of the
 // crown on light ones (the white-crowned east-030 type then gets its blue filigree shadow).
 function insertTint(nal) {
-  if (nal.insert) return lin(nal.insert);
-  const c = lin(nal.crown ?? nal.color), l = .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
+  if (nal.insert) return paintTint(nal.insert);
+  const c = paintTint(nal.crown ?? nal.color), l = .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
   return l < .35 ? lin('#e7e6e0') : c.map(v => v * .35);
 }
 
@@ -487,9 +488,9 @@ function emitTris(b, tris, ox = 0, oy = 0) {
 
 // A typed наличник (nalichniki.js) on the window at (x, y0) of a wall frame.
 function typedNalichnik(ctx, at, x, y0, z, ww, wh, nal, typeName, wear, seed, room, half) {
-  const tint = { frame: lin(nal.color), crown: lin(nal.crown ?? nal.color), insert: insertTint(nal) };
+  const tint = { frame: paintTint(nal.color), crown: paintTint(nal.crown ?? nal.color), insert: insertTint(nal) };
   const roles = nal.roles ?? {}, byRole = {};
-  for (const [k, v] of Object.entries(roles)) byRole[k] = lin(v);
+  for (const [k, v] of Object.entries(roles)) byRole[k] = paintTint(v);
   const { parts } = nalichnikParts(typeName, ww, wh, room, half);
   const near = ctx.b('painted', at(x, y0, z + .004)), detail = ctx.b('paintedFine', at(x, y0, z + .004), 'detail');
   for (const p of parts) {
@@ -521,8 +522,8 @@ function roleOf(p) {
 const OUTLINE_ROWS = [.36, .16, .33];
 function typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, rows, surf, wear, border, lr = [Infinity, Infinity]) {
   const UV = casingU(wear, false), UH = casingU(wear, true);
-  const shC = lin(sh.color), closed = !!sh.closed, pw = ww / 2 - (closed ? .002 : 0), ph = wh, fd = .035;
-  const pc = lin(sh.panelColor ?? (panels === 'inset' ? '#e6d4b4' : '#e6e5df'));
+  const shC = paintTint(sh.color), closed = !!sh.closed, pw = ww / 2 - (closed ? .002 : 0), ph = wh, fd = .035;
+  const pc = paintTint(sh.panelColor ?? (panels === 'inset' ? '#e6d4b4' : '#e6e5df'));
   // Raised: no line at all, the recessed panel shows by its shadow.
   const mould = panels === 'raised' ? shC : pc;
   const zz = closed ? surf + .004 : z + .004 + CASING.depth + .004;
