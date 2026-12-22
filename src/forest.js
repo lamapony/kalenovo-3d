@@ -465,9 +465,12 @@ function impostorMaterials() {
   }
   birch.name = 'birch impostor';
   // Bare garden trees far away (winter): the same twig net as the near crown, grey-brown.
-  const bare = birch.clone();
+  // No specular: at roughness 1 the standard material's blurred sky reflection on these up-facing
+  // cards made the far trees a pale pink haze, 5..7 L lighter than the near twig net they replace.
+  const bare = season.summer ? birch.clone() : new THREE.MeshPhysicalNodeMaterial({ side: THREE.DoubleSide, alphaTest: .5, roughness: 1 });
+  if (!season.summer) bare.specularIntensityNode = float(0);
   bare.opacityNode = mix(max(bt, twigs.mul(step(float(.1), n2))), twigNoise.mul(disc), top);
-  bare.colorNode = vec3(.085, .07, .06);
+  bare.colorNode = vec3(.05, .042, .036);
   bare.name = 'bare garden impostor';
   // Crossed cards light like the canopy above them on both faces (DoubleSide would flip the
   // normal of back faces downward and leave one card of every tree black).
@@ -952,7 +955,8 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
   }
   const bareFar = (list, centre) => makeMesh(gardenImpostor, imp.bare, list.map(t => {
     const f = { ...t.far, y: t.far.y + .15 };
-    if (f.bush) { f.sy = 1.15; f.dy = -.18; f.scale *= .36; } else if (f.shrub) { f.sy = .55; f.dy = -.3; f.scale *= .72; }
+    // A tree's twig net stops below the summer dome's top: .88 of it, as the near tree measures.
+    if (f.bush) { f.sy = 1.15; f.dy = -.18; f.scale *= .36; } else if (f.shrub) { f.sy = .55; f.dy = -.3; f.scale *= .72; } else f.sy = (f.sy ?? 1) * .88;
     return f;
   }), centre, false);
   const bareNear = (list, centre) => {
