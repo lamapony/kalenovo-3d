@@ -203,7 +203,19 @@ function boxWalls(ctx, spec, H, material) {
 
 // Window in a wall frame (local z outward, surf = outer wall face). Recessed glass, reveal
 // boards, a T-shaped casement, the наличник by style, wooden or roller shutters.
-function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 0, random, crown = 0, shutters = true, cut = true, panes = 0, blind = false, room = Infinity }) {
+// Room for an open shutter leaf on each side of a window: half the wall between it and the next
+// window of the same row ([left, right], Infinity without a neighbour).
+export function leafRoom(win, wins) {
+  const r = [Infinity, Infinity];
+  for (const o of wins) {
+    if (o === win || o.name !== win.name || Math.abs(o.y0 - win.y0) > .3) continue;
+    if (o.x > win.x) r[1] = Math.min(r[1], (o.x - o.wdt / 2 - win.x - win.wdt / 2) / 2);
+    else r[0] = Math.min(r[0], (win.x - win.wdt / 2 - o.x - o.wdt / 2) / 2);
+  }
+  return r;
+}
+
+function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 0, random, crown = 0, shutters = true, cut = true, panes = 0, blind = false, room = Infinity, leafRoom: lr = [Infinity, Infinity] }) {
   const at = (lx, ly, lz) => mul(frameM, T(lx, ly, lz));
   const W = spec.windows, frameC = lin(W.frame), nal = W.nalichnik, nalC = nal ? lin(nal.color) : frameC;
   const T0 = trimTemplates();
@@ -351,7 +363,7 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
   const sh = W.shutters;
   const panels = sh?.panels ?? (typed ? NALICHNIK_TYPES[typed].panels : 'raised');
   if (sh && shutters && sh.type === 'wooden' && typed) {
-    typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, NALICHNIK_TYPES[typed].rows ?? 3, surf, wear, NALICHNIK_TYPES[typed].border);
+    typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, NALICHNIK_TYPES[typed].rows ?? 3, surf, wear, NALICHNIK_TYPES[typed].border, lr);
   } else if (sh && shutters && sh.type === 'wooden' && panels !== 'raised') {
     // Shutters of plain casings: plain boarded leaves, leaves with three outlined
     // panels (white or a second colour), or leaves with three filled inset panels.
@@ -483,18 +495,24 @@ function typedNalichnik(ctx, at, x, y0, z, ww, wh, nal, typeName, wear, seed, ro
 // moulding round each, tall, low, tall in the proportion 3:2:3 (two equal panels for rows 2);
 // plain: boards with two battens. Open leaves are as high as the sash and cover the side
 // boards of the casing; closed ones meet in a 4 mm joint, an iron bar across (not on raised).
-function typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, rows, surf, wear, border) {
+const OUTLINE_ROWS = [.36, .16, .33];
+function typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, rows, surf, wear, border, lr = [Infinity, Infinity]) {
   const UV = casingU(wear, false), UH = casingU(wear, true);
   const shC = lin(sh.color), closed = !!sh.closed, pw = ww / 2 - (closed ? .002 : 0), ph = wh, fd = .035;
   const pc = lin(sh.panelColor ?? (panels === 'inset' ? '#e6d4b4' : '#e6e5df'));
   // Raised: no line at all, the recessed panel shows by its shadow.
   const mould = panels === 'raised' ? shC : pc;
   const zz = closed ? surf + .004 : z + .004 + CASING.depth + .004;
-  const leaf = ctx.b('painted', at(x, y0, zz)), dd = ctx.b('paintedFine', at(x, y0, zz), 'detail');
   const share = rows === 2 ? [1, 1] : [3, 2, 3], sum = share.reduce((a, v) => a + v, 0);
   const sw = .055, rh = .055, inner = ph - rh * (share.length + 1);
   for (const side of [-1, 1]) {
-    const cx = closed ? side * (ww / 4 + .001) : side * (ww / 2 + pw / 2 + .004), x0 = cx - pw / 2;
+    // An open leaf is drawn in its own frame, hinged at the casing's edge; where the next
+    // window leaves less wall than the leaf is wide it stands half open, turned out on its
+    // hinge, so it never lies over the neighbour's leaf (its picture narrows with it).
+    const room = lr[side < 0 ? 0 : 1], turn = closed || room >= pw + .004 ? 0 : Math.acos(Math.max(.3, (room - .004) / pw));
+    const m = closed ? at(x, y0, zz) : mul(at(x + side * ww / 2, y0, zz), new THREE.Matrix4().makeRotationY(-side * turn));
+    const leaf = ctx.b('painted', m), dd = ctx.b('paintedFine', m, 'detail');
+    const cx = closed ? side * (ww / 4 + .001) : side * (pw / 2 + .004), x0 = cx - pw / 2;
     leaf.setColor(shC);
     if (panels === 'plain') {
       emitTris(leaf, boxTris({ x: cx, y: 0, w: pw, h: ph, d: fd * .8, z: 0 }), UV);
@@ -502,6 +520,30 @@ function typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, rows, surf, wear, 
       for (let i = 1; i < 3; i++) emitTris(dd, shapeTris([[x0 + pw * i / 3 - .004, .03], [x0 + pw * i / 3 + .004, .03], [x0 + pw * i / 3 + .004, ph - .03], [x0 + pw * i / 3 - .004, ph - .03]], fd * .8, .0015, { sides: false }), UV);
       leaf.setColor(brighten(shC, .92));
       for (const hy of [ph * .18, ph * .8]) emitTris(leaf, boxTris({ x: cx, y: hy - .035, w: pw - .05, h: .07, d: .022, z: fd * .8 }), UH);
+      continue;
+    }
+    if (panels === 'outlined') {
+      // Outlined (east-030, 012, 016, 019, west-024): a flat leaf and on it one closed painted
+      // ring per panel, panels .36 / .16 / .33 of the leaf's height (east-030's picture), the
+      // ring .12 of the leaf's width (broad border types) or a thin line .1 of it, the field
+      // inside .45 of the width. All in shares of the leaf, so a narrower leaf keeps the picture.
+      emitTris(leaf, boxTris({ x: cx, y: 0, w: pw, h: ph, d: fd, z: 0 }), UV);
+      dd.setColor(pc);
+      const shares = rows === 2 ? [.42, .42] : OUTLINE_ROWS, gap = (1 - shares.reduce((a, v) => a + v, 0)) / (shares.length + 1);
+      const t = (border ? .12 : .1) * pw, ow = .45 * pw + 2 * t, a = cx - ow / 2, b2 = cx + ow / 2;
+      const side2 = { sides: !ctx.low }, d = .004;
+      let py = ph * gap;
+      for (const s of shares) {
+        const h = ph * s;
+        emitTris(dd, shapeTris([[a, py], [b2, py], [b2, py + t], [a, py + t]], fd, d, side2), UH);
+        emitTris(dd, shapeTris([[a, py + h - t], [b2, py + h - t], [b2, py + h], [a, py + h]], fd, d, side2), UH);
+        emitTris(dd, shapeTris([[a, py + t], [a + t, py + t], [a + t, py + h - t], [a, py + h - t]], fd, d, side2), UV);
+        emitTris(dd, shapeTris([[b2 - t, py + t], [b2, py + t], [b2, py + h - t], [b2 - t, py + h - t]], fd, d, side2), UV);
+        py += h + ph * gap;
+      }
+      dd.setColor(brighten(shC, .7));
+      const hx = closed ? side * (ww / 2 - .07) : side * (pw - .07);
+      for (const hy of [ph * .16, ph * .84]) emitTris(dd, shapeTris([[hx - .06, hy - .011], [hx + .06, hy - .011], [hx + .06, hy + .011], [hx - .06, hy + .011]], fd, .003, { sides: false }), UH);
       continue;
     }
     // The leaf's body (it alone casts the shadow), its face is the panels' plane, 1.7 cm behind
@@ -532,11 +574,12 @@ function typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, rows, surf, wear, 
     }
     // Two strap hinges on the outer edge, painted over with the leaf.
     dd.setColor(brighten(shC, .7));
-    const hx = closed ? side * (ww / 2 - .07) : side * (ww / 2 + pw - .07);
+    const hx = closed ? side * (ww / 2 - .07) : side * (pw - .07);
     for (const hy of [ph * .16, ph * .84]) emitTris(dd, shapeTris([[hx - .06, hy - .011], [hx + .06, hy - .011], [hx + .06, hy + .011], [hx - .06, hy + .011]], fd, .003, { sides: false }), UH);
   }
   if (closed && panels !== 'plain' && panels !== 'raised') {
     // Iron bar across the closed leaves, painted over darker.
+    const dd = ctx.b('paintedFine', at(x, y0, zz), 'detail');
     dd.setColor(brighten(shC, .5));
     emitTris(dd, boxTris({ x: 0, y: ph * .5 - .018, w: ww + .14, h: .036, d: .01, z: fd + .002 }), UH);
   }
@@ -1178,7 +1221,7 @@ export function buildKitHouse(B, ground, plot, { quality = 'high' } = {}) {
 
   for (const win of wins) {
     const lit = random() < .6 ? .5 + random() * .5 : 0;
-    kitWindow(ctx, frames[win.name].m, win.x, win.y0, win.wdt, win.hh, spec, { surf, log, lit, random, crown, shutters: win.name !== 'back', cut: m === 'log' || m === 'planks', panes: W.panes, room: spec.wallH - win.y0 });
+    kitWindow(ctx, frames[win.name].m, win.x, win.y0, win.wdt, win.hh, spec, { surf, log, lit, random, crown, shutters: win.name !== 'back', cut: m === 'log' || m === 'planks', panes: W.panes, room: spec.wallH - win.y0, leafRoom: leafRoom(win, wins) });
   }
   if (hasDoor) doorAt(ctx, frames[doorWall].m, doorX, .9, 1.95, spec, { surf, log, random });
 
