@@ -41,11 +41,19 @@ export function cowCoat(coats, paint) {
   const under = sharp(float(.74).add(fine.mul(.2)).sub(rest.y));
   const blaze = sharp(float(.035).add(fine.mul(.05)).sub(abs(rest.x))).mul(step(rest.z, -.98)).mul(step(.85, rest.y));
   const white = max(under, blaze).mul(belly);
+  // The body's form in the coat (the fill from snow and sky is unshadowed and proportional to the
+  // colour, so in shade back, flank and belly drew one value, a cut-out): lighter towards the back
+  // (COW_FORM over the rest height), darker on faces looking down (the belly, the underside).
+  const n = attribute('normal', 'vec3');
+  const form = mix(float(COW_FORM.low), float(COW_FORM.high), smoothstep(COW_FORM.from, COW_FORM.to, rest.y)).mul(float(1).sub(max(n.y.negate(), 0).mul(COW_FORM.under)));
   const napAmp = cowNap(season.summer);
-  if (!napAmp) return mix(a, b, max(patch, white));
+  if (!napAmp) return mix(a, b, max(patch, white)).mul(form);
   const nap = mx_noise_float(rest.mul(vec3(40, 14, 40)).add(off)).mul(mix(float(napAmp[0]), float(napAmp[1]), smoothstep(1.15, 1.3, rest.y)));
-  return mix(a, b, max(patch, white)).mul(nap.add(1));
+  return mix(a, b, max(patch, white)).mul(nap.add(1)).mul(form);
 }
+// Form shade of the cow's coat: factor low..high from rest height from..to (m), less by under on
+// faces looking straight down.
+export const COW_FORM = Object.freeze({ low: .7, high: 1.08, from: .75, to: 1.25, under: .3 });
 // Pure: amplitude of the cow's winter nap [flank, along the spine and neck]; none in summer (a short,
 // smooth coat).
 export const cowNap = summer => (summer ? null : [.04, .09]);

@@ -106,10 +106,11 @@ export function buildCowGeometry({ level = 'near' } = {}) {
   const neck = [0, .98, -.55];
   b.setPart(PART.head, neck);
   piece(keep([
-    sec(0, 1.08, -.5, .2, .24),
-    sec(0, 1.1, -.7, .16, .21, { d: 1 }),
-    sec(0, 1.14, -.86, .13, .17),
-    sec(0, 1.17, -.96, .12, .13),
+    // Deep, with the dewlap hanging from the throat to the brisket (hhDown: below the neck's line).
+    sec(0, 1.08, -.5, .2, .24, { hhDown: .33 }),
+    sec(0, 1.1, -.7, .17, .21, { hhDown: .29, d: 1 }),
+    sec(0, 1.14, -.86, .14, .17, { hhDown: .22 }),
+    sec(0, 1.17, -.96, .12, .13, { hhDown: .15 }),
   ]), { sides: L.head, caps: [false, false], color: (t, up) => coat(up < -.5 ? .9 : 1) });
   // Head along its own axis: poll (forehead) to the muzzle, down and forward.
   const poll = [0, 1.2, -.95], hDir = norm3([0, -.62, -.78]), hUp = [0, .78, -.62];
@@ -169,9 +170,9 @@ export function buildCowGeometry({ level = 'near' } = {}) {
     b.setPart(part, p0, neck);
     piece(keep([
       { c: p0, hw: .03, hh: .02, right: [0, 0, 1], up: [0, 1, 0] },
-      { c: [s * .17, p0[1] - .015, p0[2] + .005], hw: .055, hh: .016, right: [0, 0, 1], up: [0, 1, 0], d: 1 },
-      { c: [s * .22, p0[1] - .03, p0[2]], hw: .04, hh: .012, right: [0, 0, 1], up: [0, 1, 0] },
-    ]), { sides: L.small, caps: [false, true], capTip: [null, [s * .25, p0[1] - .04, p0[2]]], color: () => coat(.92) });
+      { c: [s * .19, p0[1] - .015, p0[2] + .005], hw: .06, hh: .016, right: [0, 0, 1], up: [0, 1, 0], d: 1 },
+      { c: [s * .26, p0[1] - .03, p0[2]], hw: .045, hh: .012, right: [0, 0, 1], up: [0, 1, 0] },
+    ]), { sides: L.small, caps: [false, true], capTip: [null, [s * .3, p0[1] - .04, p0[2]]], color: () => coat(.92) });
   }
 
   // Legs: one skin over the knee or hock (ringParts), a thick thigh at the stifle (.30), cannons
@@ -190,8 +191,10 @@ export function buildCowGeometry({ level = 'near' } = {}) {
     const rings = keep([
       { s: sec(x, top, z, .12, hind ? thigh : .14), p: upper },
       { s: sec(x, hind ? .78 : .76, hind ? z + .02 : z, hind ? .1 : .085, hind ? thigh * .95 : .1), p: upper, d: 1 },
-      { s: sec(x, joint + .16, z, .07, .08), p: upper },
-      { s: sec(x, joint, z, .058, hind ? .075 : .065), p: lower },
+      // Hind: the gaskin slopes back to the hock, whose point stands out behind (hhDown: +Z, the
+      // back); the cannon below it upright over the hoof.
+      { s: sec(x, joint + .16, hind ? z + .035 : z, .07, .08), p: upper },
+      { s: sec(x, joint, hind ? z + .02 : z, .058, hind ? .075 : .065, hind ? { hhUp: .06, hhDown: .1 } : {}), p: lower },
       { s: sec(x, joint - .12, z - .005, cannon + .004, cannon + .01), p: lower, d: 2 },
       { s: sec(x, hoofH + .06, z - .01, cannon, cannon + .006), p: lower },
       { s: sec(x, hoofH + .01, z - .014, cannon + .006, cannon + .014), p: lower, d: 1 },
