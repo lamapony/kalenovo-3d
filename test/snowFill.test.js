@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   snowFillColor, snowFillStrength, groundView, sunMask, shadeLift, snowFillAmount, SHADE_LIFT, SHADE_KNEE,
+  adaptGain, adaptShare, sunDim, ADAPT_SUN, ADAPT_SKY, SUN_DIM,
 } from '../src/village/snowFill.js';
 import { LOOKS } from '../src/atmosphere.js';
 
@@ -66,4 +67,37 @@ test('amount for a face combines sun height, direction and sun mask', () => {
   assert.equal(roof, 0);
   assert.equal(snowFillAmount([0, 0, 1], { elevation: -12, sunDirection: sun, summer: false }), 0);
   assert.equal(snowFillAmount([0, 0, 1], { elevation: 12, sunDirection: sun, summer: true }), 0);
+});
+
+// Colour constancy of village materials (round 3): gains against the light's colour, the sun dim.
+
+test('colour constancy: a gain takes the light tint out, luminance kept, per-channel shares', () => {
+  const sun = '#ffe2b6';
+  assert.deepEqual(adaptGain(sun, 0), [1, 1, 1]);
+  const g = adaptGain(sun, 1);
+  // A full gain makes the (luminance-normalised) light neutral.
+  const n = [1, .7605, .4678]; // #ffe2b6 linear (approx.)
+  const l = lum(n), w = n.map((v, i) => v / l * g[i]);
+  for (const v of w) assert.ok(Math.abs(v - 1) < .02, `neutral after a full gain: ${w}`);
+  // The warm sun: red down, blue up; a blue share of 0 leaves blue alone.
+  const h = adaptGain(sun, .65, [1, 1, 0]);
+  assert.ok(h[0] < 1 && h[1] > 1 && h[2] === 1);
+  // The blue sky: blue down, red only by its share.
+  const s = adaptGain('#a4c6ff', .6, [.3, 1, 1]), s1 = adaptGain('#a4c6ff', .6);
+  assert.ok(s[2] < 1 && s[0] > 1 && s[0] < s1[0]);
+});
+
+test('colour constancy: the pull towards the albedo by face and sun height', () => {
+  assert.equal(adaptShare(1), ADAPT_SUN);
+  assert.equal(adaptShare(0), ADAPT_SKY);
+  assert.equal(adaptShare(1, 0), 0);
+});
+
+test('sun dim: only bright sun-facing mid tones, none in the shade, none on white in the sun, rising', () => {
+  assert.equal(sunDim(.02), 1); // shade: the round-1 fill is untouched
+  assert.ok(Math.abs(sunDim(.5) - SUN_DIM) < 1e-9); // sunlit wood
+  assert.equal(sunDim(6.5), 1); // white paint and snow caps in the sun
+  assert.equal(sunDim(.5, 0), 1); // night: none
+  let prev = 0;
+  for (let x = 0; x <= 8; x += .01) { const y = x * sunDim(x); assert.ok(y >= prev - 1e-9, `falls at ${x}`); prev = y; }
 });

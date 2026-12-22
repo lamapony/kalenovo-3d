@@ -50,9 +50,10 @@ export function isRawWood(hex) {
   return h >= 8 && h <= 52 && _hsl.l < .48 && _hsl.s < .8;
 }
 const woodMat = hex => (isRawWood(hex) ? 'logs' : 'painted');
-// The rough-wood texture is contrasty (dark grain), so boards read darker than their tint;
-// lift raw-wood boards so they match the observed colours.
-export const woodTint = hex => (isRawWood(hex) ? lin(hex).map(v => v * 1.35) : lin(hex));
+// Raw wood in winter takes its passport colour as it is: pbrMaterial already divides the texture
+// by its mean, so the old x1.35 lift counted twice and turned sunlit boards orange. Summer (the
+// overcast imagery the passports match) keeps the lift.
+export const woodTint = hex => (isRawWood(hex) && season.summer ? lin(hex).map(v => v * 1.35) : lin(hex));
 const brighten = (rgb, k, addv = 0) => rgb.map(v => v * k + addv);
 
 // ----------------------------------------------------------------- walls ----
