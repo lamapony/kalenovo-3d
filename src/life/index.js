@@ -19,7 +19,7 @@ import { createAnimalMesh, foldEar } from './animals/mesh.js';
 import { season } from '../season.js';
 import { animalInstance } from './animals/instances.js';
 import { buildCowGeometry, cowRig, COW_COATS } from './animals/model.js';
-import { buildHorseGeometry, horseRig, HORSE_COATS, HORSE_SHADE } from './animals/horse.js';
+import { buildHorseGeometry, horseRig, HORSE_COATS, HORSE_SHADE, HORSE_LEVELS } from './animals/horse.js';
 import { buildDogGeometry } from './dog/model.js';
 import { DOG_PAINTS } from './actors/kinds.js';
 import { createContactShadows, CONTACT } from './contactShadow.js';
@@ -131,7 +131,13 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       group.add(cows.mesh);
     }
     if (counts.horses) {
-      horses = createAnimalMesh({ name: 'life horses', data: buildHorseGeometry({ summer: season.summer }), rig: horseRig(), coats: HORSE_COATS, shade: HORSE_SHADE, capacity: counts.horses, radius: 1.9, lift: .95, clock: simTime, ...look });
+      // Levels like the cows: near to 14 m and mid to 40 m on desktop; the phone draws mid as its
+      // near (to 20 m, as the cows' phone level).
+      const summer = season.summer, levels = params.quality === 'low' ? [['mid', 20]] : [['near', HORSE_LEVELS.near.distance], ['mid', HORSE_LEVELS.mid.distance]];
+      horses = createAnimalMesh({
+        name: 'life horses', data: buildHorseGeometry({ summer }), levels: levels.map(([level, distance]) => ({ data: buildHorseGeometry({ summer, level }), distance })),
+        rig: horseRig(), coats: HORSE_COATS, shade: HORSE_SHADE, capacity: counts.horses, radius: 1.9, lift: .95, clock: simTime, ...look,
+      });
       group.add(horses.mesh);
     }
     if (counts.dogs) {

@@ -153,10 +153,10 @@ test('life.dispose disposes people, cows, village dogs, vehicles and their shado
   }
   // 3 vehicle types + people + cows + village dogs + horses each have a shadow twin; the vehicle
   // types also a near mesh (vehicles/mesh.js).
-  assert.equal(twins.length, 15, 'shadow twins, the vehicles\' near meshes and the people\'s near and mid levels');
+  assert.equal(twins.length, 17, 'shadow twins, the vehicles\' near meshes, the people\'s and the horses\' near and mid levels');
   // The player's coat is shading on the dog mesh, no shell mesh (FUR_SHELLS 0).
   assert.equal(coats.length, 0, 'the player dog draws no coat shells');
-  assert.equal(geos.size, 23, '7 instanced kinds (vehicles, people, cows three each: far, near, shadow; people and cows a mid level too; village dogs far, near, shadow) + player dog + contact shadows');
+  assert.equal(geos.size, 26, '7 instanced kinds (vehicles, people, cows three each: far, near, shadow; people, cows and horses a mid level too, horses a near one; village dogs far, near, shadow) + player dog + contact shadows');
   assert.equal(mats.size, 9);
 
   life.dispose();
