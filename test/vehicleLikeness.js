@@ -32,6 +32,23 @@ const rear = p => p.s === SURFACE.glass && p.nz < -.4;
 const side = p => p.s === SURFACE.glass && Math.abs(p.nx) > .6;
 const paint = p => p.s === SURFACE.paint;
 // Foot of the windshield: the z of its lowest glass (front axle frame).
+// The tail's plan outline at height y (paint and lamp vertices behind the rear axle, x >= 0).
+const tailRow = (ps, y) => ps.filter(p => Math.abs(p.y - y) < .004 && p.z < -1.6 && p.x >= -1e-6 && p.s !== SURFACE.glass).sort((a, b) => a.x - b.x);
+function outline(ps, y, x) {
+  const row = tailRow(ps, y);
+  for (let k = 0; k + 1 < row.length; k++) {
+    const a = row[k], b = row[k + 1];
+    if (a.x <= x && x <= b.x) return a.z + (b.z - a.z) * (x - a.x) / Math.max(b.x - a.x, 1e-9);
+  }
+  return row.length ? row[0].z : NaN;
+}
+// Circumradius of the outline at x hw - .002, hw - .026, hw - .07 (the corner from the side).
+function cornerRadius(ps, y) {
+  const hw = max(tailRow(ps, y), 'x'), P = [.002, .026, .07].map(d => [hw - d, outline(ps, y, hw - d)]);
+  const [[ax, az], [bx, bz], [cx, cz]] = P, ab = Math.hypot(bx - ax, bz - az), bc = Math.hypot(cx - bx, cz - bz), ca = Math.hypot(ax - cx, az - cz);
+  const area2 = Math.abs((bx - ax) * (cz - az) - (cx - ax) * (bz - az));
+  return ab * bc * ca / (2 * area2);
+}
 const glassFoot = (ps, zf) => { const f = ps.filter(front), y0 = min(f, 'y'); return mean(f.filter(p => p.y < y0 + .03), 'z') - zf; };
 // Door shut lines: thin dark strips on the flank (x = half width), grouped by z.
 function seams(ps, hw, y0, y1) {
@@ -83,7 +100,10 @@ export const LIKENESS = {
   car: [
     ['roof top, y', 1.49, .05, ps => max(ps.filter(paint), 'y')],
     ['tail lip, y', 1.04, .05, ps => mean(ps.filter(p => p.s === SURFACE.dark && p.y > .95 && p.z < -1.8), 'y')],
-    ['tail lip juts out behind the rear glass (model value, guard)', .19, .05, ps => min(ps.filter(p => p.s === SURFACE.glass && p.z < -1.3 && p.ny > .3), 'z') - min(ps.filter(p => p.s === SURFACE.dark && p.y > .95), 'z')],
+    ['tail: the skin swells out below the plate field (middle, .5 m against .75 m)', .11, .02, ps => outline(ps, .75, 0) - outline(ps, .5, 0)],
+    ['tail: in plan the middle lies behind the corners (x .645, at .75 m)', .14, .02, ps => outline(ps, .75, .645) - outline(ps, .75, 0)],
+    ['tail: corner radius in plan (at .75 m)', .22, .04, ps => cornerRadius(ps, .75)],
+    ['tail lip juts out behind the rear glass (model value, guard)', .27, .05, ps => min(ps.filter(p => p.s === SURFACE.glass && p.z < -1.3 && p.ny > .3), 'z') - min(ps.filter(p => p.s === SURFACE.dark && p.y > .95), 'z')],
     ['rear window lies back from the vertical, deg (model value, guard)', 71, 4, ps => -lean(ps.filter(p => p.s === SURFACE.glass && p.z < -.9 && p.ny > .3))],
     ['front overhang', .85, .05, (ps, zf) => max(ps, 'z') - zf],
     ['rear overhang (bumper)', .88, .05, (ps, zf) => -min(ps, 'z') - zf],

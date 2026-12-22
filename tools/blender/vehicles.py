@@ -1281,6 +1281,82 @@ def truck(L, winter=True):
 
 
 CAR = dict(length=4.4, width=1.75, height=1.49, wheelbase=2.7, track=1.5, wheelRadius=.31, wheelWidth=.2, clearance=.14)
+# The liftback's tail, one skin: in plan an ellipse quarter from the side (depth back from the
+# body's end) to the middle (zM), so the middle lies ~.14 behind the lamp corners and the corner
+# radius is depth^2 / hw (~.22); in profile the plate field is upright and a little hollow, the
+# skin swells out .11 from .62 m down (widest at .5) and rolls in under the car at .25; the dark
+# lip juts .1 over the field. The offsets fade in over the first .3 m from the side (no edge at
+# the wheel arch). Lamps lie in the skin on the corner: .64 to .97 m high, clear above .86.
+TAIL_SKIN = dict(zM=-2.12, depth=.436, hollow=1.0, lip=.1,
+                 rows=[(.24, .26), (.27, -.03), (.34, -.08), (.42, -.105), (.5, -.11), (.57, -.085), (.64, -.02), (.75, .012), (.86, .01), (.97, 0.0), (1.0, 0.0), (1.003, -.1), (1.045, -.1)],
+                 lamp=(.64, .86, .97), lamp_s=(.12, .36))
+
+
+def tail_skin(m, hw, zS, y_top, det):
+    """The x >= 0 half of the liftback's tail as one grid of quads (rows by height, columns along
+    the plan outline from the side to the middle) and a dark deck on top of the lip."""
+    T = TAIL_SKIN
+    D, zM = T['depth'], T['zM']
+    # Plan outline by arc length from the side join.
+    N = 200
+    pts = [(hw * math.cos(t), zS - D * math.sin(t)) for t in (k / N * math.pi / 2 for k in range(N + 1))]
+    acc = [0.0]
+    for (xa, za), (xb, zb) in zip(pts, pts[1:]):
+        acc.append(acc[-1] + math.hypot(xb - xa, zb - za))
+
+    def at(s):
+        for k in range(N):
+            if acc[k + 1] >= s:
+                t = (s - acc[k]) / max(acc[k + 1] - acc[k], 1e-9)
+                return pts[k][0] + (pts[k + 1][0] - pts[k][0]) * t, pts[k][1] + (pts[k + 1][1] - pts[k][1]) * t
+        return pts[-1]
+    total = acc[-1]
+    l0, l1 = T['lamp_s']
+    if det == 2:
+        ss = [0.0, .06, l0, .24, l1, .5, .65, .8, total - .12, total]
+        rows = [r for k, r in enumerate(T['rows']) if k != 2]
+    elif det == 1:
+        ss = [0.0, l0, l1, .6, total - .15, total]
+        rows = [T['rows'][i] for i in (0, 1, 2, 4, 6, 7, 9, 10, 11, 12)]
+    else:
+        ss = [0.0, l1, .6, total]
+        rows = [T['rows'][i] for i in (0, 1, 4, 6, 10, 11, 12)]
+    ss = sorted(set(min(v, total) for v in ss))
+    cols = [at(v) for v in ss]
+    fade = lambda v: 0.0 if v <= 0 else 1.0 if v >= .3 else (lambda q: q * q * (3 - 2 * q))(v / .3)
+    ytop = max(y_top, rows[-1][0])
+    grid = []
+    for v, (x, z) in zip(ss, cols):
+        w = fade(v)
+        col = []
+        for y, p in rows:
+            yy = ytop if y == rows[-1][0] else y
+            col.append(V(x, yy, z + p * w))
+        grid.append(m.verts(col))
+    ya, yc, yb = T['lamp']
+    for a in range(len(grid) - 1):
+        for b in range(len(rows) - 1):
+            q = [grid[a][b], grid[a + 1][b], grid[a + 1][b + 1], grid[a][b + 1]]
+            ym = (rows[b][0] + rows[b + 1][0]) / 2
+            sm = (ss[a] + ss[a + 1]) / 2
+            if b == 0:
+                cls = UNDER
+            elif ym > 1.0:
+                cls = DARK
+            elif l0 <= sm <= l1 and ya <= ym <= yb:
+                cls = CHROME if ym > yc else TAIL
+            else:
+                cls = PAINT
+            c = sum((v.co for v in q), Vector()) / 4
+            m.face(q, cls, inside=V(0, .6, zS + .3) if c.y > .3 else V(c.x * .5, .6, zS))
+    # The deck on the lip, back to the body's end (under the rear glass).
+    top = [g[-1] for g in grid]
+    inner = m.verts([V(v.co.x, v.co.y, zS) for v in top[1:]])
+    for a in range(len(top) - 1):
+        q0 = top[a] if a == 0 else inner[a - 1]
+        q = [top[a], top[a + 1], inner[a], q0] if a else [top[0], top[1], inner[0]]
+        m.face(q, DARK, out=V(0, 1, 0))
+
 
 
 def liftback(L, winter=True):
@@ -1306,10 +1382,11 @@ def liftback(L, winter=True):
     def sec(z, k=1.0, y0=None, y1=None):
         yt, yb = (top(z) if y1 is None else y1), (lo(z) if y0 is None else y0)
         return dict(z=z, hw=hw * k, y0=yb, y1=yt, rb=.06, rt=.06, crown=.02, roof=.01, side=[(min(max(.62, yb + .04), yt - .08), .008 if det and yb < .56 else 0.0)])
-    zE = zT + .07                    # the tail; the bumper bulges .1 beyond it
-    zs = [z for z in zs if z > zE + .2]
-    secs = [sec(zN, .86, .28, .6), sec(zN - .03, .94, .24, .67)] + [sec(z) for z in zs] + [sec(zE + .16, .99), sec(zE + .07, .95, .27, 1.04), sec(zE + .015, .86, .29, 1.02), sec(zE, .78, .32, 1.0)]
-    loft(shell, secs, st, lambda c, n: UNDER if n.y < -.6 else PAINT, cap_cls=(DARK, PAINT))
+    zS = TAIL_SKIN['zM'] + TAIL_SKIN['depth']   # the body ends here; the tail skin goes on behind
+    zs = [z for z in zs if z > zS + .03]
+    secs = [sec(zN, .86, .28, .6), sec(zN - .03, .94, .24, .67)] + [sec(z) for z in zs] + [sec(zS)]
+    loft(shell, secs, st, lambda c, n: UNDER if n.y < -.6 else PAINT, cap_cls=(DARK, UNDER))
+    tail_skin(shell, hw, zS, top(zS), det)
     prof = [(1.2, .93), (.95, 1.05), (.7, 1.17), (.45, 1.29), (.2, 1.4), (-.13, 1.47), (-.29, 1.49), (-.6, 1.47), (-.9, 1.4), (-1.18, 1.31), (-1.32, 1.26), (-1.65, 1.15), (-1.95, 1.06)]
     if not det:
         prof = [prof[i] for i in (0, 3, 6, 8, 11, 12)]
@@ -1331,13 +1408,9 @@ def liftback(L, winter=True):
         return PAINT
     loft(shell, gh, st, green, cap_cls=(PAINT, PAINT))
     # Tail: spoiler lip, a glass strip, tall lamps on the corners, plates, lower intake.
-    box(parts, (0, 1.02, -2.06), (.74, 1.06, -1.9), DARK, 'px py ny nz')
-    box(parts, (.64, .64, zE - .012), (.78, .97, zE + .2), TAIL, 'nz px py ny', classes={'py': DARK, 'ny': DARK})
-    box(parts, (.64, .86, zE - .02), (.78, .97, zE - .016), CHROME, 'nz')
-    box(parts, (.783, .86, zE + .05), (.787, .97, zE + .2), CHROME, 'px')
-    obox(parts, V(.0, .375, zE + .01), V(1, 0, 0), V(0, 1, 0), .76, .125, .11, PAINT)
     if det:
-        box(parts, (0, .48, zT - .009), (.25, .6, zT), PLATE, 'nz')
+        zp = TAIL_SKIN['zM'] + .012 * TAIL_SKIN['hollow']
+        box(parts, (0, .7, zp - .012), (.25, .82, zp - .006), PLATE, 'nz')
         box(parts, (0, .44, zN - .01), (.25, .55, zN + .006), PLATE, 'pz')
         box(parts, (0, .27, zN - .02), (.45, .42, zN + .012), DARK, 'pz px')
     obox(parts, V(.55, .64, zN - .06), V(.94, 0, -.34), V(0, 1, 0), .2, .055, .02, HEAD)
@@ -1351,7 +1424,10 @@ def liftback(L, winter=True):
             box(parts, (hw + .002, .9, zh), (hw + .022, .925, zh + .13), CHROME)
         box(parts, (.86, .98, 1.02), (1.0, 1.08, 1.12), PAINT)
     wp = parked_wheel(r, CAR['wheelWidth'], L, .2, rim=CHROME)
-    segs = {2: 14, 1: 12, 0: 7}[det]
+    if det:
+        # Spokes: every other segment of the dish (band 4) is a dark gap; the hub (band 5) stays.
+        wp['classify'] = lambda i, j, c=wp['classify']: DARK if i == 4 and j % 2 else c(i, j)
+    segs = {2: 16, 1: 12, 0: 7}[det]
     for z in (zf, -zf):
         lathe(parts, (CAR['track'] / 2, hub_y(r, segs), z), 'x', wp['profile'], segs, wp['classify'], wp['bump'], out_sign=1)
         if det:
@@ -1367,7 +1443,7 @@ def liftback(L, winter=True):
         snow_slab(parts, 0, .6, -.85, .15, roof, .07, g[0], g[1])
         snow_slab(parts, 0, .66, 1.35, zN - .2, lambda x, z: hood(z) + .03 - .02 * (x / .66) ** 2, .05, max(1, g[0] - 1), max(1, g[1] - 2))
         if det:
-            box(parts, (0, 1.07, -1.985), (.74, 1.1, -1.92), SNOW, 'px py pz nz')
+            box(parts, (0, 1.047, -2.15), (.4, 1.07, -1.99), SNOW, 'px py pz nz')                # on the lip
             box(parts, (0, .94, 1.12), (.7, .97, 1.22), SNOW, 'px py pz nz')                # along the wipers
     return CAR, [shell], [parts]
 
