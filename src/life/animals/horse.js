@@ -129,6 +129,8 @@ const lerp = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
 export function buildHorseGeometry({ summer = false, level = 'far' } = {}) {
   const L = LOOK[level] ?? LOOK.far;
   const b = createPartBuilder();
+  // Vertex ranges of the locks: they take the normal of the hair as one sheet (see modelCoat).
+  const hair = { mane: [0, 0], forelock: [0, 0], tail: [0, 0] };
   const sec = (x, y, z, hw, hh, o = {}) => ({ c: [x, y, z], hw, hh, right: X, ...o });
   // A lock of hair: a flat strand through points, w wide along `across`, th thick, tapering to a
   // point past the last one; all second colour (no marker mixed with a real colour).
@@ -212,12 +214,15 @@ export function buildHorseGeometry({ summer = false, level = 'far' } = {}) {
     // Mane as locks: from the crest over to the left side of the neck and down along it, each
     // .15 .. .24 of the withers height long (shorter towards the poll), overlapping, an uneven edge.
     const n = L.locks.mane, H = HORSE_DIMS.height, left = [-1, 0, 0];
+    hair.mane[0] = b.vertexCount();
     for (let j = 0; j < n; j++) {
       const sv = .32 + .52 * (j + .3 + .4 * hash(j)) / n, [hw, hhUp] = neckAt(sv), c = add(neckPivot, dir, sv);
       const len = H * (.15 + .09 * hash(j + 40)) * (sv > .76 ? .8 : 1);
       const off = Math.max(hw, neckAt(Math.max(.3, sv - .15))[0]) + .018;
       // Root on the crest, over its edge close to the skin, then down the left side.
-      const p0 = add(c, up, hhUp + .045), p1 = add(add(c, up, hhUp * .72 + .02), left, hw * .7 + .02);
+      // The root and the first piece stay above the crest ridge (crossing it drew a checker of
+      // ridge and locks, seen on a grazing horse from above).
+      const p0 = add(c, up, hhUp + .075), p1 = add(add(c, up, hhUp * .72 + .045), left, hw * .7 + .03);
       const p2 = add(add(c, up, hhUp * .2), left, off);
       const rest = Math.max(.06, len - Math.hypot(...p1.map((v, k) => v - p0[k])) - Math.hypot(...p2.map((v, k) => v - p1[k])));
       const down = norm([-.06, -1 - .9 * up[1], -.9 * up[2]]); // hanging, half along the neck's side
@@ -227,6 +232,7 @@ export function buildHorseGeometry({ summer = false, level = 'far' } = {}) {
       const tip = add(add(p2, down, rest), left, .006 * (steps + 1));
       lock(pts, (.52 / n) * .8 + .01, .012, dir, tip, 1);
     }
+    hair.mane[1] = b.vertexCount();
   }
 
   // Head (PART.jaw): a long wedge from the poll forward and down at ~50 degrees, straight profile,
@@ -268,11 +274,13 @@ export function buildHorseGeometry({ summer = false, level = 'far' } = {}) {
   } else {
     // Forelock locks from the poll down the forehead to the eyes.
     const n = L.locks.forelock;
+    hair.forelock[0] = b.vertexCount();
     for (let j = 0; j < n; j++) {
       const xs = (j - (n - 1) / 2) * (.08 / Math.max(1, n - 1)), reach = .15 + .04 * hash(j + 80);
       const pts = [0, .35, .7].map(t => add(add(add(h0, hDir, -.03 + (reach + .03) * t * .9), hUp, .105 - .01 * t), X, xs * (1 + .3 * t)));
       lock(pts, .026, .012, X, add(add(add(h0, hDir, reach), hUp, .095), X, xs * 1.4), 1);
     }
+    hair.forelock[1] = b.vertexCount();
   }
 
   // Ears: small, upright, pointed, at the poll.
@@ -377,17 +385,20 @@ export function buildHorseGeometry({ summer = false, level = 'far' } = {}) {
     b.loft([sec(0, 1.3, .72, .045, .045), sec(0, 1.25, .78, .05, .045), sec(0, 1.18, .82, .042, .04)], {
       sides: L.locks.sides + 2, color: () => coat(1, 1), caps: [false, true],
     });
-    const n = L.locks.tail, axis = [[0, 1.22, .8, .02], [0, 1.08, .855, .06], [0, .84, .875, .1], [0, .6, .87, .085]];
+    // Locks round a narrow core (no hollow ring of strands seen from behind).
+    const n = L.locks.tail, axis = [[0, 1.22, .8, .015], [0, 1.08, .855, .04], [0, .84, .875, .062], [0, .6, .87, .05]];
+    hair.tail[0] = b.vertexCount();
     for (let j = 0; j < n; j++) {
       const a = (j + .5) / n * 2 * Math.PI + .3 * hash(j + 120), end = tailEnd + .05 * hash(j + 160);
       const ring = (r, k) => [Math.cos(a) * r * (k ?? 1), 0, Math.sin(a) * r * .55];
       const pts = axis.slice(0, Math.max(2, L.locks.rings - 1)).map(([x, y, z, r]) => add([x, y, z], ring(r), 1));
-      if (L.locks.rings - 1 > axis.length) pts.push(add([0, (.6 + end) / 2, .86], ring(.07), 1));
-      lock(pts, L.locks.sides === 3 ? .07 : .045, .022, X, add([0, end, .855], ring(.045), 1), 1);
+      if (L.locks.rings - 1 > axis.length) pts.push(add([0, (.6 + end) / 2, .86], ring(.04), 1));
+      lock(pts, L.locks.sides === 3 ? .065 : .042, .03, X, add([0, end, .855], ring(.03), 1), 1);
     }
+    hair.tail[1] = b.vertexCount();
   }
 
-  return modelCoat(b.build(), { neckPivot, neckDir: dir, neckUp: up, muzzle: add(h0, hDir, .55), neck: [neckFrom, neckTo], fringe: L.fine });
+  return modelCoat(b.build(), { neckPivot, neckDir: dir, neckUp: up, muzzle: add(h0, hDir, .55), neck: [neckFrom, neckTo], fringe: L.fine, hair, headUp: hUp });
 }
 
 const gauss = (v, c, w) => Math.exp(-(((v - c) / w) ** 2));
@@ -397,7 +408,8 @@ const UPPER = new Set([PART.legFLu, PART.legFRu, PART.legHLu, PART.legHRu]);
 // Smooth normals per part (summed over every vertex of the part at one place), the neck base bent
 // to the chest's normal, and the coat shade modelled by place and normal. Real colours (hooves,
 // eyes, muzzle cap) keep their colour; the mask channel is unchanged.
-function modelCoat(g, { neckPivot, neckDir, neckUp, muzzle, neck: [neckFrom, neckTo], fringe = false }) {
+function modelCoat(g, { neckPivot, neckDir, neckUp, muzzle, neck: [neckFrom, neckTo], fringe = false, hair = null, headUp = null }) {
+  const inRange = (i, r) => r && i >= r[0] && i < r[1];
   const { normal: N, color: C, part: T, vertices } = g;
   let P = g.position;
   const R = g.position, key = i => `${T[i]}|${Math.round(R[i * 3] * 1e3)},${Math.round(R[i * 3 + 1] * 1e3)},${Math.round(R[i * 3 + 2] * 1e3)}`;
@@ -427,6 +439,14 @@ function modelCoat(g, { neckPivot, neckDir, neckUp, muzzle, neck: [neckFrom, nec
     const p = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
     let n = [N[i * 3], N[i * 3 + 1], N[i * 3 + 2]];
     if (COAT_PARTS.has(T[i])) n = norm(sums.get(key(i)));
+    // Locks shade as one sheet of hair: the mane like the neck under it (out from the neck's axis),
+    // the forelock like the forehead, the tail out from its own axis; each lock's own faces drew
+    // stripes (a checker on a grazing horse seen from above).
+    if (inRange(i, hair?.mane)) {
+      const q = [0, 1, 2].map(k => p[k] - neckPivot[k]), a = q[0] * neckDir[0] + q[1] * neckDir[1] + q[2] * neckDir[2];
+      n = norm(norm(q.map((v, k) => v - neckDir[k] * a)).map((v, k) => v + n[k] * .25));
+    } else if (inRange(i, hair?.forelock)) n = norm(headUp.map((v, k) => v + n[k] * .25));
+    else if (inRange(i, hair?.tail)) n = norm(norm([p[0], 0, (p[2] - .86) * 1.5 + .02]).map((v, k) => v + n[k] * .25));
     const isNeck = i >= neckFrom && i < neckTo;
     if (T[i] === PART.head || isNeck) {
       // Neck base: the normal of the chest's ellipse (centre y 1.11, half width .25, half height

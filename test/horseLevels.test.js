@@ -60,7 +60,7 @@ test('near horse: hoof .07 of the withers height, ears 11..13 cm, forelock to th
   // Tail widest about half way down (spread across x at three heights).
   const width = y => extent(g, i => g.part[i] === PART.tail && Math.abs(g.position[i * 3 + 1] - y) < .06);
   const w = y => { const e = width(y); return e.hi[0] - e.lo[0]; };
-  assert.ok(w(.84) > w(1.2) * 1.8 && w(.84) > w(.45), `tail ${w(1.2).toFixed(2)} ${w(.84).toFixed(2)} ${w(.45).toFixed(2)}`);
+  assert.ok(w(.84) > w(1.2) * 1.5 && w(.84) > w(.45), `tail ${w(1.2).toFixed(2)} ${w(.84).toFixed(2)} ${w(.45).toFixed(2)}`);
   // Mane: second colour on the neck part hangs .15 .. .24 x height below the crest on the left side.
   const mane = extent(g, i => g.part[i] === PART.head && g.color[i * 3] < 0 && g.color[i * 3 + 2] > .99);
   assert.ok(mane.lo[0] < -.18 && mane.hi[0] < .08, `the mane falls to the left side ${mane.lo[0]} ${mane.hi[0]}`);
