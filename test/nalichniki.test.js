@@ -217,6 +217,21 @@ test('second round crowns: gull wings and flower, petal rosettes, dentils up the
   assert.ok(m4.rise > .2 && side.length > 12, 'east-004: a curved gable');
 });
 
+// Second round, part 4: between the crowns of two neighbouring windows at least 8 cm of wall stay
+// free: the crown keeps within the half it is given (the flare first, then the overhang).
+test('neighbours: a crown keeps within its half, 8 cm between two crowns', async () => {
+  const { leafRoom } = await import('../src/village/kit/house.js');
+  const { CROWN_GAP } = await import('../src/village/kit/nalichniki.js');
+  const a = { name: 'front', x: 0, y0: 1, wdt: .9 }, b = { name: 'front', x: 1.4, y0: 1, wdt: .9 };
+  const lr = leafRoom(a, [a, b]), half = .45 + Math.min(...lr) - CROWN_GAP / 2;
+  for (const name of NALICHNIK_TYPE_NAMES) {
+    const { parts } = nalichnikParts(name, .9, 1.22, Infinity, half);
+    const xs = parts.filter(p => partBounds(p)[3] > 1.22 + .06).flatMap(p => { const q = partBounds(p); return [q[0], q[2]]; });
+    // Right edge of a's crown and left edge of b's (the same crown moved by 1.4 m).
+    assert.ok(1.4 + Math.min(...xs) - Math.max(...xs) >= .08 - 1e-6, `${name}: ${(1.4 + Math.min(...xs) - Math.max(...xs)).toFixed(3)} m between crowns`);
+  }
+});
+
 test('crown under the eaves: 5 cm free above the apex, frieze and gable shrink together', () => {
   for (const name of NALICHNIK_TYPE_NAMES) for (const extra of [.12, .2, .3, .45, 2]) {
     const ww = .92, wh = 1.22, room = wh + .06 + extra, full = nalichnikParts(name, ww, wh), got = nalichnikParts(name, ww, wh, room);

@@ -9,7 +9,7 @@ import { trimTemplates } from '../templates.js';
 import { lin, jitter, SNOW_COLOR } from '../materials.js';
 import { context, groundStats, wallFrames, T, RY, S, mul, basis } from '../house.js';
 import { season } from '../../season.js';
-import { nalichnikType, nalichnikParts, NALICHNIK_TYPES, CASING, paintWear, casingU, casingSnow } from './nalichniki.js';
+import { nalichnikType, nalichnikParts, NALICHNIK_TYPES, CASING, CROWN_GAP, paintWear, casingU, casingSnow } from './nalichniki.js';
 import { partTris, partBounds, shapeTris, boxTris } from './casingGeom.js';
 import { emitRoofSnow, edgeKinds, slipOf, sheetOf, snowDepth, ribPeriod, meltRing } from './roofSnow.js';
 import { resolveHouse, roofGeometry, ridgeToHouse, windowSlots, boardPolygons, hashString, annexFootprint, chimneyPositions, PLATE_LIFT } from './spec.js';
@@ -285,7 +285,7 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
   const typed = nal && nalichnikType(nal, spec.id);
   // The family house (tolstikhina-45) stays as it was: no paint wear on its casings.
   const wear = spec.id === 'tolstikhina-45' ? null : paintWear(spec.id), seed = hashString(`${spec.id}:${Math.round(x * 100)}:${Math.round(y0 * 100)}:${Math.round(surf * 1000)}`);
-  if (typed) typedNalichnik(ctx, at, x, y0, z, ww, wh, nal, typed, wear, seed, room);
+  if (typed) typedNalichnik(ctx, at, x, y0, z, ww, wh, nal, typed, wear, seed, room, ww / 2 + Math.min(...lr) - CROWN_GAP / 2);
   else if (nal && nal.style === 'lace') {
     // Distinctive 4-sided white lacy/filigree flat surround (east/015 N house 45):
     // flat white casing on all four sides with a dark-shaded recessed scroll/lattice band
@@ -486,9 +486,9 @@ function emitTris(b, tris, ox = 0, oy = 0) {
 }
 
 // A typed наличник (nalichniki.js) on the window at (x, y0) of a wall frame.
-function typedNalichnik(ctx, at, x, y0, z, ww, wh, nal, typeName, wear, seed, room) {
+function typedNalichnik(ctx, at, x, y0, z, ww, wh, nal, typeName, wear, seed, room, half) {
   const tint = { frame: lin(nal.color), crown: lin(nal.crown ?? nal.color), insert: insertTint(nal) };
-  const { parts } = nalichnikParts(typeName, ww, wh, room);
+  const { parts } = nalichnikParts(typeName, ww, wh, room, half);
   const near = ctx.b('painted', at(x, y0, z + .004)), detail = ctx.b('paintedFine', at(x, y0, z + .004), 'detail');
   for (const p of parts) {
     const b = p.lod === 'detail' ? detail : near;

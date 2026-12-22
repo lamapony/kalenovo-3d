@@ -140,8 +140,11 @@ function drop(x, y, w, l, d, z, role) {
 // eaves (the crown keeps CROWN_CLEAR under it: frieze and gable shrink together, the window
 // stays). Returns { parts, top, W }.
 export const CROWN_CLEAR = .05;
-export function nalichnikParts(typeName, ww, wh, room = Infinity) {
-  const out = nalichnikParts1(typeName, ww, wh), yF = wh + .06;
+// half: the most the crown may reach out from the window's centre (half the wall to the next
+// window less CROWN_GAP / 2): the flare gets smaller first, then the moulding's overhang.
+export const CROWN_GAP = .08;
+export function nalichnikParts(typeName, ww, wh, room = Infinity, half = Infinity) {
+  const out = nalichnikParts1(typeName, ww, wh, half), yF = wh + .06;
   if (!(out.top > room - CROWN_CLEAR) || out.top <= yF) return out;
   // Squash the crown (every part from the frieze up) towards the frieze's foot; strokes keep
   // their width, so the moulding keeps its thickness.
@@ -151,13 +154,18 @@ export function nalichnikParts(typeName, ww, wh, room = Infinity) {
     if (p.kind === 'box') { p.y = sq(p.y); p.h *= k; }
     else if (p.kind === 'sweep') p.prof = p.prof.map(([y, ...r]) => [sq(y), ...r]);
     else if (p.kind === 'stroke') { p.line = p.line.map(([x, y]) => [x, sq(y)]); if (p.ml) p.ml = p.ml.map(([x, y]) => [x, sq(y)]); }
-    else if (p.pts) p.pts = p.pts.map(([x, y]) => [x, sq(y)]);
+    else if (p.wing) {
+      // The wings keep their thickness, like strokes.
+      p.wing.line = p.wing.line.map(([x, y]) => [x, sq(y)]);
+      const pts = taper(p.wing.line, p.wing.w0, p.wing.w1);
+      p.pts = p.wing.flip ? pts.reverse() : pts;
+    } else if (p.pts) p.pts = p.pts.map(([x, y]) => [x, sq(y)]);
     if (p.h != null && p.kind !== 'box') p.h *= k;
   }
   out.top = sq(out.top);
   return out;
 }
-function nalichnikParts1(typeName, ww, wh) {
+function nalichnikParts1(typeName, ww, wh, half = Infinity) {
   const T = NALICHNIK_TYPES[typeName];
   if (!T) return { parts: [], top: wh, W: ww };
   const cw = CASING.side, cd = CASING.depth, W = ww + 2 * cw, parts = [], R = T.roles ?? {};
@@ -173,7 +181,7 @@ function nalichnikParts1(typeName, ww, wh) {
     parts.push(shape(pts, cd * .8, 0, 'frame', { tag: 'head' }));
   } else parts.push(box(0, wh, W, .06, cd, 0, 'frame', { tag: 'head' }));
   // Frieze board, then the cornice (pediment types: one field under one bent moulding).
-  const yF = wh + .06, fH = T.frieze * W, hw = T.cornice * W / 2;
+  const yF = wh + .06, fH = T.frieze * W, hw = Math.min(T.cornice * W / 2, Math.max(W / 2 + .015, half - .003));
   const front = cd + .005, yC = yF + fH;
   let top, pedY = 0, wingSpan = 0;
   if (T.ped) {
@@ -209,7 +217,7 @@ function nalichnikParts1(typeName, ww, wh) {
     // three steps deep, meet in the middle under a flower of four petals, each falling in an S
     // to a pointed tip outside and below the crown's top; a petal rosette each side on the field.
     const R0 = T.wings.rise * W;
-    const yM = yC + R0 * .9, tip = [-hw, yC + .01 * W];
+    const yM = yC + R0 * .9, tip = [-hw + .035 * W, yC + .01 * W];
     const wing = cubic([0, yM], [-.3 * hw, yM + .05 * W], [-.62 * hw, yC + .1 * W], tip, 10);
     // The board's top runs under the wings (a little inside their lower half), so they sit on it.
     const wingY = x => { const ax = -Math.abs(x); for (let i = 1; i < wing.length; i++) if (wing[i][0] <= ax) { const [a, b] = [wing[i - 1], wing[i]], t = (ax - a[0]) / (b[0] - a[0]); return a[1] + (b[1] - a[1]) * t; } return tip[1]; };
@@ -220,8 +228,8 @@ function nalichnikParts1(typeName, ww, wh) {
       const f = 1 - k * .3, lift = k * .012 * W;
       for (const s of [-1, 1]) {
         const line = wing.map(([x, y]) => [s * x, y + lift * (1 - Math.abs(x) / hw)]);
-        const pts = taper(line, .11 * W * f, .07 * W * f * (k ? .6 : 1));
-        parts.push(shape(s > 0 ? pts : pts.reverse(), .016 + k * .009, front, 'insert', { lod: k === 2 ? 'detail' : undefined, tag: 'wings' }));
+        const w0 = .11 * W * f, w1 = .07 * W * f * (k ? .6 : 1), pts = taper(line, w0, w1);
+        parts.push(shape(s > 0 ? pts : pts.reverse(), .016 + k * .009, front, 'insert', { lod: k === 2 ? 'detail' : undefined, tag: 'wings', wing: { line, w0, w1, flip: s < 0 } }));
       }
     }
     wingSpan = 2 * hw;
