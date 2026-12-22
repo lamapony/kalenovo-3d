@@ -46,9 +46,10 @@ test('contact shadows: a car is dark over its footprint and darkest where the ty
   // The van as life/index.js packs it: half sizes of the quad, half wheelbase and half track.
   const along = 1.04 * 2.38 * .97, across = 1.1 * 1.085 * .98, car = { along, across, wheelZ: 1.15, wheelX: .72 };
   const at = (x, z) => carContactAlpha(x / across, z / along, car);
-  // Road brightness under it is (1 - alpha): at most 60 % under the middle, 40 % at a tyre.
-  assert.ok(1 - at(0, 0) <= .6, `middle ${at(0, 0)}`);
-  for (const [x, z] of [[.72, 1.15], [-.72, 1.15], [.72, -1.15], [-.72, -1.15]]) assert.ok(1 - at(x, z) <= .4, `tyre ${at(x, z)}`);
+  // Road brightness under it is (1 - alpha) in linear; drawn, the AgX afternoon lifts it about to
+  // its square root, so the targets on screen (60 % under the middle, 40 % at a tyre) need .3 and .12.
+  assert.ok(1 - at(0, 0) <= .3, `middle ${at(0, 0)}`);
+  for (const [x, z] of [[.72, 1.15], [-.72, 1.15], [.72, -1.15], [-.72, -1.15]]) assert.ok(1 - at(x, z) <= .12, `tyre ${at(x, z)}`);
   assert.ok(at(.72, 1.15) > at(0, 0));
   // Soft: nothing at the quad's rim, less at the body edge than inside.
   assert.ok(at(across, 0) < .01 && at(0, along) < .01);

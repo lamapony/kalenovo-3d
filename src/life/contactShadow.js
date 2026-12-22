@@ -36,7 +36,11 @@ const smoothstepJs = (a, b, x) => smooth((x - a) / (b - a));
 // a metre of each tyre's contact. u, v: the quad corner coordinates (-1..1 across and along);
 // along/across: half sizes (m); wheelZ/wheelX: half wheelbase and half track (m). Pure (the shader
 // below is the same formula).
-export const CAR_SHADOW = Object.freeze({ body: .62, tyre: .3, max: .92, edge: [.55, 1], spot: [.12, .55] });
+// Deeper since the AgX winter afternoon (src/tone.js): its curve lifts dark ground about to the
+// square root of the linear ratio (body .62, linear .38 of the road, drew at .63), so the plateau
+// leaves about .26 of the road in linear (drawn about .55) and the tyre spots about .07 (drawn
+// under .4).
+export const CAR_SHADOW = Object.freeze({ body: .74, tyre: .35, max: .95, edge: [.55, 1], spot: [.12, .55] });
 export function carContactAlpha(u, v, { along, across, wheelZ, wheelX }) {
   const r = Math.sqrt(Math.sqrt(u ** 4 + v ** 4));
   const base = 1 - smoothstepJs(CAR_SHADOW.edge[0], CAR_SHADOW.edge[1], r);
