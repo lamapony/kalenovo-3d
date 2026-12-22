@@ -63,13 +63,17 @@ const sunDir = uniform(new THREE.Vector3(0, 1, 0));
 // sky reflection and the daylit room, eased (a pane reflects the bright sky, a mid tone): 1 elsewhere.
 export const GLASS_VILLAGE = .6;
 export function glassGain(villageGain = 1) { return villageGain ** GLASS_VILLAGE; }
-const dayGain = uniform(1);
+// A window lit by day (lampGlow): LAMP_DAY under the same day glass gain, so on the winter
+// afternoon (AgX, higher exposure) it keeps its old tone beside the daylit rooms; LAMP_DAY elsewhere.
+export function dayLamp(villageGain = 1) { return LAMP_DAY * glassGain(villageGain); }
+const dayGain = uniform(1), dayLampGain = uniform(LAMP_DAY);
 // elevation: sun height in degrees (the room's daylight fades through dusk, none at night);
 // exposure: renderer.toneMappingExposure (the room keeps its brightness on screen at sunset).
 export function setGlassSky({ skyGradient, look, elevation, exposure = .7, sunDirection } = {}) {
   skySource = skyGradient ?? null;
   daylight.value = roomDaylight(elevation, exposure, season.summer);
   dayGain.value = glassGain(look?.villageGain ?? 1);
+  dayLampGain.value = dayLamp(look?.villageGain ?? 1);
   const lamp = lampLook(elevation);
   lampShare.value = lamp.share; lampGain.value = lamp.gain; lampDayMix.value = lamp.day;
   if (sunDirection) sunDir.value.set(sunDirection.x, sunDirection.y, sunDirection.z).normalize();
@@ -97,7 +101,7 @@ function windowHash(n, salt) {
 export function lampGlow(nightGlow, room, r, { litShare, lo, warm = vec3(1, .7, .42), lights = float(1) }) {
   const cut = max(float(1).sub(lampShare.div(litShare).mul(1 - lo)), 0);
   const on = r.greaterThanEqual(cut).select(float(1), float(0)).mul(r.greaterThan(0).select(float(1), float(0)));
-  const dayRoom = warm.mul(room.mul(.8).add(.28)).mul(r).mul(LAMP_DAY).mul(lights);
+  const dayRoom = warm.mul(room.mul(.8).add(.28)).mul(r).mul(dayLampGain).mul(lights);
   return mix(nightGlow.mul(lampGain), dayRoom, lampDayMix).mul(on);
 }
 

@@ -131,7 +131,7 @@ function roadMaterial(layer, textures = null, { asphalt = false, oneSided = fals
   // ruts and full only within about 6 m (it read as rough plaster to the horizon), calm in the
   // polished ruts.
   const camDist = positionWorld.distance(cameraPosition);
-  const nearGrain = mix(float(.35), float(1), smoothstep(14, 5, camDist));
+  const nearGrain = mix(float(.35), float(1), float(1).sub(smoothstep(5, 14, camDist)));
   const sideRelief = mix(float(.7), float(.3), max(rut, rutCore)).mul(nearGrain);
   m.normalNode = season.summer ? normalMap(texture(road.normal, uvR), vec2(.9, .9))
     : normalMap(texture(road.normal, uvR), vec2(layer === 'bank' ? nearGrain.mul(.5) : sideRelief));
@@ -285,7 +285,7 @@ function roadMaterial(layer, textures = null, { asphalt = false, oneSided = fals
     const streak = smoothstep(-.1, .6, mx_noise_float(vec2(o.mul(1.9), d.mul(.22))).add(mx_noise_float(pw.mul(5.5)).mul(.3)));
     const bare = mix(bareMean, bareFine, grainVis).mul(float(1).sub(streak.mul(.35)));
     // Packed snow greyed a little by traffic towards and in the paths (no wet rim).
-    const greyed = smoothstep(hw, hw.mul(.2), a).mul(.08).add(track.mul(.12)).mul(n1.mul(.5).add(1));
+    const greyed = float(1).sub(smoothstep(hw.mul(.2), hw, a)).mul(.08).add(track.mul(.12)).mul(n1.mul(.5).add(1));
     const snowCol = mix(snowPacked, snowPacked.mul(vec3(.8, .8, .8)), greyed);
     // Pale, neutral, dusty asphalt with its own aggregate grain (the snow map read at another
     // scale as brightness), almost the value of the dusty sand beside it in summer.

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TONE_SCALE, toneMappingOf, rendererExposure, acesExposure } from '../src/tone.js';
 import { villageDim, VILLAGE_KEEP } from '../src/village/snowFill.js';
-import { glassGain } from '../src/village/glass.js';
+import { glassGain, dayLamp, LAMP_DAY } from '../src/village/glass.js';
 import { lifeGain, coatAlbedoScale } from '../src/life/dog/params.js';
 
 const afternoon = { exposure: 1.7, toneMapping: 'agx', intensity: 8, villageGain: .45, lifeGain: .38 };
@@ -47,4 +47,13 @@ test('glass and life gains: eased from the look, 1 for looks without one', () =>
   assert.equal(lifeGain(undefined), 1);
   assert.equal(lifeGain(afternoon), .38);
   assert.equal(lifeGain({ lifeGain: 0 }), 1);
+});
+
+test('a window lit by day follows the afternoon look: the day glass gain, LAMP_DAY elsewhere', () => {
+  assert.equal(dayLamp(), LAMP_DAY);
+  assert.equal(dayLamp(afternoon.villageGain), LAMP_DAY * glassGain(afternoon.villageGain));
+  // its tone-mapper input stays near the old afternoon's (ACES at exposure .7), not 1.46 x it
+  const old = LAMP_DAY * .7 * TONE_SCALE.aces;
+  const now = dayLamp(afternoon.villageGain) * rendererExposure(afternoon) * TONE_SCALE.agx;
+  assert.ok(Math.abs(now / old - 1) < .15, `day lamp input ratio ${now / old}`);
 });
