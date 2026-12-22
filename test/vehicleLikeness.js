@@ -66,8 +66,8 @@ export const LIKENESS = {
     ['lamps, y', 1.0, .05, ps => mean(ps.filter(p => p.s === SURFACE.head), 'y')],
     ['side windows, lower edge y', 1.47, .05, ps => min(ps.filter(side), 'y')],
     ['side windows, upper edge y', 1.93, .05, ps => max(ps.filter(side), 'y')],
-    ['cab door, front z', .75, .05, (ps, zf) => seams(ps, .975, .9, 1.25)[0] - zf],
-    ['cab door, rear z', -.40, .05, (ps, zf) => seams(ps, .975, .9, 1.25)[1] - zf],
+    ['cab door, front z', .75, .05, (ps, zf) => seams(ps, .975, .62, 2.0)[0] - zf],
+    ['cab door, rear z', -.40, .05, (ps, zf) => seams(ps, .975, .62, 2.0)[1] - zf],
   ],
   niva: [
     ['front panel, z', .55, .05, (ps, zf) => max(ps.filter(p => p.s === SURFACE.dark && Math.abs(p.x) < .4 && p.y > .62 && p.y < .85), 'z') - zf],

@@ -500,80 +500,111 @@ VAN = dict(length=4.46, width=1.97, height=2.06, wheelbase=2.3, track=1.44, whee
 
 
 def van(L):
+    """UAZ-452 after the measured photographs (front axle at z = zf): one loaf whose full round nose
+    bulges ahead of the windshield (foremost at +1.0 m, y 1.0) and wraps round to the doors (plan
+    radius .3), a step back to a wide low windshield leaning 27.5 degrees, a roof with a visor lip and
+    a soft crown; lamps in shallow dishes with the indicators below them, a blank hatch and a
+    trapezoid grille standing on the bumper; the front wheel under the cab door."""
     d = VAN
     st, det = L['round'], L['detail']
     zf, r = d['wheelbase'] / 2, d['wheelRadius']
-    hw, zF, zB = .975, 2.14, -2.2
+    hw, zB = .975, -2.2
+    zW = zf + .73                     # windshield foot at the corner
+    zN = zf + 1.0                     # foremost point of the nose
+    yW0, yW1 = 1.38, 1.86             # windshield glass
+    lean = math.tan(math.radians(27.5))
     shell, parts = Mesh('shell'), Mesh('parts')
     R = .48
-    rake = lambda y, x: -max(0.0, y - 1.25) * .16  # the windshield leans back
+    rake = lambda y, x: -max(0.0, y - yW0 + .02) * lean
 
     def arches(z):
         return max(arch_y(z, zf, R, r - .03, .52), arch_y(z, -zf, R, r - .03, .52))
-    zs = [zF - .14, zF - .3]
+    zs = [zW - .06]
     for cz in (zf, -zf):
-        zs += [cz + R * math.cos(math.radians(a)) for a in range(0, 181, 180 // (4 + 2 * st if det else 4))]
+        zs += [cz + R * math.cos(math.radians(a)) for a in range(0, 181, 180 // (8 if det == 2 else 4))]
     zs += [-1.95, zB + .12]
-    zs = sorted(set(round(z, 4) for z in zs), reverse=True)
-    side = [((1.1, .014) if det else 1.1), ((1.93, .02) if det else 1.93)]
+    zs = sorted(set(round(z, 4) for z in zs if z < zW - .05), reverse=True)
     if det:
-        side = [(1.07, 0.0), (1.1, .014), (1.13, 0.0), (1.9, 0.0), (1.93, .02), (1.96, 0.0)]
+        side = [(1.42, 0.0), (1.445, .012), (1.47, 0.0), (1.92, .016)]
+    else:
+        side = [1.445, 1.92]
 
     def sec(z, k=1.0, y0=None, dz=None):
-        lo = arches(z) if y0 is None else y0
-        lo = min(lo, 1.0)
-        sd = [(q[0], q[1] * k) if isinstance(q, tuple) else q for q in side]
-        sd = [p for p in sd if (p[0] if isinstance(p, tuple) else p) > lo + .08] if lo > .9 else sd
-        return dict(z=z, hw=hw * k + (1 - k) * .0, y0=lo, y1=d['height'] - (1 - k) * .1, rb=.05, rt=.2 + (1 - k) * .1, tumble=.04, side=sd, dz=dz)
-    secs = [sec(zF, .93, y0=.62, dz=rake), sec(zF - .06, .985, y0=.58, dz=rake)] + [sec(z) for z in zs] + [sec(zB + .05, .985, y0=.58), sec(zB, .94, y0=.62)]
-    n0 = len(ring(secs[0], st))
-    for sct in secs:
-        while len(ring(sct, st)) < n0:
-            ys = [p[0] if isinstance(p, tuple) else p for p in sct['side']]
-            sct['side'].insert(0, sct['y0'] + sct['rb'] + .01 * (1 + len(ys)))
+        lo = min(arches(z) if y0 is None else y0, 1.0)
+        # Every section stays behind the windshield plane (no wall of roof ahead of it).
+        cut = lambda y, x, z=z: min(0.0, zW + .02 + rake(y, x) - z)
+        return dict(z=z, hw=hw * k, y0=lo, y1=d['height'], rb=.05, rt=.12 + (1 - k) * .4, roof=.035, tumble=.03, side=list(side), dz=cut)
+    # Cab front: the windshield plane leaning back (the nose covers it below the foot).
+    secs = [sec(zW + .02, .955, y0=.6), sec(zW - .03, .99, y0=.58)] + [sec(z) for z in zs] + [sec(zB + .05, .985, y0=.58), sec(zB, .94, y0=.62)]
 
     def body(c, n):
         if n.y < -.6:
             return UNDER if det or c.y > .6 else None
         return PAINT
-    loft(shell, secs, st, body)
+    loft(shell, secs, st, body, cap_cls=(PAINT, PAINT))
 
-    # Windshield: two big raked panes with rounded corners in rubber, the post between them.
-    tilt = V(0, 1, -.16).normalized()
-    for s in (1, -1):
-        c = V(s * .44, 1.62, zF + rake(1.62, 0) + (.006 if det else .015))
-        pane(parts, c, V(1, 0, 0), tilt, .8, .6, .1, max(1, st), GLASS, ring_w=.03 if det else 0, lift=.008)
-    # Snout: round headlights in rings, indicators above them, the small grille, bumper, plate.
-    for s in (1, -1):
-        lamp(parts, (s * .64, .93, zF - .005), 1, .085, .05, L['lamp'], HEAD, bezel=.02 if det else 0, bezel_cls=CHROME, simple=not det)
-        if det:
-            lamp(parts, (s * .64, 1.12, zF - .01), 1, .03, .025, max(6, L['lamp'] // 2), AMBER, ring_cls=DARK)
-    box(parts, (-.3, .78, zF - .01), (.3, 1.02, zF + .006), DARK, 'pz')
+    # The nose: a round loaf end from the windshield foot to +1.0 m, round in plan (radius .3),
+    # fullest at the lamps (y 1.0), a superellipse in profile.
+    ts = (0, .3, .5, .65, .78, .87, .93, .97, .995) if det == 2 else (0, .5, .78, .93, .995) if det else (0, .6, .9, .995)
+    nose = []
+    for t in ts:
+        z = zW - .03 + t * (zN - zW + .03)
+        top = 1.0 + (yW0 - .01 - 1.0) * (1 - t ** 2.5) ** (1 / 2.5)
+        bot = 1.0 - (1.0 - .58) * (1 - t ** 4) ** .25
+        dzp = (z - (zN - .3))
+        w = hw - (.3 - math.sqrt(max(0.0, .09 - dzp * dzp))) if dzp > 0 else hw
+        h = top - bot
+        nose.append(dict(z=z, hw=w * (.99 if t == 0 else 1), y0=bot, y1=top, rb=min(.1, h * .3), rt=min(.22, h * .42), crown=.01, side=[]))
+    loft(shell, nose, st, lambda c, n: UNDER if n.y < -.7 and c.y < .7 else PAINT)
+
+    # Roof visor over the windshield.
+    tilt = V(0, 1, -lean).normalized()
+    ytop = d['height'] - .1
     if det:
-        for k in range(4):
-            y = .81 + k * .055
-            box(parts, (-.28, y, zF + .006), (.28, y + .025, zF + .016), PAINT, 'pz py ny')
+        obox(shell, V(0, ytop + .03, zW + rake(ytop, 0) + .03), V(1, 0, 0), V(0, 0, 1), hw * .9, .05, .015, PAINT)
+    # Windshield: one wide low pane with rounded corners in rubber; wipers.
+    yc = (yW0 + yW1) / 2
+    c = V(0, yc, zW + .02 + rake(yc, 0) + (.006 if det else .015))
+    pane(parts, c, V(1, 0, 0), tilt, 1.66, (yW1 - yW0) / tilt.y, .1, max(1, st), GLASS, ring_w=.03 if det else 0, lift=.008)
+    if det:
+        for s in (1, -1):
+            obox(parts, V(s * .3, yW0 + .05, zW + .03 + rake(yW0 + .05, 0)), V(1, 0, 0), tilt, .24, .006, .008, DARK)
+    # Face: lamps in shallow dishes, indicators below, a blank hatch, the trapezoid grille on the bumper.
+    for s in (1, -1):
+        lamp(parts, (s * .61, 1.0, zN - .03), 1, .085, .05, L['lamp'], HEAD, bezel=.03 if det == 2 else 0, bezel_cls=DARK, simple=not det)
+        if det:
+            lamp(parts, (s * .61, .75, zN - .025), 1, .038, .03, max(6, L['lamp'] // 2), AMBER, ring_cls=CHROME)
+    if det:
+        pane(parts, V(0, 1.18, zN - .012), V(1, 0, 0), V(0, 1, -.15), .44, .12, .02, 1, PAINT, ring_w=.01, ring_cls=DARK, lift=.004)
+    gy0, gy1, gz0, gz1 = .6, .96, zN + .004, zN + .012
+    pts = [V(-.42, gy0, gz0), V(.42, gy0, gz0), V(.325, gy1, gz1), V(-.325, gy1, gz1)]
+    shell_back = [p + V(0, 0, -.08) for p in pts]
+    parts.face(pts, DARK, out=V(0, 0, 1))
+    for a, b in ((0, 1), (1, 2), (2, 3), (3, 0)):
+        parts.face([pts[a], pts[b], shell_back[b], shell_back[a]], CHROME if det else DARK, inside=(0, .78, zN - .1))
     bf = 'px nx py ny pz nz' if det else 'px nx py pz nz'
-    box(shell, (-.98, .45, zF - .04), (.98, .6, zF + .06), DARK, bf)
+    box(shell, (-.98, .45, zN - .06), (.98, .6, zN + .05), DARK, bf)
     box(shell, (-.98, .45, zB - .06), (.98, .6, zB + .04), DARK, bf)
     if det:
-        box(parts, (-.26, .47, zF + .06), (.26, .58, zF + .068), PLATE, 'pz px nx py ny', classes={'px': DARK, 'nx': DARK, 'py': DARK, 'ny': DARK})
+        box(parts, (-.26, .47, zN + .05), (.26, .58, zN + .058), PLATE, 'pz px nx py ny', classes={'px': DARK, 'nx': DARK, 'py': DARK, 'ny': DARK})
         box(parts, (-.2, .62, zB - .012), (.2, .72, zB), PLATE, 'nz px nx py ny', classes={'px': DARK, 'nx': DARK, 'py': DARK, 'ny': DARK})
-    # Side windows with rounded corners: cab doors and three along the saloon; door seams, handles.
+    # Side windows with rounded corners (1.47 to 1.93): cab door, side door and two saloon windows;
+    # door shut lines (the cab door from +.75 to -.40 m, over the front wheel), handles, mirrors.
     xs = hw + (.004 if det else .012)
+    wy = (1.47 + 1.93) / 2
     for s in (1, -1):
-        for zc, w in ((1.62, .62), (.62, .72), (-.25, .72), (-1.12, .72)):
-            pane(parts, V(s * xs, 1.6, zc), V(0, 0, 1) * (-s), V(0, 1, 0), w, .5, .09, max(1, st), GLASS, ring_w=.022 if det else 0, lift=.006)
+        for zc, w in ((zf + .2, .66), (zf - .78, .5), (-.5, .78), (-1.36, .78)):
+            pane(parts, V(s * xs, wy, zc), V(0, 0, 1) * (-s), V(0, 1, 0), w, .46, .07, max(1, st), GLASS, ring_w=.022 if det else 0, lift=.006)
         if det:
-            for zz in (1.95, 1.22, -1.75):
-                box(parts, (min(s * hw, s * (hw + .004)), .62, zz - .004), (max(s * hw, s * (hw + .004)), 1.9, zz + .004), DARK, 'px nx')
-            box(parts, (min(s * hw, s * (hw + .025)), 1.22, 1.3), (max(s * hw, s * (hw + .025)), 1.245, 1.42), CHROME)
-        # Mirrors on arms at the front corners.
-        box(parts, (min(s * .9, s * 1.12), 1.5, zF - .2), (max(s * .9, s * 1.12), 1.52, zF - .17), DARK, 'px nx py ny pz nz' if det else 'pz px nx')
-        box(parts, (min(s * 1.08, s * 1.15), 1.4, zF - .22), (max(s * 1.08, s * 1.15), 1.62, zF - .16), DARK, 'px nx py ny pz nz' if det else 'pz px nx')
+            for zz in (zf + .75, zf - .40, -.05, -1.82):
+                box(parts, (min(s * hw, s * (hw + .004)), .6, zz - .004), (max(s * hw, s * (hw + .004)), 1.92, zz + .004), DARK, 'px nx')
+            for zh in (zf - .3, -.15):
+                box(parts, (min(s * hw, s * (hw + .025)), 1.3, zh), (max(s * hw, s * (hw + .025)), 1.325, zh + .12), CHROME)
+        box(parts, (min(s * .9, s * 1.12), 1.5, zW - .2), (max(s * .9, s * 1.12), 1.52, zW - .17), DARK, 'px nx py ny pz nz' if det else 'pz px nx')
+        box(parts, (min(s * 1.08, s * 1.15), 1.4, zW - .22), (max(s * 1.08, s * 1.15), 1.62, zW - .16), DARK, 'px nx py ny pz nz' if det else 'pz px nx')
     # Rear: two doors with rounded windows, tall tail lamps, mud flaps.
     for s in (1, -1):
-        pane(parts, V(s * .42, 1.58, zB - (.005 if det else .014)), V(-1, 0, 0), V(0, 1, 0), .6, .44, .08, max(1, st), GLASS, ring_w=.02 if det else 0, lift=.006)
+        pane(parts, V(s * .42, 1.6, zB - (.005 if det else .014)), V(-1, 0, 0), V(0, 1, 0), .6, .44, .08, max(1, st), GLASS, ring_w=.02 if det else 0, lift=.006)
         box(parts, (s * .86 - .06, .72, zB - .02), (s * .86 + .06, 1.08, zB + .005), TAIL, 'nz px nx py ny' if det else 'nz', classes={'px': DARK, 'nx': DARK, 'py': DARK, 'ny': DARK})
         if det:
             box(parts, (min(s * .72, s * .95), .3, -zf - .5), (max(s * .72, s * .95), .62, -zf - .49), RUBBER)

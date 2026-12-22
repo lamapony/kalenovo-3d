@@ -8,7 +8,7 @@ import { measureLikeness } from './vehicleLikeness.js';
 // The side profile of each Blender vehicle against the points measured off the reference
 // photographs (test/vehicleLikeness.js): every point within 5 cm, every lean within 4 degrees.
 const models = glbToVehicleGeometries(readFileSync(new URL('../public/models/vehicles.glb', import.meta.url)), VEHICLE_TYPES);
-const CHECKED = ['uaz'];
+const CHECKED = ['uaz', 'bukhanka'];
 
 for (const name of CHECKED) {
   test(`likeness: ${name} side profile matches the photographs`, () => {
