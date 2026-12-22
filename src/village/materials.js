@@ -6,6 +6,7 @@ import {
 } from 'three/tsl';
 import { textureSet } from '../textures.js';
 import { season } from '../season.js';
+import { glassDay } from './glass.js';
 
 export const SNOW_COLOR = '#eef2f6';
 
@@ -77,16 +78,18 @@ export function createVillageMaterials() {
   darkMetal.name = 'dark metal';
   mats.darkMetal = darkMetal;
 
-  // Window glass: dark reflective by day; warm interior glow with curtains when lights are on.
+  // Window glass: warm interior glow with curtains when lights are on.
   // Vertex colour: r = this window's lamp brightness (0 = dark room), g = curtain tone, b = unused.
-  const glass = new THREE.MeshStandardNodeMaterial({ roughness: .08, metalness: .1 });
-  glass.colorNode = vec3(.05, .07, .09);
+  // By day: the shared glass (village/glass.js), sky reflection over a room with curtains.
+  const glass = new THREE.MeshStandardNodeMaterial({ roughness: .9, metalness: 0 });
+  const day = glassDay();
+  glass.colorNode = day.colorNode;
   const wuv = uv();
   const sideCurtain = smoothstep(.2, .32, wuv.x).mul(smoothstep(.8, .68, wuv.x));
   const tulle = mx_noise_float(vec2(wuv.x.mul(40), wuv.y.mul(3))).mul(.12).add(.88);
   const room = mix(float(.35), float(1), sideCurtain).mul(tulle).mul(smoothstep(-.1, .7, wuv.y).mul(.3).add(.7));
   const warm = mix(color('#ffb35c'), color('#ffd9a0'), tint.g);
-  glass.emissiveNode = warm.mul(room).mul(tint.r).mul(lights).mul(2.4);
+  glass.emissiveNode = warm.mul(room).mul(tint.r).mul(lights).mul(2.4).add(day.reflection);
   glass.name = 'window glass';
   mats.glass = glass;
 

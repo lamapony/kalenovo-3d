@@ -11,6 +11,7 @@ import {
 import { textureSet } from '../../textures.js';
 import { TEXTURE_MEAN, snowCap } from '../materials.js';
 import { season } from '../../season.js';
+import { glassDay } from '../glass.js';
 
 const TAU = Math.PI * 2;
 
@@ -202,17 +203,18 @@ export function createKitMaterials() {
   roller.normalNode = slopeNormal(float(0), smoothstep(.0, .2, fv).sub(.5).mul(.6));
   roller.name = 'roller shutter';
   mats.roller = roller;
-  // Window glass for the kit: sky reflection with a darker room behind, curtains and tulle
-  // (vertex colour r = lamp, g = curtain tone), so daylight windows read like the photos.
+  // Window glass for the kit (village/glass.js): by day a soft reflection of the scene's sky over a
+  // darker room with curtains, valance and tulle; the lamp glow (vertex colour r, g = curtain tone)
+  // keeps its old pattern of side curtains and tulle so lit windows look as before.
   const lights = uniform(season.summer ? 0 : 1);
-  const glass = new THREE.MeshStandardNodeMaterial({ roughness: .05, metalness: .15 });
+  const glass = new THREE.MeshStandardNodeMaterial({ roughness: .9, metalness: 0 });
   const wuv = uv();
   const tulle = smoothstep(.15, .4, mx_noise_float(vec2(wuv.x.mul(30), wuv.y.mul(2.2))).mul(.5).add(.5)).mul(.18);
   const curtain = smoothstep(.22, .12, wuv.x).add(smoothstep(.78, .88, wuv.x)).min(1);
-  const room = mix(vec3(.04, .05, .06), vec3(.42, .4, .36), tulle.add(curtain.mul(.25)));
-  glass.colorNode = mix(room, vertexColor().g.mul(vec3(.5, .2, .15)).add(vec3(.25, .22, .2)), curtain.mul(.6));
+  const day = glassDay();
+  glass.colorNode = day.colorNode;
   const warm = mix(vec3(1, .62, .3), vec3(1, .84, .6), vertexColor().g);
-  glass.emissiveNode = warm.mul(vertexColor().r).mul(lights).mul(mix(float(.6), float(1.6), tulle.add(curtain.mul(.3)))).mul(2.2);
+  glass.emissiveNode = warm.mul(vertexColor().r).mul(lights).mul(mix(float(.6), float(1.6), tulle.add(curtain.mul(.3)))).mul(2.2).add(day.reflection);
   glass.name = 'kit window glass';
   mats.kitGlass = glass;
   Object.assign(mats, yardMaterials());

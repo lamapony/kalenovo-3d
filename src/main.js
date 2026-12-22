@@ -13,6 +13,7 @@ import { createForest } from './forest.js';
 import { createCanopyGrid } from './canopy.js';
 import { createAtmosphere } from './atmosphere.js';
 import { setSnowFill } from './village/snowFill.js';
+import { setGlassSky } from './village/glass.js';
 import { createWalkControls } from './controls.js';
 import { createPost } from './post.js';
 import { createStats } from './debug.js';
@@ -122,6 +123,7 @@ async function start() {
   const family = createFamilyMarker(houses.family);
   const atmosphere = createAtmosphere(scene, camera, { quality: params.quality, tod: params.tod, environment, ground });
   setSnowFill({ elevation: atmosphere.sun.elevation, look: atmosphere.look, sunDirection: atmosphere.lightDirection, exposure: atmosphere.exposure });
+  setGlassSky({ skyGradient: atmosphere.skyGradient, look: atmosphere.look, elevation: atmosphere.sun.elevation, exposure: atmosphere.exposure, sunDirection: atmosphere.lightDirection });
   // The player dog stands on the drawn roads and the curbs (the same curb lines as
   // buildings.js), not on the bare terrain under them; so do the life vehicles (also with the walker).
   const surface = params.life === 1 && (params.player === 'dog' || params.lifeDensity > 0)

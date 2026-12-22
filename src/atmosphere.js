@@ -262,7 +262,7 @@ export function createAtmosphere(scene, camera, { quality = 'high', tod = 'after
 
   let elapsed = 0;
   return {
-    tod, look, sun, lightDirection: lightDir, sky, light, hemi, csm, exposure: look.exposure,
+    tod, look, sun, lightDirection: lightDir, sky, skyGradient, light, hemi, csm, exposure: look.exposure,
     update(dt) {
       elapsed += dt; clock.value = elapsed;
       if (ground) fogDensity.value = hazeDensity(look, camera.position.y - ground(camera.position.x, camera.position.z));

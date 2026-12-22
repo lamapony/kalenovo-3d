@@ -206,7 +206,9 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
   const T0 = trimTemplates();
   // Log and clapboard walls are cut around the opening (recessed glass); box walls (siding,
   // brick, plaster) are not, so their glass sits just proud of the wall face.
-  const glassZ = log ? -.02 : cut ? surf - .06 : surf + .006;
+  // The glass sits a few millimetres in front of the dark caulked core of log and board walls
+  // (core face at -0.01 and 0): it used to sit behind it, so the panes showed the core's wood.
+  const glassZ = log ? -.004 : cut ? Math.max(surf - .06, .004) : surf + .006;
   if (W.empty) {
     // Empty opening (windows.empty, derelict hut at east/042 S): a dark interior, no glass.
     const d = ctx.b('painted', at(x, y0, glassZ - .04));
