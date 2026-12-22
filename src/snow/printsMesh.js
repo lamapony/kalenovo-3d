@@ -33,8 +33,8 @@ const pick = (kind, table) => {
 // of the red, the sky most of the blue (snow in the sun L 87, in a house's shade L 61 and blue,
 // hue 262, on the screen: linear ratios shade / sun .34, .53, .78).
 const SUN_SHARE = [.7, .58, .36];
-// How much the floor of a hole as deep as it is wide loses of the sky (shade: 10 to 14 L darker).
-const SKY_LOSS = .42;
+// How much the floor of a hole as deep as it is wide loses of the sky (shade: holes 14 to 22 L darker; .42 gave 9 to 20).
+const SKY_LOSS = .56;
 // The far wall facing the sun: at most this much more light (about 5 L on the screen).
 const WALL_LIFT = .2;
 
