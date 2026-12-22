@@ -30,7 +30,7 @@ RENDER = arg('--render')
 QUANT = 2.0
 H = 1.4
 LIMITS = dict(near=7000, mid=1187)
-SKIN = dict(near=4700, mid=670)
+SKIN = dict(near=4200, mid=670)
 
 # Parts as PART in src/life/dog/model.js.
 PART = dict(body=0, head=1, jaw=2, earL=3, earR=4, legFLu=5, legFLl=6, legFRu=7, legFRl=8,
@@ -106,10 +106,10 @@ def leg_fields(P, s):
     fz, hz = FRONT['z'], HIND['hockZ']
     f = {}
     # Front: forearm (wide at the elbow), the elbow point behind, knee, cannon, fetlock, pastern.
-    forearm = cone(P, [fx * 1.02, .8, fz + .01], [fx, .5, fz - .005], .088, .052, (1, 1, 1.12))
+    forearm = cone(P, [fx * 1.02, .8, fz + .01], [fx, .5, fz - .005], .094, .055, (1, 1, 1.12))
     elbow = ellipsoid(P, [fx * .96, .7, fz + .075], [.06, .07, .065])
     knee = ellipsoid(P, [fx, .49, fz - .008], [.052, .06, .052])
-    cannon = cone(P, [fx, .48, fz - .004], [fx, .21, fz - .012], .041, .039, (1, 1, 1.15))
+    cannon = cone(P, [fx, .48, fz - .004], [fx, .21, fz - .012], .044, .042, (1, 1, 1.15))
     fet = ellipsoid(P, [fx, .19, fz - .006], [.05, .055, .058])
     pastern = cone(P, [fx, .18, fz - .012], [fx, .05, fz - .03], .043, .047)
     upper = smin(forearm, elbow, .05)
@@ -120,7 +120,7 @@ def leg_fields(P, s):
     gaskin = cone(P, [hx, .86, .55], [hx, .57, hz], .1, .05, (1, 1, 1.25))
     hock = ellipsoid(P, [hx, .54, hz + .005], [.048, .065, .06])
     point = cone(P, [hx, .6, hz + .03], [hx, .53, hz + .062], .028, .022)
-    hcannon = cone(P, [hx, .52, hz - .005], [hx, .21, hz - .045], .041, .039, (1, 1, 1.15))
+    hcannon = cone(P, [hx, .52, hz - .005], [hx, .21, hz - .045], .044, .042, (1, 1, 1.15))
     hfet = ellipsoid(P, [hx, .19, hz - .05], [.05, .055, .058])
     hpastern = cone(P, [hx, .18, hz - .055], [hx, .05, hz - .07], .043, .047)
     hupper = smin(stifle, gaskin, .08)
@@ -150,20 +150,20 @@ def horse_sdf(P):
         body = smin(body, e, .1)
     # Neck: deep at the base, flat sideways, arched crest, the throat narrow under the jaw.
     nf = neck_frame()
-    neck = ellipsoid(P, np_(.32, .01), [.13, .19, .36], nf)
-    neckb = ellipsoid(P, np_(.1, -.01), [.2, .27, .22], nf)
+    neck = ellipsoid(P, np_(.32, .01), [.145, .205, .36], nf)
+    neckb = ellipsoid(P, np_(.1, -.01), [.21, .28, .22], nf)
     crest = ellipsoid(P, np_(.45, .14), [.05, .07, .36], nf)
     throat = ellipsoid(P, np_(.74, -.02), [.085, .13, .14], nf)
     neckf = smin(smin(smin(neck, neckb, .14), crest, .08), throat, .1)
     # Head: wide jowl and cheek, flat forehead, straight nose, soft round muzzle, the chin.
     hf = head_frame()
-    jowl = ellipsoid(P, hp(.12, -.045), [.1, .12, .12], hf)
-    skull = ellipsoid(P, hp(.1, .045), [.095, .07, .13], hf)
-    nose = cone(P, hp(.12, .045), hp(.5, .02), .068, .058, (1.08, 1, 1))
+    jowl = ellipsoid(P, hp(.13, -.05), [.112, .135, .14], hf)
+    skull = ellipsoid(P, hp(.1, .045), [.104, .072, .13], hf)
+    nose = cone(P, hp(.12, .045), hp(.5, .02), .072, .06, (1.1, 1, 1))
     lowjaw = cone(P, hp(.2, -.11), hp(.5, -.035), .05, .045, (1.2, 1, 1))
-    muzzle = ellipsoid(P, hp(.55, -.01), [.073, .078, .085], hf)
+    muzzle = ellipsoid(P, hp(.55, -.012), [.079, .083, .088], hf)
     lip = ellipsoid(P, hp(.58, -.07), [.058, .03, .055], hf)
-    brows = [ellipsoid(P, hp(.135, .055, s * .085), [.03, .022, .045], hf) for s in (-1, 1)]
+    brows = [ellipsoid(P, hp(.125, .06, s * .09), [.03, .022, .045], hf) for s in (-1, 1)]
     head = smin(smin(jowl, skull, .07), nose, .08)
     head = smin(smin(head, lowjaw, .06), muzzle, .07)
     head = smin(head, lip, .03)
@@ -361,6 +361,9 @@ def coat_of(V, N, part):
     shade -= .16 * smooth(-.15, -.7, nu) * isneck
     isjaw = part == PART['jaw']
     shade -= .08 * smooth(-.2, -.7, N[:, 1]) * isjaw
+    for s in (-1, 1):
+        de = np.linalg.norm(V - np.array(hp(.125, .025, s * .1)), axis=1)
+        shade -= .22 * smooth(.06, .02, de) * isjaw
     # Inside of the legs darker.
     leg = part >= PART['legFLu']
     shade -= .1 * smooth(.2, .7, -np.sign(x) * N[:, 0]) * leg * (y > .4)
@@ -468,6 +471,114 @@ def hash1(i):
     return v - math.floor(v)
 
 
+def surface_x(y, z):
+    xs = np.linspace(0, .2, 401, dtype=np.float32)
+    d = horse_sdf(np.stack([xs, np.full_like(xs, y), np.full_like(xs, z)], 1))
+    return float(xs[np.argmax(d > 0)])
+
+
+def sdf_at(q):
+    return float(horse_sdf(np.array([q], np.float32))[0])
+
+
+def outside(q, gap):
+    """q pushed out along the field's gradient until it is `gap` outside the skin."""
+    q = np.array(q, np.float64)
+    for _ in range(6):
+        d = sdf_at(q)
+        if d >= gap:
+            return q
+        g = np.array([sdf_at(q + e) - sdf_at(q - e) for e in np.eye(3) * .003]) / .006
+        q = q + norm3(g) * (gap - d)
+    return q
+
+
+def crest_top(sv):
+    """The top of the neck (skin) above the neck's axis at sv."""
+    c = np.array(np_(sv, 0))
+    us = np.linspace(0, .4, 161)
+    d = horse_sdf(np.array([c + NECK_UP * u for u in us], np.float32))
+    return c + NECK_UP * us[np.argmax(d > 0)]
+
+
+def card(pc, pts, across, width, normals, part, shade, mask):
+    """A hair card along pts (root first), `width` across, tapering to .6 at the tip."""
+    across = norm3(across)
+    verts, cols, ns, tris = [], [], [], []
+    n = len(pts)
+    for i, q in enumerate(pts):
+        t = i / (n - 1)
+        h = width * (1 - .4 * t) / 2
+        for sgn in (-1, 1):
+            verts.append(np.array(q) + across * h * sgn)
+            cols.append([.5 + .5 * t, shade, mask, 1.0])
+            ns.append(normals[i])
+    for i in range(n - 1):
+        a, b, c, d = 2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 3
+        tris += [(a, c, b), (b, c, d)]
+    # Two sides (the material is one-sided: a DoubleSide back face drew as a bright sheen). The
+    # front is wound along the card's plane normal p on the side of the given normals; each side's
+    # normal is the given one mirrored to its side of the plane, so both keep the hair's shading
+    # (a fringe looking down stays lit as hair under the belly, not as a face up to the sun).
+    v0, v1, v2 = (verts[k] for k in tris[0])
+    p = norm3(np.cross(v1 - v0, v2 - v0))
+    if np.dot(p, normals[0]) < 0:
+        p = -p
+        tris = [(a, c, b) for a, b, c in tris]
+
+    def side(q, sgn):
+        q = np.array(q, np.float64)
+        return norm3(q + p * (sgn * max(.35, abs(q @ p)) - q @ p))
+    m = len(verts)
+    tris += [(a + m, c + m, b + m) for a, b, c in tris]
+    pc.add(verts + verts, tris, [side(q, 1) for q in ns] + [side(q, -1) for q in ns], cols + cols, part)
+
+
+def surface_y(x, z, y0=.3, y1=1.5):
+    ys = np.linspace(y0, y1, 241)
+    d = horse_sdf(np.array([[x, y, z] for y in ys], np.float32))
+    return float(ys[np.argmax(d < 0)])
+
+
+def fringe(pc):
+    """Winter outline hair (near): short cards hanging from the belly line, under the jaw and the
+    throat, behind the elbows and behind the fetlocks."""
+    k = 0
+    down = np.array([0, -1.0, 0])
+    for x in (-.15, -.05, .05, .15):
+        for z in np.arange(-.3, .31, .055):
+            k += 1
+            y = surface_y(x + .01 * hash1(k), z)
+            root = np.array([x, y + .012, z + .01 * hash1(k + 3)])
+            length = .035 + .03 * hash1(k + 9)
+            card(pc, [root, root + (down + [np.sign(x) * .25, 0, 0]) * length], [0, 0, 1], .065, [norm3([x * 2, -1, 0])] * 2, 'body', .8, 0)
+    for j in range(7):  # under the jaw and down the throat
+        for x in (-.035, .035):
+            k += 1
+            if j < 4:
+                c = np.array(hp(.06 + .09 * j, -.1, x))
+                part = 'jaw'
+            else:
+                c = np.array(np_(.5 + .12 * (j - 4), -.12, x))
+                part = 'head'
+            ys = np.linspace(c[1], c[1] - .3, 121)
+            d = horse_sdf(np.array([[c[0], y, c[2]] for y in ys], np.float32))
+            root = np.array([c[0], ys[np.argmax(d > 0)] + .012, c[2]])
+            length = .04 + .03 * hash1(k + 21)
+            card(pc, [root, root + (down + [np.sign(x) * .2, 0, 0]) * length], [0, 0, 1], .06, [norm3([x * 4, -1, 0])] * 2, part, .8, 0)
+    for s in (-1, 1):  # behind the elbows
+        for j in range(3):
+            k += 1
+            root = outside(np.array([s * FRONT['x'] * .95, .66 + .03 * j, FRONT['z'] + .1]), -.01)
+            card(pc, [root, root + norm3([0, -1, .4]) * (.05 + .02 * hash1(k))], [1, 0, 0], .05, [norm3([0, -.3, 1])] * 2, 'body', .8, 0)
+    for x, z, low in ((-FRONT['x'], FRONT['z'], 'legFLl'), (FRONT['x'], FRONT['z'], 'legFRl'),
+                      (-HIND['x'], HIND['hockZ'] - .05, 'legHLl'), (HIND['x'], HIND['hockZ'] - .05, 'legHRl')):
+        for j in range(2):  # fetlock feathers
+            k += 1
+            root = np.array([x + (j - .5) * .03, .22, z + .035])
+            card(pc, [root, root + norm3([0, -1, .35]) * (.06 + .02 * hash1(k))], [1, 0, 0], .05, [norm3([0, -.2, 1])] * 2, low, .9, 1)
+
+
 def pieces(level):
     fine = level == 'near'
     pc = Pieces()
@@ -485,11 +596,12 @@ def pieces(level):
     # Eyes: dark, set in the side of the head under the brow; nostrils: dark ovals in the hollows.
     es = 8 if fine else 5
     for s in (-1, 1):
-        e = np.array(hp(.13, .02, s * .083))
+        e = np.array(hp(.125, .025, 0))
+        e[0] = s * surface_x(e[1], e[2]) - s * .002  # on the skin, a little set in under the brow
         out = norm3([s, .15, -.25])
         r1 = norm3(np.cross(out, [0, 1, 0]))
         u1 = np.cross(r1, out)
-        pc.loft([(e - out * .012, r1, u1, .021, .015), (e + out * .006, r1, u1, .017, .012)], 'jaw', lambda t, a: realc(REAL['eye']), es, tip=e + out * .011)
+        pc.loft([(e - out * .012, r1, u1, .028, .02), (e + out * .007, r1, u1, .023, .016)], 'jaw', lambda t, a: realc(REAL['eye']), es, tip=e + out * .013)
         if fine:
             nps = np.array(hp(.585, 0, s * .05))
             out = norm3([s * .9, 0, 0]) + H_DIR * .5
@@ -501,50 +613,49 @@ def pieces(level):
         tilt = norm3([s * .25, 1, .12])
         rings = [(base - tilt * .03, X, [0, 0, 1], .034, .025), (base + tilt * .04, X, [0, 0, 1], .033, .021), (base + tilt * .08, X, [0, 0, 1], .021, .014)]
         pc.loft(rings if fine else [rings[0], rings[2]], name, lambda t, a: coatc(.66 if math.sin(a) < -.3 else .95, .55 * smooth(.6, 1, t)), 8 if fine else 4, tip=base + tilt * .125)
-    # Mane: locks from the crest over to the left side and down the neck; uneven ends.
-    n = 30 if fine else 9
-    sides = 3
+    # Hair cards (B): flat strips, v = 0 at the root .. 1 at the tip in COLOR_0.r (.5 + .5 v); the
+    # material draws the strands along them and cuts the ragged tips (animals/mesh.js horseHair).
+    # Mane: 50 cards from the crest, most falling to the left side, some to the right, uneven.
+    n = 50 if fine else 14
     for j in range(n):
-        sv = .26 + .6 * (j + .3 + .4 * hash1(j)) / n
-        root = np.array(np_(sv, .0))
-        # crest height at sv (the neck's top line) ~ from the SDF crest: hh .19 -> .23 ... .15
-        top = .22 - .07 * max(0, sv - .5) / .4 + .04 * math.sin(min(1, sv / .5) * math.pi / 2)
-        p0 = root + NECK_UP * (top + .02)
-        side = -1 if hash1(j + 7) > .18 else 1
-        half = .085 if sv < .6 else .07
-        p1 = root + NECK_UP * (top * .75) + np.array([side * (half + .02), 0, 0])
-        length = H * (.13 + .08 * hash1(j + 40)) * (.8 if sv > .76 else 1)
-        down = norm3([side * .15, -1 - .9 * NECK_UP[1], -.9 * NECK_UP[2]])
-        steps = 4 if fine else 2
-        pts = [p0, p1] + [p1 + down * length * k / steps + np.array([side * .008 * k, 0, 0]) for k in range(1, steps + 1)]
-        w = (.6 / n) * .9 + .012
-        rings = []
-        for i, c in enumerate(pts[:-1]):
-            k = 1 - .5 * i / (len(pts) - 1)
-            rings.append((c, NECK_DIR, norm3(np.cross(NECK_DIR, pts[i + 1] - c)), w * k, .012 * k))
-        sh = .9 + .2 * hash1(j + 90)
-        pc.loft(rings, 'head', lambda t, a, sh=sh: coatc(sh, 1), sides, tip=pts[-1])
-    # Forelock: from the poll down the forehead to the eyes.
-    for j in range(7 if fine else 2):
-        xs = (j - 3) * .014 if fine else (j - .5) * .04
-        reach = .15 + .05 * hash1(j + 80)
-        pts = [np.array(hp(-.02 + (reach + .02) * t, .075 - .012 * t, xs * (1 + .5 * t))) for t in (0, .5, 1)]
-        rings = [(c, [1, 0, 0], H_UP, .02 * (1 - .4 * i / 2), .01) for i, c in enumerate(pts[:-1])]
-        pc.loft(rings, 'jaw', lambda t, a: coatc(1, 1), 4 if fine else 3, tip=pts[-1] + H_DIR * .02)
-    # Tail: a dock from the croup and a full bundle of locks down to .26 of the height.
+        sv = .24 + .64 * (j + .2 + .6 * hash1(j)) / n
+        top = crest_top(sv)
+        side = -1 if hash1(j + 7) > .22 else 1
+        length = H * (.15 + .09 * hash1(j + 40)) * (.75 if sv > .78 else 1)
+        down = norm3([side * .2, -1 - .9 * NECK_UP[1], -.9 * NECK_UP[2]])
+        p0 = top + NECK_UP * .015 + np.array([side * .01, 0, 0])
+        p1 = top - NECK_UP * .03 + np.array([side * .055, 0, 0])
+        segs = 3 if fine else 2
+        pts = [p0, p1] + [p1 + down * length * k / segs for k in range(1, segs + 1)][:segs - 1] + [p1 + down * length]
+        pts = [outside(q, .012) for q in pts]
+        nrm = [norm3((q - NECK_PIVOT) - NECK_DIR * ((q - NECK_PIVOT) @ NECK_DIR)) for q in pts]
+        card(pc, pts, NECK_DIR, (.06 + .025 * hash1(j + 60)) * (1.3 if not fine else 1), nrm, 'head', .85 + .3 * hash1(j + 90), 1)
+    # Forelock: from the poll between the ears down the forehead to the eyes.
+    for j in range(8 if fine else 3):
+        xs = ((j + .5) / (8 if fine else 3) - .5) * .09
+        reach = .14 + .06 * hash1(j + 80)
+        pts = [outside(np.array(hp(-.03 + (reach + .03) * t, .08 - .02 * t, xs * (1 + .6 * t))), .01) for t in ((0, .5, 1) if fine else (0, 1))]
+        card(pc, pts, [1, 0, 0], .035 if fine else .06, [H_UP] * len(pts), 'jaw', .9 + .2 * hash1(j + 85), 1)
+    # Tail: a dock from the croup and a fan of cards round it down to .26 of the height, two
+    # crossing through the middle so it is never hollow.
     pc.loft([([0, 1.29, .69], X, [0, 0, 1], .045, .045), ([0, 1.25, .77], X, [0, 0, 1], .05, .045), ([0, 1.16, .82], X, [0, 0, 1], .042, .04)],
             'tail', lambda t, a: coatc(1, 1), 8 if fine else 5)
-    n = 18 if fine else 7
+    n = 18 if fine else 8
     end = .26 * H
     for j in range(n):
         a = (j + .5) / n * 2 * math.pi + .3 * hash1(j + 120)
-        ring = lambda r: np.array([math.cos(a) * r, 0, math.sin(a) * r * .55])
+        mid = j < 2
+        r = (lambda k: 0.0) if mid else (lambda k: k)
         e = end + .06 * hash1(j + 160)
-        axis = [([0, 1.2, .81], .015), ([0, 1.05, .855], .045), ([0, .8, .87], .065), ([0, .55, .865], .05)]
-        pts = [np.array(c) + ring(r) for c, r in axis]
-        rings = [(c, X, [0, 0, 1], .045 * (1 - .4 * i / 4), .028 * (1 - .4 * i / 4)) for i, c in enumerate(pts)]
-        sh = .88 + .24 * hash1(j + 200)
-        pc.loft(rings if fine else rings[::2] + [rings[-1]], 'tail', lambda t, a, sh=sh: coatc(sh, 1), 4 if fine else 3, tip=np.array([0, e, .86]) + ring(.03))
+        axis = [([0, 1.22, .8], r(.02)), ([0, 1.02, .855], r(.045)), ([0, .76, .87], r(.06)), ([0, e, .865], r(.045))]
+        if not fine:
+            axis = [axis[0], axis[2], axis[3]]
+        pts = [np.array(c) + np.array([math.cos(a) * rr, 0, math.sin(a) * rr * .6]) for c, rr in axis]
+        tang = [-math.sin(a), 0, math.cos(a) * .6] if not mid else [math.cos(a * 2), 0, math.sin(a * 2)]
+        out = norm3([math.cos(a), 0, math.sin(a) * .6 + .2])
+        card(pc, pts, tang, .085 if fine else .12, [out] * len(pts), 'tail', .85 + .3 * hash1(j + 200), 1)
+    if fine:
+        fringe(pc)
     return pc
 
 
@@ -689,8 +800,8 @@ def render(V, T, C, level):
         sc.collection.objects.link(cam)
     sc.camera = cam
     from mathutils import Vector
-    for name, eye, tgt in (('side', (-4.2, -.2, 1.0), (0, -.25, .95)), ('front', (-1.2, -3.6, 1.3), (0, -.3, 1.0)),
-                           ('head', (-1.2, -2.2, 1.7), (0, -1.15, 1.45)), ('back', (-1.6, 3.2, 1.6), (0, .2, .9))):
+    for name, eye, tgt in (('side', (-4.2, .2, 1.0), (0, .25, .95)), ('front', (-1.3, 3.4, 1.3), (0, .3, 1.0)),
+                           ('head', (-1.1, 2.3, 1.65), (0, 1.25, 1.45)), ('back', (-1.4, -3.0, 1.5), (0, -.2, .9))):
         cam.location = Vector(eye)
         cam.rotation_euler = (Vector(tgt) - Vector(eye)).to_track_quat('-Z', 'Y').to_euler()
         cam.data.lens = 35

@@ -15,7 +15,7 @@ import { createActors, lerpPose } from './actors/actors.js';
 import { actorCounts } from './actors/kinds.js';
 import { createPeopleMesh } from './people/mesh.js';
 import { personInstance } from './people/instances.js';
-import { createAnimalMesh, foldEar } from './animals/mesh.js';
+import { createAnimalMesh, foldEar, HORSE_HAIR } from './animals/mesh.js';
 import { season } from '../season.js';
 import { animalInstance } from './animals/instances.js';
 import { buildCowGeometry, cowRig, COW_COATS } from './animals/model.js';
@@ -147,7 +147,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       const summer = season.summer, levels = params.quality === 'low' ? [['mid', 20]] : [['near', HORSE_LEVELS.near.distance], ['mid', HORSE_LEVELS.mid.distance]];
       horses = createAnimalMesh({
         name: 'life horses', data: buildHorseGeometry({ summer }), levels: levels.map(([level, distance]) => ({ data: buildHorseGeometry({ summer, level }), distance })),
-        rig: horseRig(), coats: HORSE_COATS, shade: HORSE_SHADE, capacity: counts.horses, radius: 1.9, lift: .95, clock: simTime, ...look,
+        rig: horseRig(), coats: HORSE_COATS, shade: HORSE_SHADE, hair: HORSE_HAIR, capacity: counts.horses, radius: 1.9, lift: .95, clock: simTime, ...look,
       });
       group.add(horses.mesh);
     }

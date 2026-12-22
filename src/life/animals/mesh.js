@@ -3,7 +3,7 @@
 // dog/model.js, its coat remapped from dark to light by luminance into the instance's two colours).
 // Instances and the shadow twin as in ../instanced.js; hidden with no instance.
 import * as THREE from 'three/webgpu';
-import { abs, attribute, clamp, dot, float, fwidth, length, max, mix, mx_noise_float, normalWorld, positionGeometry, smoothstep, step, vec3 } from 'three/tsl';
+import { abs, attribute, clamp, cross, dot, float, floor, Fn, fwidth, length, max, mix, mx_noise_float, normalize, normalWorld, positionGeometry, sign, smoothstep, step, vec3 } from 'three/tsl';
 import { PART, packGeometry } from '../dog/model.js';
 import { season } from '../../season.js';
 import { VERTEX_OFFSETS, VERTEX_STRIDE } from '../dog/model.js';
@@ -59,6 +59,52 @@ export const COW_FORM = Object.freeze({ low: .7, high: 1.08, from: .75, to: 1.25
 export const cowNap = summer => (summer ? null : [.04, .09]);
 const pickScalar = (list, index) => { let c = float(list[0]); list.slice(1).forEach((v, k) => { c = mix(c, float(v), step(k + .5, index)); }); return c; };
 
+// Horse coat hair (createAnimalMesh hair: HORSE_HAIR). Winter hair 3..5 cm long along a flow (down
+// the neck, back and down over the flank, a whorl in front of each hip, down the legs and the
+// face): fine streaks across the flow and tufts lighter and darker by `tuft`; both fade to the mean
+// colour once they are under about two pixels (the pixel's size in the model, fwidth of the rest
+// position), so the coat never flickers. Hair cards (the Blender horse's mane, forelock, tail and
+// outline fringe: red -(2 + v), v 0 at the root .. 1 at the tip) draw strands along their length,
+// fewer towards a ragged tip; under two pixels a strand the card is solid but for its tip.
+export const HORSE_HAIR = Object.freeze({
+  length: .04, width: .012, tuft: .12, tuftSize: .07, streak: .1,
+  strand: .008, strandShade: .18, whorl: Object.freeze([.2, 1.02, .28]), whorlRadius: .13,
+});
+const isPart = (part, id) => step(id - .5, part).sub(step(id + .5, part));
+export function horseHair(base, vc, hair = HORSE_HAIR) {
+  const rest = attribute('restPosition', 'vec3'), n0 = attribute('normal', 'vec3');
+  const part = floor(attribute('part', 'float').add(.5));
+  const card = step(vc.x, -1.5), v = clamp(vc.x.negate().sub(2), 0, 1);
+  const neck = isPart(part, PART.head), face = isPart(part, PART.jaw), tail = isPart(part, PART.tail);
+  const leg = step(PART.legFLu - .5, part).mul(step(part, PART.legHRl + .5));
+  // Flow: the body back and down; a whorl in front of the hip; the neck down to the withers; the
+  // face down to the muzzle; the legs, tail and fringe down; the mane down its side.
+  const w = vec3(sign(rest.x).mul(hair.whorl[0]), hair.whorl[1], hair.whorl[2]);
+  const toW = rest.sub(w), swirl = normalize(cross(n0, toW).add(vec3(0, -.01, .02)));
+  const body = normalize(mix(vec3(0, -.48, .88), swirl, smoothstep(hair.whorlRadius, hair.whorlRadius * .3, length(toW))));
+  let flow = mix(body, normalize(vec3(0, -1.05, .66)), neck);
+  flow = mix(flow, normalize(vec3(0, -.77, -.64)), face);
+  flow = mix(flow, vec3(0, -1, 0), max(leg, tail));
+  flow = mix(flow, mix(normalize(vec3(0, -.92, -.38)), vec3(0, -1, 0), max(tail, leg)), card.mul(neck));
+  const along = dot(rest, flow), across = rest.sub(flow.mul(along));
+  const pix = length(fwidth(rest));
+  // Coat: streaks (across the flow, hair-long along it) and tufts.
+  const streak = mx_noise_float(across.div(hair.width).add(flow.mul(along.div(hair.length))));
+  const tuft = mx_noise_float(rest.div(hair.tuftSize).add(vec3(3.1, 7.7, 1.3)));
+  const fadeS = float(1).sub(smoothstep(hair.width * .3, hair.width * .6, pix));
+  const fadeT = float(1).sub(smoothstep(hair.tuftSize * .15, hair.tuftSize * .35, pix));
+  // mx_noise_float swings about +-.35: scaled to +-1 so tufts are lighter and darker by `tuft`.
+  const coat = float(1).add(clamp(tuft.mul(3), -1, 1).mul(hair.tuft).mul(fadeT)).add(clamp(streak.mul(3), -1, 1).mul(hair.streak).mul(fadeS));
+  // Cards: strands across the card, sparser to the tip, the tip ragged.
+  const strands = mx_noise_float(across.div(hair.strand).add(flow.mul(along.div(.15))));
+  const fadeC = float(1).sub(smoothstep(hair.strand * .5, hair.strand, pix));
+  const keep = strands.greaterThan(mix(float(-2), mix(float(-.9), float(.12), v.mul(v)), fadeC));
+  const tip = v.greaterThan(mx_noise_float(rest.mul(45)).mul(.35).add(.62));
+  const cut = card.greaterThan(.5).and(keep.not().or(tip));
+  const shade = mix(coat, float(1).add(clamp(strands.mul(3), -1, 1).mul(hair.strandShade).mul(fadeC)), card);
+  return { color: base.mul(shade), cut };
+}
+
 function vertexGeometry(data, lift, radius) {
   const geometry = new THREE.BufferGeometry();
   const vertexBuffer = new THREE.InterleavedBuffer(data.interleaved, VERTEX_STRIDE);
@@ -77,7 +123,7 @@ function vertexGeometry(data, lift, radius) {
 // horn vertices (pivot2 off the head pivot) into the skull where the instance's lifePaint.y is 0;
 // shade: [light, dark] body colour factor by the animal ('markers'); radius: bounding radius of one
 // animal; lift: centre height above its feet.
-export function createAnimalMesh({ name, data, levels = [], rig, coats, coatMode = 'markers', luma = [0, 1], horns = false, shade = null, capacity = 4, radius = 1.5, lift = .6, albedo = 1, snowFill = 0, gloss = 1, clock } = {}) {
+export function createAnimalMesh({ name, data, levels = [], rig, coats, coatMode = 'markers', luma = [0, 1], horns = false, shade = null, hair = null, capacity = 4, radius = 1.5, lift = .6, albedo = 1, snowFill = 0, gloss = 1, clock } = {}) {
   const array = createAnimalInstanceArray(capacity);
   const instanceBuffer = new THREE.InstancedInterleavedBuffer(array, ANIMAL_INSTANCE_STRIDE).setUsage(THREE.DynamicDrawUsage);
   const geometry = vertexGeometry(data, lift, radius);
@@ -97,9 +143,13 @@ export function createAnimalMesh({ name, data, levels = [], rig, coats, coatMode
     const a = pick(coats.map(c => c[0]), paint), b = pick(coats.map(c => c[1]), paint);
     baseColor = mix(a, b, smoothstep(luma[0], luma[1], dot(vc, vec3(...LUMA))));
   }
+  let cut = null;
+  if (hair) ({ color: baseColor, cut } = horseHair(baseColor, vc, hair));
   baseColor = calm(baseColor);
   const material = matteMaterial({ gloss, roughness: .95, metalness: 0 });
-  material.colorNode = albedo === 1 ? baseColor : baseColor.mul(albedo);
+  const lit = albedo === 1 ? baseColor : baseColor.mul(albedo);
+  // Hair cards (two-sided in the model): their strands cut by a discard in the colour node.
+  material.colorNode = cut ? Fn(() => { cut.discard(); return lit; })() : lit;
   if (!season.summer && snowFill > 0) {
     const bounce = float(1).sub(max(normalWorld.y, 0).mul(.35));
     material.emissiveNode = calm(baseColor, FILL_CHROMA / PAINT_CHROMA).mul(vec3(...SNOW_FILL.map(v => v * snowFill))).mul(bounce);

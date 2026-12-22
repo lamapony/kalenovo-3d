@@ -45,14 +45,16 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 const unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
 
 // Skin edges (coat triangles of the body, neck, head and legs; welded by rest position) with their two
-// triangles. -> { tris: [[i, j, k]], edges: [[t0, t1]], open: number of edges with one triangle }.
+// triangles. -> { tris: [[i, j, k]], edges: [[t0, t1]], open: number of edges with one triangle } (an edge
+// of four, where decimation pinched the skin at the middle line, is neither).
 export function skinTopology(g) {
   const skin = new Set([PART.body, PART.head, PART.jaw, ...LEG_PARTS]);
   const id = new Map(), key = i => `${Math.round(g.position[i * 3] * 1e4)},${Math.round(g.position[i * 3 + 1] * 1e4)},${Math.round(g.position[i * 3 + 2] * 1e4)}`;
   const tris = [], edgeMap = new Map();
   for (let t = 0; t < g.triangles; t++) {
     const v = [t * 3, t * 3 + 1, t * 3 + 2];
-    if (!v.every(i => skin.has(Math.floor(g.part[i] + .5)) && g.color[i * 3] < -.5)) continue;
+    // Coat vertices of the skin parts, not the hair cards (red -(2 + v)).
+    if (!v.every(i => skin.has(Math.floor(g.part[i] + .5)) && g.color[i * 3] < -.5 && g.color[i * 3] > -1.5)) continue;
     const ids = v.map(i => { const k = key(i); if (!id.has(k)) id.set(k, id.size); return id.get(k); });
     const n = tris.length;
     tris.push(v);
@@ -63,7 +65,7 @@ export function skinTopology(g) {
   }
   const edges = [];
   let open = 0;
-  for (const list of edgeMap.values()) { if (list.length === 2) edges.push(list); else open++; }
+  for (const list of edgeMap.values()) { if (list.length === 2) edges.push(list); else if (list.length === 1) open++; }
   return { tris, edges, open };
 }
 

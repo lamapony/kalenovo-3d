@@ -95,6 +95,33 @@ test('horse.glb skin: closed in every gait and the grazing pose, and (near) no f
   }
 });
 
+test('horse.glb hair cards: 40..60 in the mane, some to the right, the forelock to the eyes, the tail to .26, an outline fringe (near)', () => {
+  // Root vertex copies of the cards of a part (above the neck's axis for the mane: not the throat's fringe).
+  const up = [0, .67, .74], pivot = [0, 1.12, -.52];
+  const roots = (part, keep = () => true) => {
+    let n = 0, right = 0;
+    for (let i = 0; i < g.vertices; i++) {
+      if (id(g, i) !== part || !(g.color[i * 3] < -1.5 && g.color[i * 3] > -2.02) || !keep(i)) continue;
+      n++; if (g.position[i * 3] > .06) right++;
+    }
+    return { n, right };
+  };
+  const g = levels.near;
+  // A card's root: two vertices, in one and two triangles of the strip, on two sides -> 6 copies.
+  const mane = roots(PART.head, i => [0, 1, 2].reduce((d, k) => d + (g.position[i * 3 + k] - pivot[k]) * up[k], 0) > 0);
+  const cards = mane.n / 6;
+  assert.ok(cards >= 40 && cards <= 60, `mane cards ${cards}`);
+  let left = 0, right = 0;
+  for (let i = 0; i < g.vertices; i++) if (id(g, i) === PART.head && g.color[i * 3] < -2.9) { if (g.position[i * 3] > .08) right++; else if (g.position[i * 3] < -.08) left++; }
+  assert.ok(right > 0 && right < left / 2, `card tips to the right ${right}, to the left ${left}`);
+  // Forelock tips reach the eyes (eye pieces: real colour on the jaw part, above the nostrils).
+  const eye = extent(g, i => id(g, i) === PART.jaw && g.color[i * 3] >= 0 && g.position[i * 3 + 1] > 1.5);
+  const forelock = extent(g, i => id(g, i) === PART.jaw && g.color[i * 3] < -1.5);
+  assert.ok(forelock.lo[1] < eye.hi[1] + .03, `forelock ${forelock.lo[1].toFixed(3)} eye ${eye.hi[1].toFixed(3)}`);
+  // Fringe on the body (belly line, elbows) and behind the fetlocks.
+  assert.ok(roots(PART.body).n > 0 && roots(PART.legFLl).n > 0 && roots(PART.legHRl).n > 0);
+});
+
 test('horse.glb: unusable files throw (the procedural levels stay)', () => {
   const bytes = readFileSync(FILE);
   assert.throws(() => glbToHorseLevels(bytes.subarray(0, 100)));
