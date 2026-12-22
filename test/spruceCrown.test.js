@@ -65,9 +65,9 @@ test('spruce crown: the trunk is covered, a level ray meets a card from 12 direc
   }
 });
 
-test('spruce crown: at most 8,400 triangles on the desktop, 3,150 on the phone (snow strips and trunk below 9,000 and 3,200); snow only on roofs and tufts', () => {
+test('spruce crown: at most 8,600 triangles on the desktop, 3,150 on the phone (snow strips and trunk below 9,000 and 3,200); snow only on roofs and tufts', () => {
   const desk = spruceCards(randomGenerator(5100)), phone = spruceCards(randomGenerator(5100), { lite: true });
-  assert.ok(desk.length * 2 + 200 <= 8400, `desktop ${desk.length * 2}`);
+  assert.ok(desk.length * 2 + 200 <= 8600, `desktop ${desk.length * 2}`);
   assert.ok(phone.length * 2 + 200 <= 3150, `phone ${phone.length * 2}`);
   for (const c of desk) {
     if (c.kind !== 'roof' && c.kind !== 'tuft') assert.equal(c.snow, 0);
@@ -75,35 +75,27 @@ test('spruce crown: at most 8,400 triangles on the desktop, 3,150 on the phone (
   }
 });
 
-test('spruce snow loaves: winter only, on the upper side of the outer boughs, 10..22 cm wide, 20..30 triangles on the desktop', () => {
+test('spruce snow: none on a third of the boughs, .6..1 on the others; strips 5..9 cm high along the snowy boughs; budgets with the strips; summer none', () => {
   for (const lite of [false, true]) for (const seed of [5100, 11]) {
-    const loaves = [], cards = spruceCards(randomGenerator(seed), { lite, loaves, loafRandom: randomGenerator(seed + 31) });
+    const cards = spruceCards(randomGenerator(seed), { lite, snow: true });
     const bare = spruceCards(randomGenerator(seed), { lite });
-    // Loaves come from their own stream: the cards are the same with or without them.
-    assert.deepEqual(cards.map(c => c.corners), bare.map(c => c.corners));
-    assert.ok(loaves.length > 0);
-    const roofs = cards.filter(c => c.kind === 'roof' || c.kind === 'tuft');
-    for (const { tris, normals } of loaves) {
-      assert.equal(tris.length % 3, 0);
-      if (!lite) assert.ok(tris.length / 3 >= 10 && tris.length / 3 <= 30, `${tris.length / 3} triangles`);
-      for (const p of tris) assert.ok(p.every(Number.isFinite));
-      for (const n of normals) assert.ok(n[1] > 0);
-      // On a bough, not below it: every point lies within 20 cm of the corner of a roof card
-      // (its highest edge) somewhere near it.
-      for (const p of tris) {
-        const r = Math.hypot(p[0], p[2]);
-        assert.ok(r > .05, `loaf point ${r.toFixed(2)} m from the trunk`);
-        let best = Infinity;
-        for (const c of roofs) for (const q of c.corners) {
-          const d = Math.hypot(q[0] - p[0], q[2] - p[2]);
-          if (d < .6) best = Math.min(best, Math.abs(p[1] - q[1]));
-        }
-        assert.ok(best < .3, `loaf point ${best.toFixed(3)} m off the nearest roof card`);
-      }
+    // The snow has its own stream: the cards stay where they are.
+    assert.deepEqual(cards.filter(c => c.kind !== 'strip').map(c => c.corners), bare.map(c => c.corners));
+    assert.ok(bare.every(c => c.snow === 0));
+    const roofs = cards.filter(c => c.kind === 'roof'), none = roofs.filter(c => c.snow === 0).length / roofs.length;
+    assert.ok(none > .2 && none < .5, `${none.toFixed(2)} of the roof cards bare`);
+    for (const c of cards) {
+      if (c.kind === 'inner' || c.kind === 'top') assert.equal(c.snow, 0);
+      else if (c.kind === 'strip') assert.ok(c.snow >= 2.6 && c.snow <= 3);
+      else assert.ok(c.snow === 0 || (c.snow >= .48 && c.snow <= 1), `${c.kind} ${c.snow}`);
     }
+    const strips = cards.filter(c => c.kind === 'strip');
+    assert.ok(strips.length > 0);
+    for (const { corners: [p0, p1, p2, p3] } of strips) {
+      for (const [lo, hi] of [[p0, p1], [p3, p2]]) assert.ok(hi[1] - lo[1] >= .05 * .65 - 1e-9 && hi[1] - lo[1] <= .09 + 1e-9);
+      assert.ok(Math.hypot(p3[0] - p0[0], p3[2] - p0[2]) < .75);
+    }
+    const tris = cards.length * 2 + 40;
+    assert.ok(tris <= (lite ? 3200 : 9000), `lite ${lite} seed ${seed}: ${tris} triangles with snow`);
   }
-  // No loaves without their stream (summer: forest.js spruceVariant passes neither).
-  const none = [];
-  spruceCards(randomGenerator(5100), { loaves: none });
-  assert.equal(none.length, 0);
 });

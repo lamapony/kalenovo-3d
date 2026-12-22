@@ -31,7 +31,7 @@ export const SPRUCE_NEEDLES = ['rgb(30,46,38)', 'rgb(38,56,44)', 'rgb(48,66,50)'
 export const SPRUCE_CORES = ['rgb(16,24,20)', 'rgb(24,34,28)'];
 export function spruceStrokes(W, H, random) {
   const MM = W / 1200; // texels per mm (card about 1.2 m x 0.6 m)
-  const needles = SPRUCE_NEEDLES.map(() => []), cores = [[], []], wood = [];
+  const needles = SPRUCE_NEEDLES.map(() => []), cores = [[], []], wood = [], twigs = [];
   const NEEDLE = 20 * MM;
   // One twig: a bent line from (x, y) at angle a, length len; shade 0..3 (dark .. light), old: brown.
   const twig = (x, y, a, len, shade, old, order) => {
@@ -55,6 +55,7 @@ export function spruceStrokes(W, H, random) {
       }
     }
     for (let i = 0; i < 4; i++) { const na = a + (i - 1.5) * .4; needles[old ? 5 : Math.min(4, shade + 1)].push(x, y, x + Math.cos(na) * NEEDLE * .75, y + Math.sin(na) * NEEDLE * .75); }
+    twigs.push({ pts, len, order });
     return pts;
   };
   // The axis: from the base to 92 % of the card, wandering a little.
@@ -86,7 +87,56 @@ export function spruceStrokes(W, H, random) {
       }
     }
   }
-  return { needles, cores, wood };
+  return { needles, cores, wood, twigs };
+}
+// Snow drawn on the spruce twigs (the same twigs as spruceStrokes, its own stream): cushions of
+// 3..8 cm overlapping along each twig from its base to about .75 of its length, the last 3..5 cm
+// of every twig free, ragged (each cushion two or three round lumps). -> [{ x, y, r }] lumps in
+// texels, the first of each cushion its middle. Pure.
+export const SPRUCE_SNOW = { cushion: [30, 60], to: .75, free: [30, 50], shade: .72, keep: .5 };
+export function spruceSnowLumps(W, H, random, snowRandom) {
+  const MM = W / 1200, { twigs } = spruceStrokes(W, H, random), lumps = [];
+  for (const { pts, len, order } of twigs) {
+    if (order > 1 && snowRandom() < .5) continue;
+    const end = Math.min(len * SPRUCE_SNOW.to, len - (SPRUCE_SNOW.free[0] + snowRandom() * (SPRUCE_SNOW.free[1] - SPRUCE_SNOW.free[0])) * MM);
+    const segs = pts.length - 1, at = d => {
+      const f = Math.min(segs - 1e-6, d / len * segs), i = Math.floor(f), w = f - i;
+      return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * w, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * w];
+    };
+    for (let d = 0; d < end;) {
+      const size = (SPRUCE_SNOW.cushion[0] + snowRandom() * (SPRUCE_SNOW.cushion[1] - SPRUCE_SNOW.cushion[0])) * MM * (order ? .8 : 1);
+      // The cushion may not reach past the free end.
+      const r = Math.min(size / 2, (end - d) * .9 + 4 * MM), [cx, cy] = at(d + r * .5);
+      if (snowRandom() < SPRUCE_SNOW.keep) {
+        lumps.push({ x: cx, y: cy, r, mid: true });
+        const extra = 1 + Math.floor(snowRandom() * 2);
+        for (let k = 0; k < extra; k++) {
+          const a = snowRandom() * Math.PI * 2, o = r * (.3 + snowRandom() * .4);
+          lumps.push({ x: cx + Math.cos(a) * o, y: cy + Math.sin(a) * o, r: r * (.45 + snowRandom() * .3), mid: false });
+        }
+      }
+      d += size * (.55 + snowRandom() * .3);
+    }
+  }
+  return lumps;
+}
+// The snow picture: R coverage, G shade (1 at the top of a lump .. SPRUCE_SNOW.shade at its rim).
+export function drawSpruceSnow(g, W, H, random, snowRandom) {
+  g.fillStyle = 'rgb(0,0,0)'; g.fillRect(0, 0, W, H);
+  const lo = Math.round(255 * SPRUCE_SNOW.shade);
+  for (const { x, y, r } of spruceSnowLumps(W, H, random, snowRandom)) {
+    // Light above (upper left of the lump), grey-blue below.
+    const grad = g.createRadialGradient(x - r * .25, y - r * .3, r * .1, x, y, r);
+    grad.addColorStop(0, 'rgb(255,255,0)'); grad.addColorStop(1, `rgb(255,${lo},0)`);
+    g.fillStyle = grad; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+}
+// Mip levels that keep the mean (a plain box filter).
+export function meanMips(data, width, height) {
+  const out = [{ data, width, height }];
+  let cur = out[0];
+  while (cur.width > 1 || cur.height > 1) { cur = halve(cur.data, cur.width, cur.height); out.push(cur); }
+  return out;
 }
 export function drawSpruce(g, W, H, random) {
   const { needles, cores, wood } = spruceStrokes(W, H, random), MM = W / 1200;

@@ -16,7 +16,7 @@ import { season } from './season.js';
 import { forestAt } from './forestMap.js';
 import { createStands } from './forestStands.js';
 import { hash01, KIND, STAND } from './forestPlace.js';
-import { drawSpruce, drawPine, drawBirch, coverageMips, gardenTwigStrokes, strokeLevels } from './cardTextures.js';
+import { drawSpruce, drawSpruceSnow, meanMips, drawPine, drawBirch, coverageMips, gardenTwigStrokes, strokeLevels } from './cardTextures.js';
 import { addStandCover } from './canopy.js';
 import { createVillageWoods } from './villageWoods.js';
 import { fillCanopy } from './canopy.js';
@@ -134,6 +134,20 @@ function needleTexture() {
 let spruceTex = null;
 function spruceTexture() {
   return spruceTex ??= cardTexture(drawSpruce, 1024, 512, 911, .45, true);
+}
+// The snow on the spruce twigs (cardTextures.js drawSpruceSnow: R coverage, G shade), drawn on the
+// same twigs as the spray picture; mip levels keep the mean.
+let spruceSnowTex = null;
+function spruceSnowTexture() {
+  if (spruceSnowTex) return spruceSnowTex;
+  const W = Math.round(1024 * cardScale), H = Math.round(512 * cardScale);
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d', { willReadFrequently: true });
+  drawSpruceSnow(g, W, H, randomGenerator(911), randomGenerator(919));
+  const img = g.getImageData(0, 0, W, H).data, data = new Uint8Array(W * H * 4), row = W * 4;
+  for (let y = 0; y < H; y++) data.set(img.subarray((H - 1 - y) * row, (H - y) * row), y * row);
+  return spruceSnowTex = mipTexture(meanMips(data, W, H), false);
 }
 // Birch and larch twigs of the stands (data like twigTexture: R shade, G snow, A coverage).
 let birchTwigTex = null;
@@ -342,16 +356,14 @@ function spruceVariant(seed, crownBase = .5, width = 1, lite = false) {
   // The trunk runs on as a thin leader above the top tier.
   const trunk = new THREE.CylinderGeometry(.012, .16, H - .15, 6, 2);
   trunk.translate(0, (H - .15) / 2, 0);
-  // Winter: snow loaves on the boughs (their own stream), in the same draw: colour g = 2 marks
-  // them solid snow (spruceNeedles).
-  const loaves = season.summer ? null : [];
-  const cards = spruceCards(randomGenerator(seed), { crownBase, width, lite, loaves, loafRandom: randomGenerator(seed + 31) });
+  // Winter: snow strips along the ridge of the snowy boughs (their own stream), in the same draw:
+  // colour g = 2 + the bough's snow marks them (spruceNeedles).
+  const cards = spruceCards(randomGenerator(seed), { crownBase, width, lite, snow: !season.summer });
   const pos = [], nor = [], uvs = [], col = [];
   const uv = [[0, 0], [0, 1], [1, 1], [1, 0]];
   for (const { corners, normal, tone, snow, hash, uv: cuv } of cards) {
     for (const i of [0, 1, 2, 0, 2, 3]) { pos.push(...corners[i]); nor.push(...normal); uvs.push(...(cuv ?? uv)[i]); col.push(tone[i], snow, hash); }
   }
-  for (const { tris, normals } of loaves ?? []) for (let i = 0; i < tris.length; i++) { pos.push(...tris[i]); nor.push(...normals[i]); uvs.push(.5, .5); col.push(1, 2, 0); }
   const crown = new THREE.BufferGeometry();
   crown.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   crown.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -518,10 +530,20 @@ function materials() {
   spruceNeedles.normalNode = normalViewGeometry;
   if (!season.summer) spruceNeedles.specularIntensityNode = float(.2);
   const stex = texture(spruceTexture(), uv());
-  // Colour g = 2: a snow loaf (solid, no card picture).
-  const sv = attribute('color', 'vec3');
-  const loaf = step(1.5, sv.y);
-  spruceNeedles.opacityNode = max(stex.a, loaf);
+  // Colour g >= 2: a snow strip along a bough's ridge (no card picture): uv.x metres along it,
+  // uv.y 0 at its foot .. 1 at its top; both edges ragged in lumps of 3..8 cm.
+  const sv = attribute('color', 'vec3'), cuv = uv();
+  const strip = step(1.5, sv.y);
+  const lumpTop = mx_noise_float(vec3(cuv.x.mul(18), sv.z.mul(37), 0)).mul(.5).add(.5);
+  const lumpFoot = mx_noise_float(vec3(cuv.x.mul(26), sv.z.mul(37), 5)).mul(.5).add(.5);
+  const stripIn = step(cuv.y, float(.45).add(lumpTop.mul(.55))).mul(step(lumpFoot.mul(.35), cuv.y));
+  // The snow drawn on the twigs (drawSpruceSnow): coverage x how far the face looks up x the
+  // bough's amount (g: none on a third of the boughs, .6..1 on the others).
+  const snowPic = texture(spruceSnowTexture(), cuv);
+  const faceUp = smoothstep(.35, .9, normalWorld.y);
+  const snowCover = snowPic.r.mul(faceUp).mul(min(sv.y, 1));
+  const onTwig = smoothstep(.45, .7, snowCover);
+  spruceNeedles.opacityNode = mix(max(stex.a, step(.5, snowCover)), stripIn, strip);
   // The panorama's spruce (east/033) is about L 14, C 11..16 in the crown. The card's own
   // blue-green to brown-green needles (cardTextures.js drawSpruce), the tone of the card corner
   // (.35 at the trunk .. 1 at the tips: the hollows between the tiers dark), darker on the
@@ -529,14 +551,13 @@ function materials() {
   const brown = mix(vec3(1), vec3(1.12, 1, .78), step(.75, sv.z));
   const spruceDark = mix(float(.6), float(1), smoothstep(-.3, .6, normalWorld.y)).mul(sv.x);
   const spruceCol = stex.rgb.mul(vec3(.32, .5, .34)).mul(brown).mul(spruceDark).mul(variation);
-  // The snow lies in loaves on the boughs (spruceVariant); the roof cards of the outer boughs
-  // (g = 1) only take a dusting: at most .25, in spots of 3..6 cm fixed in the world, where the
-  // face looks up, and none in the outer quarter of the card (uv), so no tooth turns white.
-  const cuv = uv(), edge = min(min(cuv.x, cuv.y), min(float(1).sub(cuv.x), float(1).sub(cuv.y)));
-  const dust = smoothstep(.62, .8, mx_noise_float(positionWorld.mul(22)).mul(.5).add(.5)).mul(.25)
-    .mul(min(sv.y, 1)).mul(smoothstep(.25, .6, normalWorld.y)).mul(smoothstep(.25, .32, edge));
-  const spruceSnow = max(dust, loaf);
-  spruceNeedles.colorNode = season.summer ? stex.rgb.mul(tint).mul(vec3(.85, 1.05, .95)).mul(sv.x.mul(.5).add(.5)) : mix(spruceCol, color(SNOW_COLOR), spruceSnow);
+  // The roofs' snow colour; a lump light above, grey-blue (.72) below (G / R: the shade, also in
+  // the far mip levels); the strip light at its top, grey-blue at its foot.
+  const lumpShade = snowPic.g.div(max(snowPic.r, .02)).clamp(.72, 1);
+  const shade = mix(lumpShade, mix(float(.72), float(1), smoothstep(.1, .8, cuv.y)), strip);
+  const snowCol = color(SNOW_COLOR).mul(mix(vec3(.82, .88, 1), vec3(1), shade.sub(.72).div(.28))).mul(shade);
+  const spruceSnow = max(onTwig, strip);
+  spruceNeedles.colorNode = season.summer ? stex.rgb.mul(tint).mul(vec3(.85, 1.05, .95)).mul(sv.x.mul(.5).add(.5)) : mix(spruceCol, snowCol, spruceSnow);
   spruceNeedles.name = 'spruce needles + snow';
   // Young pines on the hillocks are a fresh mid green, a touch yellower than the old street
   // pines (owner photo 2013).

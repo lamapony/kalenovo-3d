@@ -93,12 +93,17 @@ export function cardsOnRay(cards, phi, h, stop) {
 const INNER_RINGS = [{ ...SPRAY_RINGS[0], wide: 1.7 }];
 export const SPRUCE = { H: 12, step: .42, foot: .325, top: .6 };
 export function spruceReach(t, width = 1) { return ((1 - t) ** .75 * SPRUCE.foot * SPRUCE.H + .25) * width; }
-// loaves: an array to receive the snow loaves (winter only), loafRandom their own stream, so the
-// cards stay the same with or without them. A loaf: { tris: [[x, y, z] x 3 per triangle], normals }.
-export const LOAF = { share: .45, shareLite: .3, from: .34, to: .95, wide: [.1, .22], thick: [.03, .07] };
-export function spruceCards(random, { crownBase = .5, width = 1, lite = false, loaves = null, loafRandom = null, twigRandom = null, tuftRandom = null } = {}) {
+// snow (winter): every bough gets an amount of snow (none on a third, .6..1 on the others, its own
+// stream sr, so the cards stay where they are), carried by its roof and tuft cards (the material
+// multiplies the snow drawn on the twigs by it), and the snowy ones a low upright strip along the
+// ridge (kind 'strip', snow = 2 + amount, uv metres along x 0..1 up), 5..9 cm high, its edges
+// broken in the material. Without snow every card has snow 0 (summer).
+export const SNOW_STRIP = { high: [.05, .09], from: .28, to: .9, none: 1 / 3 };
+export function spruceCards(random, { crownBase = .5, width = 1, lite = false, snow = false, twigRandom = null, tuftRandom = null, snowRandom = null } = {}) {
   const tw = twigRandom ?? lcg(Math.round(crownBase * 1000 + width * 100) + (lite ? 7 : 0) + 4099);
   // Tufts and the short boughs have a stream of their own (tr), so the long boughs stay where they were.
+  const sr = snowRandom ?? lcg(Math.round(crownBase * 1000 + width * 100) + (lite ? 7 : 0) + 3301);
+  const amount = () => { const none = sr() < SNOW_STRIP.none, v = .6 + .4 * sr(); return snow && !none ? v : 0; };
   const tr = tuftRandom ?? lcg(Math.round(crownBase * 1000 + width * 100) + (lite ? 7 : 0) + 7717);
   const { H } = SPRUCE, step = lite ? .5 : SPRUCE.step;
   const cards = [], whorls = [];
@@ -112,13 +117,13 @@ export function spruceCards(random, { crownBase = .5, width = 1, lite = false, l
     if (t < .85 && !(lite && i % 2)) for (let k = 0; k < nb; k++) {
       const a = spin + (k + .5 + (tr() - .5) * .3) / nb * Math.PI * 2, R = spruceReach(t, width) * (.5 + tr() * .25);
       const sink = Math.tan((15 + tr() * 15) * Math.PI / 180), ys = y - .1 - tr() * .12, ca = Math.cos(a), sa = Math.sin(a);
-      tufts(cards, tr, f => [ca * R * f, ys - R * sink * f, sa * R * f], a, R, ys, lite, true);
+      tufts(cards, tr, f => [ca * R * f, ys - R * sink * f, sa * R * f], a, R, ys, lite, true, amount() * .8);
     }
     for (let k = 0; k < nb; k++) {
       const a = spin + (k + (random() - .5) * .5) / nb * Math.PI * 2;
       const R = spruceReach(t, width) * (.75 + random() * .35);
       const sink = Math.tan((10 + random() * 15) * Math.PI / 180), lift = sink * (.45 + random() * .2);
-      const ca = Math.cos(a), sa = Math.sin(a);
+      const ca = Math.cos(a), sa = Math.sin(a), sn = amount();
       const at = f => [ca * R * f, y - R * (sink * f - lift * f * f * f), sa * R * f];
       const slope = f => -(sink - 3 * lift * f * f); // dy / d(radius)
       // Roof: cards along the bough from .2 to 1, overlapping a third, a pair falling to both sides.
@@ -137,12 +142,24 @@ export function spruceCards(random, { crownBase = .5, width = 1, lite = false, l
           if (side > 0) { const c = corners; [c[0], c[1], c[2], c[3]] = [c[1], c[0], c[3], c[2]]; }
           const toneA = .35 + .65 * f0 ** .8, toneB = .35 + .65 * f1 ** .8;
           if (f0 > (lite ? .25 : TUFT.roofTo)) { random(); continue; }
-          card(corners, [ca * .5 + ox * .5 * Math.cos(fall), 1 - s * 0, sa * .5 + oz * .5 * Math.cos(fall)], [toneA, toneA * .8, toneB * .8, toneB], f1 > .55 ? 1 : 0, 'roof');
+          card(corners, [ca * .5 + ox * .5 * Math.cos(fall), 1 - s * 0, sa * .5 + oz * .5 * Math.cos(fall)], [toneA, toneA * .8, toneB * .8, toneB], sn, 'roof');
         }
       }
       // Tufts: one at the end, two or three on the outer 60 %, left and right by turns.
-      tufts(cards, tr, at, a, R, y, lite, false);
-      if (loaves && loafRandom && loafRandom() < (lite ? LOAF.shareLite : LOAF.share)) loaves.push(snowLoaf(loafRandom, at, ca, sa, R, lite));
+      tufts(cards, tr, at, a, R, y, lite, false, sn);
+      // The snow's thickness seen from the side: a low upright strip along the ridge.
+      if (sn > (lite ? .8 : 0)) {
+        const segs = Math.max(lite ? 2 : 3, Math.ceil((SNOW_STRIP.to - SNOW_STRIP.from) * R / .7)), high = SNOW_STRIP.high[0] + sr() * (SNOW_STRIP.high[1] - SNOW_STRIP.high[0]), hash = sr();
+        const f0 = SNOW_STRIP.from + sr() * .06, f1 = SNOW_STRIP.to - sr() * .08;
+        for (let j = 0; j < segs; j++) {
+          const fa = f0 + (f1 - f0) * j / segs, fb = f0 + (f1 - f0) * (j + 1) / segs, pa = at(fa), pb = at(fb), lift = .025;
+          const ma = R * fa, mb = R * fb, hb = high * (1 - .35 * (j + 1) / segs), ha = high * (1 - .35 * j / segs);
+          cards.push({
+            corners: [[pa[0], pa[1] + lift, pa[2]], [pa[0], pa[1] + lift + ha, pa[2]], [pb[0], pb[1] + lift + hb, pb[2]], [pb[0], pb[1] + lift, pb[2]]],
+            normal: normalise([-sa * .5, .85, ca * .5]), tone: [1, 1, 1, 1], snow: 2 + sn, hash, kind: 'strip', uv: [[ma, 0], [ma, 1], [mb, 1], [mb, 0]],
+          });
+        }
+      }
       // Hanging twigs: a fringe from .4 to .95 of the reach, on both sides of the bough: narrow
       // (8..14 cm) and long (25..45 cm), each a different length from its neighbour.
       const h = lite ? Math.max(1, Math.round(R * .55 / 2.4)) : 0;
@@ -169,7 +186,7 @@ export function spruceCards(random, { crownBase = .5, width = 1, lite = false, l
   // Never one surface: each card's radius .7..1.1 of its ring, turned up to 25 degrees out of the
   // round and tilted up to 15, its own tone .25..0.5, the picture at its true scale (1.2 m a card).
   for (const c of inner) {
-    const k = .7 + tw() * .4, yaw = (tw() - .5) * 2 * 25 * Math.PI / 180, tilt = (tw() - .5) * 2 * 15 * Math.PI / 180, tone = .45 + tw() * .2;
+    const k = .7 + tw() * .4, yaw = (tw() - .5) * 2 * 25 * Math.PI / 180, tilt = (tw() - .5) * 2 * 15 * Math.PI / 180, tone = .8 + tw() * .2;
     const [p0, p1, , p3] = c.corners;
     const cx = (p0[0] + p1[0]) / 2, cy = p0[1], cz = (p0[2] + p1[2]) / 2;
     const ex = p1[0] - p0[0], ez = p1[2] - p0[2], el = Math.hypot(ex, ez), w = el, len = Math.hypot(p3[0] - p0[0], p3[1] - p0[1], p3[2] - p0[2]);
@@ -202,8 +219,8 @@ export function spruceCards(random, { crownBase = .5, width = 1, lite = false, l
 // leaving one point, fanned over about 100 degrees, drooping 20..60 degrees, each rolled about its
 // axis so that from the front it is a round brush; faces outwards and upwards; tone light at the
 // point and on the upper edge, dark below. Each card takes another part of the picture.
-export const TUFT = { len: [.35, .6], fan: 100, droop: [20, 60], roofTo: .45 };
-function tufts(cards, r, at, a, R, y0, lite, short) {
+export const TUFT = { len: [.35, .6], fan: 100, droop: [20, 60], roofTo: .65 };
+function tufts(cards, r, at, a, R, y0, lite, short, sn = 0) {
   const sides = short ? (lite ? 0 : 1) : (lite ? 1 + Math.floor(r() * 2) : 2 + Math.floor(r() * 2));
   let side = r() < .5 ? -1 : 1;
   const spots = [];
@@ -219,7 +236,7 @@ function tufts(cards, r, at, a, R, y0, lite, short) {
   if (!short && !lite) for (const s of [side]) spots.push({ f: .22 + r() * .14, heading: a + s * (55 + r() * 30) * Math.PI / 180, len: TUFT.len[0] + r() * .1, off: .05 + r() * .1, few: true });
   for (const { f, heading, len, off, few } of spots) {
     const p = at(f), px = p[0] + Math.cos(heading) * off, pz = p[2] + Math.sin(heading) * off, py = p[1] - off * .2;
-    const m = lite || few ? 3 : 3 + Math.floor(r() * (short ? 2 : 3)), spin = (r() - .5) * .4;
+    const m = lite || few || short ? 3 : 3 + Math.floor(r() * 3), spin = (r() - .5) * .4;
     for (let k = 0; k < m; k++) {
       const az = heading + spin + ((k + .5) / m - .5) * TUFT.fan * Math.PI / 180 + (r() - .5) * .2;
       const dr = (TUFT.droop[0] + r() * (TUFT.droop[1] - TUFT.droop[0])) * Math.PI / 180, l = len * (.85 + r() * .3) * (lite ? 1.2 : 1);
@@ -242,52 +259,7 @@ function tufts(cards, r, at, a, R, y0, lite, short) {
       const m0 = r() < .5 ? 0 : 1, m1 = 1 - m0;
       const uv = [[0, m0], [0, m1], [1, m1], [1, m0]];
       const nrm = up[1] < 0 ? up.map(v => -v) : up;
-      cards.push({ corners, normal: normalise([nrm[0] + Math.cos(az) * .3, nrm[1] + .6, nrm[2] + Math.sin(az) * .3]), tone, snow: short ? 0 : 1, hash: r(), kind: 'tuft', uv });
+      cards.push({ corners, normal: normalise([nrm[0] + Math.cos(az) * .3, nrm[1] + .6, nrm[2] + Math.sin(az) * .3]), tone, snow: sn, hash: r(), kind: 'tuft', uv });
     }
   }
-}
-
-// A snow loaf on the upper side of a bough from LOAF.from to LOAF.to of its reach: a low rounded
-// body (four profile points: two feet, two crowns) at 5 stations (3 on the phone), 10..22 cm wide
-// narrowing to the tip, 3..7 cm thick, the sides uneven, broken off once or twice (a missing
-// segment, both ends capped). at(f) the bough's axis, (ca, sa) its heading. Pure.
-export function snowLoaf(random, at, ca, sa, R, lite = false) {
-  const n = lite ? 3 : 5, ox = -sa, oz = ca;
-  const W = LOAF.wide[0] + random() * (LOAF.wide[1] - LOAF.wide[0]), T = LOAF.thick[0] + random() * (LOAF.thick[1] - LOAF.thick[0]);
-  const f0 = LOAF.from + random() * .08, f1 = LOAF.to - random() * .1;
-  const rings = [];
-  for (let i = 0; i < n; i++) {
-    const f = f0 + (f1 - f0) * i / (n - 1), c = at(f), w = W * (1 - .45 * i / (n - 1)) * (.85 + random() * .3) / 2, t = T * (.75 + random() * .5) * (i === n - 1 ? .7 : 1);
-    const y = c[1] + .025, l = w * (.9 + random() * .2), r = w * (.9 + random() * .2);
-    // feet a little below the bough line, crowns at .35 of the half width
-    rings.push([
-      [c[0] - ox * l, y - .015, c[2] - oz * l], [c[0] - ox * l * .35, y + t * (.85 + random() * .3), c[2] - oz * l * .35],
-      [c[0] + ox * r * .35, y + t * (.85 + random() * .3), c[2] + oz * r * .35], [c[0] + ox * r, y - .015, c[2] + oz * r],
-    ]);
-  }
-  const nrm = [[-ox * .7, .7, -oz * .7], [-ox * .3, .95, -oz * .3], [ox * .3, .95, oz * .3], [ox * .7, .7, oz * .7]].map(normalise);
-  // One or two breaks: segments left out.
-  const breaks = new Set([1 + Math.floor(random() * (n - 2))]);
-  if (!lite && random() < .4) breaks.add(n - 2);
-  const tris = [], normals = [];
-  const tri = (a, b, c, na, nb, nc) => { tris.push(a, b, c); normals.push(na, nb, nc); };
-  for (let i = 0; i < n - 1; i++) {
-    if (breaks.has(i)) continue;
-    const A = rings[i], B = rings[i + 1];
-    for (let k = 0; k < 3; k++) {
-      tri(A[k], B[k], B[k + 1], nrm[k], nrm[k], nrm[k + 1]);
-      tri(A[k], B[k + 1], A[k + 1], nrm[k], nrm[k + 1], nrm[k + 1]);
-    }
-  }
-  // Caps where a piece ends.
-  const dir = normalise([ca, 0, sa]), back = [-dir[0], 0, -dir[2]];
-  for (let i = 0; i < n; i++) {
-    const before = i > 0 && !breaks.has(i - 1), after = i < n - 1 && !breaks.has(i);
-    if (before === after) continue;
-    const P = rings[i], nn = after ? back : dir;
-    const cap = [normalise([nn[0], .6, nn[2]])][0];
-    if (after) { tri(P[0], P[2], P[1], cap, cap, cap); tri(P[0], P[3], P[2], cap, cap, cap); }
-    else { tri(P[0], P[1], P[2], cap, cap, cap); tri(P[0], P[2], P[3], cap, cap, cap); }
-  }
-  return { tris, normals };
 }
