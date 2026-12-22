@@ -522,10 +522,9 @@ function typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, rows, surf) {
     for (const hy of [ph * .16, ph * .84]) emitTris(dd, shapeTris([[hx - .06, hy - .011], [hx + .06, hy - .011], [hx + .06, hy + .011], [hx - .06, hy + .011]], fd, .003, { sides: false }));
   }
   if (closed && panels !== 'plain') {
-    // Iron bar across the closed leaves.
-    const bar = ctx.b('darkMetal', at(x, y0, zz + fd + .002), 'detail');
-    bar.setColor([.7, .7, .7]);
-    emitTris(bar, boxTris({ x: 0, y: ph * .5 - .018, w: ww + .14, h: .036, d: .01, z: 0 }));
+    // Iron bar across the closed leaves, painted over darker.
+    dd.setColor(brighten(shC, .5));
+    emitTris(dd, boxTris({ x: 0, y: ph * .5 - .018, w: ww + .14, h: .036, d: .01, z: fd + .002 }));
   }
 }
 

@@ -135,12 +135,12 @@ export function nalichnikParts(typeName, ww, wh) {
     parts.push(shape([[-W / 2 - .01, yC], [W / 2 + .01, yC], ...arcTop.reverse()], front, 0, 'crown', { tag: 'crest-board' }));
     for (let k = 0; k < steps; k++) {
       // Each step a board 4 cm high following the arc, the upper ones shorter and further out.
-      const span = hw - k * .07 * W, dy = .012 + k * .034, line = [[-span, arcY(-span) + dy + .04]];
-      for (let i = 0; i <= 4; i++) { const x = -span + .05 + i / 4 * (span - .05); line.push([x, arcY(x) + dy]); }
+      const span = hw - k * .07 * W, dy = .012 + k * .027, line = k ? [] : [[-span, arcY(-span) + dy + .045]];
+      for (let i = 0; i <= 4; i++) { const x = -span + (k ? 0 : .05) + i / 4 * (span - (k ? 0 : .05)); line.push([x, arcY(x) + dy]); }
       parts.push(stroke([...line, ...mirror(line).slice(1)], .036, .018 + k * .008, front, 'insert', { lod: k === 2 ? 'detail' : undefined, tag: 'wings' }));
       if (!k) wingSpan = 2 * span;
     }
-    const cy = arcY(0) + .012 + 2 * .034 + .02;
+    const cy = arcY(0) + .012 + 2 * .027 + .02;
     parts.push(disc(0, cy, .045 * W, .03, front + .026, 'insert'));
     for (const s of [-1, 1]) parts.push(dart([s * .03, cy], [s * .14 * W, cy + .08 * W], .03 * W, .026, front + .026, 'insert'));
     parts.push(dart([0, cy + .02], [0, cy + .14 * W], .035 * W, .026, front + .026, 'insert'));
@@ -246,8 +246,8 @@ export function nalichnikParts(typeName, ww, wh) {
     }
     case 'fleur': { // east-004: a three-lobed crest on the arch
       const y = parts.find(p => p.tag === 'pediment').pts.at(-1)[1] + T.arch.rise * W;
-      parts.push(dart([0, y - .02], [0, y + .1 * W], .03 * W, .028, .04, 'crown'));
-      for (const s of [-1, 1]) parts.push(stroke(scrollLine(s * .05 * W, y + .02 * W, .035 * W, s < 0 ? 0 : Math.PI, .7, s < 0 ? 1 : -1, 6), .016, .023, .04, 'crown'));
+      parts.push(dart([0, y - .02], [0, y + .1 * W], .03 * W, .028, .04, 'insert'));
+      for (const s of [-1, 1]) parts.push(stroke(scrollLine(s * .05 * W, y + .02 * W, .035 * W, s < 0 ? 0 : Math.PI, .7, s < 0 ? 1 : -1, 6), .016, .023, .04, 'insert'));
       top = y + .1 * W;
       break;
     }

@@ -412,7 +412,8 @@
       "style": "carved-crown",
       "color": "#1c5a7c",
       "crownShape": "kokoshnik",
-      "type": "east-004"
+      "type": "east-004",
+      "insertColor": "#1c5a7c"
      },
      "shutters": {
       "type": "wooden",
@@ -562,7 +563,7 @@
       "crownShape": "trapezoid",
       "type": "east-003",
       "crownColor": "#2f5fb0",
-      "insertColor": "#2f5fb0"
+      "insertColor": "#e6e6e0"
      },
      "shutters": {
       "type": "wooden",
@@ -763,10 +764,10 @@
      "nalichnik": {
       "style": "carved-crown",
       "color": "#2f84b6",
-      "crownColor": "#287591",
+      "crownColor": "#e6e8e4",
       "crownShape": "pediment",
       "type": "east-005",
-      "insertColor": "#dfe1dc"
+      "insertColor": "#2f84b6"
      },
      "shutters": {
       "type": "wooden",
@@ -3928,9 +3929,9 @@
       "style": "carved-crown",
       "color": "#efece4",
       "crownShape": "pediment",
-      "type": "east-030",
-      "crownColor": "#efece4",
-      "insertColor": "#e6e8e4"
+      "type": "east-019",
+      "crownColor": "#2f8f78",
+      "insertColor": "#eef0ec"
      },
      "shutters": {
       "type": "wooden",
@@ -6411,8 +6412,10 @@
      "frameColor": "#ccc1b5",
      "nalichnik": {
       "style": "carved-crown",
-      "color": "#d4c7b6",
-      "type": "east-004"
+      "color": "#3f9ad4",
+      "type": "east-004",
+      "crownColor": "#3f9ad4",
+      "insertColor": "#e8ecee"
      },
      "shutters": {
       "type": "wooden",
@@ -8212,12 +8215,12 @@
       "style": "carved-crown",
       "color": "#277079",
       "crownShape": "pediment",
-      "type": "east-030"
+      "type": "west-002",
+      "insertColor": "#d6e4e0"
      },
      "shutters": {
       "type": "wooden",
-      "color": "#23595a",
-      "panels": "plain"
+      "color": "#23595a"
      }
     },
     "chimney": false,
@@ -9954,7 +9957,7 @@
      "shutters": {
       "type": "wooden",
       "color": "#3d9984",
-      "panels": "plain"
+      "panels": "raised"
      }
     },
     "chimney": true,
@@ -12860,7 +12863,7 @@
       "color": "#e8e8e2",
       "crownColor": "#48bab0",
       "crownShape": "pediment",
-      "type": "east-003",
+      "type": "west-032",
       "insertColor": "#eeeee8"
      },
      "shutters": {
