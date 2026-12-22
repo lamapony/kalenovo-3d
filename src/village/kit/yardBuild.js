@@ -155,8 +155,11 @@ function tree(B, ground, r, random, shrub, crowns = null, bare = null) {
 // (generation 0) go into the yard's concrete builder (they cast shadows, take the snow cap on
 // their upper side and the shade fill); finer branches and twig cards go to forest.js (bare).
 // An old street tree (layout.js `old`) is one big tree over the whole dome, its other parts none.
-const BARK = lin('#7a7067').map(v => v / .58);
-export const BARE_WOOD = lin('#6e6259'), BARE_TWIG = lin('#5a4d45');
+// Bark: the log texture (as the summer trunks), its grain along the wood (texture v along the
+// branch, u round it), grey-brown.
+const BARK = lin('#5c534c');
+// Finer wood and twigs: the bark's tone once forest.js's shade (about 1.2) is on.
+export const BARE_WOOD = lin('#554b44'), BARE_TWIG = lin('#5f544d');
 function bareGarden(B, ground, r, random, { shrub, bush, s, y0, rot, lift }, bare) {
   if (lift || r.local.oldPart || !bare) return;
   const lean = bush ? 0 : (random() - .5) * .3;
@@ -166,7 +169,7 @@ function bareGarden(B, ground, r, random, { shrub, bush, s, y0, rot, lift }, bar
   const outline = S ? { cx: r.x, cy: y0 + 1.15 * S, cz: r.z, rh: S, rv: .8 * S } : gardenOutline(rec, CROWN);
   const quality = bare.quality ?? 'high';
   const t = bareTree({ seed: r.local.seed ?? 1, kind: S ? 'old' : shrub ? 'shrub' : 'tree', x: r.x, z: r.z, ground: y0 + .05, outline, quality });
-  const wood = B.get('concrete', r.x, r.z);
+  const wood = B.get('logs', r.x, r.z);
   wood.setMatrix(new THREE.Matrix4()); wood.setColor(BARK);
   const fine = { pos: [], nor: [], col: [], uv: [] };
   t.branches.forEach((b, i) => {
@@ -174,9 +177,10 @@ function bareGarden(B, ground, r, random, { shrub, bush, s, y0, rot, lift }, bar
     if (b.gen === 0 && i > 0) emitSnowLine(b, BARE_WOOD, fine);
     if (b.gen === 0 && !shrub && (i === 0 || b.r[0] >= .03)) {
       const o = { pos: [], nor: [], col: [], uv: [] };
-      emitTube(b, i > 0 && b.r[0] < .05 ? 3 : tubeSides(0, quality, i === 0), [1, 1, 1], o);
-      for (let k = 0; k < o.pos.length; k += 9) {
-        const v = [0, 3, 6].map(j => wood.vertex(o.pos[k + j], o.pos[k + j + 1], o.pos[k + j + 2], o.nor[k + j], o.nor[k + j + 1], o.nor[k + j + 2], 0, 0));
+      // Limbs near the path: four sides on high (three read as flat strips), three on low.
+      emitTube(b, i === 0 ? tubeSides(0, quality, true) : quality === 'high' ? 4 : 3, [1, 1, 1], o, null);
+      for (let k = 0, t = 0; k < o.pos.length; k += 9, t += 6) {
+        const v = [0, 1, 2].map(j => wood.vertex(o.pos[k + j * 3], o.pos[k + j * 3 + 1], o.pos[k + j * 3 + 2], o.nor[k + j * 3], o.nor[k + j * 3 + 1], o.nor[k + j * 3 + 2], o.uv[t + j * 2 + 1] * .6, o.uv[t + j * 2] * .5));
         wood.tri(v[0], v[1], v[2]);
       }
     } else emitTube(b, shrub || b.gen === 0 ? 3 : tubeSides(b.gen, quality), BARE_WOOD, fine);

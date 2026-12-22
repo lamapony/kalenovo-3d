@@ -8,7 +8,7 @@ import { collectFootprints } from '../src/village/plan.js';
 import { layoutMainStreet } from '../src/village/kit/layout.js';
 import { TiledBuilders } from '../src/village/builder.js';
 import { buildYards } from '../src/village/kit/yardBuild.js';
-import { bareTree, gardenOutline, ovalDistance, cardCorners, CROWN, OUTLINE } from '../src/village/kit/bareTree.js';
+import { bareTree, gardenOutline, ovalDistance, cardCorners, emitTube, emitSnowLine, tubeSides, CROWN, OUTLINE } from '../src/village/kit/bareTree.js';
 
 const read = f => JSON.parse(fs.readFileSync(new URL(f, import.meta.url)));
 const osmDoc = read('../public/data/osm.geojson'), gba = read('../public/data/buildings-gba.geojson'), doc = read('../data/main-street-houses.json');
@@ -76,4 +76,35 @@ test('winter yards: the bare trees stay out of the forest tree list, which keeps
   assert.equal(bare.length, drawn.length);
   assert.ok(gardenItems.some(r => r.local.old) && gardenItems.filter(r => r.local.oldPart).length >= 2 * 15);
   for (const t of bare) assert.ok(t.fine.pos.length % 9 === 0 && t.fine.uv.length / 2 === t.fine.pos.length / 3);
+});
+
+// Every triangle's own (wound) normal agrees with its vertex normals: tubes face outwards (the
+// front-side yard builder shows the bark, not the far inner wall), snow lines face up.
+test('bare trees: tubes and snow lines are wound outwards', () => {
+  const facing = out => {
+    let good = 0, bad = 0;
+    for (let i = 0; i < out.pos.length; i += 9) {
+      const p = k => out.pos.slice(i + k * 3, i + k * 3 + 3);
+      const a = p(0), u = p(1).map((v, k) => v - a[k]), w = p(2).map((v, k) => v - a[k]);
+      const f = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+      const n = [0, 3, 6].reduce((s, j) => s.map((v, k) => v + out.nor[i + j + k]), [0, 0, 0]);
+      if (f[0] * n[0] + f[1] * n[1] + f[2] * n[2] > 0) good++; else bad++;
+    }
+    return { good, bad };
+  };
+  let tubes = 0, lines = 0;
+  for (const r of gardenItems.slice(0, 12)) {
+    if (r.local.lift || r.local.oldPart) continue;
+    const t = bareTree(specOf(r).spec);
+    for (const b of t.branches) {
+      const o = { pos: [], nor: [], col: [], uv: [] }, s = { pos: [], nor: [], col: [], uv: [] };
+      emitTube(b, tubeSides(b.gen), [1, 1, 1], o);
+      emitSnowLine(b, [1, 1, 1], s);
+      const ft = facing(o), fs2 = facing(s);
+      assert.equal(ft.bad, 0, `${r.id}: tube triangles wound inwards`);
+      assert.equal(fs2.bad, 0, `${r.id}: snow line triangles wound downwards`);
+      tubes += ft.good; lines += fs2.good;
+    }
+  }
+  assert.ok(tubes > 100 && lines > 10);
 });

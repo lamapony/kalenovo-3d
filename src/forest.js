@@ -202,9 +202,9 @@ function birchLeafTexture() {
 
 // Bare twig texture (drawn once, winter garden trees, village/kit/bareTree.js): data, not colour.
 // R = shade of the wood, G = snow, A = coverage. u < 1/16: solid wood (the branch tubes sample
-// it at a fixed uv, so they never fade); u 1/8..1: a fan of fine twigs forking from the bottom
-// centre (v = 0, where the card sits on its branch) up to the top, each fork thinner, a crumb of
-// snow on the upper side of the flatter ones.
+// it at a fixed uv, so they never fade); u 1/8..1: a spray of fine twigs, a stem from the bottom
+// centre (v = 0, where the card sits on its branch) up to the top with forking side shoots, a
+// crumb of snow on the upper side of the flatter ones.
 let twigTex = null;
 function twigTexture() {
   if (twigTex) return twigTex;
@@ -222,7 +222,7 @@ function twigTexture() {
       aa += (random() - .5) * .35;
       const nx = px + Math.cos(aa) * l / steps, ny = py + Math.sin(aa) * l / steps;
       const shade = 150 + random() * 105 | 0;
-      g.strokeStyle = `rgb(${shade},0,0)`; g.lineWidth = Math.max(1, w * (1 - i * .12));
+      g.strokeStyle = `rgb(${shade},0,0)`; g.lineWidth = Math.max(1.5, w * (1 - i * .12));
       g.beginPath(); g.moveTo(px, py); g.lineTo(nx, ny); g.stroke();
       if (Math.abs(Math.cos(aa)) > .55 && random() < .25) snow.push([(px + nx) / 2, (py + ny) / 2 - w * .7, w]);
       // Short spurs along the way.
@@ -236,8 +236,28 @@ function twigTexture() {
     const n = random() < .35 ? 3 : 2;
     for (let k = 0; k < n; k++) twig(px, py, aa + (k - (n - 1) / 2) * (.45 + random() * .3), l * (.62 + random() * .12), w * .72, depth + 1);
   };
-  // Two fans from the bottom centre of the card region, so the card is full but uneven.
-  for (const [x, a] of [[144 + (random() - .5) * 10, -Math.PI / 2 - .25], [144 + (random() - .5) * 10, -Math.PI / 2 + .3]]) twig(x, S - 2, a, 95 + random() * 20, 3.2, 0);
+  // A spray: one stem from the bottom centre (v = 0, on the branch) to the top, side shoots
+  // alternating up it at narrow angles, each forking once or twice. Cards are about half as wide
+  // as long, so the drawing is twice as wide as it reads (angles look steeper on the card).
+  const stem = (x0, y0, a, l, w) => {
+    let px = x0, py = y0, aa = a;
+    const steps = 9;
+    for (let i = 0; i < steps; i++) {
+      aa += (random() - .5) * .12;
+      const nx = px + Math.cos(aa) * l / steps, ny = py + Math.sin(aa) * l / steps;
+      const shade = 150 + random() * 105 | 0;
+      g.strokeStyle = `rgb(${shade},0,0)`; g.lineWidth = Math.max(1, w * (1 - i / steps * .6));
+      g.beginPath(); g.moveTo(px, py); g.lineTo(nx, ny); g.stroke();
+      // Side shoots alternate left and right from the second step on, shorter towards the top.
+      if (i >= 1 && i < steps - 1) {
+        const side = i % 2 ? -1 : 1;
+        twig(nx, ny, aa + side * (.75 + random() * .35), l * (.27 - i * .018) * (.8 + random() * .4), w * .75, 2);
+      }
+      px = nx; py = ny;
+    }
+    twig(px, py, aa, l * .16, w * .5, 3);
+  };
+  stem(144 + (random() - .5) * 8, S - 2, -Math.PI / 2 + (random() - .5) * .1, 236, 3);
   for (const [x, y, w] of snow) { g.fillStyle = 'rgb(255,255,0)'; g.fillRect(x - w * .6, y - .5, w * 1.2, Math.max(1, w * .6)); }
   twigTex = new THREE.CanvasTexture(cv);
   twigTex.colorSpace = THREE.NoColorSpace;
@@ -667,10 +687,18 @@ function materials() {
     const nn = mx_noise_float(positionWorld.mul(3.1)).mul(.25);
     const woodSnow = smoothstep(.62, .86, normalWorld.y.add(nn));
     const twigSnow = ttex.g.mul(smoothstep(-.3, .4, normalWorld.y)).mul(.85);
-    const shade = ttex.r.mul(.55).add(.6);
+    // R over A: mip levels average the twigs with the clear texels round them, which darkened
+    // the thin sprays to black specks; divided by the coverage the shade stays the twigs' own.
+    const shade = clamp(ttex.r.div(max(ttex.a, .02)), 0, 1).mul(.55).add(.6);
     bare.colorNode = mix(vertexColor().mul(shade).mul(variation.mul(.4).add(.65)), color(SNOW_COLOR), mix(twigSnow, woodSnow.mul(.9), isWood));
     const texels = clamp(fwidth(uv().y).mul(256 / 2.2), 1.25, 5);
     bare.opacityNode = mix(ttex.a.mul(texels), float(1), isWood);
+    // Cards keep their geometry normal (out of the crown and up) on both faces, like needles and
+    // leaves; the wood is wound outwards, so its own normal is right on the faces one sees.
+    // A twig is a thin round stick: from any side one sees its lit half when the sun is behind
+    // and its dark side against the light, so the card normal leans towards the camera (+z in
+    // view space) instead of flipping per face.
+    bare.normalNode = mix(normalViewGeometry.add(vec3(0, 0, .9)).normalize(), normalViewGeometry, isWood);
     bare.name = 'bare garden tree';
     addSnowFill(bare);
   }

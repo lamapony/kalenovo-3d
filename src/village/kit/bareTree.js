@@ -89,17 +89,20 @@ export function bareTree({ seed, kind = 'tree', x, z, ground, outline, quality =
   const grow = (bi, gen, length) => {
     const b = branches[bi], end = b.pts.at(-1), d = norm(sub(end, b.pts.at(-2))), rEnd = b.r.at(-1);
     if (gen >= gens) {
-      // Twig cards: two crossed at the tip, one from the middle of the branch.
+      // Twig sprays (own stream, see sprays): the old tuft's draws are still taken from the
+      // branch stream, so every branch keeps its shape and place.
       const mid = b.pts.length > 2 ? b.pts[1] : b.pts[0].map((v, i) => (v + end[i]) / 2);
-      if (random() < .45) card(mid, turn(d, .55 + random() * .3, random() * 6.28, .2), length * (.8 + random() * .3));
-      for (let k = 0, n = kind !== 'shrub' && length > .45 ? 2 : 1; k < n; k++) card(end, turn(d, (random() - .5) * .6, random() * 6.28, .15), length * (1.2 + random() * .5));
+      let count = 0;
+      if (random() < .45) count += legacy(mid, turn(d, .55 + random() * .3, random() * 6.28, .2), length * (.8 + random() * .3));
+      for (let k = 0, n = kind !== 'shrub' && length > .45 ? 2 : 1; k < n; k++) count += legacy(end, turn(d, (random() - .5) * .6, random() * 6.28, .15), length * (1.2 + random() * .5));
+      sprays(bi, count, length);
       return;
     }
     const n = random() < .08 ? 3 : 2, phi0 = random() * 6.28;
     for (let k = 0; k < n; k++) {
       const dir = turn(d, (.4 + random() * .35) * (k === 0 && n === 3 ? .4 : 1), phi0 + k * 6.28 / n + (random() - .5) * .8, .1);
       const l = clampLength(o, end, dir, length * (.62 + random() * .14), .97);
-      if (l < .04 * size) { card(end, dir, length * 1.2); continue; }
+      if (l < .04 * size) { sprays(bi, legacy(end, dir, length * 1.2), length, dir); continue; }
       const bend = add(add(end, dir, l * .5), [random() - .5, random() - .2, random() - .5], l * .12);
       const pts = curve(end, bend, add(end, dir, l), 1);
       const ci = push(pts, rEnd * .9, rEnd * .58, gen, bi, b.pts.length - 1);
@@ -116,16 +119,37 @@ export function bareTree({ seed, kind = 'tree', x, z, ground, outline, quality =
       }
     }
   };
+  // Cards draw from their own stream, so twigs can change without moving any branch.
+  const crand = randomGenerator(((seed >>> 0) * 2654435761 + 40503 >>> 0) || 11);
   const card = (p, d, h) => {
     const hh = clampLength(limitOuter, p, d, Math.min(h, .45 * size), 1);
     if (hh < .05) return;
-    const s = norm(cross(d, turn([0, 1, 0], 1.2, random() * 6.28, 0)));
-    const c = { p, d, s: len(s) ? s : [1, 0, 0], w: hh * (.8 + random() * .3), h: hh };
+    const s = norm(cross(d, turn([0, 1, 0], 1.2, crand() * 6.28, 0)));
+    const c = { p, d, s: len(s) ? s : [1, 0, 0], w: hh * (.42 + crand() * .16), h: hh };
     // Whole card inside the outer oval: shrink it about its base until every corner is.
     for (let k = 0; k < 12 && cardCorners(c).some(q => ovalDistance(limitOuter, q) > 1); k++) { c.w *= .85; c.h *= .85; }
     if (cardCorners(c).every(q => ovalDistance(limitOuter, q) <= 1) && c.h >= .04) cards.push(c);
   };
-
+  // The branch stream's draws of the old tip tuft (one card): 1 if it would have been drawn.
+  const legacy = (p, d, h) => {
+    if (clampLength(limitOuter, p, d, Math.min(h, .45 * size), 1) < .05) return 0;
+    random(); random();
+    return 1;
+  };
+  // n thin twig sprays (length about the branch's) spread along the outer third of branch bi (or one past its end along
+  // dir): each sits on the wood and reaches out at a narrow angle, longer towards the tip, so
+  // the outer crown reads as one net instead of tufts at the tips.
+  const sprays = (bi, n, length, dir = null) => {
+    const b = branches[bi], pts = b.pts, m = pts.length - 1;
+    const at = t => { const f = t * m, i = Math.min(m - 1, Math.floor(f)), u = f - i; return pts[i].map((v, k) => v + (pts[i + 1][k] - v) * u); };
+    const bd = norm(sub(pts[m], pts[0]));
+    for (let k = 0; k < n; k++) {
+      const tip = k === n - 1;
+      const t = dir ? 1 : tip ? .9 + crand() * .1 : .62 + (k + crand() * .8) / n * .3;
+      const d = turn(dir ?? bd, tip ? crand() * .25 : .3 + crand() * .35, crand() * 6.28, .12);
+      card(at(t), d, length * (tip ? 1.15 + crand() * .4 : .75 + crand() * .3));
+    }
+  };
   if (kind === 'shrub') {
     // Stems from the ground, fanning out to the summer outline.
     const n = (quality === 'low' ? 4 : 5) + Math.floor(random() * (quality === 'low' ? 3 : 4));
@@ -177,12 +201,15 @@ export function bareTree({ seed, kind = 'tree', x, z, ground, outline, quality =
 
 // Tube of a branch: rings along the polyline (parallel transport), sides by generation.
 // out: { pos, nor, col, uv } plain arrays (triangles, non-indexed); colour per vertex.
+// uvAt null: uv in metres, u along the branch, v round it (bark grain along the wood).
 export function emitTube(b, sides, color, out, uvAt = [.03, .5]) {
   const n = b.pts.length;
   let d = norm(sub(b.pts[1], b.pts[0]));
   let e1 = norm(cross(d, Math.abs(d[1]) < .95 ? [0, 1, 0] : [1, 0, 0]));
   const rings = [];
+  let along = 0;
   for (let i = 0; i < n; i++) {
+    if (i) along += len(sub(b.pts[i], b.pts[i - 1]));
     const t = i === 0 ? d : i === n - 1 ? norm(sub(b.pts[i], b.pts[i - 1])) : norm(sub(b.pts[i + 1], b.pts[i - 1]));
     // Parallel transport: remove the new tangent's part from the previous side vector.
     const k = e1[0] * t[0] + e1[1] * t[1] + e1[2] * t[2];
@@ -192,15 +219,18 @@ export function emitTube(b, sides, color, out, uvAt = [.03, .5]) {
     for (let s = 0; s < sides; s++) {
       const a = s / sides * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
       const nrm = [e1[0] * c + e2[0] * sn, e1[1] * c + e2[1] * sn, e1[2] * c + e2[2] * sn];
-      ring.push({ p: add(b.pts[i], nrm, b.r[i]), n: nrm });
+      ring.push({ p: add(b.pts[i], nrm, b.r[i]), n: nrm, u: along, v: s / sides * 2 * Math.PI * b.r[i] });
     }
+    ring.push({ ...ring[0], v: 2 * Math.PI * b.r[i] }); // the seam closes at a full turn
     rings.push(ring);
     d = t;
   }
   for (let i = 0; i + 1 < n; i++) for (let s = 0; s < sides; s++) {
-    const a = rings[i][s], b2 = rings[i][(s + 1) % sides], c = rings[i + 1][(s + 1) % sides], e = rings[i + 1][s];
-    for (const v of [a, e, c, a, c, b2]) {
-      out.pos.push(v.p[0], v.p[1], v.p[2]); out.nor.push(v.n[0], v.n[1], v.n[2]); out.col.push(color[0], color[1], color[2]); out.uv.push(uvAt[0], uvAt[1]);
+    // Wound outwards (counter-clockwise seen from outside), so front faces are the bark.
+    const a = rings[i][s], b2 = rings[i][s + 1], c = rings[i + 1][s + 1], e = rings[i + 1][s];
+    for (const v of [a, c, e, a, b2, c]) {
+      out.pos.push(v.p[0], v.p[1], v.p[2]); out.nor.push(v.n[0], v.n[1], v.n[2]); out.col.push(color[0], color[1], color[2]);
+      if (uvAt) out.uv.push(uvAt[0], uvAt[1]); else out.uv.push(v.u, v.v);
     }
   }
 }
@@ -237,7 +267,7 @@ export function emitSnowLine(b, color, out, uvAt = [.03, .5]) {
     const side = norm(cross(d, [0, 1, 0])), wa = b.r[i] * .9 * flat, wc = b.r[i + 1] * .9 * flat;
     const lift = r => [0, r * 1.02, 0];
     const q = [add(add(a, lift(b.r[i])), side, -wa), add(add(a, lift(b.r[i])), side, wa), add(add(c, lift(b.r[i + 1])), side, wc), add(add(c, lift(b.r[i + 1])), side, -wc)];
-    for (const k of [0, 2, 1, 0, 3, 2]) {
+    for (const k of [0, 1, 2, 0, 2, 3]) { // wound to face up
       const v = q[k];
       out.pos.push(v[0], v[1], v[2]); out.nor.push(0, 1, 0); out.col.push(color[0], color[1], color[2]); out.uv.push(uvAt[0], uvAt[1]);
     }
