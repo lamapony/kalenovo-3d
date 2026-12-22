@@ -2,12 +2,12 @@
 import * as THREE from 'three/webgpu';
 import {
   texture, uv, vec2, vec3, float, mix, smoothstep, normalWorld, positionWorld, vertexColor, normalMap,
-  uniform, color, mx_noise_float, fract, clamp, cos, min, step, Fn,
+  uniform, color, mx_noise_float, fract, clamp, cos, min, max, step, floor, fwidth, Fn,
 } from 'three/tsl';
 import { textureSet } from '../textures.js';
 import { season } from '../season.js';
 import { glassDay, lampGlow } from './glass.js';
-import { EDGE_BAND, EDGE_SLIP, SLIP_SCALE } from './kit/roofSnow.js';
+import { EDGE_BAND, EDGE_SLIP, SLIP_SCALE, SHED, SHED_ALL, TILE_ROW } from './kit/roofSnow.js';
 
 export const SNOW_COLOR = '#eef2f6';
 
@@ -105,30 +105,75 @@ export function createVillageMaterials() {
 }
 
 // The first snow on roofs (kit/roofSnow.js writes the vertex colour): r = 0 on the slope's edge,
-// 1 a band in; g = edge kind (ridge 0, rake .5, eave 1); b = slip x SLIP_SCALE. uv.x counts the ribs of the
-// sheet below (1 per rib). The cover stops short of the edge by an uneven, world-fixed width:
-// 3..20 cm at eaves, less at rakes, a few cm at the ridge; slippery roofs show more roof and
-// patches where the snow slid; the ribs show as teeth and as thin, darker snow near the edge.
+// 1 a band in; g = edge kind (ridge 0, rake .5, eave 1) + 2 x sheet (plain 0, metal tile 1,
+// ribbed metal 2); b = slip x SLIP_SCALE. uv.x counts the ribs of the sheet below (1 per rib),
+// uv.y is metres up the slope (kit houses). The cover stops short of the edge by an uneven,
+// world-fixed width: 3..20 cm at eaves, less at rakes, a few cm at the ridge; slippery roofs show
+// more roof; the ribs of ribbed sheets show as teeth and as thin, darker snow near the edge, metal
+// tile has a calm edge. Steep smooth metal sheds its snow (shed, kit/roofSnow.js shedOf): from
+// about 37 degrees the bare edge widens, past about 50 only thin remains stay: broken lines on
+// the steps of the tile courses, short streaks beside the ribs, a low uneven strip at the foot
+// (eaves, also above a dormer) and a narrower one along the rakes (beside a dormer). Lines and
+// streaks keep at least a pixel and fade out where their period gets under a few pixels.
 // Other snow (chimney caps, canopies) has vertex colour 1 and stays whole.
 function roofSnowEdge(m) {
-  const vc = vertexColor(), kind = vc.g, slip = clamp(vc.b.div(SLIP_SCALE), 0, 1).mul(step(vc.b, .95));
+  const vc = vertexColor();
+  const sheet = floor(vc.g.mul(.5).add(.1)), kind = vc.g.sub(sheet.mul(2));
+  const metal = step(.5, sheet), tile = metal.mul(step(sheet, 1.5)), ribbed = step(1.5, sheet);
+  const slip = clamp(vc.b.div(SLIP_SCALE), 0, 1).mul(step(vc.b, .95));
+  const shed = smoothstep(SHED[0], SHED[1], slip).mul(metal);
   const band = float(EDGE_BAND).add(slip.mul(EDGE_SLIP)), dist = vc.r.mul(band);
-  const pw = positionWorld;
+  const pw = positionWorld, u = uv().x, v = uv().y;
   const n1 = mx_noise_float(pw.mul(3.3)).mul(.6).add(mx_noise_float(pw.mul(11)).mul(.4)).mul(.5).add(.5);
   const n2 = mx_noise_float(pw.mul(.9).add(5.3)).mul(.5).add(.5);
-  const rib = cos(uv().x.mul(Math.PI * 2)).mul(.5).add(.5);
+  // Rib teeth and rib shading on ribbed sheets only: the tile's wave did not line up and showed
+  // a row of grey dots along the eave.
+  const rib = cos(u.mul(Math.PI * 2)).mul(.5).add(.5).mul(float(1).sub(tile));
   const width = min(n1.mul(.17).add(.03).mul(kind.mul(.65).add(.35))
     .add(slip.mul(smoothstep(.35, .75, n2).mul(.3).add(.06)))
-    .add(rib.mul(.05).mul(smoothstep(.2, .6, kind))), band.mul(.85));
-  // Steep or smooth metal slopes (slip over .8): the cover breaks into patches that stuck.
-  const patches = smoothstep(.8, 1, slip).mul(float(1).sub(smoothstep(.36, .44, mx_noise_float(pw.mul(1.4).add(2.7)).mul(.5).add(.5))));
-  const cover = smoothstep(width.sub(.008), width.add(.008), dist).sub(patches);
-  // Thin snow near the edge: greyer over the ribs; a faint rib pattern under the whole cover.
+    .add(rib.mul(.05).mul(smoothstep(.2, .6, kind))).add(shed.mul(.5)), band.mul(.85));
+  // Plain steep slopes (slip over .8, none on the street today): the cover breaks into patches.
+  const patches = smoothstep(.8, 1, slip).mul(float(1).sub(metal))
+    .mul(float(1).sub(smoothstep(.36, .44, mx_noise_float(pw.mul(1.4).add(2.7)).mul(.5).add(.5))));
+  const cover = smoothstep(width.sub(.008), width.add(.008), dist).sub(patches).mul(float(1).sub(step(SHED_ALL, shed)));
+
+  // What stays on shed metal. px: metres of slope per pixel.
+  const px = max(fwidth(v), .001);
+  // Metal tile: broken lines on the step of each course, just above its shadow line, 1 to 3.5 cm
+  // thick by a noise along the row (pieces about 1..3 m), so they differ in length and strength.
+  const rowsPx = float(TILE_ROW).div(px), row = floor(v.div(TILE_ROW)), up = fract(v.div(TILE_ROW)).mul(TILE_ROW).sub(.045);
+  // Seen at a grazing angle the pieces shrink to specks along the row: fade them out there too.
+  const segU = u.mul(TILE_ROW * .5), segPx = float(1).div(max(fwidth(segU), 1e-4));
+  const lineThr = float(1).sub(shed.mul(smoothstep(3, 7, rowsPx)).mul(smoothstep(10, 24, segPx)).mul(.58));
+  const segN = mx_noise_float(vec2(segU, row.mul(3.7).add(.37))).mul(.5).add(.5);
+  const lineW = smoothstep(lineThr, lineThr.add(.2), segN).mul(.035);
+  const line = step(0, up).mul(step(up, max(lineW, px.mul(1.1)))).mul(step(.006, lineW)).mul(tile);
+  // Ribbed sheets: short streaks in the pan beside a rib, about a fifth of the ribs, 0.2..0.8 m.
+  const ribPx = max(fwidth(u), 1e-4), ribI = floor(u), fu = fract(u).sub(.28);
+  const strN = mx_noise_float(vec2(ribI.mul(1.37).add(.5), v.mul(1.8))).mul(.5).add(.5);
+  const strPx = float(1).div(max(fwidth(v.mul(1.8)), 1e-4));
+  const strThr = float(1).sub(shed.mul(float(1).sub(smoothstep(.2, .4, ribPx))).mul(smoothstep(10, 24, strPx)).mul(.4));
+  const strW = smoothstep(strThr, strThr.add(.12), strN).mul(.22);
+  const streak = step(0, fu).mul(step(fu, max(strW, ribPx.mul(1.1)))).mul(step(.02, strW)).mul(ribbed);
+  // A low uneven strip at the foot (eaves) and a narrower one along the rakes.
+  // Long gentle swells with a fine ragged top, broken now and then; no humps.
+  const footN = mx_noise_float(pw.mul(.75).add(9.1)).mul(.75).add(mx_noise_float(pw.mul(7.3)).mul(.25)).mul(.5).add(.5);
+  const eave = smoothstep(.75, .95, kind), rake = smoothstep(.3, .45, kind).mul(float(1).sub(eave));
+  const footW = smoothstep(.22, .9, footN).mul(.11).add(.02).mul(step(.3, footN)).mul(eave)
+    .add(smoothstep(.45, .8, footN).mul(.06).mul(rake))
+    .mul(smoothstep(.2, .6, shed));
+  const gap = n1.mul(.03).add(.025);
+  const foot = step(gap, dist).mul(step(dist, gap.add(max(footW, px)))).mul(step(.01, footW));
+  const remains = max(max(line, streak), foot).mul(metal);
+
+  // Thin snow near the edge: greyer (over the ribs of ribbed sheets); a faint rib pattern under
+  // the whole cover; the remains on shed metal a little greyer still.
   const thin = float(1).sub(smoothstep(width, width.add(.18), dist));
-  const col = m.colorNode.mul(float(1).sub(thin.mul(rib.mul(.1).add(.1))).sub(rib.mul(.025)));
+  const col = m.colorNode.mul(float(1).sub(thin.mul(rib.mul(.1).add(.1))).sub(rib.mul(.025)))
+    .mul(float(1).sub(remains.mul(float(1).sub(step(.5, cover))).mul(.08)));
   // Cut by a discard in the colour node, not alphaTest: alpha-tested materials took 16 more draws
   // in the start view (their own shadow passes). The roof under the cover casts the same shadow.
-  m.colorNode = Fn(() => { cover.lessThan(.5).discard(); return col; })();
+  m.colorNode = Fn(() => { max(cover, remains).lessThan(.5).discard(); return col; })();
 }
 
 // Tint helpers: sRGB hex -> linear [r,g,b] for vertex colours.

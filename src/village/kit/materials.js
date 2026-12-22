@@ -107,7 +107,10 @@ function roofMaterial(kind) {
   }
   const k = float(1).sub(far.mul(.75));
   m.normalNode = slopeNormal(du.mul(k), dv.mul(k));
-  m.colorNode = snowCap(albedo.mul(mix(ao, float(1).sub(float(1).sub(ao).mul(.5)), far)), { threshold: .9 });
+  // Metal tile: no snow cap of its own; on the course steps it showed as a row of grey dots in
+  // the bare strip below the cover (the roof-snow cover, village/materials.js, carries the snow).
+  const shaded = albedo.mul(mix(ao, float(1).sub(float(1).sub(ao).mul(.5)), far));
+  m.colorNode = kind === 'metal-tile' ? shaded : snowCap(shaded, { threshold: .9 });
   m.roughnessNode = rough;
   m.metalnessNode = metal;
   m.name = `roof ${kind}`;
