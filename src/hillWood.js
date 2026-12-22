@@ -18,8 +18,8 @@ export const HILL_WOOD = {
   clump: 18, // m, groups of crowns and gaps
   crown: 5.5, // m, one crown (points 4 to 7 m apart)
   upright: 1.6, // crowns this much taller than wide
-  edge: [45, 14], // m, the two noise scales breaking a stand's edge
-  single: 9, // m, cell of a single tree beside a wood edge
+  edge: [80, 15], // m, the two noise scales breaking a stand's edge
+  single: 15, // m, cell of a single tree on a clearing
   lift: [7, 6], // m, canopy surface of the far woods: pine, leafless (trees above it: skyline.js)
 };
 
@@ -35,24 +35,27 @@ const keep = (pixel, metres) => smoothstep(.34, .2, pixel.div(metres));
 export function hillWood({ p, y, cover, leafless, pixel, slope, sunFacing, ground }) {
   const W = HILL_WOOD;
   const p3 = vec3(p.x, (y ?? float(0)).div(W.upright), p.y);
-  // Ragged edges of the stands: two noise scales on the 30 m map, each faded by its pixel size.
-  const edge = mx_noise_float(p3.div(W.edge[0])).mul(.32)
+  // Ragged edges of the stands: noise at about 80 m and 15 m, each faded by its pixel size. The
+  // wood thins out over 60 to 150 m (dens 1 -> 0): its crowns get smaller and fewer, groups and
+  // single trees stand on the snow, then single trees strewn over the clearing (singles).
+  const edge = mx_noise_float(p3.div(W.edge[0])).mul(.36).mul(keep(pixel, W.edge[0]))
     .add(mx_noise_float(p3.div(W.edge[1]).add(7.9)).mul(.16).mul(keep(pixel, W.edge[1])));
-  const wood = smoothstep(.4, .6, cover.add(edge));
-  // Single trees on the bare side within one map cell of a wood: one per 9 m cell at most.
+  const dens = smoothstep(.22, .78, cover.add(edge));
+  const wood = smoothstep(0, .12, dens);
+  // Single trees over the clearings near a wood: one per 15 m cell at most.
   const cellP = p.div(W.single), id = floor(cellP), local = fract(cellP);
   const h = mx_cell_noise_float(vec3(id, 4.1));
   const centre = vec2(fract(h.mul(17.3)), fract(h.mul(29.1))).mul(.5).add(.25);
-  const chance = smoothstep(.04, .4, cover).mul(float(1).sub(wood)).mul(.45);
-  const dotR = fract(h.mul(41.7)).mul(.08).add(.22); // 2..2.7 m radius
+  const chance = smoothstep(-.15, .3, cover.add(edge)).mul(float(1).sub(wood)).mul(.6);
+  const dotR = fract(h.mul(41.7)).mul(.05).add(.13); // 2..2.7 m radius
   const dot = smoothstep(dotR, dotR.mul(.55), local.sub(centre).length()).mul(smoothstep(h, h.add(.02), chance));
-  const singles = mix(dot, chance.mul(.2), smoothstep(.2, .34, pixel.div(W.single))); // mean: chance x area share
+  const singles = mix(dot, chance.mul(.07), smoothstep(.12, .2, pixel.div(W.single))); // mean: chance x area share
   const trees = clamp(wood.add(singles), 0, 1);
 
   // Snow between the crowns: the share by kind and sunny steepness, broken into clumps and crowns.
   const share = mix(float(W.share[0]), float(W.share[1]), leafless).add(smoothstep(.12, .32, slope).mul(sunFacing).mul(W.sunSlope));
   const clumps = mx_noise_float(p3.div(W.clump).add(1.3)).mul(1.2).add(mx_noise_float(p3.div(60).add(8.2)).mul(.3));
-  const patchy = clamp(share.mul(clumps.mul(keep(pixel, W.clump)).add(1)), 0, 1);
+  const patchy = float(1).sub(float(1).sub(clamp(share.mul(clumps.mul(keep(pixel, W.clump)).add(1)), 0, 1)).mul(dens));
   // Single crowns: dark points 4 to 7 m apart with snow between them, sharp while a crown is wider
   // than about a pixel and a half, faded to the mean where it gets under a pixel.
   const f1 = mx_worley_noise_float(p3.div(W.crown));
