@@ -1,0 +1,70 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  edgeKinds, insetPolygon, emitRoofSnow, slipOf, snowDepth, ribPeriod, meltRing, bandOf, EDGE_KIND, SLIP_SCALE,
+} from '../src/village/kit/roofSnow.js';
+
+// A gable slope 6 m along the eave, 4 m up the slope at 30 degrees: eave at y 3, ridge at y 5.
+const c = Math.cos(Math.PI / 6), s = Math.sin(Math.PI / 6);
+const slope = [[-3, 3, 2], [3, 3, 2], [3, 3 + 4 * s, 2 - 4 * c], [-3, 3 + 4 * s, 2 - 4 * c]];
+const n = [0, c, s];
+
+// Minimal builder: per-vertex colour from setColor, indexed triangles.
+function fakeBuilder() {
+  const b = { pos: [], col: [], idx: [], color: [1, 1, 1] };
+  b.setColor = v => { b.color = v; };
+  b.vertex = (x, y, z) => { b.pos.push([x, y, z]); b.col.push([...b.color]); return b.pos.length - 1; };
+  b.tri = (i, j, k) => b.idx.push([i, j, k]);
+  return b;
+}
+
+test('roof snow: edges of a slope are eave, rakes and ridge', () => {
+  assert.deepEqual(edgeKinds(slope), [EDGE_KIND.eave, EDGE_KIND.rake, EDGE_KIND.ridge, EDGE_KIND.rake]);
+});
+
+test('roof snow: the inner polygon lies the band in from every edge, smaller on small slopes', () => {
+  const { inner, band } = insetPolygon(slope, n, .35);
+  assert.equal(band, .35);
+  // Eave and ridge rows moved .35 m up and down the slope, rakes .35 m in.
+  assert.ok(Math.abs(inner[0][0] + 2.65) < 1e-9 && Math.abs(inner[1][0] - 2.65) < 1e-9);
+  assert.ok(Math.abs(inner[0][1] - (3 + .35 * s)) < 1e-9 && Math.abs(inner[2][1] - (3 + 3.65 * s)) < 1e-9);
+  const tiny = [[0, 0, 0], [.4, 0, 0], [.4, 0, -.4], [0, 0, -.4]];
+  assert.ok(insetPolygon(tiny, [0, 1, 0], .35).band <= .08 + 1e-9);
+  // A hip triangle keeps its inner points inside.
+  const hip = [[-2, 0, 0], [2, 0, 0], [0, 1, -1.5]];
+  const h = insetPolygon(hip, [0, .83, .55], .35).inner;
+  for (const p of h) assert.ok(p[1] > 0 && p[1] < 1);
+});
+
+test('roof snow: as many triangles as the old slab (top and sides), outward, data in the colour', () => {
+  const b = fakeBuilder();
+  const count = emitRoofSnow(b, slope, n, q => [q[0] / .2, q[1]], { slip: .5 });
+  assert.equal(count, 2 + 4 * 2); // the slab: 2 top + 8 sides
+  for (const [i, j, k] of b.idx) {
+    const [a, p, q] = [b.pos[i], b.pos[j], b.pos[k]];
+    const u = p.map((v, t) => v - a[t]), w = q.map((v, t) => v - a[t]);
+    const f = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+    assert.ok(f[0] * n[0] + f[1] * n[1] + f[2] * n[2] > 0, 'wound to face up the slope normal');
+  }
+  // r 0 on the outer edge, 1 inside; slip scaled so b = 1 stays "not a roof cover".
+  const outer = b.col.filter(cl => cl[0] === 0), innerC = b.col.filter(cl => cl[0] === 1);
+  assert.equal(outer.length, 8);
+  assert.ok(innerC.length > 0);
+  for (const cl of b.col) assert.ok(Math.abs(cl[2] - .5 * SLIP_SCALE) < 1e-12 && cl[2] < .95);
+  assert.ok(outer.some(cl => cl[1] === EDGE_KIND.eave) && outer.some(cl => cl[1] === EDGE_KIND.ridge));
+});
+
+test('roof snow: 3 to 8 cm, slip by sheet and pitch, rib pitch by sheet, melt ring round a stack', () => {
+  assert.equal(snowDepth(0), .03);
+  assert.ok(Math.abs(snowDepth(1) - .08) < 1e-12);
+  assert.equal(slipOf('roof-slate', .87), 0);
+  assert.equal(slipOf('roof-profiled', .87), .55);
+  assert.equal(slipOf('roof-seam', .34), 1);
+  assert.ok(bandOf(1) > bandOf(0));
+  assert.equal(ribPeriod('roof-corrugated'), .076);
+  assert.equal(ribPeriod('unknown'), .2);
+  const ring = meltRing(10, -4, .5);
+  assert.equal(ring.length, 10);
+  for (const [x, z] of ring) { const r = Math.hypot(x - 10, z + 4); assert.ok(r >= .5 - 1e-9 && r <= .7 + 1e-9); }
+  assert.deepEqual(meltRing(10, -4, .5), ring); // by place, no random draw
+});

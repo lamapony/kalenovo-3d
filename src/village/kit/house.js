@@ -10,6 +10,7 @@ import { lin, jitter } from '../materials.js';
 import { context, groundStats, wallFrames, T, RY, S, mul, basis } from '../house.js';
 import { season } from '../../season.js';
 import { nalichnikType, nalichnikParts, NALICHNIK_TYPES } from './nalichniki.js';
+import { emitRoofSnow, edgeKinds, slipOf, snowDepth, ribPeriod, meltRing } from './roofSnow.js';
 import { resolveHouse, roofGeometry, ridgeToHouse, windowSlots, boardPolygons, hashString, annexFootprint, chimneyPositions, PLATE_LIFT } from './spec.js';
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -523,17 +524,12 @@ function buildRoof(ctx, spec, rg, deco, random) {
     so.setColor(soffitC);
     fan(so, p, p.map(uvOf), scl(n, -1));
     if (!season.summer && n[1] > .28) {
-      // Steep slopes (mansard) hold only a thin crust of first snow.
-      const st = n[1] > .55 ? .13 + random() * .06 : .045;
-      const sn = p.map(q => add(add(q, scl(sub(centre, q), .025)), scl(n, t + st)));
-      const base = p.map(q => add(add(q, scl(sub(centre, q), .02)), scl(n, t)));
-      const sb = ctx.b('snow');
-      sb.setColor([1, 1, 1]);
-      fan(sb, sn, sn.map(uvOf), n);
-      for (let i = 0; i < sn.length; i++) {
-        const j = (i + 1) % sn.length, mid = scl(add(base[i], base[j]), .5);
-        fan(sb, [base[i], base[j], sn[j], sn[i]], [[0, 0], [1, 0], [1, .1], [0, .1]], sub(mid, centre));
-      }
+      // The first snow: a thin cover with an uneven edge (roofSnow.js); steep slopes (mansard)
+      // a thinner crust. The one random draw of the old slab stays.
+      const st = n[1] > .55 ? snowDepth(random()) : .025;
+      const key = keyOverride ?? roofKey, P = ribPeriod(key);
+      const sn = p.map(q => add(q, scl(n, t + st)));
+      emitRoofSnow(ctx.b('snow'), sn, n, q => { const [u, v] = uvOf(q); return [u / P, v]; }, { kinds: edgeKinds(p), slip: slipOf(key, n[1]) });
     }
   };
   const endTint = spec.roof.endColor ? lin(spec.roof.endColor) : null;
@@ -813,6 +809,7 @@ function roofYAt(spec, rg, x, z) {
 // down to the roof.
 function metalFlue(ctx, spec, rg, at, random) {
   const { x, z } = at, ys = roofYAt(spec, rg, x, z), top = Math.max(ys + .9, rg.ridgeY + .45) + random() * .35;
+  chimneyMelt(ctx, spec, rg, x, z, .3);
   const r = .065 + random() * .02, baseDrop = spec.chimneyColor ? .35 : .1, len = top - ys + baseDrop;
   const painted = !!spec.chimneyColor, mat = painted ? 'paintedMetal' : 'darkMetal';
   const steel = random() < .7, tone = painted ? lin(spec.chimneyColor) : steel ? [1.9, 1.9, 1.95] : [.55, .55, .55];
@@ -854,8 +851,24 @@ function chimney(ctx, spec, rg, random) {
   return spots.map(at => brickChimney(ctx, spec, rg, at, random))[0];
 }
 
+// Bare roof round a chimney or flue in winter (the warm stack melts the first snow): an uneven
+// ring of the roof's own sheet just over the snow cover. Gable roofs only (roofYAt is their plane).
+function chimneyMelt(ctx, spec, rg, x, z, r0) {
+  if (season.summer || rg.shape !== 'gable') return;
+  const key = `roof-${spec.roof.material}`, lift = .09;
+  const b = ctx.b(key);
+  b.setColor(lin(spec.roof.color));
+  const ring = meltRing(x, z, r0).map(([px, pz]) => [px, roofYAt(spec, rg, px, pz) + lift, pz]);
+  const c = [x, roofYAt(spec, rg, x, z) + lift, z], uv = q => [q[0], q[2]];
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], d = ring[(i + 1) % ring.length];
+    b.triangle([c, d, a], [uv(c), uv(d), uv(a)]);
+  }
+}
+
 function brickChimney(ctx, spec, rg, at, random) {
   const x = at.x, z = at.z, y0 = spec.wallH - .3, top = rg.ridgeY + (spec.chimneyColor ? .55 : .6 + random() * .2);
+  chimneyMelt(ctx, spec, rg, x, z, .5);
   if (spec.chimneyColor) {
     // Metal-clad painted chimney matching the roof (east/015 N house 45).
     const c = lin(spec.chimneyColor), b = ctx.b('paintedMetal');
@@ -1523,9 +1536,9 @@ export function buildKitOutbuilding(B, ground, r) {
     so.setColor(metalGarage ? lin(r.roofColor ?? wallHex).map(v => v * .8) : [.12, .1, .085]);
     fan(so, pts, pts.map(q => [q[0], q[2]]), scl(n, -1));
     if (!season.summer && n[1] > .55) {
-      const sb = ctx.b('snow');
-      sb.setColor([1, 1, 1]);
-      fan(sb, top.map(q => add(q, scl(n, .13))), top.map(q => [q[0], q[2]]), n);
+      // The first snow as on the houses (roofSnow.js), 5.5 cm, no random draw.
+      const P = ribPeriod(roofMat);
+      emitRoofSnow(ctx.b('snow'), top.map(q => add(q, scl(n, snowDepth(.5)))), n, q => [dot(sub(q, o), eave) / P, -dot(sub(q, o), down)], { slip: slipOf(roofMat, n[1]) });
     }
   }
   for (const gw of rg.gableWalls) {

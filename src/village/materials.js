@@ -2,11 +2,12 @@
 import * as THREE from 'three/webgpu';
 import {
   texture, uv, vec2, vec3, float, mix, smoothstep, normalWorld, positionWorld, vertexColor, normalMap,
-  uniform, color, mx_noise_float, fract, clamp,
+  uniform, color, mx_noise_float, fract, clamp, cos, min, step, Fn,
 } from 'three/tsl';
 import { textureSet } from '../textures.js';
 import { season } from '../season.js';
 import { glassDay, lampGlow } from './glass.js';
+import { EDGE_BAND, EDGE_SLIP, SLIP_SCALE } from './kit/roofSnow.js';
 
 export const SNOW_COLOR = '#eef2f6';
 
@@ -63,9 +64,11 @@ export function createVillageMaterials() {
     }),
     metal: pbrMaterial({ set: 'metal', scale: [1.1, 1.1], tintNode: tint, metalness: .45, roughness: .85, roughnessBias: .05, name: 'metal roof' }),
     slate: pbrMaterial({ set: 'slate', scale: [1.5, 1.5], tintNode: tint, roughness: 1, normalScale: 1.4, name: 'slate roof' }),
-    snow: pbrMaterial({ set: 'snow', scale: [2.4, 2.4], tintNode: vec3(1.02, 1.03, 1.06), roughness: .9, normalScale: .8, name: 'roof snow' }),
+    // World-planar texture: the roof cover's uv counts the ribs of the sheet under it (roofSnowEdge).
+    snow: pbrMaterial({ set: 'snow', scale: [2.4, 2.4], uvNode: positionWorld.xz, tintNode: vec3(1.02, 1.03, 1.06), roughness: .9, normalScale: .8, name: 'roof snow' }),
     brick: pbrMaterial({ set: 'brick', scale: [1.1, 1.1], tintNode: tint, snow: true, snowThreshold: .8, name: 'brick' }),
   };
+  if (!season.summer) roofSnowEdge(mats.snow);
   // Plinth concrete: procedural, no texture needed.
   const concrete = new THREE.MeshStandardNodeMaterial({ roughness: 1 });
   const cn = mx_noise_float(positionWorld.mul(1.9)).mul(.08).add(mx_noise_float(positionWorld.mul(9)).mul(.04));
@@ -99,6 +102,33 @@ export function createVillageMaterials() {
   mats.dark = dark;
 
   return { mats, lights };
+}
+
+// The first snow on roofs (kit/roofSnow.js writes the vertex colour): r = 0 on the slope's edge,
+// 1 a band in; g = edge kind (ridge 0, rake .5, eave 1); b = slip x SLIP_SCALE. uv.x counts the ribs of the
+// sheet below (1 per rib). The cover stops short of the edge by an uneven, world-fixed width:
+// 3..20 cm at eaves, less at rakes, a few cm at the ridge; slippery roofs show more roof and
+// patches where the snow slid; the ribs show as teeth and as thin, darker snow near the edge.
+// Other snow (chimney caps, canopies) has vertex colour 1 and stays whole.
+function roofSnowEdge(m) {
+  const vc = vertexColor(), kind = vc.g, slip = clamp(vc.b.div(SLIP_SCALE), 0, 1).mul(step(vc.b, .95));
+  const band = float(EDGE_BAND).add(slip.mul(EDGE_SLIP)), dist = vc.r.mul(band);
+  const pw = positionWorld;
+  const n1 = mx_noise_float(pw.mul(3.3)).mul(.6).add(mx_noise_float(pw.mul(11)).mul(.4)).mul(.5).add(.5);
+  const n2 = mx_noise_float(pw.mul(.9).add(5.3)).mul(.5).add(.5);
+  const rib = cos(uv().x.mul(Math.PI * 2)).mul(.5).add(.5);
+  const width = min(n1.mul(.17).add(.03).mul(kind.mul(.65).add(.35))
+    .add(slip.mul(smoothstep(.35, .75, n2).mul(.3).add(.06)))
+    .add(rib.mul(.05).mul(smoothstep(.2, .6, kind))), band.mul(.85));
+  // Steep or smooth metal slopes (slip over .8): the cover breaks into patches that stuck.
+  const patches = smoothstep(.8, 1, slip).mul(float(1).sub(smoothstep(.36, .44, mx_noise_float(pw.mul(1.4).add(2.7)).mul(.5).add(.5))));
+  const cover = smoothstep(width.sub(.008), width.add(.008), dist).sub(patches);
+  // Thin snow near the edge: greyer over the ribs; a faint rib pattern under the whole cover.
+  const thin = float(1).sub(smoothstep(width, width.add(.18), dist));
+  const col = m.colorNode.mul(float(1).sub(thin.mul(rib.mul(.1).add(.1))).sub(rib.mul(.025)));
+  // Cut by a discard in the colour node, not alphaTest: alpha-tested materials took 16 more draws
+  // in the start view (their own shadow passes). The roof under the cover casts the same shadow.
+  m.colorNode = Fn(() => { cover.lessThan(.5).discard(); return col; })();
 }
 
 // Tint helpers: sRGB hex -> linear [r,g,b] for vertex colours.

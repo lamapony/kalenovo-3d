@@ -6,6 +6,7 @@ import { randomGenerator } from '../geo.js';
 import { trimTemplates } from './templates.js';
 import { lin, jitter } from './materials.js';
 import { season } from '../season.js';
+import { emitRoofSnow, slipOf, snowDepth, ribPeriod, EDGE_KIND } from './kit/roofSnow.js';
 
 export const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const T = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
@@ -203,7 +204,7 @@ function gableRoof(ctx, { w, d, H, ridge, pitch, eave = .45, gov = .4, roofMat, 
   const hs = (ridge === 'z' ? w : d) / 2 + wallOut, lr = (ridge === 'z' ? d : w) + 2 * (gov + wallOut);
   const ta = Math.tan(pitch), ca = Math.cos(pitch), sa = Math.sin(pitch);
   const Hr = H + .1, ridgeY = Hr + hs * ta, eaveY = Hr - eave * ta, Ls = (hs + eave) / ca, t = .045;
-  const snowT = .16 + random() * .08;
+  const snowT = random(); // depth draw of the cover (snowDepth)
   for (const s of [-1, 1]) {
     const midA = s * (hs + eave) / 2, midY = (ridgeY + eaveY) / 2;
     const origin = across.clone().multiplyScalar(midA).addScaledVector(up, midY);
@@ -217,14 +218,16 @@ function gableRoof(ctx, { w, d, H, ridge, pitch, eave = .45, gov = .4, roofMat, 
     const soffit = ctx.b('planks', mul(F, T(0, -.02, 0)));
     soffit.setColor([.2, .17, .14]);
     soffit.box(lr - .02, .03, Ls - .02, 0, 0, 0, { faces: ['ny', 'px', 'nx'] });
-    // Snow slab from just below the ridge toward (and past) the eave, with a rounded cornice.
-    const start = -Ls / 2 + .07, end = -Ls / 2 + Ls * snowCover + (snowCover >= 1 ? .06 : 0);
-    if (end - start > .4 && !season.summer) {
-      const sn = ctx.b('snow', mul(F, T(0, t + snowT / 2 - .01, zSign * (start + end) / 2)));
-      sn.setColor([1, 1, 1]);
-      sn.box(lr - .06, snowT, end - start, 0, 0, 0, { uo: random() * 4, vo: random() * 4 });
-      const cornice = ctx.b('snow', mul(F, T(0, t + snowT * .45, zSign * end)));
-      cornice.log(-lr / 2 + .03, lr / 2 - .03, 0, 0, snowT * .55, snowT * .5, { segments: 6, caps: [true, true] });
+    // The first snow (kit/roofSnow.js) from the ridge toward the eave (part way on a metal roof
+    // the snow slid from): a thin cover with an uneven edge. The old slab's random draws stay.
+    const start = -Ls / 2, end = -Ls / 2 + Ls * snowCover;
+    if (Ls * snowCover + (snowCover >= 1 ? .06 : 0) - .07 > .4 && !season.summer) {
+      const du = random(), dv = random();
+      const P = ribPeriod(roofMat), lift = t + snowDepth(snowT), xh = lr / 2 - .03;
+      const pts = [[-xh, lift, zSign * start], [xh, lift, zSign * start], [xh, lift, zSign * end], [-xh, lift, zSign * end]];
+      const kinds = [EDGE_KIND.ridge, EDGE_KIND.rake, EDGE_KIND.eave, EDGE_KIND.rake];
+      const slip = Math.max(slipOf(roofMat, ca), snowCover < 1 ? .6 : 0);
+      emitRoofSnow(ctx.b('snow', F), pts, [0, 1, 0], q => [(q[0] + du * 4) / P, q[2] + dv * 4], { kinds, slip });
     }
     // Fascia board along the eave.
     const fascia = ctx.b('painted', basis(across.clone().multiplyScalar(s * (hs + eave - .02)).addScaledVector(up, eaveY - .05), along, up));
@@ -277,11 +280,10 @@ function shedRoof(ctx, local, { w, d, yHigh, yLow, over = .3, roofMat, roofTint,
   so.setColor([.2, .17, .14]);
   so.box(w + 2 * over - .02, .03, L - .02, 0, 0, 0, { faces: ['ny'] });
   if (snow && !season.summer) {
-    const st = .15 + random() * .06;
-    const sn = ctx.b('snow', mul(F, T(0, t + st / 2 - .01, .03)));
-    sn.box(w + 2 * over - .08, st, L - .04, 0, 0, 0, { uo: random() * 4 });
-    const cornice = ctx.b('snow', mul(F, T(0, t + st * .45, L / 2)));
-    cornice.log(-(w + 2 * over) / 2 + .04, (w + 2 * over) / 2 - .04, 0, 0, st * .5, st * .5, { segments: 6 });
+    // The first snow (kit/roofSnow.js); the old slab's two random draws stay.
+    const st = snowDepth(random()), du = random(), P = ribPeriod(roofMat), xh = (w + 2 * over) / 2 - .04, zh = L / 2;
+    const pts = [[-xh, t + st, -zh], [xh, t + st, -zh], [xh, t + st, zh], [-xh, t + st, zh]];
+    emitRoofSnow(ctx.b('snow', F), pts, [0, 1, 0], q => [(q[0] + du * 4) / P, q[2]], { kinds: [EDGE_KIND.ridge, EDGE_KIND.rake, EDGE_KIND.eave, EDGE_KIND.rake], slip: slipOf(roofMat, Math.cos(a)) });
   }
 }
 
