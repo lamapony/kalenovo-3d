@@ -134,3 +134,16 @@ test('real curb: one continuous drawn line, neighbouring tops meet within 1 cm, 
   assert.ok(worstOld > .02, `the street has slopes the old level pieces showed as steps (${worstOld})`);
   assert.ok(Math.abs(top(...runs.curbs[0].pts[5]) - ground(...runs.curbs[0].pts[5]) - CURB.top) < .005);
 });
+
+// Review fix: height() is the allocation-free path; sample() reports the same top and its parts.
+test('walk surface: height equals sample().y on the real street', () => {
+  const s = createPaths(features, meta, ground, { walkway }).walkSurface({ curbs });
+  let n = 0;
+  for (let x = -40; x <= 260; x += 1.37) for (let z = 150; z <= 320; z += 1.13) {
+    const h = s.height(x, z), p = s.sample(x, z);
+    assert.equal(h, p.y);
+    assert.equal(p.y, Math.max(p.ground, p.ribbon, p.curb));
+    n++;
+  }
+  assert.ok(n > 10000);
+});

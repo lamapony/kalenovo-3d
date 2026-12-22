@@ -84,7 +84,10 @@ export function createWalkSurface(specs, ground, { curbs = [], cell = 4 } = {}) 
     }
     return best;
   }
-  function sample(x, z) {
+  // Highest drawn top at (x, z); the parts of the last call stay in `last` (no allocation, the
+  // dog, cars, actors and contact shadows call this many times a frame).
+  const last = { ground: 0, ribbon: -Infinity, curb: -Infinity };
+  function height(x, z) {
     const g = ground(x, z);
     let y = g, ribbon = -Infinity, curb = -Infinity;
     const list = grid.get(Math.floor(x / cell) * 65536 + Math.floor(z / cell));
@@ -102,8 +105,9 @@ export function createWalkSurface(specs, ground, { curbs = [], cell = 4 } = {}) 
     }
     if (ribbon > y) y = ribbon;
     if (curb > y) y = curb;
-    return { y, ground: g, ribbon, curb };
+    last.ground = g; last.ribbon = ribbon; last.curb = curb;
+    return y;
   }
-  const height = (x, z) => sample(x, z).y;
+  const sample = (x, z) => { const y = height(x, z); return { y, ground: last.ground, ribbon: last.ribbon, curb: last.curb }; };
   return { height, lift: (x, z) => height(x, z) - ground(x, z), sample, stats: () => ({ slabs, pieces, cells: grid.size }) };
 }

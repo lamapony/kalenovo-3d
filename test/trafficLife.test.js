@@ -529,3 +529,32 @@ test('life.dispose stops the horn (the shared engine owns and closes the AudioCo
     if (prevAudio === undefined) delete globalThis.AudioContext; else globalThis.AudioContext = prevAudio;
   }
 });
+
+// Review fix: car contact shadows are packed after the step, at the pose the car meshes draw.
+test('contact shadows under the cars match this frame\'s pose (moving, and the first lifeFreeze frame)', () => {
+  const shadowsAt = life => {
+    const m = life.group.children.find(o => o.name === 'life contact shadows'), a = m.geometry.getAttribute('csA');
+    return Array.from({ length: m.count }, (_, i) => [a.getX(i), a.getZ(i)]);
+  };
+  const hasShadow = (list, i) => list.some(([x, z]) => Math.hypot(x - i.x, z - i.z) < .01);
+  const camera = new THREE.PerspectiveCamera(64, 16 / 9, .2, 16000);
+  camera.position.set(spawn.x, 1.6, spawn.z);
+  camera.lookAt(spawn.x + view.fx, 1.6, spawn.z + view.fz);
+  camera.updateMatrixWorld();
+  const life = createLife({ params: { ...base, sound: 0 }, meta, osm, ground: flat });
+  let moved = 0;
+  for (let k = 0; k < 120; k++) {
+    const before = life.traffic.vehicles.map(v => [v.instance.x, v.instance.z]);
+    life.update(1 / 60, camera);
+    const list = shadowsAt(life);
+    life.traffic.vehicles.forEach((v, j) => {
+      if (Math.hypot(v.instance.x - before[j][0], v.instance.z - before[j][1]) > 1e-4) moved++;
+      if (Math.hypot(v.instance.x - camera.position.x, v.instance.z - camera.position.z) < 50) assert.ok(hasShadow(list, v.instance), `frame ${k}: car ${j} shadow trails its pose`);
+    });
+  }
+  assert.ok(moved > 0, 'no car moved');
+  const frozen = createLife({ params: { ...base, sound: 0, lifeFreeze: 20 }, meta, osm, ground: flat });
+  frozen.update(1 / 60, camera);
+  const list = shadowsAt(frozen);
+  for (const v of frozen.traffic.vehicles) if (Math.hypot(v.instance.x - camera.position.x, v.instance.z - camera.position.z) < 50) assert.ok(hasShadow(list, v.instance), 'first frozen frame: shadow at the old pose');
+});

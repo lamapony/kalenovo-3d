@@ -261,9 +261,10 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       // Drawn only while controlled and not in its eye view; the idle dog is hidden and blocks nothing.
       if (dogs) dogs.update([player.instance(states[0], dogActive && !activeControls.camera?.eye)]);
       if (camera) { eye.x = camera.position.x; eye.z = camera.position.z; }
-      // Contact shadows: the dog and the cars here, the actors in drawActors (at their drawn pose).
-      drawContacts(dogActive && !activeControls.camera?.eye);
-      if (!(traffic || actors)) contacts?.end();
+      // Contact shadows: the dog and the cars in drawContacts, the actors in drawActors (at their
+      // drawn pose), all after this frame's step so they never trail the cars.
+      const dogShadow = dogActive && !activeControls.camera?.eye;
+      if (!(traffic || actors)) { drawContacts(dogShadow); contacts?.end(); }
       if (traffic || actors) {
         // The car stops for the active controller: the dog when controlled, else the walker (camera).
         const at = dogActive ? player.state : camera?.position;
@@ -285,6 +286,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
           simClock = freeze; simTime.value = freeze;
           frozen = true;
         }
+        drawContacts(dogShadow);
         if (vehicles) drawVehicles();
         if (actors) drawActors();
         contacts?.end();
