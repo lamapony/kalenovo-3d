@@ -1,0 +1,466 @@
+// The real forest's stands (src/forestPlace.js places them from the map): trees every 5 to 6 m,
+// so the crowns close as in the air photos. More than 100,000 trees, so distance decides what is
+// drawn, per tree, with a screen dither between the levels (LEVELS):
+//   full tree (Scots pine, birch, larch) -> reduced tree -> impostor -> the terrain's canopy
+//   surface (terrainMaterial.js), which stands at crown height from SURFACE on.
+// Chunks of STAND.chunk m are planted and built when the camera comes near (a few per frame,
+// nearest first; everything the first frame needs before it), then shown or hidden by distance.
+import * as THREE from 'three/webgpu';
+import {
+  attribute, cameraPosition, color, dot, float, fract, floor, mix, mx_noise_float, normalWorld, normalViewGeometry, positionGeometry,
+  screenCoordinate, smoothstep, step, texture, uv, vec2, vec3, varying, vertexColor, max, clamp, abs, cameraViewMatrix, vec4,
+} from 'three/tsl';
+import { randomGenerator } from './geo.js';
+import { KIND, LEVELS, STAND, plantChunk, chunkDistance, chunkLevels } from './forestPlace.js';
+import { SNOW_COLOR } from './village/materials.js';
+import { addSnowFill } from './village/snowFill.js';
+
+const UP = new THREE.Vector3(0, 1, 0);
+// Nominal heights of the built models; instances scale to their own height.
+export const MODEL_H = { pine: 18, birch: 13, larch: 16 };
+
+// ---------------------------------------------------------------- geometry ----
+
+// Cards and tubes collect into flat arrays: position, normal, uv, colour (r = how far out in the
+// crown 0..1, g = kind tint 0 pine 1 leafless, b = 1 on wood).
+function sink() { return { pos: [], nor: [], uv: [], col: [] }; }
+function toGeometry(s) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(s.pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(s.nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(s.uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(s.col, 3));
+  g.computeBoundingSphere();
+  return g;
+}
+// A tube from a to b (radius r0 -> r1), `sides` sides; uv on the solid wood strip of the card
+// textures (u < 1/16), so wood and cards share one material and one draw.
+function tube(s, a, b, r0, r1, sides, rgb) {
+  const d = new THREE.Vector3().subVectors(b, a).normalize();
+  const t = Math.abs(d.y) < .9 ? new THREE.Vector3(0, 1, 0).cross(d).normalize() : new THREE.Vector3(1, 0, 0).cross(d).normalize();
+  const w = new THREE.Vector3().crossVectors(d, t);
+  const ring = (c, r, k) => { const a2 = k / sides * Math.PI * 2, n = t.clone().multiplyScalar(Math.cos(a2)).addScaledVector(w, Math.sin(a2)); return [c.clone().addScaledVector(n, r), n]; };
+  for (let k = 0; k < sides; k++) {
+    const [p0, n0] = ring(a, r0, k), [p1, n1] = ring(a, r0, k + 1), [p2, n2] = ring(b, r1, k + 1), [p3, n3] = ring(b, r1, k);
+    for (const [p, n, v] of [[p0, n0, 0], [p1, n1, 0], [p2, n2, 1], [p0, n0, 0], [p2, n2, 1], [p3, n3, 1]]) {
+      s.pos.push(p.x, p.y, p.z); s.nor.push(n.x, n.y, n.z); s.uv.push(.03, v); s.col.push(rgb[0], rgb[1], rgb[2]);
+    }
+  }
+}
+// A card from base point o along direction d (length len), width wid, rolled by roll about d.
+// Normals bend out of the crown (from axisAt(y)) and up: the crown lights as a volume, both faces
+// alike. out: 0..1 how far out in the crown (inner cards darker).
+function card(s, o, d, len, wid, roll, out, tint, axisAt) {
+  const side0 = Math.abs(d.y) < .95 ? new THREE.Vector3(0, 1, 0).cross(d).normalize() : new THREE.Vector3(1, 0, 0);
+  const side = side0.applyAxisAngle(d, roll);
+  const quad = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => {
+    const p = o.clone().addScaledVector(d, u * len).addScaledVector(side, (v - .5) * wid);
+    const c = axisAt(p.y), n = new THREE.Vector3(p.x - c.x, 0, p.z - c.z);
+    const l = n.length() || 1;
+    n.multiplyScalar(1 / l).add(new THREE.Vector3(0, .75, 0)).normalize();
+    return { p, n, u: .125 + .875 * u, v };
+  });
+  for (const i of [0, 1, 2, 0, 2, 3]) {
+    const q = quad[i];
+    s.pos.push(q.p.x, q.p.y, q.p.z); s.nor.push(q.n.x, q.n.y, q.n.z); s.uv.push(q.u, q.v); s.col.push(out, tint, 0);
+  }
+}
+const dir = (a, up) => new THREE.Vector3(Math.cos(a), up, Math.sin(a)).normalize();
+
+// Scots pine, MODEL_H tall: a slightly bent trunk bare to crownBase (about half the height in a
+// stand, lower at the edge), whorls of boughs with gaps (sky shows through the crown), each bough
+// a visible limb with small needle clusters on its outer part; old trees (flat) keep their reach
+// to the top: a flat, broad crown. reduced: a few large cards on the same boughs.
+export function pineModel(seed, { edge = false, flat = false, reduced = false } = {}) {
+  const random = randomGenerator(seed), H = MODEL_H.pine, s = sink();
+  const bend = (random() - .5) * .7, axisAt = y => new THREE.Vector3(Math.sin(y / H * 2.2) * bend, y, 0);
+  const crownBase = H * (edge ? .28 + random() * .1 : .5 + random() * .1);
+  // Trunk: dark below, orange above (material by height); thinner to the top.
+  const segs = reduced ? 1 : 5, sides = reduced ? 4 : 6;
+  for (let i = 0; i < segs; i++) {
+    // Segments meet (a gap showed the tube's dark inside as a black ring); the top one stops short.
+    const y0 = H * i / segs, y1 = H * (i + 1) / segs * (i === segs - 1 ? .97 : 1);
+    tube(s, axisAt(y0), axisAt(y1), .3 * (1 - y0 / H * .75), .3 * (1 - y1 / H * .75), sides, [0, 0, 1]);
+  }
+  const whorls = reduced ? 5 : 8 + Math.floor(random() * 3);
+  for (let i = 0; i < whorls; i++) {
+    const t = (i + random() * .4) / whorls, y = crownBase + t * (H - crownBase - .8);
+    const nb = 3 + Math.floor(random() * 3), spin = random() * Math.PI * 2;
+    for (let k = 0; k < nb; k++) {
+      if (!reduced && random() < .18) continue;
+      const a = spin + k / nb * Math.PI * 2 + (random() - .5) * .8;
+      const shape = flat ? .85 + .3 * Math.sin(Math.min(1, t * 1.25) * Math.PI * .5) - t * t * .35 : 1 - t * .65;
+      const reach = (1.5 + random() * 1.5) * shape * (edge ? 1.2 : 1);
+      const rise = flat ? .05 : .2 - t * .12;
+      const c = axisAt(y), tip = c.clone().addScaledVector(dir(a, rise), reach);
+      if (reduced) {
+        // Two crossed big cards from the middle of the bough outwards.
+        const o = c.clone().addScaledVector(dir(a, rise), reach * .15);
+        for (const roll of [0, Math.PI / 2]) card(s, o, dir(a + (random() - .5) * .3, rise - .05), reach * 1.15, 1.9 + reach * .4, roll, .8, 0, axisAt);
+        continue;
+      }
+      tube(s, c, tip, .08, .03, 3, [0, 0, 1]);
+      // Needle masses on the outer part of the bough: clusters of cards fanned round it.
+      const nc = reach > 2.2 ? 3 : 2;
+      for (let j = 0; j < nc; j++) {
+        const f = .4 + .6 * (j + random() * .4) / nc, o = c.clone().lerp(tip, f);
+        const size = 1.05 + random() * .45 + reach * .1;
+        for (let q = 0; q < 4; q++) {
+          const d = dir(a + (random() - .5) * 1.8, rise - .05 + (random() - .5) * .6);
+          card(s, o.clone().addScaledVector(d, -size * .4), d, size, size * .7, (random() - .5) * 1.2 + (q % 2 ? Math.PI / 2 : 0), Math.min(1, f * reach / 2.4 + .2), 0, axisAt);
+        }
+      }
+    }
+  }
+  // The leader: an upright tuft.
+  const top = axisAt(H - .9);
+  for (let q = 0; q < (reduced ? 1 : 3); q++) card(s, top, dir(q * 2.1, 3), 1.2, .7, q, 1, 0, axisAt);
+  return toGeometry(s);
+}
+
+// Larch, leafless in winter: a narrow brown-grey cone of fine twigs (twig cards up and out from a
+// thin trunk running to the top), as among the pines in the air photos.
+export function larchModel(seed, { reduced = false } = {}) {
+  const random = randomGenerator(seed), H = MODEL_H.larch, s = sink();
+  const axisAt = y => new THREE.Vector3(0, y, 0), base = H * (.25 + random() * .1);
+  tube(s, axisAt(0), axisAt(H * .98), .24, .03, reduced ? 4 : 6, [.36, .3, .26]);
+  const whorls = reduced ? 4 : 12 + Math.floor(random() * 3);
+  for (let i = 0; i < whorls; i++) {
+    const t = (i + random() * .5) / whorls, y = base + t * (H - base - .6), nb = reduced ? 3 : 3 + Math.floor(random() * 2), spin = random() * 6.28;
+    for (let k = 0; k < nb; k++) {
+      const a = spin + k / nb * Math.PI * 2 + (random() - .5) * .6, reach = (1 - t * .85) * (1.6 + random() * .6) * (reduced ? 1.25 : 1);
+      card(s, axisAt(y), dir(a, .35 + random() * .3), reach * 1.1, reach * .9, Math.PI / 2 + (random() - .5) * .6, .3 + .7 * (1 - t * .3), 1, axisAt);
+    }
+  }
+  return toGeometry(s);
+}
+
+// Birch, leafless in winter: a white trunk dividing into steep limbs, a purple-brown haze of twig
+// cards round the limbs' outer half (an oval crown, open below). reduced: trunk plus a few cards.
+export function birchModel(seed, { reduced = false } = {}) {
+  const random = randomGenerator(seed), H = MODEL_H.birch, s = sink();
+  const lean = new THREE.Vector3((random() - .5) * .6, 0, (random() - .5) * .6);
+  const axisAt = y => new THREE.Vector3(lean.x * (y / H) ** 2, y, lean.z * (y / H) ** 2);
+  const white = [.82, .8, .76];
+  tube(s, axisAt(0), axisAt(H * .55), .17, .11, reduced ? 4 : 7, white);
+  tube(s, axisAt(H * .55), axisAt(H * .95), .11, .04, reduced ? 3 : 5, white);
+  const nb = reduced ? 4 : 7 + Math.floor(random() * 3);
+  for (let i = 0; i < nb; i++) {
+    const y = H * (.38 + .5 * i / nb), a = random() * Math.PI * 2, len = (2.4 + random() * 1.6) * (1 - i / nb * .4);
+    const start = axisAt(y), d = dir(a, .9 + random() * .6), end = start.clone().addScaledVector(d, len);
+    if (!reduced) tube(s, start, end, .06, .02, 3, white);
+    for (let k = 0; k < (reduced ? 2 : 3); k++) {
+      const o = start.clone().lerp(end, .35 + k * .22), cd = dir(a + (random() - .5) * 1.2, 1 + random() * .8);
+      card(s, o, cd, 2.2 + random() * .8, 1.6 + random() * .6, random() * Math.PI, .4 + k * .3, 1, axisAt);
+    }
+  }
+  card(s, axisAt(H * .8), dir(random() * 6.28, 4), 2.6, 1.8, 0, 1, 1, axisAt);
+  return toGeometry(s);
+}
+
+// Impostor: two crossed upright cards and a flat one at crown height (from above the crowns
+// close). Unit size: x, z in -0.5..0.5, y 0..1, scaled per instance by the shader.
+function impostorGeometry() {
+  const pos = [], uvs = [], idx = [];
+  for (const [ax, az] of [[1, 0], [0, 1]]) {
+    const b = pos.length / 3;
+    for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { pos.push((u - .5) * ax, v, (u - .5) * az); uvs.push(u, v); }
+    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  }
+  const b = pos.length / 3;
+  for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { pos.push(u - .5, .72, v - .5); uvs.push(u, v + 2); }
+  idx.push(b, b + 2, b + 1, b, b + 3, b + 2);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(pos.length / 3).fill([0, 1, 0]).flat(), 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(idx);
+  return g;
+}
+
+// --------------------------------------------------------------- materials ----
+
+// Interleaved gradient noise of the screen pixel: the dither between levels.
+const dither = () => fract(float(52.9829189).mul(fract(dot(screenCoordinate.xy, vec2(.06711056, .00583715)))));
+// Distance from the camera to the tree's crown (instance attribute tree = x, y, z, kind + seed).
+const treeDistance = () => varying(cameraPosition.sub(attribute('tree', 'vec4').xyz.add(vec3(0, 9, 0))).length());
+// Visible share of a level between the band it takes over from (lo) and the one it hands to (hi).
+function levelMask(lo, hi) {
+  const d = treeDistance(), n = dither();
+  const sLo = lo ? smoothstep(lo[0], lo[1], d) : float(0), sHi = hi ? smoothstep(hi[0], hi[1], d) : float(0);
+  return (lo ? step(n, sLo.sub(1e-4)) : float(1)).mul(step(sHi, n));
+}
+
+// Winter needle colour: dark, about L 25..40 in the sun and L 8..18 inside the crown (a real
+// spruce in a sunny village photo: L 14, C 8, h 104); first snow dusts the upper side of the
+// outer boughs only (at most ~15 % of a crown from the side, ~25 % from above).
+export function standMaterials({ needleTex, twigTex, leafTex, summer }) {
+  const variation = attribute('tree', 'vec4').w.fract().mul(.25).add(.88);
+  const make = (alphaTest = .45) => new THREE.MeshStandardNodeMaterial({ roughness: .9, side: THREE.DoubleSide, alphaTest });
+  const out = attribute('color', 'vec3').x, isWood = attribute('color', 'vec3').z;
+  const inner = mix(float(.35), float(1), smoothstep(.1, .9, out));
+  const snowNoise = mx_noise_float(positionGeometry.mul(1.3).add(attribute('tree', 'vec4').w.mul(31)));
+  const snowK = (amount) => smoothstep(.62, .9, normalWorld.y.add(snowNoise.mul(.3))).mul(smoothstep(.55, .95, out)).mul(amount);
+
+  const pines = {};
+  for (const [level, lo, hi] of [['full', null, LEVELS.full], ['reduced', LEVELS.full, LEVELS.reduced]]) {
+    const m = make();
+    const t = texture(needleTex, uv());
+    // Wood: dark grey-brown below, thin orange bark in the upper trunk (Scots pine).
+    // Height above the tree's foot (merged meshes are in world space).
+    const orange = smoothstep(7, 12, positionGeometry.y.sub(attribute('tree', 'vec4').y));
+    const wood = mix(vec3(.075, .06, .05), vec3(.32, .16, .08), orange).mul(variation);
+    const needle = t.rgb.dot(vec3(.3, .59, .11)).mul(vec3(.17, .25, .13)).add(vec3(.012, .02, .012)).mul(inner).mul(variation);
+    const needleSummer = needle.mul(vec3(1.25, 1.3, 1.05));
+    const col = mix(summer ? needleSummer : mix(needle, color(SNOW_COLOR), snowK(.75)), wood, isWood);
+    m.colorNode = col;
+    // Coverage raised by the texels per pixel: mip levels thin the needles out far off.
+    const texels = clamp(uv().y.fwidth().mul(256 / 3), 1, 3);
+    m.opacityNode = mix(t.a.mul(texels), float(1), isWood).mul(levelMask(lo, hi));
+    // Cards keep their bent normal on both faces; wood its own.
+    m.normalNode = normalViewGeometry;
+    m.name = `stand pine ${level}`;
+    pines[level] = m;
+  }
+  const leafless = {};
+  for (const [level, lo, hi] of [['full', null, LEVELS.full], ['reduced', LEVELS.full, LEVELS.reduced]]) {
+    const m = make(.5);
+    // Summer: the same crowns in leaf (the birch leaf cards' texture).
+    const t = texture(summer ? leafTex : twigTex, uv()), isW = step(uv().x, float(.08));
+    // Twig colour: birch purple-brown, larch brown-grey (vertex colour g: 1 leafless; the kind
+    // comes from the instance), shade from the texture's R over its coverage.
+    const kind = floor(attribute('tree', 'vec4').w);
+    const twig = mix(vec3(.095, .08, .074), vec3(.1, .09, .078), step(1.5, kind)).mul(variation);
+    const shade = clamp(t.r.div(max(t.a, .02)), 0, 1).mul(.5).add(.6);
+    const woodCol = vertexColor().mul(variation.mul(.3).add(.75));
+    const snow = summer ? float(0) : mix(t.g.mul(smoothstep(.2, .7, normalWorld.y)).mul(.45), smoothstep(.75, .95, normalWorld.y).mul(.6), isW);
+    const leaves = t.rgb.mul(vec3(1, 1.05, .9)).mul(inner);
+    m.colorNode = summer ? mix(leaves, woodCol, isW) : mix(mix(twig.mul(shade).mul(inner), woodCol, isW), color(SNOW_COLOR), snow);
+    // Coverage raised by the texels per pixel: far off the twigs stay a haze, no shimmer.
+    const texels = summer ? float(1.3) : clamp(uv().y.fwidth().mul(256 / 2.2), 1.25, 5);
+    m.opacityNode = mix(t.a.mul(texels), float(1), isW).mul(levelMask(lo, hi));
+    m.normalNode = mix(normalViewGeometry.add(vec3(0, 0, .9)).normalize(), normalViewGeometry, isW);
+    m.name = `stand leafless ${level}`;
+    leafless[level] = addSnowFill(m);
+  }
+  // Impostor: one material for every kind (instance tree.w = kind + seed). Pine: a dark ragged
+  // crown on the upper half over a bare trunk; birch: a purple-brown oval haze over a white trunk;
+  // larch: a narrow brown-grey cone. Seen from above (uv.y 2..3): a ragged disc.
+  const tw = attribute('tree', 'vec4').w, kind = floor(tw), seed = fract(tw).mul(97);
+  const u = uv().x.sub(.5), v = uv().y, top = step(1.5, v), tv = v.sub(2.5);
+  const n1 = mx_noise_float(vec2(u.mul(7), v.mul(9)).add(seed)), n2 = mx_noise_float(vec2(u.mul(21), v.mul(25)).add(seed.mul(1.7)));
+  const isPine = step(kind, .5), isBirch = step(.5, kind).mul(step(kind, 1.5)), isLarch = step(1.5, kind);
+  // Pine crown: an irregular oval in the upper 45 %, broken by sky (n2).
+  const pineE = u.div(.42).pow(2).add(v.sub(.76).div(.24).pow(2));
+  const pineCrown = step(pineE, float(1).add(n1.mul(.7))).mul(step(-.35, n2));
+  const birchE = u.div(.42).pow(2).add(v.sub(.66).div(.32).pow(2));
+  const birchCrown = step(birchE, float(1).add(n1.mul(.5))).mul(step(.1, mx_noise_float(vec2(u.mul(40), v.mul(34)).add(seed))));
+  const larchW = float(1).sub(v).mul(.34).add(.02).mul(n1.mul(.3).add(1));
+  const larchCrown = step(abs(u), larchW).mul(step(.25, v)).mul(step(.05, mx_noise_float(vec2(u.mul(36), v.mul(30)).add(seed))));
+  const crown = pineCrown.mul(isPine).add(birchCrown.mul(isBirch)).add(larchCrown.mul(isLarch));
+  const trunk = step(abs(u), float(.022)).mul(step(v, mix(float(.62), float(.8), isPine)));
+  const tr = vec2(u, tv).length().mul(2);
+  const disc = step(tr, float(.86).add(n1.mul(.22)).add(n2.mul(.12))).mul(mix(float(1), step(.15, n2), float(1).sub(isPine)));
+  const shape = mix(max(crown, trunk), disc, top);
+  const pineCol = vec3(.02, .028, .017).mul(n2.mul(.25).add(1)).mul(smoothstep(.55, 1, v).mul(.5).add(.6));
+  const leaflessCol = mix(vec3(.075, .064, .06), vec3(.082, .074, .064), isLarch);
+  const crownCol = mix(leaflessCol, pineCol, isPine);
+  const trunkCol = mix(vec3(.6, .58, .55), vec3(.12, .08, .06), isPine.add(isLarch));
+  const sideCol = mix(trunkCol, crownCol, crown);
+  const topSnow = summer ? float(0) : smoothstep(.45, .8, n2.add(n1.mul(.4))).mul(.5);
+  const topCol = mix(crownCol.mul(float(1).sub(smoothstep(.3, .9, tr).mul(.35))), color(SNOW_COLOR), topSnow);
+  const impColour = summer
+    ? mix(mix(trunkCol, mix(vec3(.08, .13, .05), pineCol.mul(1.3), isPine), crown), mix(vec3(.08, .13, .05), pineCol.mul(1.3), isPine), top)
+    : mix(sideCol, topCol, top);
+  // Two of them: near ones hand over to the canopy surface; village trees (extra) have no canopy
+  // surface under them, so beyond LEVELS.impostor their impostors take over in large cells. Upright cards light like the canopy above them on both faces.
+  const impostorMaterial = (lo, hi, name) => {
+    const m = new THREE.MeshStandardNodeMaterial({ roughness: 1, side: THREE.DoubleSide, alphaTest: .5 });
+    m.opacityNode = shape.mul(levelMask(lo, hi));
+    m.colorNode = impColour;
+    m.normalNode = cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz.normalize();
+    m.name = name;
+    return m;
+  };
+  return { pines, leafless, impostor: impostorMaterial(LEVELS.reduced, LEVELS.impostor, 'stand impostor'), impostorFar: impostorMaterial(LEVELS.impostor, null, 'village tree impostor, far') };
+}
+
+// ------------------------------------------------------------------ stands ----
+
+// A per-chunk instanced copy of a model: the model's attributes (shared, never disposed) plus
+// the chunk's own instance attribute `tree` (x, y, z, kind + seed).
+function instanced(base, material, list, make, shadow) {
+  const g = new THREE.BufferGeometry();
+  for (const [k, a] of Object.entries(base.attributes)) g.setAttribute(k, a);
+  if (base.index) g.setIndex(base.index);
+  const tree = new Float32Array(list.length * 4);
+  const mesh = new THREE.InstancedMesh(g, material, list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3();
+  list.forEach((t, i) => {
+    tree.set([t.x, t.y, t.z, t.kind + Math.min(t.seed, .999)], i * 4);
+    make(t, p, q, sc);
+    mesh.setMatrixAt(i, m.compose(p, q, sc));
+  });
+  g.setAttribute('tree', new THREE.InstancedBufferAttribute(tree, 4));
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.computeBoundingSphere();
+  mesh.castShadow = shadow; mesh.receiveShadow = true;
+  mesh.matrixAutoUpdate = false; mesh.frustumCulled = true;
+  return mesh;
+}
+
+// extra: trees placed elsewhere (village, field edges, roadsides: { x, y, z, h, kind, angle, lean,
+// seed }), drawn with the same levels; their impostors stay at any distance.
+// Models of many trees merged into one mesh (world positions), with the per-vertex `tree`
+// attribute the level dither reads (x, y, z, kind + seed of the tree the vertex belongs to).
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _v = new THREE.Vector3(), _n = new THREE.Matrix3();
+function merged(entries, material, shadow) {
+  let count = 0;
+  for (const e of entries) count += e.geo.attributes.position.count;
+  const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), uvs = new Float32Array(count * 2), col = new Float32Array(count * 3), tree = new Float32Array(count * 4);
+  let o = 0;
+  for (const { geo, t, model } of entries) {
+    poseTree(t, model, _p, _q, _s);
+    _m.compose(_p, _q, _s); _n.getNormalMatrix(_m);
+    const P = geo.attributes.position.array, N = geo.attributes.normal.array, n = geo.attributes.position.count;
+    for (let i = 0; i < n; i++) {
+      _v.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).applyMatrix4(_m); pos.set([_v.x, _v.y, _v.z], (o + i) * 3);
+      _v.set(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]).applyMatrix3(_n).normalize(); nor.set([_v.x, _v.y, _v.z], (o + i) * 3);
+      tree.set([t.x, t.y, t.z, t.kind + Math.min(t.seed, .999)], (o + i) * 4);
+    }
+    uvs.set(geo.attributes.uv.array, o * 2); col.set(geo.attributes.color.array, o * 3);
+    o += n;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('tree', new THREE.BufferAttribute(tree, 4));
+  g.computeBoundingSphere();
+  const mesh = new THREE.Mesh(g, material);
+  mesh.castShadow = shadow; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
+  return mesh;
+}
+// Pose of a tree model: at the tree's foot, its height, a little squash and lean by place.
+function poseTree(t, model, p, q, s) {
+  const h = t.h / MODEL_H[model], squash = .88 + t.lean * .24;
+  p.set(t.x, t.y - .15, t.z);
+  q.setFromEuler(new THREE.Euler((t.lean - .5) * .08, t.angle, (t.seed - .5) * .08));
+  s.set(h * squash, h, h * squash);
+}
+
+export function createStands({ map, keep, ground, needleTex, twigTex, leafTex, summer, quality = 'high', extra = [] }) {
+  const mats = standMaterials({ needleTex, twigTex, leafTex, summer });
+  // Models: six pines (two of them old flat-topped, two edge trees branched low), three birches,
+  // two larches; reduced models one per kind and shape.
+  const pinesFull = [0, 1, 2, 3, 4, 5].map(i => pineModel(7100 + i * 61, { flat: i >= 4, edge: false }));
+  const pinesEdge = [0, 1].map(i => pineModel(7600 + i * 61, { edge: true }));
+  const pinesReduced = [pineModel(7100, { reduced: true }), pineModel(7161, { reduced: true, flat: true }), pineModel(7600, { reduced: true, edge: true })];
+  const birches = [0, 1, 2].map(i => birchModel(8100 + i * 37)), birchReduced = birchModel(8100, { reduced: true });
+  const larches = [0, 1].map(i => larchModel(8600 + i * 41)), larchReduced = larchModel(8600, { reduced: true });
+  const impostor = impostorGeometry();
+  // Summer: the leafless kinds keep their crowns, in leaf (standMaterials).
+  const leaflessKind = t => (t.kind === KIND.birch ? 'birch' : 'larch');
+  const group = new THREE.Group();
+  group.name = 'forest stands';
+  const chunks = new Map();
+  const yRange = (list) => list.reduce((r, t) => [Math.min(r[0], t.y), Math.max(r[1], t.y)], [Infinity, -Infinity]);
+  const impPose = (t, p, q, s) => {
+    const w = t.kind === KIND.pine ? t.h * .5 : t.kind === KIND.birch ? t.h * .5 : t.h * .32;
+    p.set(t.x, t.y - .15, t.z); q.setFromAxisAngle(UP, t.angle); s.set(w, t.h, w);
+  };
+  function buildLevel(c, level) {
+    const holder = new THREE.Group();
+    const list = c.trees;
+    if (level === 'impostor') {
+      holder.add(instanced(impostor, mats.impostor, list, impPose, false));
+    } else {
+      // Full and reduced trees are merged per chunk into one mesh per material (needles, twigs):
+      // two draws a level, whatever the mix of models.
+      const reduced = level === 'reduced', needles = [], twigs = [];
+      for (const t of list) {
+        if (t.kind === KIND.pine) {
+          const geo = reduced ? pinesReduced[t.edge ? 2 : t.seed < .3 ? 1 : 0]
+            : t.edge ? pinesEdge[t.seed < .5 ? 0 : 1] : pinesFull[Math.floor(t.seed * 6) % 6];
+          needles.push({ geo, t, model: 'pine' });
+        } else {
+          const kind = leaflessKind(t);
+          const geo = reduced ? (kind === 'birch' ? birchReduced : larchReduced) : kind === 'birch' ? birches[Math.floor(t.seed * 3) % 3] : larches[Math.floor(t.seed * 2) % 2];
+          twigs.push({ geo, t, model: kind });
+        }
+      }
+      // The low quality casts shadows from the full trees only.
+      const cast = !reduced || quality === 'high';
+      if (needles.length) holder.add(merged(needles, reduced ? mats.pines.reduced : mats.pines.full, cast));
+      if (twigs.length) holder.add(merged(twigs, reduced ? mats.leafless.reduced : mats.leafless.full, cast));
+    }
+    holder.matrixAutoUpdate = false;
+    holder.updateMatrixWorld(true);
+    c.group.add(holder);
+    c.levels[level] = holder;
+  }
+  function chunk(cx, cz) {
+    const key = `${cx},${cz}`;
+    let c = chunks.get(key);
+    if (!c) {
+      const trees = plantChunk(map, cx, cz, { keep, ground }).concat(extraByChunk.get(key) ?? []);
+      const [y0, y1] = trees.length ? yRange(trees) : [0, 0];
+      c = { cx, cz, trees, y0, y1, levels: {}, group: new THREE.Group() };
+      c.group.matrixAutoUpdate = false;
+      group.add(c.group);
+      chunks.set(key, c);
+    }
+    return c;
+  }
+  const extraByChunk = new Map();
+  for (const t of extra) {
+    const key = `${Math.floor(t.x / STAND.chunk)},${Math.floor(t.z / STAND.chunk)}`;
+    if (!extraByChunk.has(key)) extraByChunk.set(key, []);
+    extraByChunk.get(key).push({ ...t, extra: true, edge: false });
+  }
+  // Village trees far off: one impostor mesh per FAR_CELL, always there (frustum culled), fading
+  // in where the near chunks' impostors fade out.
+  const FAR_CELL = 800, farCells = new Map();
+  for (const t of extra) {
+    const key = `${Math.floor(t.x / FAR_CELL)},${Math.floor(t.z / FAR_CELL)}`;
+    if (!farCells.has(key)) farCells.set(key, []);
+    farCells.get(key).push(t);
+  }
+  for (const list of farCells.values()) {
+    const mesh = instanced(impostor, mats.impostorFar, list, impPose, false);
+    mesh.updateMatrixWorld(true);
+    group.add(mesh);
+  }
+  // Chunks the camera could need: within the impostor reach of the camera's ground point.
+  const R = LEVELS.impostor[1], n = Math.ceil(STAND.reach / STAND.chunk);
+  const stats = { chunks: 0, trees: 0, built: 0 };
+  function update(camera, { budgetMs = 4, all = false } = {}) {
+    const { x, y, z } = camera.position, t0 = performance.now();
+    const need = [];
+    const c0x = Math.floor((x - R) / STAND.chunk), c1x = Math.floor((x + R) / STAND.chunk);
+    const c0z = Math.floor((z - R) / STAND.chunk), c1z = Math.floor((z + R) / STAND.chunk);
+    for (const c of chunks.values()) c.group.visible = false;
+    for (let cz = Math.max(-n, c0z); cz <= Math.min(n - 1, c1z); cz++) for (let cx = Math.max(-n, c0x); cx <= Math.min(n - 1, c1x); cx++) {
+      const known = chunks.get(`${cx},${cz}`);
+      const d = chunkDistance(cx, cz, x, y, z, known ? known.y0 : y - 2000, known ? known.y1 : y + 2000);
+      if (d.near >= R) continue;
+      need.push({ cx, cz, d });
+    }
+    need.sort((a, b) => a.d.near - b.d.near);
+    for (const { cx, cz, d } of need) {
+      const known = chunks.get(`${cx},${cz}`);
+      if (!known && !all && performance.now() - t0 > budgetMs) continue;
+      const c = known ?? chunk(cx, cz);
+      if (!c.trees.length) continue;
+      const dd = known ? d : chunkDistance(cx, cz, x, y, z, c.y0, c.y1);
+      const want = chunkLevels(dd);
+      c.group.visible = true;
+      for (const level of ['full', 'reduced', 'impostor']) {
+        if (want[level] && !c.levels[level] && (all || performance.now() - t0 < budgetMs)) buildLevel(c, level);
+        if (c.levels[level]) c.levels[level].visible = want[level];
+      }
+    }
+    stats.chunks = chunks.size;
+  }
+  return { group, update, chunks, stats, mats };
+}

@@ -26,3 +26,21 @@ export function fillCanopy(grid, trees) {
   }
   return grid;
 }
+
+// Pure: the real forest's stands into the grid (same 10 m cells as the map's near layer):
+// R = cover (at least the stand's), G = leafless share, B = 255 where the stand's canopy surface
+// stands (terrainMaterial.js). keep(x, z): false where the surface must not rise (roads, the
+// village, the street, the start point, ...).
+export function addStandCover(grid, layer, keep = () => true) {
+  const { width: n, cell, x0, z0 } = grid;
+  for (let gz = 0; gz < n; gz++) for (let gx = 0; gx < n; gx++) {
+    const x = x0 + (gx + .5) * cell, z = z0 + (gz + .5) * cell;
+    const col = Math.floor((x + layer.half) / layer.cell), row = Math.floor((z + layer.half) / layer.cell);
+    if (col < 0 || row < 0 || col >= layer.n || row >= layer.n) continue;
+    const v = layer.cells[row * layer.n + col];
+    if (!v || !keep(x, z)) continue;
+    const k = (gz * n + gx) * 4;
+    grid.data[k] = 255; grid.data[k + 1] = Math.round((v - 1) / (layer.levels - 1) * 255); grid.data[k + 2] = 255;
+  }
+  return grid;
+}

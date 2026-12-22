@@ -2,8 +2,9 @@ import * as THREE from 'three/webgpu';
 import {
   attribute, cameraPosition, cameraViewMatrix, clamp, float, floor, uniform, mix, mx_cell_noise_float, mx_fractal_noise_float,
   mx_noise_float, normalWorldGeometry, positionWorld, smoothstep, texture, vec2, vec3, vec4,
-  step, fract, cameraProjectionMatrix, screenSize,
+  step, fract, cameraProjectionMatrix, screenSize, positionGeometry, varying, max, min, mx_worley_noise_float,
 } from 'three/tsl';
+import { SURFACE, LEVELS } from './forestPlace.js';
 import { season } from './season.js';
 import { prefetchedTexture } from './textures.js';
 import { TERRAIN_SETS, terrainMapFiles, terrainTexturePath } from './textureFiles.js';
@@ -51,7 +52,7 @@ export async function loadTerrainTextures({ anisotropy = 8, onProgress } = {}) {
 // visibly. Snow carries wind-drift relief and tiny glints (see below).
 // `far: true` builds the cheap variant for the horizon ring (beyond 1.8 km):
 // maps replaced by their mean albedo, no drift relief, no glints.
-export function createTerrainMaterial(textures, { lightDirection = new THREE.Vector3(0, 1, 0), far = false, groundMask = null, landMask = null, canopy = null, mound = false } = {}) {
+export function createTerrainMaterial(textures, { lightDirection = new THREE.Vector3(0, 1, 0), far = false, groundMask = null, landMask = null, canopy = null, farCanopy = null, mound = false } = {}) {
   const glintLight = uniform(lightDirection.clone().normalize());
   const material = new THREE.MeshStandardNodeMaterial({ roughness: .95, metalness: 0 });
   const p = positionWorld.xz;
@@ -142,16 +143,44 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
     hayK = smoothstep(.2, .45, l.r.add(e)); hayV = smoothstep(.62, .95, l.r);
     potK = smoothstep(.3, .6, l.g.add(e)); trackK = smoothstep(.3, .65, l.b.add(e.mul(1.5))); roughK = smoothstep(.25, .7, l.a.add(e));
   }
-  // Canopy cover (forest.js fillCanopy): beyond the near trees the ground under a stand takes
-  // the dark crown colour, so a wood seen from a balloon closes into a dark mass as in the
-  // aerial refs instead of separate crowns over bright pasture. Up close the real trees and
-  // their shadows do that, so it fades in from 60 m.
-  let canopyK = float(0);
-  if (canopy && !far) {
-    const ct = new THREE.DataTexture(canopy.data, canopy.width, canopy.height, THREE.RGBAFormat);
+  // Canopy cover (canopy.js): R = trees (stands and village trees), G = leafless share, B = the
+  // stands' canopy surface. Beyond the near trees the ground under a stand takes the dark crown
+  // colour; under the stands themselves the ground is needle litter and thin snow in deep shade.
+  let canopyK = float(0), litterK = float(0), surfaceK = float(0), leaflessK = float(0), forestShade = float(0);
+  const stand = far ? farCanopy : canopy;
+  if (stand) {
+    const ct = new THREE.DataTexture(stand.data, stand.width, stand.height, THREE.RGBAFormat);
     ct.magFilter = THREE.LinearFilter; ct.minFilter = THREE.LinearFilter; ct.needsUpdate = true;
-    const cuv = p.add(vec2(mid, breakup).mul(3)).sub(vec2(canopy.x0, canopy.z0)).div(vec2(canopy.sizeX, canopy.sizeZ));
-    canopyK = texture(ct, cuv).r.mul(smoothstep(60, 280, distance)).mul(large.mul(.15).add(.85));
+    const toUV = q => q.sub(vec2(stand.x0, stand.z0)).div(vec2(stand.sizeX, stand.sizeZ));
+    const surfaceOf = c => (far ? c.r : c.b);
+    // The canopy surface (vertex stage): from SURFACE on, where the stands are, the ground rises to
+    // crown height with a ragged top (the trees are drawn up to LEVELS.impostor and dither out
+    // above it), so far woods and the hills are a closed dark mass with a ragged skyline.
+    const pg = positionGeometry;
+    const cv = texture(ct, toUV(pg.xz)).level(0);
+    const rise = smoothstep(SURFACE[0], SURFACE[1], cameraPosition.sub(pg).length());
+    const rag = mx_noise_float(vec3(pg.xz.mul(.045), 2.2)).mul(.16).add(mx_noise_float(vec3(pg.xz.mul(.21), 6.1)).mul(.12)).add(1);
+    const lift = surfaceOf(cv).mul(rise).mul(mix(float(15.5), float(12.5), cv.g)).mul(rag);
+    material.positionNode = pg.add(vec3(0, lift, 0));
+    // The wall at a stand's edge (one vertex up, its neighbour on the field) takes the crown
+    // colour over most of its height, not a ramp of snow.
+    surfaceK = smoothstep(.02, .3, varying(surfaceOf(cv).mul(rise)));
+    const c = texture(ct, toUV(p.add(far ? vec2(0) : vec2(mid, breakup).mul(3))));
+    leaflessK = c.g;
+    if (!far) {
+      // Seen from afar the ground between the trunks is in the crowns' shade: darker over a stand.
+      canopyK = c.r.mul(smoothstep(60, 280, distance)).mul(large.mul(.15).add(.85)).mul(mix(float(1), float(1.3), c.b)).min(1);
+      litterK = smoothstep(.3, .8, c.b);
+    }
+    // Shadows of the forest edge on the fields beyond the real trees' shadows: the sun stands
+    // still, so a few reads of the map towards it say whether a stand of ~15 m stands between.
+    const sunXZ = vec2(glintLight.x, glintLight.z), sunLen = sunXZ.length().max(1e-3);
+    const reach = min(float(15).mul(sunLen).div(glintLight.y.max(.05)), 170);
+    const toSun = sunXZ.div(sunLen).mul(reach);
+    let occ = float(0);
+    for (const f of [.15, .35, .6, .85]) occ = max(occ, surfaceOf(texture(ct, toUV(p.add(toSun.mul(f))))));
+    forestShade = occ.mul(float(1).sub(surfaceOf(c))).mul(smoothstep(LEVELS.reduced[0], LEVELS.reduced[1] + 30, distance))
+      .mul(smoothstep(.02, .1, glintLight.y));
   }
   // Winter only needs the dirt colour where wheels wear through the snow: no texture there.
   const trailMap = far || !season.summer ? vec3(...SETS.trail.mean).mul(fine.mul(.25).add(1)) : mix(texture(tex.trail.map, p.div(tex.trail.tile)).rgb, vec3(...SETS.trail.mean), flatten);
@@ -238,13 +267,39 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
     const paving = mix(vec3(.09, .07, .055), tileCol, joint).mul(fine.mul(.1).add(1));
     summerGround = mix(mix(mix(mix(mix(field, dirt, trod), gravel, maskG), soilC, maskB), paving, maskA), rock, rockMix);
     summerGround = mix(summerGround, vec3(.035, .06, .028).mul(mid.mul(.2).add(1)), canopyK.mul(.93));
+    summerGround = mix(summerGround, vec3(.028, .05, .022).mul(mid.mul(.2).add(1)), litterK.mul(.6));
     summerN = mix(mix(sgN, trailN, trod.max(maskG)), rockN, rockMix);
   }
   // Winter: trampled grey snow in yards and paths, wheel-worn dirt showing at the gates.
   const trampled = snow.mul(mix(vec3(1), vec3(.8, .79, .8), maskR.max(trackK.mul(.7)).mul(.85)));
   const worn = mix(trampled, trailMap.mul(.75), maskG.max(maskA).mul(smoothstep(-.3, .5, mid.add(fine)).mul(.55)));
   // Winter canopy: dark needles with snow caught in the crowns (Yandex November balloon shots).
-  material.colorNode = summer ? summerGround : mix(mix(ground, worn, snowCover), vec3(.05, .065, .05).mul(mid.mul(.25).add(1)), canopyK.mul(.7));
+  // Under a stand: needle litter, the first snow thin and patchy (litterK).
+  const winterGround = mix(mix(ground, worn, snowCover.mul(float(1).sub(litterK.mul(.6)))), vec3(.06, .05, .04).mul(mid.mul(.2).add(1)), litterK.mul(.5));
+  let colour = summer ? summerGround : mix(winterGround, mix(vec3(.05, .065, .05), vec3(.026, .033, .024), litterK).mul(mid.mul(.25).add(1)), canopyK.mul(.7));
+  if (stand) {
+    // Canopy surface: crowns about 5.5 m across, dark needles (pine) and brown twigs (birch,
+    // larch) by the map, gaps between the crowns in shade, the crown's sun side lighter, a few
+    // flecks of the first snow on pine tops (about 9 % of the forest looks snowy from orbit).
+    const pixel = distance.mul(2).div(cameraProjectionMatrix.element(1).element(1).mul(screenSize.y));
+    const crownDetail = float(1).sub(smoothstep(.7, 1.6, pixel));
+    const cell = p.div(5.5);
+    const f1 = mx_worley_noise_float(cell);
+    const sunStep = vec2(glintLight.x, glintLight.z).normalize().mul(.18);
+    const lit = smoothstep(-.06, .12, mx_worley_noise_float(cell.add(sunStep)).sub(f1));
+    const crown = mix(float(.55), float(1).sub(smoothstep(.4, .95, f1)).mul(lit.mul(.6).add(.55)).add(.12), crownDetail);
+    const needles = summer ? vec3(.024, .045, .019) : vec3(.012, .017, .011);
+    const twigs = summer ? vec3(.045, .07, .026) : vec3(.05, .043, .038);
+    let canopyCol = mix(needles, twigs, leaflessK).mul(crown.mul(.9).add(.35)).mul(mid.mul(.15).add(1));
+    if (!summer) canopyCol = mix(canopyCol, vec3(.75, .78, .82), smoothstep(.82, .9, fine.add(breakup.mul(.5)).add(f1.oneMinus().mul(.5))).mul(float(1).sub(leaflessK)).mul(.35));
+    // Seen from further off, the ground between the stand's trunks is in the crowns' shade: it
+    // takes the canopy colour before the surface rises (gaps between impostors read dark, as from
+    // the air), never under the near trees.
+    colour = mix(colour, canopyCol.mul(.8), litterK.mul(smoothstep(110, 260, distance)).mul(.85));
+    colour = mix(colour, canopyCol, surfaceK);
+    colour = colour.mul(mix(vec3(1), vec3(.42, .47, .6), forestShade.mul(.9)));
+  }
+  material.colorNode = colour;
 
   // Normals: tangent-space blend, then into world space for the XZ
   // projection (tangent +x = +u, bitangent +z = +v for OpenGL-style maps).

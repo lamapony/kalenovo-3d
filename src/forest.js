@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   texture, uv, vec2, vec3, float, mix, smoothstep, positionGeometry, positionWorld, normalWorld, mx_noise_float,
   attribute, color, hash, instanceIndex, normalMap, normalView, normalViewGeometry, abs, step, max, cameraViewMatrix, vec4,
@@ -14,6 +14,9 @@ import { snowCap, SNOW_COLOR } from './village/materials.js';
 import { createGrass } from './grass.js';
 import { season } from './season.js';
 import { forestAt } from './forestMap.js';
+import { createStands } from './forestStands.js';
+import { hash01, KIND } from './forestPlace.js';
+import { addStandCover } from './canopy.js';
 import { fillCanopy } from './canopy.js';
 import { PHOTO_2013, createMounds } from './mounds.js';
 
@@ -33,14 +36,6 @@ const SUPER = 4, SUPER_REACH = 1.5 * Math.SQRT2 * CHUNK;
 
 // ------------------------------------------------------------ geometry ----
 
-// Welds vertices, displaces them randomly and recomputes smooth normals (lumpy clumps).
-function jitterGeometry(g, random, amount) {
-  g.deleteAttribute('normal'); g.deleteAttribute('uv');
-  const w = mergeVertices(g), p = w.attributes.position;
-  for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + (random() - .5) * amount, p.getY(i) + (random() - .5) * amount, p.getZ(i) + (random() - .5) * amount);
-  w.computeVertexNormals();
-  return w;
-}
 function withColor(g, rgb) {
   const n = g.attributes.position.count, c = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) c.set(rgb, i * 3);
@@ -265,20 +260,6 @@ function twigTexture() {
   return twigTex;
 }
 
-// One hanging leaf card: top edge centred at point t (on a branch), width w, drop h, facing
-// yaw a (radians), tilted outward by tilt. Normals bend away from the trunk axis (and up), so
-// the crown lights as a volume and both card faces match.
-function hangingCard(pos, nor, uvs, t, a, w, h, tilt, axis) {
-  const side = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)), out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
-  const down = new THREE.Vector3(0, -1, 0).addScaledVector(out, tilt).normalize();
-  const quad = [[0, 1], [1, 1], [1, 0], [0, 0]].map(([u, v]) => {
-    const p = t.clone().addScaledVector(side, (u - .5) * w).addScaledVector(down, (1 - v) * h);
-    const n = new THREE.Vector3(p.x - axis(p.y).x, 0, p.z - axis(p.y).z).normalize().multiplyScalar(.7).add(new THREE.Vector3(0, 1, 0)).normalize();
-    return { p, n, u, v };
-  });
-  for (const i of [0, 1, 2, 0, 2, 3]) { const q = quad[i]; pos.push(q.p.x, q.p.y, q.p.z); nor.push(q.n.x, q.n.y, q.n.z); uvs.push(q.u, q.v); }
-}
-
 // A leaf card centred on t, facing out along yaw a (tilted up by tilt), rolled by phi about its
 // own normal; normals point out from the crown and up, like hangingCard.
 function rolledCard(pos, nor, uvs, t, a, w, h, tilt, phi) {
@@ -415,77 +396,6 @@ function spruceVariant(seed, crownBase = .5, width = 1) {
   }
   clumps.push(needleCluster(random, [0, H - .5, 0], random() * 6.28, .7, 6, true));
   return { bark: mergeGeometries([stripTo(trunk, ['position', 'normal', 'uv']), ...limbs]), crown: mergeGeometries(clumps), H };
-}
-
-// Birch: white trunk, upward bare branches, twig haze.
-function birchVariant(seed) {
-  const random = randomGenerator(seed);
-  const H = 9 + random() * 3;
-  const lean = new THREE.Vector3((random() - .5) * .6, 0, (random() - .5) * .6);
-  const parts = [], haze = [];
-  // Summer leaf cards (own random stream, so the winter tree stays identical).
-  const leafRandom = randomGenerator(seed * 7 + 3), lp = [], ln = [], lu = [];
-  const trunk = new THREE.CylinderGeometry(.05, .17, H, 8, 5);
-  trunk.translate(0, H / 2, 0);
-  const tp = trunk.attributes.position;
-  for (let i = 0; i < tp.count; i++) { const y = tp.getY(i) / H; tp.setX(i, tp.getX(i) + lean.x * y * y); tp.setZ(i, tp.getZ(i) + lean.z * y * y); }
-  trunk.computeVertexNormals();
-  parts.push(withColor(stripTo(trunk, ['position', 'normal', 'uv']), [1, 0, 0]));
-  const trunkAt = y => new THREE.Vector3(lean.x * (y / H) ** 2, y, lean.z * (y / H) ** 2);
-  const nb = 7 + Math.floor(random() * 3);
-  for (let i = 0; i < nb; i++) {
-    const y = H * (.35 + .55 * i / nb) + (random() - .5) * .5, a = random() * Math.PI * 2;
-    const len = (2.2 + random() * 1.8) * (1 - i / nb * .45), up = .7 + random() * .5;
-    const start = trunkAt(y), dir = new THREE.Vector3(Math.cos(a), up, Math.sin(a)).normalize();
-    const end = start.clone().addScaledVector(dir, len);
-    parts.push(withColor(stripTo(limb(start, end, .05, .016), ['position', 'normal', 'uv']), [.8, 0, 0]));
-    // Fine twig mass around the outer half of each branch: the purple-brown winter birch haze.
-    const r = .6 + len * .22;
-    const blob = jitterGeometry(new THREE.IcosahedronGeometry(r, 1), random, r * .35);
-    blob.scale(1, 1.35, 1);
-    const mid = start.clone().lerp(end, .78);
-    blob.translate(mid.x, mid.y + r * .2, mid.z);
-    haze.push(stripTo(blob, ['position', 'normal']));
-    // Summer: leafy twig curtains hanging from the outer two thirds of the branch, longer
-    // toward the tip; a few cards face across the branch so the crown has depth from any side.
-    const nc = 5 + Math.floor(leafRandom() * 3);
-    for (let k = 0; k < nc; k++) {
-      const f = .3 + .78 * (k + leafRandom() * .6) / nc;
-      const t = start.clone().lerp(end, f).add(new THREE.Vector3((leafRandom() - .5) * .4, (leafRandom() - .3) * .3, (leafRandom() - .5) * .4));
-      const ya = a + (k % 2 ? Math.PI / 2 : 0) + (leafRandom() - .5) * .9;
-      const w = 1.1 + leafRandom() * .7, h = (1.1 + f * 1.3) * (.8 + leafRandom() * .4);
-      hangingCard(lp, ln, lu, t, ya, w, h, .15 + leafRandom() * .25, trunkAt);
-    }
-    for (let k = 0; k < 3; k++) {
-      const s = start.clone().lerp(end, .45 + k * .2);
-      const d2 = dir.clone().add(new THREE.Vector3((random() - .5) * 1.4, .2 + random() * .4, (random() - .5) * 1.4)).normalize();
-      parts.push(withColor(stripTo(limb(s, s.clone().addScaledVector(d2, .8 + random() * .9), .016, .006, 3), ['position', 'normal', 'uv']), [0, 0, 0]));
-    }
-  }
-  {
-    const top = jitterGeometry(new THREE.IcosahedronGeometry(1.1, 1), random, .3); top.scale(1, 1.5, 1);
-    const p = trunkAt(H * .93); top.translate(p.x, p.y, p.z);
-    haze.push(stripTo(top, ['position', 'normal']));
-    // Leader: a narrow spire of short cards, then a ring of cards around the upper trunk that
-    // closes the gaps between the branches (the crown is a tall oval, open below).
-    for (let k = 0; k < 4; k++) hangingCard(lp, ln, lu, trunkAt(H * (.97 - k * .04)), k * Math.PI / 4 + leafRandom() * .4, .7 + leafRandom() * .3, 1 + leafRandom() * .5, .05, trunkAt);
-    for (let k = 0; k < 8; k++) {
-      const y = H * (.55 + .35 * leafRandom()), a = k / 8 * Math.PI * 2 + leafRandom() * .5, r = .35 + leafRandom() * .5;
-      const t = trunkAt(y).add(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r));
-      hangingCard(lp, ln, lu, t, a + Math.PI / 2 + (leafRandom() - .5) * .6, 1.2 + leafRandom() * .5, 1.6 + leafRandom() * .8, .1, trunkAt);
-    }
-  }
-  const leaves = new THREE.BufferGeometry();
-  leaves.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));
-  leaves.setAttribute('normal', new THREE.Float32BufferAttribute(ln, 3));
-  leaves.setAttribute('uv', new THREE.Float32BufferAttribute(lu, 2));
-  const ft = new THREE.CylinderGeometry(.06, .16, H * .8, 5); ft.translate(0, H * .4, 0);
-  const fh = new THREE.IcosahedronGeometry(2.3, 0); fh.scale(1, 1.5, 1); fh.translate(lean.x * .5, H * .72, lean.z * .5);
-  const far = mergeGeometries([
-    withColor(stripTo(ft, ['position', 'normal']), [.8, .78, .74]),
-    withColor(stripTo(fh, ['position', 'normal']), [.3, .25, .24]),
-  ]);
-  return { bark: mergeGeometries(parts), haze: mergeGeometries(haze), leaves, far, H };
 }
 
 // Summer crown of a main-street garden tree (apple-like), also used squashed for the
@@ -783,17 +693,18 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [px, pz] of streetPts.get(`${gx + i},${gz + j}`) || []) if (Math.hypot(px - x, pz - z) <= 45) return true;
     return false;
   };
-  const keepNearStreet = (x, z) => !streetWithin45(x, z) || random() < .35;
-  const spacing = 10.5;
-  for (let z = -half; z < half; z += spacing) for (let x = -half; x < half; x += spacing) {
-    const px = x + random() * spacing, pz = z + random() * spacing, wood = woodAt(px, pz);
-    if (!wood.trees) continue;
-    if (random() > .9) continue;
-    if (nearPath(px, pz, 2.2) || Math.hypot(px - meta.defaultSpawn.x, pz - meta.defaultSpawn.z) < 40) continue;
-    const v = villageAt(px, pz);
-    if (v.blocked || v.inPlot || !keepNearStreet(px, pz) || photoForeground(px, pz) || pit.coverAt(px, pz) > .15) continue;
-    trees.push({ x: px, y: ground(px, pz), z: pz, scale: .7 + random() * .55, angle: random() * Math.PI * 2, birch: random() < wood.leafless });
-  }
+  // The real forest's stands (src/forestStands.js): planted chunk by chunk from the map near the
+  // camera, a tree every 5 to 6 m. Nothing stands on roads, plots, buildings, within 40 m of the
+  // start point, in the foreground of the 2013 photo or on the pit mounds; within 45 m of the
+  // street only about a third of the trees (by a hash of the place, so any order gives the same).
+  const inTile = (x, z) => Math.abs(x) < meta.halfSizeM && Math.abs(z) < meta.halfSizeM;
+  const standKeep = (x, z, pad = 2.2) => {
+    if (!inTile(x, z)) return true;
+    if (nearPath(x, z, pad) || Math.hypot(x - meta.defaultSpawn.x, z - meta.defaultSpawn.z) < 40) return false;
+    const v = villageAt(x, z);
+    if (v.blocked || v.inPlot || photoForeground(x, z) || pit.coverAt(x, z) > .15) return false;
+    return !streetWithin45(x, z) || hash01(Math.floor(x * 7), Math.floor(z * 7), 11) < .35;
+  };
   // Young pine groves on the sandy hillocks south of the village, 480-1300 m off the street
   // (the owner's 2013 photo from those hills: dense young pines on the mounds in front, open
   // pasture, then the village line). Only where the ground rises above the valley floor.
@@ -947,21 +858,20 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
     else if (t.garden) trees.push({ x: t.x, y: t.y + .15, z: t.z, scale: t.scale, angle: t.angle, garden: true, shrub: t.shrub, birch: true });
     else trees.push({ x: t.x, y: ground(t.x, t.z), z: t.z, scale: t.scale, angle: random() * 6.28, birch: true });
   }
-  if (options.canopy) fillCanopy(options.canopy, trees);
-  const pines = [0, 1, 2, 3, 4].map(i => pineVariant(1000 + i * 77));
+  if (options.canopy) {
+    fillCanopy(options.canopy, trees);
+    // The canopy surface rises over whole stands only: not over roads, the village or the street.
+    if (map) addStandCover(options.canopy, map.near, (x, z) => standKeep(x, z, 1) && !streetWithin45(x, z));
+  }
   const youngPines = [0, 1, 2, 3].map(i => pineVariant(3000 + i * 53, true));
-  const birches = [0, 1, 2].map(i => birchVariant(2000 + i * 31));
   const mats = materials(), imp = impostorMaterials();
-  // Crown width matches the near pine (whorls reach ~3.5 m from the trunk), so the
-  // distant canopy closes into a forest mass instead of separate dots.
-  const pineImpostor = impostorGeometry(8.5, 15, .74, 6.6), birchImpostor = impostorGeometry(6.4, 11.5, .7, 5.2);
   const youngImpostor = impostorGeometry(5.4, 7.2, .3, 3.2);
   // One crown geometry for all garden trees and shrubs (a shrub is a squashed, sunk instance):
   // one leaf draw per chunk and shadow cascade.
   const gardenCrown = trees.some(t => t.garden) ? gardenCrownVariant(4000) : null;
   const gardenImpostor = impostorGeometry(3.6, 4.4, .7, 3);
-  const chunks = new Map(), groveChunks = new Map(), gardenChunks = new Map();
-  const spruces = [];
+  const groveChunks = new Map(), gardenChunks = new Map();
+  const spruces = [], extra = [];
   trees.forEach((t, i) => {
     if (t.spruce) { spruces.push(t); return; }
     if (t.garden) {
@@ -976,10 +886,9 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
       let list = groveChunks.get(key); if (!list) groveChunks.set(key, list = []);
       t.variant = i % youngPines.length; list.push(t); return;
     }
-    const key = `${Math.floor(t.x / CHUNK)},${Math.floor(t.z / CHUNK)}`;
-    let list = chunks.get(key); if (!list) chunks.set(key, list = []);
-    t.variant = t.birch ? i % birches.length : i % pines.length;
-    list.push(t);
+    // Village, field-edge and roadside trees: drawn by the stands' levels (forestStands.js).
+    const seed = ((i * 0.6180339887) % 1);
+    extra.push({ x: t.x, y: t.y, z: t.z, h: t.birch ? 10.5 * t.scale : 14.5 * t.scale, kind: t.birch ? KIND.birch : KIND.pine, angle: t.angle, lean: (t.angle * 7.31) % 1, seed });
   });
   const group = new THREE.Group(), dummy = new THREE.Object3D();
   const makeMesh = (geometry, material, list, centre, shadow = true) => {
@@ -1023,27 +932,6 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
       group.add(lod);
     }
   };
-  const forestFar = (list, centre) => {
-    const far = new THREE.Group();
-    const farPines = list.filter(t => !t.birch), farBirches = list.filter(t => t.birch);
-    if (farPines.length) far.add(makeMesh(pineImpostor, imp.pine, farPines, centre, false));
-    if (farBirches.length) far.add(makeMesh(birchImpostor, imp.birch, farBirches, centre, false));
-    return far;
-  };
-  superLods(chunks, NEAR_DISTANCE, (list, centre) => {
-    const near = new THREE.Group();
-    pines.forEach((v, vi) => {
-      const sub = list.filter(t => !t.birch && t.variant === vi);
-      if (!sub.length) return;
-      near.add(makeMesh(v.bark, mats.pineBark, sub, centre), makeMesh(v.crown, mats.needles, sub, centre));
-    });
-    birches.forEach((v, vi) => {
-      const sub = list.filter(t => t.birch && t.variant === vi);
-      if (!sub.length) return;
-      near.add(makeMesh(v.bark, mats.birch, sub, centre), season.summer ? makeMesh(v.leaves, mats.leaves, sub, centre, false) : makeMesh(v.haze, mats.haze, sub, centre, false));
-    });
-    return { near, far: forestFar(list, centre) };
-  }, forestFar);
   // Groves: real young pines near the camera, one impostor draw per chunk beyond GROVE_NEAR.
   const groveFar = (list, centre) => makeMesh(youngImpostor, imp.young, list, centre, false);
   superLods(groveChunks, GROVE_NEAR, (list, centre) => {
@@ -1128,6 +1016,13 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
       group.add(makeMesh(v.bark, mats.youngBark, list, o), makeMesh(v.crown, mats.spruceNeedles, list, o));
     }
   }
+  const stands = map ? createStands({ map, keep: standKeep, ground: options.wideGround ?? ground, needleTex: needleTexture(), twigTex: twigTexture(), leafTex: birchLeafTexture(), summer: season.summer, quality: options.quality, extra }) : null;
+  if (stands) group.add(stands.group);
+  // Called once per frame with the view camera (main.js): plants and builds the stands' chunks
+  // near it (all the first frame needs on the first call) and picks their levels.
+  let first = true;
+  group.update = camera => { stands?.update(camera, { all: first }); first = false; };
+  group.stands = stands;
   if (options.grass !== false) group.add(createGrass({ plots, buildings, ground, lines: wayLines(features, meta), nearPath, meadow, groundMask: options.groundMask }));
   const pineCount = trees.filter(t => !t.birch).length;
   group.name = `${trees.length - pineCount} birches, ${pineCount} ${season.summer ? '' : 'snow-topped '}pines`;

@@ -10,7 +10,7 @@ import { drapeGeometry } from './village/kit/vergeSnowMesh.js';
 import { groundShapes, maskBounds, rasterizeMask, walkwayStrips } from './village/kit/groundMask.js';
 import { landCover, LAND_RES } from './village/kit/landCover.js';
 import { createForest } from './forest.js';
-import { inflateForestMap, parseForestMap } from './forestMap.js';
+import { inflateForestMap, parseForestMap, coverTexture } from './forestMap.js';
 import { createCanopyGrid } from './canopy.js';
 import { createAtmosphere } from './atmosphere.js';
 import { setSnowFill } from './village/snowFill.js';
@@ -112,7 +112,7 @@ async function start() {
   const land = landCover(street.main.plots, street.lines, { plan, halfSize: meta.halfSizeM, extraShapes: lane.groundTracks });
   const landMask = rasterizeMask(land.shapes, maskBounds(land.shapes), LAND_RES);
   const canopy = createCanopyGrid(meta); // filled by createForest before the first frame
-  const terrain = createTerrain(meta, dem, nearHeights, farHeights, { textures, lightDirection: keyLightDirection(params.tod), groundMask, landMask, canopy }); scene.add(terrain.mesh);
+  const terrain = createTerrain(meta, dem, nearHeights, farHeights, { textures, lightDirection: keyLightDirection(params.tod), groundMask, landMask, canopy, farCanopy: coverTexture(forestMap.far) }); scene.add(terrain.mesh);
   const ground = terrain.getGroundHeight;
   const walkway = passportDoc.sidewalkEnds?.map(([lat, lon]) => toLocal(lon, lat, meta));
   const paths = createPaths(osm.features, meta, ground, { textures, walkway, groundMask }); scene.add(paths.group);
@@ -121,7 +121,7 @@ async function start() {
   // them (merged into the near terrain mesh); their tops (snow or bare) join the walk surface.
   const verge = vergeTops(street.main.plots, vergeGround(street.lines, ground), randomGenerator, { winter: !season.summer, drawn: terrain.drawnGroundHeight });
   if (!season.summer && verge.length) terrain.addToNear(drapeGeometry(verge));
-  const forest = createForest(osm.features, meta, ground, paths.exclusions, houses.rects, { plots: houses.plots, trees: houses.gardenBirches, bare: houses.gardenBare, fieldTrees: houses.fieldTrees, groundMask, canopy, forestMap });
+  const forest = createForest(osm.features, meta, ground, paths.exclusions, houses.rects, { plots: houses.plots, trees: houses.gardenBirches, bare: houses.gardenBare, fieldTrees: houses.fieldTrees, groundMask, canopy, forestMap, wideGround: terrain.wideGroundHeight, quality: params.quality });
   scene.add(forest);
   const family = createFamilyMarker(houses.family);
   const atmosphere = createAtmosphere(scene, camera, { quality: params.quality, tod: params.tod, environment, ground, toneMapping: params.toneMapping });
@@ -225,6 +225,7 @@ async function start() {
     controls.update(dt); atmosphere.update(dt);
     sounds?.update(moveSpeed(moved, mover, dt));
     camera.updateMatrixWorld();
+    forest.update(camera);
     for (const lod of lods) lod.update(camera);
     houses.update();
     life.update(dt, camera, controls);

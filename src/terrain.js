@@ -52,7 +52,7 @@ function gridGeometry(n, positionAt, { keepQuad, skirtDepth }) {
 }
 
 // Copernicus GLO-30 near tile (walkable) plus a far ring that fills the horizon.
-export function createTerrain(meta, dem, nearBuffer, farBuffer, { textures, lightDirection, groundMask = null, landMask = null, canopy = null } = {}) {
+export function createTerrain(meta, dem, nearBuffer, farBuffer, { textures, lightDirection, groundMask = null, landMask = null, canopy = null, farCanopy = null } = {}) {
   const centerElev = meta.centerElev, ve = VERTICAL_EXAGGERATION;
   const nearN = dem.near.gridSize, nearHalf = dem.near.halfSizeM;
   const near = parseHeightmap(nearBuffer, nearN, dem.near.encoding);
@@ -98,10 +98,11 @@ export function createTerrain(meta, dem, nearBuffer, farBuffer, { textures, ligh
   // Quads that straddle the near edge get their inner vertices moved onto the
   // edge with the near tile's height (minus 0.6 m), so the meshes meet
   // without overlapping (no z-fighting) and without a visible step.
-  let far = null;
+  let far = null, farGround = null;
   if (farBuffer) {
     const n = dem.far.gridSize, half = dem.far.halfSizeM, step = half * 2 / (n - 1);
     far = parseHeightmap(farBuffer, n, dem.far.encoding);
+    farGround = createGroundSampler({ gridSize: n, halfSizeM: half, centerElev }, far);
     const inner = new Uint8Array(n * n);
     const geometry = gridGeometry(n, (i, j, p) => {
       let x = -half + i * step, z = -half + j * step, y = (far[j * n + i] - centerElev) * ve;
@@ -116,7 +117,7 @@ export function createTerrain(meta, dem, nearBuffer, farBuffer, { textures, ligh
       skirtDepth: 400,
       keepQuad: (i, j) => { const a = j * n + i; return !(inner[a] && inner[a + 1] && inner[a + n] && inner[a + n + 1]); },
     });
-    const farMesh = new THREE.Mesh(geometry, createTerrainMaterial(textures, { lightDirection, far: true }));
+    const farMesh = new THREE.Mesh(geometry, createTerrainMaterial(textures, { lightDirection, far: true, farCanopy }));
     farMesh.name = `Far terrain ring ${half / 1000} km (Copernicus GLO-30)`;
     farMesh.receiveShadow = true;
     group.add(farMesh);
@@ -140,5 +141,8 @@ export function createTerrain(meta, dem, nearBuffer, farBuffer, { textures, ligh
     g.dispose();
     nearMesh.geometry = merged;
   }
-  return { mesh: group, getGroundHeight, elevations: near, farElevations: far, mounds, drawnGroundHeight, addToNear };
+  // Ground height on the near tile, and on the far ring beyond it (trees of the real forest are
+  // planted a little past the tile edge, so the forest does not end in a straight line there).
+  const wideGroundHeight = (x, z) => (farGround && (Math.abs(x) > nearHalf || Math.abs(z) > nearHalf) ? farGround(x, z) - .4 : activeGroundHeight(x, z));
+  return { mesh: group, getGroundHeight, elevations: near, farElevations: far, mounds, drawnGroundHeight, addToNear, wideGroundHeight };
 }
