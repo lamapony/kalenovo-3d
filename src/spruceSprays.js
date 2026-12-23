@@ -181,12 +181,12 @@ export function spruceCards(random, { crownBase = .5, width = 1, lite = false, s
       }
     }
   }
-  // The inner curtain round the trunk, dark.
+  // The inner curtain round the trunk: the shaded needles between the boughs.
   const inner = hangingSprays(whorls, random, (r, f) => r * (.3 * f - .12 * f * f * f), INNER_RINGS);
   // Never one surface: each card's radius .7..1.1 of its ring, turned up to 25 degrees out of the
-  // round and tilted up to 15, its own tone .25..0.5, the picture at its true scale (1.2 m a card).
+  // round and tilted up to 15, its own tone .5..0.65, the picture at its true scale (1.2 m a card).
   for (const c of inner) {
-    const k = .7 + tw() * .4, yaw = (tw() - .5) * 2 * 25 * Math.PI / 180, tilt = (tw() - .5) * 2 * 15 * Math.PI / 180, tone = .8 + tw() * .2;
+    const k = .7 + tw() * .4, yaw = (tw() - .5) * 2 * 25 * Math.PI / 180, tilt = (tw() - .5) * 2 * 15 * Math.PI / 180, tone = .5 + tw() * .15;
     const [p0, p1, , p3] = c.corners;
     const cx = (p0[0] + p1[0]) / 2, cy = p0[1], cz = (p0[2] + p1[2]) / 2;
     const ex = p1[0] - p0[0], ez = p1[2] - p0[2], el = Math.hypot(ex, ez), w = el, len = Math.hypot(p3[0] - p0[0], p3[1] - p0[1], p3[2] - p0[2]);
@@ -201,8 +201,9 @@ export function spruceCards(random, { crownBase = .5, width = 1, lite = false, s
       const rx = dx * cyw - dz * syw, rz = dx * syw + dz * cyw;
       return [cx * k + rx, cy + dy, cz * k + rz];
     });
-    // Turned away from the light (looking down): the depth stays black in the sun too.
-    const [nx, , nz] = c.normal, normal = normalise([(nx * cyw - nz * syw) * .3, -1, (nx * syw + nz * cyw) * .3]);
+    // The crown's outside normal (away from the trunk, a third upwards), tone .5..0.65: needles in
+    // the shade between the boughs, dark green, not a hole (looking down they drew black).
+    const ol = Math.hypot(cx, cz) || 1, normal = normalise([cx / ol, 1 / 3, cz / ol]);
     const us = Math.min(1, len / 1.2), vs = Math.min(1, w / 1.2), u0 = tw() * (1 - us), v0 = tw() * (1 - vs);
     cards.push({ corners, normal, tone: [tone, tone, tone, tone], snow: 0, hash: random(), kind: 'inner', uv: [[u0, v0], [u0, v0 + vs], [u0 + us, v0 + vs], [u0 + us, v0]] });
   }
