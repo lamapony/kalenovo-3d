@@ -9,14 +9,15 @@ const W = 512, H = 256;
 const { data, hairs } = drawCoatTile(W, H, randomGenerator(5077));
 const ch = (k, x, y) => data[(((y + H) % H) * W + ((x + W) % W)) * 4 + k] / 255 * COAT_SCALE;
 
-test('coat tile: thousands of hairs, light tips and dark gaps (.45..1.4), the mean exactly the coat colour', () => {
+test('coat tile: thousands of hairs, plush (gaps .85, tips to 1.15, no dark roots), the mean exactly the coat colour', () => {
   assert.ok(hairs > 2000 && hairs < 30000, `${hairs} hairs`);
   const r = [];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) r.push(ch(0, x, y));
   r.sort((a, b) => a - b);
   const mean = r.reduce((a, b) => a + b, 0) / r.length;
   assert.ok(Math.abs(mean - 1) < .01, `mean ${mean}`);
-  assert.ok(r[Math.floor(r.length * .05)] < .65 && r[Math.floor(r.length * .95)] > 1.25, `p5 ${r[Math.floor(r.length * .05)]} p95 ${r[Math.floor(r.length * .95)]}`);
+  const p5 = r[Math.floor(r.length * .05)], p95 = r[Math.floor(r.length * .95)];
+  assert.ok(p5 > .8 && p5 < .92 && p95 > 1.08 && p95 < 1.25, `p5 ${r[Math.floor(r.length * .05)]} p95 ${r[Math.floor(r.length * .95)]}`);
 });
 
 test('coat tile: seamless on all sides (the step over an edge no larger than inside)', () => {

@@ -250,11 +250,12 @@ export function drawHairLocks(g, W, H, random) {
 }
 
 // Winter coat tile of the horse (animals/mesh.js horseCoatTexture): COAT_TILE metres (across x along
-// the hair) on W x H texels, seamless on all sides (every write wraps). Locks of 10..30 hairs of
-// 3..5 cm that run together into a tip, .8..2 cm wide at the root, in rows half a hair apart and
+// the hair) on W x H texels, seamless on all sides (every write wraps). Locks of 4..7 hairs of
+// 3..4.5 cm that run together into a tip, 3..5 mm wide at the root, in rows 2 cm apart and
 // overlapping like shingles (tips over the roots of the row below: rows drawn from the last up).
 // Hair runs towards increasing row index (the texture's +v). Pure, no DOM: -> RGBA bytes,
-//   R light: the factor on the coat colour / COAT_SCALE (dark gaps .45, roots .6, light tips 1.4),
+//   R light: the factor on the coat colour / COAT_SCALE (plush: gaps .85, hairs .9 at the root to
+//   1.15 at the tip, no dark root line),
 //   G height for the normal (0 in the gaps, rising from root to tip),
 //   B the lock's tone / COAT_SCALE,
 // R and B rescaled so their mean is exactly 1 / COAT_SCALE (the coat keeps its colour far off).
@@ -269,31 +270,31 @@ export function drawCoatTile(W, H, random) {
 // The same drawing 8 locks a step (a generator: the game draws it over a few frames).
 export function* coatTileSteps(W, H, random) {
   const k = W / COAT_TILE[0] / 1000; // texels a millimetre
-  const R = new Float32Array(W * H).fill(.45), G = new Float32Array(W * H), B = new Float32Array(W * H).fill(1);
-  const spacing = 14 * k, rows = Math.max(2, Math.round(H / spacing)), dy = H / rows;
+  const R = new Float32Array(W * H).fill(.85), G = new Float32Array(W * H), B = new Float32Array(W * H).fill(1);
+  const spacing = 20 * k, rows = Math.max(2, Math.round(H / spacing)), dy = H / rows;
   let hairs = 0, drawn = 0;
   for (let row = rows - 1; row >= 0; row--) {
     const locks = [];
-    for (let x = random() * 10 * k; x < W; x += (7 + random() * 7) * k) locks.push(x);
+    for (let x = random() * 10 * k; x < W; x += (3 + random() * 3) * k) locks.push(x);
     // Shuffle so neighbours overlap in no fixed order (no row of equal teeth).
     for (let i = locks.length - 1; i > 0; i--) { const j = (random() * (i + 1)) | 0; [locks[i], locks[j]] = [locks[j], locks[i]]; }
     for (const lx of locks) {
       const ly = row * dy + (random() - .5) * dy * .8;
-      const len = (30 + random() * 20) * k, wide = (8 + random() * 12) * k;
-      const lean = (random() - .5) * .35, tone = .7 + random() * .6, bend = (random() - .5) * 6 * k;
+      const len = (30 + random() * 15) * k, wide = (3 + random() * 2) * k;
+      const lean = (random() - .5) * .35, tone = .85 + random() * .3, bend = (random() - .5) * 6 * k;
       const tx = lx + lean * len, ty = ly + len;
-      const n = 10 + ((random() * 13) | 0);
+      const n = 4 + ((random() * 4) | 0);
       hairs += n;
       if (++drawn % 8 === 0) yield drawn;
       for (let h = 0; h < n; h++) {
         const rx = lx + (random() - .5) * wide, ry = ly + random() * 3 * k;
-        const hl = .8 + random() * .2, own = .88 + random() * .24;
+        const hl = .8 + random() * .2, own = .94 + random() * .12;
         const ex = tx + (random() - .5) * 2 * k, ey = ly + (ty - ly) * hl;
         const steps = Math.ceil(Math.hypot(ex - rx, ey - ry)), ax = ex - rx, ay = ey - ry;
         for (let s = 0; s <= steps; s++) {
           const t = s / steps, x = rx + ax * t + 4 * t * (1 - t) * bend, y = ry + ay * t;
           let xi = Math.floor(x);
-          const fx = x - xi, light = (.6 + .8 * t * t) * own, ht = .3 + .7 * t;
+          const fx = x - xi, light = (.9 + .25 * t) * own, ht = .3 + .7 * t;
           let yi = Math.round(y) % H;
           if (yi < 0) yi += H;
           xi %= W;
@@ -335,7 +336,8 @@ export function halveMean(src, w, h, dst) {
   const W = Math.max(1, w >> 1), H = Math.max(1, h >> 1), sx = w > 1 ? 4 : 0, sy = h > 1 ? w * 4 : 0;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const a = ((y * 2) * w + x * 2) * 4, b = a + sx, c = a + sy, d = c + sx, o = (y * W + x) * 4;
-    for (let k = 0; k < 4; k++) dst[o + k] = (src[a + k] + src[b + k] + src[c + k] + src[d + k] + 2) >> 2;
+    const r = (x + 2 * y + 1) & 3; // rounding dithered over the texels (no drift of the mean down the chain)
+    for (let k = 0; k < 4; k++) dst[o + k] = (src[a + k] + src[b + k] + src[c + k] + src[d + k] + r) >> 2;
   }
   return dst;
 }
