@@ -121,6 +121,43 @@ test('horse.glb grazing: the head beyond the poll turns as one piece, the chin w
   }
 });
 
+// The phone draws the mid level from near. Its mane once ran through the neck, only the tips came out:
+// black specks on a bald side (tools/blender/lift-mane.mjs, run after horse.py, takes it over the skin).
+test('horse.glb mid: the mane lies on the neck, neither under the skin nor standing off it (rest pose)', () => {
+  const g = levels.mid, at = (i, k) => g.position[i * 3 + k], skin = [], cards = [];
+  const mane = i => g.color[i * 3] < -1.5 && g.color[i * 3 + 2] > .5 && id(g, i) === PART.head;
+  for (let t = 0; t < g.vertices; t += 3) {
+    if (mane(t) && mane(t + 1) && mane(t + 2)) cards.push(t);
+    else if (g.color[t * 3] > -1.5) skin.push(t);
+  }
+  const reach = (s, y, z) => {
+    let out = null;
+    for (const t of skin) {
+      const ay = at(t, 1), az = at(t, 2), by = at(t + 1, 1) - ay, bz = at(t + 1, 2) - az, cy = at(t + 2, 1) - ay, cz = at(t + 2, 2) - az;
+      const det = by * cz - bz * cy;
+      if (Math.abs(det) < 1e-9) continue;
+      const u = ((y - ay) * cz - (z - az) * cy) / det, v = (by * (z - az) - bz * (y - ay)) / det;
+      if (u < 0 || v < 0 || u + v > 1) continue;
+      const x = s * (at(t, 0) + u * (at(t + 1, 0) - at(t, 0)) + v * (at(t + 2, 0) - at(t, 0)));
+      if (out === null || x > out) out = x;
+    }
+    return out;
+  };
+  let under = 0, off = 0, samples = 0;
+  for (const t of cards) for (let a = 0; a <= 6; a++) for (let b = 0; a + b <= 6; b++) {
+    const w = [a / 6, b / 6, (6 - a - b) / 6], mean = f => w.reduce((sum, x, k) => sum + x * f(t + k), 0);
+    if (mean(i => -2 - g.color[i * 3]) < .3) continue; // the crest's own hair
+    const x = mean(i => at(i, 0)), s = Math.sign(x), out = reach(s, mean(i => at(i, 1)), mean(i => at(i, 2)));
+    if (out === null) continue;
+    samples++;
+    under = Math.max(under, out - s * x);
+    off = Math.max(off, s * x - out);
+  }
+  assert.ok(cards.length >= 40 && samples > 400, `${cards.length} triangles, ${samples} samples over the neck`);
+  assert.ok(under < .004, `${(under * 100).toFixed(1)} cm under the skin`);
+  assert.ok(off < .16, `${(off * 100).toFixed(1)} cm off the skin`);
+});
+
 test('horse.glb hair cards: 80..100 in the mane (two layers and the crest hairs), some to the right, the forelock to the eyes, the tail to .26, an outline fringe (near)', () => {
   // Root vertex copies of the cards of a part (above the neck's axis for the mane: not the throat's fringe).
   const up = [0, .67, .74], pivot = [0, 1.12, -.52];
