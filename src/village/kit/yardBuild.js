@@ -172,7 +172,7 @@ export const BARE_WOOD = lin('#463d37'), BARE_TWIG = lin('#4b403a');
 // tree's seed and the card's index (no random stream moves); a greyer hue than the wood. In the
 // lower third of shrubs and clumps a third of the cards go, so single stems, snow and daylight
 // show through. Returns null for a card left out.
-export const CARD_TWIG = lin('#4a4541'), OLD_TWIG = lin('#8d8985');
+export const CARD_TWIG = lin('#4a4541'), OLD_TWIG = lin('#625a54');
 export function cardHash(seed, i, k) {
   let h = Math.imul(seed | 0, 0x9e3779b1) ^ Math.imul(i + 1, 0x85ebca77) ^ Math.imul(k + 1, 0xc2b2ae3d);
   h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
