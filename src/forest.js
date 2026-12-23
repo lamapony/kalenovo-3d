@@ -1049,6 +1049,9 @@ export function createForest(features, meta, ground, exclusions, buildings, opti
   let first = true;
   group.update = camera => { stands?.update(camera, { all: first }); first = false; };
   group.stands = stands;
+  // The stands' own keep at a point (roads, plots, buildings, the start point, the street's 45 m):
+  // the edge trees (skyline.js pickEdgeTrees) test each of their places against it.
+  group.edgeKeep = (x, z) => standKeep(x, z) && !streetWithin45(x, z);
   if (options.grass !== false) group.add(createGrass({ plots, buildings, ground, lines: wayLines(features, meta), nearPath, meadow, groundMask: options.groundMask }));
   const pineCount = trees.filter(t => !t.birch).length;
   group.name = `${trees.length - pineCount} birches, ${pineCount} ${season.summer ? '' : 'snow-topped '}pines`;

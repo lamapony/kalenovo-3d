@@ -6,6 +6,7 @@ import {
 } from 'three/tsl';
 import { SURFACE, LEVELS } from './forestPlace.js';
 import { HILL_WOOD, hillWood, larchShare } from './hillWood.js';
+import { NEAR_LIFT, gridTexture, gridUV, surfaceRag, winterNearSurface } from './standSurface.js';
 import { season } from './season.js';
 import { prefetchedTexture } from './textures.js';
 import { TERRAIN_SETS, terrainMapFiles, terrainTexturePath } from './textureFiles.js';
@@ -154,9 +155,8 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
   let canopyK = float(0), litterK = float(0), surfaceK = float(0), leaflessK = float(0), forestShade = float(0), coverK = float(0), floorK = float(0);
   const stand = far ? farCanopy : canopy;
   if (stand) {
-    const ct = new THREE.DataTexture(stand.data, stand.width, stand.height, THREE.RGBAFormat);
-    ct.magFilter = THREE.LinearFilter; ct.minFilter = THREE.LinearFilter; ct.needsUpdate = true;
-    const toUV = q => q.sub(vec2(stand.x0, stand.z0)).div(vec2(stand.sizeX, stand.sizeZ));
+    const ct = gridTexture(stand);
+    const toUV = q => gridUV(stand, q);
     // Winter near tile: A, the surface rising over 40 m behind the stand's edge (canopy.js
     // addStandRamp; the edge itself is trees, skyline.js pickEdgeTrees). Summer keeps B, the stand.
     const surfaceOf = c => (far ? c.r : season.summer ? c.b : c.a);
@@ -166,20 +166,19 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
     const pg = positionGeometry;
     const cv = texture(ct, toUV(pg.xz)).level(0);
     const rise = smoothstep(SURFACE[0], SURFACE[1], cameraPosition.sub(pg).length());
-    const rag = mx_noise_float(vec3(pg.xz.mul(.045), 2.2)).mul(.16).add(mx_noise_float(vec3(pg.xz.mul(.21), 6.1)).mul(.12)).add(1);
     // Winter hills (hillWood.js): the far woods' surface stays lower, the crowns of the skyline trees
-    // (skyline.js) stand above it; the near tile eases to the same height before its edge (no step).
-    const nearLift = mix(float(15.5), float(12.5), cv.g), farLift = mix(float(HILL_WOOD.lift[0]), float(HILL_WOOD.lift[1]), cv.g);
-    // Near tile: towards the far height with the distance and over the last 400 m before its edge, so the
-    // two meet at the same height wherever the player stands (the seam at 1.8 km, no step).
-    const toEdge = max(pg.x.abs(), pg.z.abs());
-    const liftHeight = season.summer ? nearLift : far ? farLift
-      : mix(nearLift, farLift, max(smoothstep(1000, 1600, cameraPosition.sub(pg).length()), smoothstep(nearHalf - 400, nearHalf - 30, toEdge)));
-    const lift = surfaceOf(cv).mul(rise).mul(liftHeight).mul(rag);
+    // (skyline.js) stand above it. The winter near tile (standSurface.js, shared with the edge trees
+    // standing on it) eases to the far height with the distance and, over the last 400 m before its
+    // edge, to the far ring's own cover and height, so the two lift the seam alike (no step at 1.8 km).
+    const nearLift = mix(float(NEAR_LIFT[0]), float(NEAR_LIFT[1]), cv.g), farLift = mix(float(HILL_WOOD.lift[0]), float(HILL_WOOD.lift[1]), cv.g);
+    const winterNear = !far && !season.summer
+      ? winterNearSurface({ near: stand, far: farCanopy, xz: pg.xz, camDist: cameraPosition.sub(pg).length(), nearHalf }) : null;
+    const mask = winterNear ? winterNear.mask : surfaceOf(cv);
+    const lift = winterNear ? winterNear.lift : mask.mul(rise).mul(far ? farLift : nearLift).mul(surfaceRag(pg.xz));
     material.positionNode = pg.add(vec3(0, lift, 0));
     // The wall at a stand's edge (one vertex up, its neighbour on the field) takes the crown
     // colour over most of its height, not a ramp of snow.
-    surfaceK = smoothstep(.02, .3, varying(surfaceOf(cv).mul(rise)));
+    surfaceK = smoothstep(.02, .3, varying(mask.mul(rise)));
     const c = texture(ct, toUV(p.add(far ? vec2(0) : vec2(mid, breakup).mul(3))));
     leaflessK = c.g; coverK = c.r;
     if (!far) {

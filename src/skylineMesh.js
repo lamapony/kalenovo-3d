@@ -5,6 +5,7 @@ import {
 } from 'three/tsl';
 import { HILL_WOOD } from './hillWood.js';
 import { LEVELS } from './forestPlace.js';
+import { winterNearSurface } from './standSurface.js';
 
 // The skyline trees (skyline.js) as one instanced draw of upright quads turned to the camera about
 // their own axis: a pine (tiers narrowing to the top) or a leafless crown (an oval), drawn in the
@@ -12,7 +13,9 @@ import { LEVELS } from './forestPlace.js';
 // never breaks up into single pixels; lit like the ground (Lambert, no sheen), fogged with the
 // scene, no shadows. trees: Float32Array of 5 floats a tree (skyline.js); edge: the same for the
 // near stands' edge trees (pickEdgeTrees), drawn only beyond the drawn stands (LEVELS.impostor).
-export function createSkylineMesh(trees, edge = new Float32Array(0)) {
+// surface: { near, far, nearHalf } (the canopy grid, the far cover grid, the near tile's half size): the
+// edge trees stand on the canopy surface as drawn (standSurface.js), not under it behind the edge.
+export function createSkylineMesh(trees, edge = new Float32Array(0), surface = null) {
   const ridge = trees.length / 5, count = ridge + edge.length / 5;
   if (!count) return null;
   const a = new Float32Array(count * 4), b = new Float32Array(count * 3);
@@ -30,7 +33,10 @@ export function createSkylineMesh(trees, edge = new Float32Array(0)) {
   const kind = instancedBufferAttribute(new THREE.InstancedBufferAttribute(b, 3));
 
   const material = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide });
-  const base = tree.xyz, height = tree.w;
+  const ground = tree.xyz, height = tree.w;
+  const base = surface?.near && edge.length
+    ? ground.add(vec3(0, winterNearSurface({ ...surface, xz: ground.xz, camDist: cameraPosition.sub(ground).length() }).lift.mul(kind.z), 0))
+    : ground;
   const toCam = cameraPosition.sub(base);
   const right = normalize(vec3(toCam.z, 0, toCam.x.negate()));
   const pixel = toCam.length().mul(2).div(cameraProjectionMatrix.element(1).element(1).mul(screenSize.y));
@@ -65,9 +71,11 @@ export function createSkylineMesh(trees, edge = new Float32Array(0)) {
   const side = (c, k, f) => c.map((v, i) => (v * (1 - W.share[k] * f) + Math.min(W.snow[i], v * W.dimSnow) * W.share[k] * f) * .8);
   const crowns = mix(vec3(...side(W.pine, 0, 1 / 3)), mix(vec3(...side(W.leafless, 1, .7)), vec3(...side(W.larch, 2, 1 / 3)), .15), kind.x);
   material.colorNode = mix(snowy, crowns, kind.z);
-  // Edge trees give way to the drawn stands: each one appears by its own seed between 440 and 500 m
-  // from the eye, as forest.js's impostors dither out there (no tree stands twice).
-  const shown = mix(float(1), step(kind.y, smoothstep(LEVELS.impostor[0] + 10, LEVELS.impostor[1], toCam.length())), kind.z);
+  // Edge trees give way to the drawn stands: each one appears by its own seed between 430 and 500 m
+  // from the eye, as forest.js's impostors dither out there.
+  // The same band and distance (to the crown, 9 m up) as the impostors' fade (forestStands.js levelMask),
+  // so in the band the share of edge trees shown is the share of impostors gone (skyline.js edgeShare).
+  const shown = mix(float(1), step(kind.y, smoothstep(LEVELS.impostor[0], LEVELS.impostor[1], cameraPosition.sub(ground.add(vec3(0, 9, 0))).length())), kind.z);
   material.opacityNode = shape().mul(shown);
   material.alphaTest = .5;
   material.alphaToCoverage = true;

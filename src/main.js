@@ -117,7 +117,8 @@ async function start() {
   const land = landCover(street.main.plots, street.lines, { plan, halfSize: meta.halfSizeM, extraShapes: lane.groundTracks });
   const landMask = rasterizeMask(land.shapes, maskBounds(land.shapes), LAND_RES);
   const canopy = createCanopyGrid(meta); // filled by createForest before the first frame
-  const terrain = createTerrain(meta, dem, nearHeights, farHeights, { textures, lightDirection: keyLightDirection(params.tod), groundMask, landMask, canopy, farCanopy: forestMap ? coverTexture(forestMap.far) : null }); scene.add(terrain.mesh);
+  const farCanopy = forestMap ? coverTexture(forestMap.far) : null;
+  const terrain = createTerrain(meta, dem, nearHeights, farHeights, { textures, lightDirection: keyLightDirection(params.tod), groundMask, landMask, canopy, farCanopy }); scene.add(terrain.mesh);
   const ground = terrain.getGroundHeight;
   const walkway = passportDoc.sidewalkEnds?.map(([lat, lon]) => toLocal(lon, lat, meta));
   const paths = createPaths(osm.features, meta, ground, { textures, walkway, groundMask, plots: street.main.plots }); scene.add(paths.group);
@@ -135,7 +136,7 @@ async function start() {
   // at house 45 (the player stays within about a kilometre of it); none without the forest map.
   // Plus the trees along the near stands' edges beyond the drawn stands (the same draw).
   const skyline = season.summer ? null : createSkylineMesh(pickSkylineTrees({ map: forestMap, ground: terrain.wideGroundHeight, origin: { x: 252, z: 273, eye: 1.5 }, nearHalf: dem.near.halfSizeM, quality: params.quality }),
-    pickEdgeTrees({ grid: canopy, ground: terrain.drawnGroundHeight, quality: params.quality }));
+    pickEdgeTrees({ grid: canopy, ground: terrain.drawnGroundHeight, keep: forest.edgeKeep, quality: params.quality }), { near: canopy, far: farCanopy, nearHalf: dem.near.halfSizeM });
   if (skyline) scene.add(skyline);
   const family = createFamilyMarker(houses.family);
   const atmosphere = createAtmosphere(scene, camera, { quality: params.quality, tod: params.tod, environment, ground, toneMapping: params.toneMapping });

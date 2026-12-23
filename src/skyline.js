@@ -94,8 +94,8 @@ export const EDGE_TREES = {
 };
 
 // grid: the canopy grid after addStandCover and addStandRamp (B = stand cell, G = leafless share,
-// grid.edge); ground(x, z): drawn ground height. -> Float32Array, 5 floats a tree as pickSkylineTrees.
-export function pickEdgeTrees({ grid, ground, quality = 'high' }) {
+// grid.edge); ground(x, z): drawn ground height; keep(x, z): the stands' keep (forest.js edgeKeep). -> Float32Array, 5 floats a tree as pickSkylineTrees.
+export function pickEdgeTrees({ grid, ground, keep: allowed = () => true, quality = 'high' }) {
   const E = EDGE_TREES, edge = grid?.edge;
   if (!edge) return new Float32Array(0);
   const { width: n, cell, x0, z0, data } = grid, out = [];
@@ -111,11 +111,13 @@ export function pickEdgeTrees({ grid, ground, quality = 'high' }) {
     if (gx < 0 || gz < 0 || gx >= n || gz >= n) continue;
     const c = gz * n + gx;
     // The four cells round the tree (as the canopy texture filters them) are all stand cells: the
-    // stand's keep (roads, plots, the street) holds at their centres, so it holds between them.
+    // stand's keep (roads, plots, the street) holds at their centres.
     const bx = Math.floor((x - x0) / cell - .5), bz = Math.floor((z - z0) / cell - .5);
     if (bx < 0 || bz < 0 || bx >= n - 1 || bz >= n - 1) continue;
     const b = bz * n + bx;
     if (!data[b * 4 + 2] || !data[(b + 1) * 4 + 2] || !data[(b + n) * 4 + 2] || !data[(b + n + 1) * 4 + 2]) continue;
+    // The cells' centres say nothing of a road or plot narrower than a cell between them: the place itself.
+    if (!allowed(x, z)) continue;
     const behind = edge.dist[c] - cell / 2;
     const keep = edge.small[c] ? E.smallKeep : behind > E.depth ? 0 : E.keep[0] + (E.keep[1] - E.keep[0]) * Math.min(1, behind / E.depth);
     if (hash2(i, j, 61) >= keep) continue;
