@@ -211,7 +211,7 @@ export function horseHair(base, vc, hair = HORSE_HAIR, map = horseHairTexture(),
 // vertex mask drew a hard black edge at the mid level's knee ring), the edge `top` m (front: above
 // the knee, hind: at the hock) ragged by the coat tile's locks and the tufts over `width` (m).
 // Elsewhere (mane, muzzle, the procedural mane) the vertex mask b with its edge broken into locks.
-export const HORSE_POINTS = Object.freeze({ front: .53, hind: .5, width: .2, jag: .08, crest: Object.freeze([.5, .66]) });
+export const HORSE_POINTS = Object.freeze({ front: .53, hind: .5, width: .2, jag: .08, crest: Object.freeze([.28, .48]) });
 // The neck by rest position (no part: the glb blends neck and trunk over the shoulder) and its
 // axis height (from the withers' front, z -.55 y 1.02, up and forward to the poll).
 const horseNeck = rest => smoothstep(-.5, -.78, rest.z).mul(smoothstep(.72, .92, rest.y));
@@ -229,7 +229,7 @@ export function horsePoints(vc, coatMap = horseCoatTexture(), P = HORSE_POINTS) 
   // on one side only; from the other the neck drew bald), 7..12 cm down, its lower edge ragged.
   const n0 = attribute('normal', 'vec3');
   const crest = horseNeck(rest).mul(float(1).sub(isPart(part, PART.jaw))).mul(smoothstep(P.crest[0], P.crest[1], n0.y.add(jag.mul(.12))))
-    .mul(smoothstep(horseNeckAxis(rest).sub(.02), horseNeckAxis(rest).add(.06), rest.y));
+    .mul(smoothstep(horseNeckAxis(rest).sub(.08), horseNeckAxis(rest).add(.02), rest.y));
   return mix(max(mix(edge, legDark, leg), crest), vc.z, step(vc.x, -1.5));
 }
 
