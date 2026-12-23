@@ -162,10 +162,10 @@ export function horseHair(base, vc, hair = HORSE_HAIR, map = horseHairTexture(),
   const neckW = horseNeck(rest).mul(float(1).sub(face));
   const dark = neckW.mul(.7).mul(skin);
   // The inside of the legs (by rest height, not by part: the leg parts reach into the chest).
-  const inner = smoothstep(.72, .6, rest.y).mul(smoothstep(.2, .7, sign(rest.x).negate().mul(n0.x)));
+  const inner = float(1).sub(smoothstep(.6, .72, rest.y)).mul(smoothstep(.2, .7, sign(rest.x).negate().mul(n0.x)));
   // The pale belly line by the rest height only (over 25 cm), no normals: the mid level's coarse
   // normals drew it as a hard line across the barrel.
-  const pale = clamp(smoothstep(.88, .62, rest.y).mul(smoothstep(-.62, -.4, rest.z)).mul(smoothstep(.72, .5, rest.z)).add(inner), 0, 1).mul(skin);
+  const pale = clamp(float(1).sub(smoothstep(.62, .88, rest.y)).mul(smoothstep(-.62, -.4, rest.z)).mul(float(1).sub(smoothstep(.5, .72, rest.z))).add(inner), 0, 1).mul(skin);
   const grey = vec3(dot(base, vec3(...LUMA))).mul(vec3(...hair.bay.yellow));
   let bay = mix(base, base.mul(vec3(...hair.bay.dark)), dark);
   bay = mix(bay, grey, pale.mul(hair.bay.grey)).mul(pale.mul(hair.bay.pale).add(1));
@@ -214,7 +214,7 @@ export function horseHair(base, vc, hair = HORSE_HAIR, map = horseHairTexture(),
 export const HORSE_POINTS = Object.freeze({ front: .53, hind: .5, width: .2, jag: .08, crest: Object.freeze([.28, .48]) });
 // The neck by rest position (no part: the glb blends neck and trunk over the shoulder) and its
 // axis height (from the withers' front, z -.55 y 1.02, up and forward to the poll).
-const horseNeck = rest => smoothstep(-.5, -.78, rest.z).mul(smoothstep(.72, .92, rest.y));
+const horseNeck = rest => float(1).sub(smoothstep(-.78, -.5, rest.z)).mul(smoothstep(.72, .92, rest.y));
 const horseNeckAxis = rest => mix(float(1.02), float(1.42), clamp(rest.z.negate().sub(.55).div(.6), 0, 1));
 export function horsePoints(vc, coatMap = horseCoatTexture(), P = HORSE_POINTS) {
   const rest = attribute('restPosition', 'vec3');
