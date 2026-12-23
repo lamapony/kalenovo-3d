@@ -16,9 +16,9 @@ import { randomGenerator } from '../../geo.js';
 export const FUR_STRIDE = 16;
 export const FUR_OFFSETS = Object.freeze({ furDir: 0, furComb: 4, furTone: 8, furCard: 12 });
 // Radius (m, at 0.6 m) of the zone edge the locks break up: 2..4 cm locks reach this far.
-export const EDGE_RADIUS = .035;
+export const EDGE_RADIUS = .045;
 // Radius (m, at 0.6 m) of the colour blend at zone edges.
-export const TONE_RADIUS = .03;
+export const TONE_RADIUS = .035;
 // Shells drawn over the base coat (the base mesh is shell 0): high quality, low (phones). None since
 // the polish round: at game distance shells either alias (5 mm strands) or show their layers edge-on
 // as a stepped outline (2 cm locks); the player keeps the lock shading of the base mesh. The shell

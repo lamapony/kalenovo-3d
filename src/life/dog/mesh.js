@@ -38,9 +38,15 @@ import { buildLockNoise, LOCK_NOISE_SIZE } from './lockNoise.js';
 // edgeSoft: half width of a lock's dark/pale step (noise units); bump: lock relief (m) on the base
 // mesh, so the low sun lights one side of each lock (0: none); sheenBase: sheen of the base coat
 // (0: none, a standard material).
+// Second round: tile, along and lock describe fine hair lines (about 2 mm across, 2.5 cm along the
+// comb, +-grain 5 %) on hair of lineHair (m) and more (none on the face, ears, lower legs); tuft:
+// the slow light and dark of tufts 6..10 cm across (tuftTile m a noise tile, tuftAlong along the
+// comb, +-tuftAmp on hair of tuftHair (m): ruff, tail, back, thighs), its relief bump (m); edge:
+// saddle into flank, the soft tone (TONE_RADIUS) broken by the hair lines with a ramp of edgeSoft.
 export const COAT = Object.freeze({
-  tile: .11, along: .55, lock: 50, cut: [-.45, .66], shellHair: [.012, .016],
-  root: 1, tip: 1.07, grain: .1, sheen: .3, sheenRoughness: .6, edge: .3, edgeSoft: .2, bump: .003, sheenBase: .22,
+  tile: .0107, along: .09, lock: 250, cut: [-.45, .66], shellHair: [.012, .016],
+  root: 1, tip: 1.07, grain: .05, sheen: .3, sheenRoughness: .6, edge: .35, edgeSoft: .5, bump: .004, sheenBase: .22,
+  lineHair: Object.freeze([.007, .010]), tuftTile: .45, tuftAlong: .7, tuftAmp: .07, tuftHair: Object.freeze([.024, .04]), tuftLock: 12,
 });
 // Offset of pose2 (the shell height) in an instance.
 const SHELL_SLOT = INSTANCE_OFFSETS.lifePose + 2;
@@ -67,9 +73,9 @@ function hairCardTexture() {
 
 // Rest-pose lock coordinates in noise tiles, compressed along the comb (the hair lies that way,
 // so the features are long locks).
-function lockCoords(comb) {
+function lockCoords(comb, tile = COAT.tile, along = COAT.along) {
   const p = positionGeometry;
-  return p.sub(comb.mul(dot(p, comb).mul(1 - COAT.along))).div(COAT.tile);
+  return p.sub(comb.mul(dot(p, comb).mul(1 - along))).div(tile);
 }
 
 function lockNoiseTexture() {
@@ -146,25 +152,27 @@ export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1
     // Locks smaller than about a pixel (far away): no lock shading and no shell cut, instead of
     // flickering (the noise texture has no mip levels).
     const pixel = positionView.z.negate().mul(2).div(cameraProjectionMatrix.element(1).element(1).mul(screenSize.y));
-    tiny = smoothstep(.5, 1.2, pixel.mul(COAT.lock));
-    grain = n4.g.sub(.5).mul(float(COAT.grain * 2).mul(float(1).sub(tiny))).add(1);
-    // Zone edges: mostly the blended neighbourhood tone (a clean soft edge), with lock-sized
-    // variation towards either side.
+    tiny = smoothstep(.25, .6, pixel.mul(COAT.lock));
+    // Fine hair lines only where the hair is long enough (none on the face, ears, lower legs).
+    const k = dog.heightM / .6, lined = smoothstep(COAT.lineHair[0] * k, COAT.lineHair[1] * k, fur.w);
+    const lines = float(1).sub(tiny).mul(lined);
+    // Tufts: one more tap of the same noise at 6..10 cm, on the long hair only.
+    const tuftN = texture3D(noiseTex, lockCoords(comb, COAT.tuftTile, COAT.tuftAlong)).g;
+    const tufted = smoothstep(COAT.tuftHair[0] * k, COAT.tuftHair[1] * k, fur.w).mul(float(1).sub(smoothstep(.5, 1.2, pixel.mul(COAT.tuftLock))));
+    grain = n4.g.sub(.5).mul(float(COAT.grain * 2).mul(lines)).add(1).mul(tuftN.sub(.5).mul(float(COAT.tuftAmp * 2).mul(tufted)).add(1));
+    // Saddle into flank: the soft neighbourhood tone (over about 6 cm), broken by the hair lines:
+    // within the band each hair line is darker or paler (rank-equalised noise, so the share is right),
+    // in the tone's own hue, with a soft ramp (no torn line); far away the plain tone.
     const tone = own(attribute('furTone', 'vec4').xyz);
-    // Zone edges as locks: between the darkest and the lightest coat within EDGE_RADIUS each lock
-    // (rank-equalised noise, so the share is right) is either dark or pale, shifted so the mean
-    // stays the painted colour; far away (locks under a pixel) the old soft blend to the tone.
     const lum = c => dot(c, vec3(.2126, .7152, .0722));
     const lumDark = attribute('furTone', 'vec4').w, lumLight = attribute('furCard', 'vec4').w;
-    const rawLum = lum(attribute('color', 'vec3')), span = lumLight.sub(lumDark);
-    const share = clamp(lumLight.sub(rawLum).div(max(span, 1e-4)), 0, 1);
+    const toneLum = lum(attribute('furTone', 'vec4').xyz), span = lumLight.sub(lumDark);
+    const share = clamp(lumLight.sub(toneLum).div(max(span, 1e-4)), 0, 1);
     const pick = smoothstep(float(1).sub(share).sub(COAT.edgeSoft), float(1).sub(share).add(COAT.edgeSoft), n4.b);
-    // The lock takes the dark or the pale luminance in the coat's own hue; the mean stays.
-    const ragged = baseColor.mul(mix(lumLight, lumDark, pick).div(max(rawLum, 1e-4)));
+    const ragged = tone.mul(mix(lumLight, lumDark, pick).div(max(toneLum, 1e-4)));
     const edgeOn = smoothstep(.01, .04, span).mul(step(.002, lumDark));
-    coat = COAT.edge > 0
-      ? mix(mix(baseColor, ragged, edgeOn.mul(COAT.edge)), mix(baseColor, tone, .8), tiny)
-      : mix(baseColor, tone, mix(clamp(n4.b.mul(.8).add(.4), 0, 1), float(.8), tiny));
+    const soft = mix(baseColor, tone, lined);
+    coat = mix(soft, ragged, edgeOn.mul(COAT.edge).mul(lines));
     coatLit = albedo === 1 ? coat : coat.mul(albedo);
     // Base mesh = undercoat with the lock shading (bare parts keep their colour).
     const under = mix(float(1), grain.mul(COAT.root), haired);
@@ -201,7 +209,7 @@ export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1
     const onCard = cards ? attribute('furCard', 'vec4').z : float(0);
     const nv = cards ? normalView.mul(mix(float(1), faceDirection, onCard)) : normalView;
     if (COAT.bump > 0) {
-      const h = n4.g.mul(float(COAT.bump).mul(float(1).sub(tiny)).mul(smoothstep(.008, .025, fur.w)).mul(float(1).sub(onCard)));
+      const h = tuftN.mul(float(COAT.bump).mul(tufted).mul(float(1).sub(onCard)));
       const sx = dFdx(positionView), sy = dFdy(positionView), r1 = cross(sy, nv), r2 = cross(nv, sx);
       const det = dot(sx, r1), grad = dFdx(h).mul(r1).add(dFdy(h).mul(r2)).mul(sign(det));
       material.normalNode = normalize(abs(det).mul(nv).sub(grad).add(nv.mul(1e-12)));
