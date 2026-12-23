@@ -28,11 +28,12 @@ export const HORSE_DIMS = Object.freeze({ height: 1.4, length: 1.6 });
 // Points (mane, tail, lower legs) are not pitch black: the bay's L 15 and the dark brown's L 9 stay
 // 8 L or more under the hoof (L 29), so legs, fetlocks and hooves read as forms. Chestnut: hue 67,
 // C 26 (it drew as a painted toy at hue 43, C 32 in film-trail 0262; 02.jpg measures 49..55 in its
-// warm low sun, with a dark brown mane).
+// warm low sun, with a dark brown mane). Round horse4: bay hue 70 and chestnut 63 here (sRGB Lab),
+// because light, AgX and the coat shift them about 10 towards red: 55..63 and 50..58 on screen.
 export const HORSE_COATS = Object.freeze([
-  ['#7d5a3c', '#3d2d21'],
-  ['#6c4a38', '#765240'],
-  ['#45301f', '#1f1915'],
+  ['#7a5a38', '#4a3727'],
+  ['#6c4e36', '#765240'],
+  ['#45321f', '#1f1915'],
   ['#9d9a94', '#5f5c58'],
 ].map(c => Object.freeze(c.map(hexToLinear))));
 // Light to dark by the animal: the body colour times HORSE_SHADE[0] .. [1].
