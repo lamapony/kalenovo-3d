@@ -3,7 +3,7 @@
 // dog/model.js, its coat remapped from dark to light by luminance into the instance's two colours).
 // Instances and the shadow twin as in ../instanced.js; hidden with no instance.
 import * as THREE from 'three/webgpu';
-import { abs, attribute, cameraPosition, clamp, cross, dot, float, floor, fwidth, length, max, mix, mx_noise_float, normalize, normalView, normalWorld, positionGeometry, positionView, positionWorld, sign, smoothstep, step, texture, vec2, vec3 } from 'three/tsl';
+import { abs, attribute, cameraPosition, clamp, cross, dot, float, floor, fwidth, length, max, mix, mx_noise_float, normalize, normalView, normalWorld, positionGeometry, positionView, positionWorld, sign, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl';
 import { fillStrength, fillSunDirection } from '../../village/snowFill.js';
 import { COAT_SCALE, COAT_TILE, coatTileSteps, coverageMips, drawHairLocks, HAIR_LOCKS, HAIR_TONE_SCALE, halveMean, meanMips } from '../../cardTextures.js';
 import { randomGenerator } from '../../geo.js';
@@ -123,7 +123,10 @@ function planeUv(a, b, fa, fb) {
   const d = normalize(vec2(fa, fb).add(vec2(0, 1e-3)));
   return vec2(a.mul(d.y).sub(b.mul(d.x)).div(COAT_TILE[0]), a.mul(d.x).add(b.mul(d.y)).div(COAT_TILE[1]));
 }
-export function horseHair(base, vc, hair = HORSE_HAIR, map = horseHairTexture(), coatMap = horseCoatTexture(), mask = vc.z) {
+// viewer: the view camera's world position (a uniform the mesh sets each frame). The distance terms
+// cut the cards' coverage, and the shadow pass cuts the same picture (maskShadowNode): positionView
+// there is relative to the shadow camera, so they take the viewer's distance in both passes.
+export function horseHair(base, vc, hair = HORSE_HAIR, map = horseHairTexture(), coatMap = horseCoatTexture(), mask = vc.z, viewer = cameraPosition) {
   const rest = attribute('restPosition', 'vec3'), n0 = attribute('normal', 'vec3');
   const part = floor(attribute('part', 'float').add(.5));
   const card = step(vc.x, -1.5), v = clamp(vc.x.negate().sub(2), 0, 1);
@@ -133,7 +136,7 @@ export function horseHair(base, vc, hair = HORSE_HAIR, map = horseHairTexture(),
   // face down to the muzzle; the legs and tail down.
   const w = vec3(sign(rest.x).mul(hair.whorl[0]), hair.whorl[1], hair.whorl[2]);
   const toW = rest.sub(w), swirl = normalize(cross(n0, toW).add(vec3(0, -.01, .02)));
-  const body = normalize(mix(vec3(0, -.48, .88), swirl, smoothstep(hair.whorlRadius, hair.whorlRadius * .3, length(toW))));
+  const body = normalize(mix(vec3(0, -.48, .88), swirl, float(1).sub(smoothstep(hair.whorlRadius * .3, hair.whorlRadius, length(toW)))));
   let flow = mix(body, normalize(vec3(0, -1.05, .66)), neck);
   flow = mix(flow, normalize(vec3(0, -.77, -.64)), face);
   flow = mix(flow, vec3(0, -1, 0), max(leg, tail));
@@ -141,7 +144,7 @@ export function horseHair(base, vc, hair = HORSE_HAIR, map = horseHairTexture(),
   // Tufts of 8..15 cm lighter and darker (mx_noise_float swings about +-.35: scaled to +-1), faded
   // to the mean once under a few pixels.
   const tuft = mx_noise_float(rest.div(hair.tuftSize).add(vec3(3.1, 7.7, 1.3)));
-  const dist = length(positionView);
+  const dist = length(positionWorld.sub(viewer));
   const near = float(1).sub(smoothstep(hair.fade[0], hair.fade[1], dist));
   const fadeT = float(1).sub(smoothstep(hair.tuftSize * hair.tuftPix[0], hair.tuftSize * hair.tuftPix[1], pix))
     .mul(mix(float(1), float(hair.tuftFar), smoothstep(hair.fade[0], hair.tuftFarM, dist)));
@@ -181,12 +184,12 @@ export function horseHair(base, vc, hair = HORSE_HAIR, map = horseHairTexture(),
   // the neck's own axis. The head keeps its tone.
   const F = HORSE_FORM, ax = abs(rest.x);
   let trunkForm = mix(float(F.low), float(F.high), smoothstep(F.from, F.to, rest.y));
-  trunkForm = mix(trunkForm, float(1), smoothstep(F.from, F.from - .14, rest.y));
+  trunkForm = mix(trunkForm, float(1), float(1).sub(smoothstep(F.from - .14, F.from, rest.y)));
   for (const [hx, hy, hz, r, g] of [...F.hollows, ...F.lights])
-    trunkForm = trunkForm.mul(float(g - 1).mul(smoothstep(r, 0, length(vec3(ax.sub(hx), rest.y.sub(hy), rest.z.sub(hz))))).add(1));
+    trunkForm = trunkForm.mul(float(g - 1).mul(float(1).sub(smoothstep(0, r, length(vec3(ax.sub(hx), rest.y.sub(hy), rest.z.sub(hz)))))).add(1));
   const axisY = horseNeckAxis(rest);
   const neckForm = mix(float(F.crest[0]), float(F.crest[1]), smoothstep(axisY.sub(.12), axisY.add(.14), rest.y))
-    .mul(mix(float(1), float(F.throat), smoothstep(axisY.sub(.05), axisY.sub(.2), rest.y)));
+    .mul(mix(float(1), float(F.throat), float(1).sub(smoothstep(axisY.sub(.2), axisY.sub(.05), rest.y))));
   const form = mix(trunkForm, neckForm, neckW).mul(float(1).sub(face)).add(face);
   // Cards too (by their root's rest position): a fringe lighter than the skin it hangs on drew a line.
   bay = bay.mul(form);
@@ -236,7 +239,7 @@ export function horsePoints(vc, coatMap = horseCoatTexture(), P = HORSE_POINTS) 
   const jag = mx_noise_float(rest.mul(vec3(30, 9, 30))).mul(.5).add(lockTone.sub(1).mul(1.5));
   const edge = smoothstep(.38, .62, vc.z.add(jag.mul(.45)));
   const top = mix(float(P.front), float(P.hind), step(0, rest.z));
-  const legDark = smoothstep(top.add(P.width / 2), top.sub(P.width / 2), rest.y.add(jag.mul(P.jag)));
+  const legDark = float(1).sub(smoothstep(top.sub(P.width / 2), top.add(P.width / 2), rest.y.add(jag.mul(P.jag))));
   // The crest: dark hair along the neck's top line on both sides (the mid level's mane cards hang
   // on one side only; from the other the neck drew bald), 7..12 cm down, its lower edge ragged.
   const n0 = attribute('normal', 'vec3');
@@ -392,7 +395,9 @@ export function createAnimalMesh({ name, data, levels = [], rig, coats, coatMode
     baseColor = mix(a, b, smoothstep(luma[0], luma[1], dot(vc, vec3(...LUMA))));
   }
   let opacity = null, keep = null, coatNormal = null;
-  if (hair) ({ color: baseColor, opacity, keep, normal: coatNormal } = horseHair(baseColor, vc, hair, undefined, horseCoatTexture(coatQuality), pointsMask));
+  // The view camera's world position for the hair's distance terms (both passes; update sets it).
+  const viewer = hair ? uniform(new THREE.Vector3()) : null;
+  if (hair) ({ color: baseColor, opacity, keep, normal: coatNormal } = horseHair(baseColor, vc, hair, undefined, horseCoatTexture(coatQuality), pointsMask, viewer));
   baseColor = calm(baseColor);
   const material = matteMaterial({ gloss, roughness: .95, metalness: 0 });
   const lit = albedo === 1 ? baseColor : baseColor.mul(albedo);
@@ -427,6 +432,12 @@ export function createAnimalMesh({ name, data, levels = [], rig, coats, coatMode
   });
   return {
     ...life,
+    viewer,
+    // eye {x, y, z}: the view camera (createLife); y kept when missing.
+    update(states, casters, eye = null) {
+      if (viewer && eye) viewer.value.set(eye.x, eye.y ?? viewer.value.y, eye.z);
+      life.update(states, casters, eye);
+    },
     triangles: data.triangles,
     // Swap the vertex data of level k (nearest first), keeping its instances (village dogs: the
     // player's Blender model once loaded).

@@ -67,7 +67,10 @@ export function writeContact(array, i, x, z, heading, kind, height, eye, { scale
   return true;
 }
 
-export function createContactShadows(capacity) {
+// Polygon offset (factor, units) pulling the quads over ribbons and curbs. Horses take a smaller one:
+// at grazing view the large one put the blue-black quad in front of the lowest ~10 cm of the hooves.
+export const CONTACT_OFFSET = Object.freeze({ all: Object.freeze([-4, -8]), horse: Object.freeze([-1, -2]) });
+function contactGeometry(capacity) {
   const array = new Float32Array(capacity * CONTACT_STRIDE);
   const buffer = new THREE.InstancedInterleavedBuffer(array, CONTACT_STRIDE).setUsage(THREE.DynamicDrawUsage);
   const geometry = new THREE.BufferGeometry();
@@ -77,11 +80,17 @@ export function createContactShadows(capacity) {
   geometry.setAttribute('csA', new THREE.InterleavedBufferAttribute(buffer, 4, 0));
   geometry.setAttribute('csB', new THREE.InterleavedBufferAttribute(buffer, 4, 4));
   geometry.setAttribute('csC', new THREE.InterleavedBufferAttribute(buffer, 4, 8));
+  return { array, buffer, geometry };
+}
+// horses: capacity of a second mesh (CONTACT_OFFSET.horse) for the horse kind; 0: horses share the first.
+export function createContactShadows(capacity, { horses = 0 } = {}) {
+  const { array, buffer, geometry } = contactGeometry(capacity);
   const A = attribute('csA', 'vec4'), B = attribute('csB', 'vec4'), Cc = attribute('csC', 'vec4');
   const corner = attribute('csCorner', 'vec2'), u = corner.x, v = corner.y, h = A.w;
   const ax = sin(h).mul(v.mul(B.x)).add(cos(h).mul(u.mul(B.y)));
   const az = cos(h).mul(v.mul(B.x)).sub(sin(h).mul(u.mul(B.y)));
-  const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  const offsetMaterial = ([factor, units]) => new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: factor, polygonOffsetUnits: units });
+  const material = offsetMaterial(CONTACT_OFFSET.all);
   material.positionNode = vec3(A.x.add(ax), A.y.add(ax.mul(B.z)).add(az.mul(B.w)).add(LIFT), A.z.add(az));
   const q = varying(vec2(u, v)), shape = varying(Cc.y), peak = varying(Cc.x);
   const size = varying(vec2(B.x, B.y)), wheel = varying(vec2(Cc.z, Cc.w));
@@ -98,22 +107,41 @@ export function createContactShadows(capacity) {
   material.opacityNode = max(mix(falloff, car, step(3, shape)).mul(peak), 0);
   material.fog = true;
   material.name = 'life contact shadows';
-  const mesh = new THREE.InstancedMesh(geometry, material, capacity);
-  mesh.name = 'life contact shadows';
-  mesh.count = 0; mesh.visible = false;
-  mesh.castShadow = false; mesh.receiveShadow = false;
-  mesh.frustumCulled = false; // spread over the whole live area; one cheap draw
-  mesh.matrixAutoUpdate = false;
-  mesh.renderOrder = -1; // after the road ribbons (-3..-1.35), before other transparent things
+  const layer = (geo, mat, cap) => {
+    const mesh = new THREE.InstancedMesh(geo, mat, cap);
+    mesh.name = 'life contact shadows';
+    mesh.count = 0; mesh.visible = false;
+    mesh.castShadow = false; mesh.receiveShadow = false;
+    mesh.frustumCulled = false; // spread over the whole live area; one cheap draw
+    mesh.matrixAutoUpdate = false;
+    mesh.renderOrder = -1; // after the road ribbons (-3..-1.35), before other transparent things
+    return mesh;
+  };
+  const mesh = layer(geometry, material, capacity);
+  // Horses: the same nodes, another polygon offset, their own instances (one draw more while any).
+  let horse = null;
+  if (horses > 0) {
+    const g = contactGeometry(horses), m = offsetMaterial(CONTACT_OFFSET.horse);
+    for (const key of ['positionNode', 'colorNode', 'opacityNode', 'fog', 'name']) m[key] = material[key];
+    horse = { ...g, material: m, mesh: layer(g.geometry, m, horses), n: 0 };
+  }
   let n = 0;
   return {
-    mesh, array, capacity,
-    begin() { n = 0; },
+    mesh, horseMesh: horse?.mesh ?? null, array, capacity,
+    begin() { n = 0; if (horse) horse.n = 0; },
     add(x, z, heading, kind, height, eye, options) {
-      if (n < capacity && writeContact(array, n, x, z, heading, kind, height, eye, options)) n++;
+      if (horse && kind === CONTACT.horse) {
+        if (horse.n < horses && writeContact(horse.array, horse.n, x, z, heading, kind, height, eye, options)) horse.n++;
+      } else if (n < capacity && writeContact(array, n, x, z, heading, kind, height, eye, options)) n++;
     },
-    end() { mesh.count = n; mesh.visible = n > 0; if (n) buffer.needsUpdate = true; },
-    get count() { return n; },
-    dispose() { geometry.dispose(); material.dispose(); mesh.dispose(); },
+    end() {
+      mesh.count = n; mesh.visible = n > 0; if (n) buffer.needsUpdate = true;
+      if (horse) { horse.mesh.count = horse.n; horse.mesh.visible = horse.n > 0; if (horse.n) horse.buffer.needsUpdate = true; }
+    },
+    get count() { return n + (horse?.n ?? 0); },
+    dispose() {
+      geometry.dispose(); material.dispose(); mesh.dispose();
+      if (horse) { horse.geometry.dispose(); horse.material.dispose(); horse.mesh.dispose(); }
+    },
   };
 }

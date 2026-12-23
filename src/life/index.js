@@ -98,7 +98,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   const height = surface ?? ground;
   const visible = (x, z) => { sphere.center.set(x, height(x, z) + 1, z); return frustum.intersectsSphere(sphere); };
   const ctx = { player: { x: 0, z: 0 }, visible: null };
-  const eye = { x: meta?.defaultSpawn?.x ?? 0, z: meta?.defaultSpawn?.z ?? 0 }, culled = { list: [], casters: 0 };
+  const eye = { x: meta?.defaultSpawn?.x ?? 0, y: 0, z: meta?.defaultSpawn?.z ?? 0 }, culled = { list: [], casters: 0 };
   const draw = (mesh, states, distance) => {
     cullInstances(states, eye, { draw: distance, shadow: SHADOW_DISTANCE, visible: ctx.visible }, culled);
     mesh.update(culled.list, culled.casters, eye);
@@ -163,9 +163,10 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       if (near.length) villageDogModel = { dog };
     }
   }
-  // Contact shadows under every actor, car and the player dog (contactShadow.js): one draw.
+  // Contact shadows under every actor, car and the player dog (contactShadow.js): one draw, and one
+  // more for the horses (a smaller polygon offset, so the quad does not draw over their hooves).
   const contactCapacity = 1 + (traffic ? max : 0) + (actors ? actors.actors.length + 8 : 0);
-  const contacts = traffic || actors || (enabled && params.player === 'dog') ? createContactShadows(contactCapacity) : null;
+  const contacts = traffic || actors || (enabled && params.player === 'dog') ? createContactShadows(contactCapacity, { horses: horses?.capacity ?? 0 }) : null;
   // Live prints in the snow (winter; snow/prints.js): one ring, one instanced draw. Deep beside the
   // roads, faint on packed roads, none on slabs, curbs and ice (the walk surface above the
   // ground there). Fed with the life step's own clock.
@@ -267,6 +268,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
   }
   // Drawn after every life mesh, last child of the group.
   if (contacts) group.add(contacts.mesh);
+  if (contacts?.horseMesh) group.add(contacts.horseMesh);
   function blockers(x, z) {
     return !disposed && ((traffic ? traffic.blocked(x, z, BLOCK_MARGIN) : false) || (actors ? actors.blocked(x, z, BLOCK_MARGIN) : false));
   }
@@ -338,7 +340,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       const dogActive = Boolean(player && activeControls?.player === player);
       // Drawn only while controlled and not in its eye view; the idle dog is hidden and blocks nothing.
       if (dogs) dogs.update([player.instance(states[0], dogActive && !activeControls.camera?.eye)]);
-      if (camera) { eye.x = camera.position.x; eye.z = camera.position.z; }
+      if (camera) { eye.x = camera.position.x; eye.y = camera.position.y; eye.z = camera.position.z; }
       // Contact shadows: the dog and the cars in drawContacts, the actors in drawActors (at their
       // drawn pose), all after this frame's step so they never trail the cars.
       const dogShadow = dogActive && !activeControls.camera?.eye;
@@ -357,7 +359,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
         }
         // main.js has updated the camera's matrices for this frame.
         if (camera) {
-          eye.x = camera.position.x; eye.z = camera.position.z;
+          eye.x = camera.position.x; eye.y = camera.position.y; eye.z = camera.position.z;
           frustum.setFromProjectionMatrix(viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
         }
         ctx.visible = camera ? visible : null;
@@ -419,14 +421,14 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       for (const m of vehicles ?? []) { group.remove(m.mesh); m.dispose(); }
       for (const m of [people, cows, villageDogs, horses]) if (m) { group.remove(m.mesh); m.dispose(); }
       if (dogs) { group.remove(dogs.mesh); dogs.dispose(); }
-      if (contacts) { group.remove(contacts.mesh); contacts.dispose(); }
+      if (contacts) { group.remove(contacts.mesh); if (contacts.horseMesh) group.remove(contacts.horseMesh); contacts.dispose(); }
       if (prints) { prints.mesh.parent?.remove(prints.mesh); prints.dispose(); }
       group.parent?.remove(group);
     },
     stats() {
       if (disposed) return actors ? { enabled, meshes: 0, actors: 0, cars: 0, people: 0, cows: 0, dogs: 0, horses: 0 } : { enabled, meshes: 0, actors: 0 };
       const cars = traffic ? traffic.vehicles.length : 0, n = actors?.actors.length ?? 0;
-      const meshes = (dogs ? 1 : 0) + (contacts ? 1 : 0) + (vehicles?.length ?? 0) + [people, cows, villageDogs, horses].filter(Boolean).length;
+      const meshes = (dogs ? 1 : 0) + (contacts ? 1 : 0) + (contacts?.horseMesh ? 1 : 0) + (vehicles?.length ?? 0) + [people, cows, villageDogs, horses].filter(Boolean).length;
       const stats = { enabled, meshes, actors: (player ? 1 : 0) + cars + n };
       return actors ? { ...stats, cars, people: actors.count('people'), cows: actors.count('cow'), dogs: actors.count('dog'), horses: actors.count('horse') } : stats;
     },
