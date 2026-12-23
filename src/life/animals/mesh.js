@@ -129,12 +129,12 @@ export function horseHair(base, vc, hair = HORSE_HAIR, map = horseHairTexture(),
   const height = tile.g.mul(float(1).sub(card)).mul(near).mul(amount / hair.coat.winter);
   // The bay's slow changes (skin away from the points; horse faces -z, rest metres).
   const skin = float(1).sub(card).mul(float(1).sub(vc.z)), trunk = isPart(part, PART.body);
-  const shoulder = trunk.mul(smoothstep(-.25, -.5, rest.z)).mul(smoothstep(.95, 1.2, rest.y));
+  const shoulder = trunk.mul(float(1).sub(smoothstep(-.5, -.25, rest.z))).mul(smoothstep(.95, 1.2, rest.y));
   const croup = trunk.mul(smoothstep(.4, .6, rest.z)).mul(smoothstep(1.05, 1.3, rest.y));
   const dark = clamp(neck.mul(.7).add(shoulder).add(croup), 0, 1).mul(skin);
   const inner = leg.mul(smoothstep(.2, .7, sign(rest.x).negate().mul(n0.x)));
-  const muzzle = face.mul(smoothstep(-1.3, -1.45, rest.z));
-  const pale = clamp(trunk.mul(smoothstep(.25, -.35, n0.y)).add(inner).add(muzzle), 0, 1).mul(skin);
+  const muzzle = face.mul(float(1).sub(smoothstep(-1.45, -1.3, rest.z)));
+  const pale = clamp(trunk.mul(float(1).sub(smoothstep(-.35, .25, n0.y))).add(inner).add(muzzle), 0, 1).mul(skin);
   const grey = vec3(dot(base, vec3(...LUMA)));
   let bay = mix(base, base.mul(vec3(...hair.bay.dark)), dark);
   bay = mix(bay, grey, pale.mul(hair.bay.grey)).mul(pale.mul(hair.bay.pale).add(1));
