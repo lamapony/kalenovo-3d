@@ -327,7 +327,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
       if (camera) camera0 = camera;
       const dogActive = Boolean(player && activeControls?.player === player);
       // Drawn only while controlled and not in its eye view; the idle dog is hidden and blocks nothing.
-      if (dogs) dogs.update([player.instance(states[0], dogActive && !activeControls.camera?.eye)]);
+      if (dogs) dogs.update([player.instance(states[0], dogActive && !activeControls.camera?.eye)], camera?.position);
       if (camera) { eye.x = camera.position.x; eye.z = camera.position.z; }
       // Contact shadows: the dog and the cars in drawContacts, the actors in drawActors (at their
       // drawn pose), all after this frame's step so they never trail the cars.

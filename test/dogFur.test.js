@@ -7,7 +7,7 @@ import { validateDog } from '../src/life/dog/params.js';
 import { PART, buildDogGeometry } from '../src/life/dog/model.js';
 import { quadrupedRig } from '../src/life/rig.js';
 import { INSTANCE_OFFSETS, INSTANCE_STRIDE } from '../src/life/dog/instances.js';
-import { createDogMesh } from '../src/life/dog/mesh.js';
+import { createDogMesh, shellsAt, SHELL } from '../src/life/dog/mesh.js';
 import { buildLockNoise, LOCK_NOISE_SIZE } from '../src/life/dog/lockNoise.js';
 import {
   BARE_LUMA, FUR_LENGTH, FUR_OFFSETS, FUR_SCALE, FUR_SHELLS, FUR_STRIDE, PAW, buildFurAttributes, shellHeights, shellOffset,
@@ -195,4 +195,34 @@ test('lock noise: even spread per channel, smooth (locks span several voxels), t
   let same = 0;
   for (let i = 0; i < count; i++) if (Math.abs(a[i * 4] - a[i * 4 + 1]) < 8) same++;
   assert.ok(same / count < .15, 'r and g are independent');
+});
+
+test('coat shells thin out with distance: all near, evenly to 8 from 6 to 14 m, none from 16 m, no jump', () => {
+  assert.equal(shellsAt(0, 18), 18);
+  assert.equal(shellsAt(6, 18), 18);
+  assert.equal(shellsAt(14, 18), SHELL.far);
+  assert.equal(shellsAt(16, 18), 0);
+  assert.equal(shellsAt(3, 6), 6, 'the phone keeps its 6 near');
+  assert.equal(shellsAt(14, 6), 6, 'never more than furShells');
+  let last = 18;
+  for (let d = 0; d < 16; d += .05) {
+    const n = shellsAt(d, 18);
+    assert.ok(n <= last && last - n <= 1, 'one shell at a time');
+    last = n;
+  }
+  // The coat fades out over 14..16 m before the last shells go.
+  const dogs = createDogMesh(dog, rig, { coat: true, furShells: 18 });
+  const state = { x: 0, y: 0, z: 0, yaw: 0, phase: 0, amount: 1, tuck: 0, squash: 0, seed: .5 };
+  dogs.update([state], { x: 0, y: 1, z: 2.5 });
+  assert.equal(dogs.shells.count, 18);
+  dogs.update([state], { x: 0, y: 1, z: 10 });
+  assert.ok(dogs.shells.count < 18 && dogs.shells.count > 8);
+  dogs.update([state], { x: 0, y: 0, z: 20 });
+  assert.equal(dogs.shells.count, 0);
+  assert.equal(dogs.shells.visible, false);
+  dogs.update([state]);
+  assert.equal(dogs.shells.count, 18, 'no eye: all shells');
+  // Against the light: the glow reads the sun's direction and the sun shadow (none in the shade).
+  assert.ok(someNode(dogs.shells.material.emissiveNode, n => n.isUniformNode && n.value?.isVector3), 'emissive reads the sun direction');
+  dogs.dispose();
 });

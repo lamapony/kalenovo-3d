@@ -16,7 +16,7 @@
 // the outline. Short hair (face, ears, legs, rump) gets no shells, only a quiet lock shading on
 // the base mesh, the undercoat.
 import * as THREE from 'three/webgpu';
-import { abs, attribute, uniform, pow, faceDirection, cameraProjectionMatrix, clamp, cross, dFdx, dFdy, dot, float, fwidth, max, mix, normalize, normalView, normalWorld, positionGeometry, positionView, screenSize, sign, smoothstep, step, texture, texture3D, vec3, vec4 } from 'three/tsl';
+import { abs, attribute, uniform, pow, cameraPosition, positionWorld, min, faceDirection, cameraProjectionMatrix, clamp, cross, dFdx, dFdy, dot, float, fwidth, max, mix, normalize, normalView, normalWorld, positionGeometry, positionView, screenSize, sign, smoothstep, step, texture, texture3D, vec3, vec4 } from 'three/tsl';
 import { strokeLevels } from '../../cardTextures.js';
 import { randomGenerator } from '../../geo.js';
 import { season } from '../../season.js';
@@ -27,6 +27,8 @@ import { quadrupedPositionNode } from './rigNode.js';
 import { createInstanceArray, writeInstance, INSTANCE_OFFSETS, INSTANCE_STRIDE } from './instances.js';
 import { buildFurAttributes, buildHairCards, hairCardStrokes, FUR_OFFSETS, FUR_STRIDE } from './fur.js';
 import { buildLockNoise, LOCK_NOISE_SIZE } from './lockNoise.js';
+import { fillSunDirection, fillStrength } from '../../village/snowFill.js';
+import { sunShadowed } from '../../snow/decal.js';
 
 // Coat look. tile: metres per noise tile (a lock is about 6 of its 32 voxels across, 2 cm); along:
 // compression along the comb (locks 1 / along times longer than wide: about 3.5 cm); lock: locks per metre across
@@ -61,10 +63,21 @@ const SNOW_FILL = [.62, .66, .74];
 // length (m, at 0.6 m) from which a place gets shells; root, tip: colour scale at the root and at
 // the tip (dark saddle .. light flank); plush: lean of the shell normal to the eye.
 export const SHELL = Object.freeze({
-  alphaTest: .004, power: 1.4, strand: .004, strandTile: .02, strandAlong: .6, near: Object.freeze([1, 2]), ramp: .14, strandMix: .6,
+  alphaTest: .004, power: 1.6, strand: .004, strandTile: .02, strandAlong: .6, near: Object.freeze([1, 2]), ramp: .1, strandMix: .8,
   lockTile: .075, lockAlong: .5, lockLift: .2, ref: .004, span: 1, hair: Object.freeze([.003, .006]),
   root: .75, tip: Object.freeze([1.04, 1.1]), plush: .35,
+  glow: 1.6, glowPower: 3, glowColor: Object.freeze([1, .78, .5]),
+  // Distance (m): all shells to fade[0], thinning evenly to far shells at fade[1], none from fade[2]
+  // (the last of them fading out over the metres before).
+  fade: Object.freeze([6, 14, 16]), far: 8,
 });
+// Shells drawn at an eye distance d of furShells (pure; mesh.js update): all near, thinning to
+// SHELL.far by fade[1], none from fade[2]; never more than furShells.
+export function shellsAt(d, furShells) {
+  if (d >= SHELL.fade[2]) return 0;
+  const far = Math.min(SHELL.far, furShells), t = Math.max(0, Math.min(1, (d - SHELL.fade[0]) / (SHELL.fade[1] - SHELL.fade[0])));
+  return Math.round(furShells + (far - furShells) * t);
+}
 // Hair cards: picture size (texels; 256 x 256 RGBA with its drawn mip chain, ~350 KB), colour
 // scale of the darkest and lightest hair, tips lighter by tipLift (linear: 4..8 L on the coat);
 // fin: |n.v| of the skin under a card's root where its hairs start to go and where the last goes;
@@ -153,8 +166,8 @@ export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1
   // The coat is a physical material for its sheen (a lighter rim against the sun, shadowed with it).
   const matte = { roughness: .96, metalness: 0, envMapIntensity: season.summer ? .9 : 1.35 };
   const material = furry && COAT.sheenBase > 0 ? new THREE.MeshPhysicalNodeMaterial({ ...matte, specularIntensity: gloss }) : matteMaterial({ gloss, ...matte });
-  // Coat fade with distance (part B sets it per frame from the eye).
-  const shellFade = uniform(1);
+  // Coat fade with distance and the shells drawn (update() sets both from the eye).
+  const shellFade = uniform(1), shellCount = uniform(furShells);
   let shells = null, shellMaterial = null, noiseTex = null, cardTex = null, buffers = makeBuffers(data);
   // Coat nodes shared by the base mesh and the shells.
   let fur, comb, n4, tiny, grain, coat, coatLit;
@@ -259,7 +272,7 @@ export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1
     const near = smoothstep(SHELL.near[0], SHELL.near[1], float(SHELL.strand * k).div(pixel));
     const strand = clamp(strandN.sub(float(1).sub(share)).div(fwidth(strandN).max(SHELL.ramp)).add(.5), 0, 1);
     // Per layer: the coverage of a slab as thick as the shell spacing (the same haze for 18 or 6 shells).
-    const layer = clamp(fur.w.mul(SHELL.span / furShells).div(SHELL.ref * k), .02, 1);
+    const layer = clamp(fur.w.mul(SHELL.span).div(shellCount).div(SHELL.ref * k), .02, 1);
     const shelled = smoothstep(SHELL.hair[0] * k, SHELL.hair[1] * k, fur.w);
     shellMaterial.opacityNode = mix(share, strand, near.mul(SHELL.strandMix)).mul(layer).mul(shelled).mul(shellFade);
     // Colour: roots darker, tips lighter; the dark saddle's tips a little darker than the flank's.
@@ -267,7 +280,14 @@ export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1
     const tip = mix(float(SHELL.tip[0]), float(SHELL.tip[1]), smoothstep(.04, .3, toneL));
     const shade = mix(float(SHELL.root), tip, smoothstep(0, 1, h)).mul(grain);
     shellMaterial.colorNode = coatLit.mul(shade);
-    if (fill) shellMaterial.emissiveNode = fill(coat.mul(shade));
+    // Against the light the tips let the sun through: a warm glow in the haze, strongest towards
+    // the sun and at the outline, only where the sun reaches (its shadow map), none at night.
+    const toEye = normalize(positionWorld.sub(cameraPosition));
+    const back = pow(max(dot(toEye, fillSunDirection), 0), SHELL.glowPower);
+    const rim = float(1).sub(abs(dot(normalize(normalView), normalize(positionView))));
+    const day = min(fillStrength.mul(2), float(1)).mul(sunShadowed());
+    const glow = vec3(...SHELL.glowColor).mul(coat).mul(back.mul(rim).mul(h).mul(day).mul(SHELL.glow));
+    shellMaterial.emissiveNode = fill ? fill(coat.mul(shade)).add(glow) : glow;
     // Plush: the shells' normal leans half way to the eye, so the light goes over the coat softly.
     shellMaterial.normalNode = normalize(normalView.add(normalize(positionView).negate().mul(SHELL.plush)));
     // Fuzz: sheen at grazing angles lights the outline against the sun (shadowed with the sun).
@@ -323,7 +343,8 @@ export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1
       data = next;
     },
     // states: flat objects (instances.js layout); hidden ones get scale 0.
-    update(states) {
+    // eye: the camera position (optional): the coat thins out with its distance to the player.
+    update(states, eye = null) {
       const n = Math.min(states.length, capacity);
       box.makeEmpty();
       for (let i = 0; i < n; i++) {
@@ -339,12 +360,16 @@ export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1
       instanceBuffer.needsUpdate = true;
       if (shells) {
         // The player's coat: its instance once per shell, the shell height in pose2.
-        const shown = n > 0 && !pending && (states[0].scale ?? 1) > 0;
-        for (let s = 0; s < furShells; s++) {
+        const d = eye && n > 0 ? Math.hypot(states[0].x - eye.x, (states[0].y ?? 0) - eye.y, states[0].z - eye.z) : 0;
+        const count = shellsAt(d, furShells);
+        shellFade.value = 1 - Math.max(0, Math.min(1, (d - SHELL.fade[1]) / (SHELL.fade[2] - SHELL.fade[1])));
+        shellCount.value = Math.max(count, 1);
+        const shown = n > 0 && !pending && (states[0].scale ?? 1) > 0 && count > 0;
+        for (let s = 0; s < count; s++) {
           shellArray.set(array.subarray(0, INSTANCE_STRIDE), s * INSTANCE_STRIDE);
-          shellArray[s * INSTANCE_STRIDE + SHELL_SLOT] = (s + 1) / furShells;
+          shellArray[s * INSTANCE_STRIDE + SHELL_SLOT] = (s + 1) / count;
         }
-        shells.count = shown ? furShells : 0; shells.visible = shown;
+        shells.count = shown ? count : 0; shells.visible = shown;
         shellBuffer.needsUpdate = true;
       }
     },
