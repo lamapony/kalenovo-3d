@@ -108,7 +108,8 @@ export function spruceCards(random, { crownBase = .5, width = 1, lite = false, s
   const { H } = SPRUCE, step = lite ? .5 : SPRUCE.step;
   const cards = [], whorls = [];
   const n = Math.round((H - crownBase) / step);
-  const card = (corners, normal, tone, snow, kind) => cards.push({ corners, normal: normalise(normal), tone, snow, hash: random(), kind });
+  let bough = 0;
+  const card = (corners, normal, tone, snow, kind) => cards.push({ corners, normal: normalise(normal), tone, snow, hash: random(), kind, bough });
   for (let i = 0; i < n; i++) {
     const t = i / (n - 1), y = crownBase + t * (H - crownBase - SPRUCE.top) + (random() - .5) * .12;
     const nb = t > .85 ? 4 : lite ? 5 : 5 + Math.floor(random() * 2), spin = random() * Math.PI * 2;
@@ -124,6 +125,9 @@ export function spruceCards(random, { crownBase = .5, width = 1, lite = false, s
       const R = spruceReach(t, width) * (.75 + random() * .35);
       const sink = Math.tan((10 + random() * 15) * Math.PI / 180), lift = sink * (.45 + random() * .2);
       const ca = Math.cos(a), sa = Math.sin(a), sn = amount();
+      bough++;
+      let roofFrom = 1, roofEnd = 0;
+      const segs = [];
       const at = f => [ca * R * f, y - R * (sink * f - lift * f * f * f), sa * R * f];
       const slope = f => -(sink - 3 * lift * f * f); // dy / d(radius)
       // Roof: cards along the bough from .2 to 1, overlapping a third, a pair falling to both sides.
@@ -141,14 +145,17 @@ export function spruceCards(random, { crownBase = .5, width = 1, lite = false, s
           const corners = [q0, [q0[0] + e1[0], q0[1] + e1[1], q0[2] + e1[2]], [q1[0] + e1[0], q1[1] + e1[1], q1[2] + e1[2]], q1];
           if (side > 0) { const c = corners; [c[0], c[1], c[2], c[3]] = [c[1], c[0], c[3], c[2]]; }
           const toneA = .35 + .65 * f0 ** .8, toneB = .35 + .65 * f1 ** .8;
-          if (f0 > (lite ? .25 : TUFT.roofTo)) { random(); continue; }
+          // A bough of one roof card keeps it (else its tufts would have nothing to hang from).
+          if (f0 > (lite ? .65 : TUFT.roofTo) && m > 1) { random(); continue; }
+          if (side < 0) { roofFrom = Math.min(roofFrom, f0); roofEnd = Math.max(roofEnd, f1); segs.push([f0, f1, p0, p1]); }
           card(corners, [ca * .5 + ox * .5 * Math.cos(fall), 1 - s * 0, sa * .5 + oz * .5 * Math.cos(fall)], [toneA, toneA * .8, toneB * .8, toneB], sn, 'roof');
         }
       }
       // Tufts: one at the end, two or three on the outer 60 %, left and right by turns.
-      tufts(cards, tr, at, a, R, y, lite, false, sn);
+      // Their roots on the drawn roof (none hangs in the sky beyond it).
+      tufts(cards, tr, at, a, R, y, lite, false, sn, roofEnd > 0 ? { from: roofFrom, to: roofEnd, ridge: ridgeOf(segs) } : { from: .05, to: .05, ridge: at }, bough);
       // The snow's thickness seen from the side: a low upright strip along the ridge.
-      if (sn > (lite ? .8 : 0)) {
+      if (sn > (lite ? .9 : 0)) {
         const segs = Math.max(lite ? 2 : 3, Math.ceil((SNOW_STRIP.to - SNOW_STRIP.from) * R / .7)), high = SNOW_STRIP.high[0] + sr() * (SNOW_STRIP.high[1] - SNOW_STRIP.high[0]), hash = sr();
         const f0 = SNOW_STRIP.from + sr() * .06, f1 = SNOW_STRIP.to - sr() * .08;
         for (let j = 0; j < segs; j++) {
@@ -162,7 +169,7 @@ export function spruceCards(random, { crownBase = .5, width = 1, lite = false, s
       }
       // Hanging twigs: a fringe from .4 to .95 of the reach, on both sides of the bough: narrow
       // (8..14 cm) and long (25..45 cm), each a different length from its neighbour.
-      const h = lite ? Math.max(1, Math.round(R * .55 / 2.4)) : 0;
+      const h = 0;
       // Their own stream (tw), so the boughs stay where they were: the main stream takes the draws
       // of the old twigs (four each).
       for (let j = Math.max(1, Math.round(R * .6 / (lite ? .75 : .4))) * 4; j > 0; j--) random();
@@ -221,13 +228,23 @@ export function spruceCards(random, { crownBase = .5, width = 1, lite = false, s
 // axis so that from the front it is a round brush; faces outwards and upwards; tone light at the
 // point and on the upper edge, dark below. Each card takes another part of the picture.
 export const TUFT = { len: [.35, .6], fan: 100, droop: [20, 60], roofTo: .65 };
-function tufts(cards, r, at, a, R, y0, lite, short, sn = 0) {
+// on: { from, to, ridge(f) } the part of the bough its roof cards cover and their ridge (the cards
+// are chords of the curved bough): every root lies on it, at most 2 cm to the side, the end tuft
+// set back by half its length. A bough without roof cards (small ones on the phone) has its tufts
+// start at the trunk (from = to = .05).
+function ridgeOf(segs) {
+  return f => {
+    const [f0, f1, p0, p1] = segs.find(([a, b]) => f >= a - 1e-9 && f <= b + 1e-9) ?? segs.at(-1), t = Math.min(1, Math.max(0, (f - f0) / (f1 - f0)));
+    return p0.map((v, i) => v + (p1[i] - v) * t);
+  };
+}
+function tufts(cards, r, at, a, R, y0, lite, short, sn = 0, on = null, bough = -1) {
   const sides = short ? (lite ? 0 : 1) : (lite ? 1 + Math.floor(r() * 2) : 2 + Math.floor(r() * 2));
   let side = r() < .5 ? -1 : 1;
   const spots = [];
   // The end tuft sits back so its tip lands about at the reach.
   const lenTip = TUFT.len[0] + r() * (TUFT.len[1] - TUFT.len[0]);
-  spots.push({ f: Math.max(.6, 1 - lenTip * .4 / R), heading: a, len: lenTip, off: 0 });
+  spots.push({ f: Math.max(.6, 1 - lenTip * (on ? .5 : .4) / R), heading: a, len: lenTip, off: 0 });
   for (let j = 0; j < sides; j++) {
     const f = .4 + .5 * (j + .3 + r() * .5) / sides, turn = side * (45 + r() * 25) * Math.PI / 180;
     spots.push({ f, heading: a + turn, len: (TUFT.len[0] + r() * (TUFT.len[1] - TUFT.len[0])) * .9, off: .1 + r() * .15 });
@@ -235,8 +252,10 @@ function tufts(cards, r, at, a, R, y0, lite, short, sn = 0) {
   }
   // One more near the trunk on the long boughs (desktop): the curtain behind is covered.
   if (!short && !lite) for (const s of [side]) spots.push({ f: .22 + r() * .14, heading: a + s * (55 + r() * 30) * Math.PI / 180, len: TUFT.len[0] + r() * .1, off: .05 + r() * .1, few: true });
-  for (const { f, heading, len, off, few } of spots) {
-    const p = at(f), px = p[0] + Math.cos(heading) * off, pz = p[2] + Math.sin(heading) * off, py = p[1] - off * .2;
+  for (const spot of spots) {
+    const { heading, len, few } = spot;
+    const f = on ? Math.min(on.to, Math.max(on.from, spot.f)) : spot.f, off = on ? Math.min(.02, spot.off) : spot.off;
+    const p = on ? on.ridge(f) : at(f), px = p[0] + Math.cos(heading) * off, pz = p[2] + Math.sin(heading) * off, py = p[1] - off * .2 + (on ? .025 : 0);
     const m = lite || few || short ? 3 : 3 + Math.floor(r() * 3), spin = (r() - .5) * .4;
     for (let k = 0; k < m; k++) {
       const az = heading + spin + ((k + .5) / m - .5) * TUFT.fan * Math.PI / 180 + (r() - .5) * .2;
@@ -260,7 +279,7 @@ function tufts(cards, r, at, a, R, y0, lite, short, sn = 0) {
       const m0 = r() < .5 ? 0 : 1, m1 = 1 - m0;
       const uv = [[0, m0], [0, m1], [1, m1], [1, m0]];
       const nrm = up[1] < 0 ? up.map(v => -v) : up;
-      cards.push({ corners, normal: normalise([nrm[0] + Math.cos(az) * .3, nrm[1] + .6, nrm[2] + Math.sin(az) * .3]), tone, snow: sn, hash: r(), kind: 'tuft', uv });
+      cards.push({ corners, normal: normalise([nrm[0] + Math.cos(az) * .3, nrm[1] + .6, nrm[2] + Math.sin(az) * .3]), tone, snow: sn, hash: r(), kind: 'tuft', uv, bough, root: [px, py, pz] });
     }
   }
 }
