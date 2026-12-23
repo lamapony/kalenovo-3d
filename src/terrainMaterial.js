@@ -237,15 +237,16 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
     const u = swardShares(sward);
     const share = mix(mix(u.shareMeadow, u.shareVerge, roughK), u.shareShade, fenceK);
     const bias = mix(mix(u.biasMeadow, u.biasVerge, roughK), u.biasShade, fenceK).add(mid.mul(.05));
-    const edgeW = mix(float(COVER_EDGE), float(.3), smoothstep(5, 30, distance));
+    // From 8 m on the blades melt into a soft mottling of the families (less snow depth there).
+    const edgeW = mix(float(COVER_EDGE), float(.3), smoothstep(3, 12, distance));
     const nearCover = smoothstep(edgeW.negate(), edgeW, swD.mul(DEPTH_GAIN).add(bias).sub(swH));
-    const farCover = clamp(share.add(swD.sub(.5).mul(.9)).add(breakup.mul(.1)).add(mid.mul(.04)), 0, 1);
-    const swardCover = mix(nearCover, farCover, smoothstep(15, 40, distance)).mul(float(1).sub(onSlope));
+    const farCover = clamp(share.add(swD.sub(.5).mul(1.8)).add(breakup.mul(.1)).add(mid.mul(.04)), .35, 1);
+    const swardCover = mix(nearCover, farCover, smoothstep(8, 25, distance)).mul(float(1).sub(onSlope));
     snowCover = mix(snowCover, swardCover, vergeK);
-    // Frosted straw: L 15..58, C 4..10, hue 46..95 (neither orange nor green), dark at the foot.
-    const grassL = grassAlbedo.dot(vec3(.2126, .7152, .0722)).div(.31).clamp(.6, 1.4);
-    const top = smoothstep(-.1, .4, swH);
-    bareSward = mix(vec3(.085, .062, .03), vec3(.36, .27, .115), top).mul(grassL).mul(breakup.mul(.12).add(1));
+    // Frosted pale straw (hue 46..95, low chroma): at most 14 L under the snow beside it in any light
+    // (luminance about .6 of the snow's); a little darker where the blades are low (the depth between
+    // them), no dark foot.
+    bareSward = vec3(.6, .545, .45).mul(mix(float(.92), float(1.04), smoothstep(.3, .9, swH))).mul(breakup.mul(.06).add(1));
     // Thin snow at the edge of the hollows: a little greyer, the sward shows through it.
     swardThin = vergeK.mul(float(1).sub(smoothstep(0, .3, swD.mul(DEPTH_GAIN).add(bias).sub(swH)))).mul(float(1).sub(smoothstep(10, 30, distance)));
   }

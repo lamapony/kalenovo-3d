@@ -1,9 +1,10 @@
 // Grazed sward under the first snow (pure, no three.js): one seamless tile baked at start, the
 // relief that both the ground colour and its light come from. Cattle and horses grazed the grass
-// to 2..5 cm and trod it into hummocks 15..40 cm apart, 3..6 cm high, tufts of 2..5 cm on them;
-// 2..7 cm of snow fill the hollows, the hummocks look through as straw tufts.
-// Channels (RGBA8): R sward height (0..1 = 0..SWARD_RANGE m), G a slow field for the snow depth
-// (patches .3..2 m, 0..1), B, A the sward's slope along x and z (.5 = flat, SLOPE_SCALE per unit).
+// short; the first snow lies between the blades. The grass looks through in families of .4..2.5 m
+// (35..60 % bare there, in strokes), between them 1..4 m of snow with single blades sticking out.
+// Channels (RGBA8): R sward height (blades plus a 1..2 cm rise of the families, 0..1 = 0..SWARD_RANGE m),
+// G the snow depth (less in the families, a slow field of .3..2 m), B, A the slope of the blurred
+// height at a third (.5 = flat, SLOPE_SCALE per unit): no domes, no dark foot.
 // Deterministic: every draw from the seeded generator, no Math.random. tileCover(...) is the same
 // cover the shader computes, so grass and paths can stand on the brown spots.
 import { randomGenerator } from './geo.js';
@@ -17,23 +18,6 @@ export const COVER_EDGE = .08; // 7 mm of SWARD_RANGE: the snow's edge near by
 export const SWARD_SHARE = { verge: .72, meadow: .84, shade: .93 };
 export const SWARD_HEX = .55; // hex cell of the tiling, in tiles (3.3 m)
 export const SWARD_SHARP = 6; // hex blend sharpness: narrow blend zones, no smeared hummocks
-
-// Cosine bump profile by squared distance (LUT: no cos or sqrt per texel).
-const PROFILE = new Float32Array(1025);
-for (let i = 0; i <= 1024; i++) PROFILE[i] = .5 + .5 * Math.cos(Math.PI * Math.sqrt(i / 1024));
-// Splat a round bump into a periodic height grid, keeping the maximum (or adding).
-function bump(h, n, cx, cy, r, height, add) {
-  const r2 = r * r, ir = Math.ceil(r), x0 = Math.round(cx), y0 = Math.round(cy), k2 = 1024 / r2;
-  for (let dy = -ir; dy <= ir; dy++) {
-    const y = (y0 + dy + n) % n, row = y * n;
-    for (let dx = -ir; dx <= ir; dx++) {
-      const d2 = dx * dx + dy * dy;
-      if (d2 >= r2) continue;
-      const v = height * PROFILE[(d2 * k2) | 0], k = row + (x0 + dx + n) % n;
-      if (add) h[k] += v; else if (v > h[k]) h[k] = v;
-    }
-  }
-}
 
 // Seamless sum of cosine waves with integer wave vectors (periods that divide the tile).
 function waves(n, random, list) {
@@ -53,39 +37,49 @@ function waves(n, random, list) {
 
 export function bakeSwardTile({ size = 512, seed = 7151 } = {}) {
   const n = size, random = randomGenerator(seed), m = SWARD_TILE_M / n; // metres per texel
-  const h = new Float32Array(n * n);
-  // Hummocks on a jittered grid of ~27 cm: 15..40 cm apart, 3..6 cm high, flattened tops.
-  const cells = Math.round(SWARD_TILE_M / .27), cs = n / cells, tops = [];
-  for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) {
-    const cx = (i + random()) * cs, cy = (j + random()) * cs;
-    const r = (.06 + random() * .11) / m, height = .03 + random() * .03;
-    if (random() < .22) continue; // a trodden hollow instead
-    bump(h, n, cx, cy, r, height, false);
-    tops.push([cx, cy, r, height]);
-  }
-  // Tufts of 2..5 cm on the hummocks (2..4 each, near the top), a few on their own between.
-  for (const [cx, cy, r] of tops) {
-    const k = 2 + Math.floor(random() * 3);
-    for (let t = 0; t < k; t++) {
-      const a = random() * Math.PI * 2, d = Math.sqrt(random()) * r * .55;
-      bump(h, n, cx + Math.cos(a) * d, cy + Math.sin(a) * d, (.025 + random() * .03) / m, .02 + random() * .03, true);
+  // Families: patches of .4..2.5 m where the grass looks through (periods 6/2.4..6/14 m), 1..4 m of
+  // snow between them. fam 0..1, about a third of the tile.
+  const famW = waves(n, random, [[2, 4, .5], [3, 5, .45], [4, 8, .35], [5, 9, .3], [8, 14, .2], [9, 14, .18]]);
+  let fmin = Infinity, fmax = -Infinity;
+  for (const v of famW) { if (v < fmin) fmin = v; if (v > fmax) fmax = v; }
+  const fam = new Float32Array(n * n);
+  for (let k = 0; k < n * n; k++) { const t = Math.min(1, Math.max(0, ((famW[k] - fmin) / (fmax - fmin) - .4) / .3)); fam[k] = t * t * (3 - 2 * t); }
+  // Lie of the blades: one direction that turns slowly, +-40 degrees.
+  const dirW = waves(n, random, [[1, 2, .5], [2, 3, .35], [2, 4, .25]]);
+  const base = random() * Math.PI;
+  // Blades: single strokes 3..9 cm long, one texel (~1.2 cm) wide, thick in the families, single
+  // ones between. Each falls off to its tip, so a bare spot frays into blades: no closed outline.
+  const h = new Float32Array(n * n), count = Math.round(52000 * n * n / (512 * 512));
+  for (let b = 0; b < count; b++) {
+    const cx = random() * n, cy = random() * n, k0 = (Math.floor(cy) % n) * n + (Math.floor(cx) % n);
+    const f = fam[k0], keep = random();
+    if (keep > .07 + .93 * f) continue;
+    const a = base + dirW[k0] * 1.4 + (random() - .5) * .5, len = (.03 + random() * .06) / m;
+    const height = f > .3 ? .45 + random() * .55 : (random() < .2 ? .55 + random() * .3 : .15 + random() * .35);
+    const dx = Math.cos(a), dy = Math.sin(a), steps = Math.max(2, Math.ceil(len * 2));
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps, x = Math.floor(cx + dx * len * (t - .5)), y = Math.floor(cy + dy * len * (t - .5));
+      const k = (((y % n) + n) % n) * n + (((x % n) + n) % n), v = height * (1 - .45 * t);
+      if (v > h[k]) h[k] = v;
     }
   }
-  for (let t = 0; t < cells * cells * .3; t++) bump(h, n, random() * n, random() * n, (.02 + random() * .025) / m, .015 + random() * .02, true);
-  // A little blade grain.
-  const grain = waves(n, random, [[30, 60, .004], [40, 90, .004], [60, 120, .003], [80, 160, .003], [100, 180, .002], [100, 180, .002]]);
-  // Slow field for the snow depth: patches .3..2 m (periods 6/3..6/20 m), where wind and sun took more.
-  const slow = waves(n, random, [[3, 5, .5], [3, 5, .45], [5, 9, .35], [5, 9, .3], [9, 14, .22], [9, 14, .2], [14, 20, .14], [14, 20, .12]]);
+  // Snow depth: the slow field (.3..2 m) and less of it in the families.
+  const slow = waves(n, random, [[3, 5, .5], [5, 9, .35], [9, 14, .22], [14, 20, .14]]);
   let smin = Infinity, smax = -Infinity;
   for (const v of slow) { if (v < smin) smin = v; if (v > smax) smax = v; }
-  const data = new Uint8Array(n * n * 4), hn = new Float32Array(n * n);
-  for (let k = 0; k < n * n; k++) hn[k] = Math.min(1, Math.max(0, (h[k] + grain[k]) / SWARD_RANGE));
+  // Height: the blades plus a low rise of the families (1..2 cm, no domes).
+  const data = new Uint8Array(n * n * 4), hn = new Float32Array(n * n), soft = new Float32Array(n * n), tmp = new Float32Array(n * n);
+  for (let k = 0; k < n * n; k++) hn[k] = Math.min(1, Math.max(0, h[k] * .78 + fam[k] * .2));
+  // The light's relief: the height blurred over ~8 cm and at a third, so blades do not turn the normal.
+  const r = Math.max(1, Math.round(.04 / m));
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let a = 0; for (let d = -r; d <= r; d++) a += hn[y * n + (x + d + n) % n]; tmp[y * n + x] = a / (2 * r + 1); }
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let a = 0; for (let d = -r; d <= r; d++) a += tmp[((y + d + n) % n) * n + x]; soft[y * n + x] = a / (2 * r + 1) / 3; }
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const k = y * n + x;
-    const sxv = (hn[y * n + (x + 1) % n] - hn[y * n + (x + n - 1) % n]) * SWARD_RANGE / (2 * m);
-    const szv = (hn[((y + 1) % n) * n + x] - hn[((y + n - 1) % n) * n + x]) * SWARD_RANGE / (2 * m);
+    const sxv = (soft[y * n + (x + 1) % n] - soft[y * n + (x + n - 1) % n]) * SWARD_RANGE / (2 * m);
+    const szv = (soft[((y + 1) % n) * n + x] - soft[((y + n - 1) % n) * n + x]) * SWARD_RANGE / (2 * m);
     data[k * 4] = Math.round(hn[k] * 255);
-    data[k * 4 + 1] = Math.round((slow[k] - smin) / (smax - smin) * 255);
+    data[k * 4 + 1] = Math.round(Math.min(1, Math.max(0, .6 - fam[k] * .2 + ((slow[k] - smin) / (smax - smin) - .5) * .3)) * 255);
     data[k * 4 + 2] = Math.round(Math.min(1, Math.max(0, .5 + sxv / SLOPE_SCALE)) * 255);
     data[k * 4 + 3] = Math.round(Math.min(1, Math.max(0, .5 + szv / SLOPE_SCALE)) * 255);
   }

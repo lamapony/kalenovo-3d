@@ -6,7 +6,7 @@ import { plotShapes, rasterizeMask, maskBounds, PLOT_IN, PLOT_BAND } from '../sr
 
 const tile = bakeSwardTile({ size: 256 });
 
-test('sward tile: deterministic, seamless, hummocks of a few cm', () => {
+test('sward tile: deterministic, seamless, blades of a few cm', () => {
   const again = bakeSwardTile({ size: 256 });
   assert.deepEqual(again.data, tile.data);
   const { data, size } = tile;
@@ -31,11 +31,32 @@ test('sward tile: the bias gives the share of snow asked for', () => {
   }
 });
 
-test('sward tile: the slow field has patches, not one level', () => {
+test('sward tile: the snow depth has patches, not one level', () => {
   const { data, size } = tile;
   let lo = 0, hi = 0;
-  for (let k = 0; k < size * size; k++) { const g = data[k * 4 + 1]; if (g < 90) lo++; if (g > 165) hi++; }
-  assert.ok(lo > size * size * .05 && hi > size * size * .05);
+  for (let k = 0; k < size * size; k++) { const g = data[k * 4 + 1]; if (g < 115) lo++; if (g > 150) hi++; }
+  assert.ok(lo > size * size * .05 && hi > size * size * .05, `lo ${lo} hi ${hi}`);
+});
+
+test('sward tile: the grass looks through in families, single blades between (verge share)', () => {
+  // The families are where the snow is shallow: the lowest 40 % of G. 35..60 % bare there, under 12 % between.
+  const { data, size } = tile, g = [];
+  for (let k = 0; k < size * size; k++) g.push(data[k * 4 + 1]);
+  const thr = [...g].sort((a, b) => a - b)[Math.floor(g.length * .4)], bias = coverBias(tile, .72);
+  let cf = 0, nf = 0, co = 0, no = 0;
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    const v = tileCover(tile, (i + .5) / size * SWARD_TILE_M, (j + .5) / size * SWARD_TILE_M, bias);
+    if (g[j * size + i] <= thr) { cf += v; nf++; } else { co += v; no++; }
+  }
+  assert.ok(1 - cf / nf >= .35 && 1 - cf / nf <= .62, `bare in families ${1 - cf / nf}`);
+  assert.ok(1 - co / no < .12, `bare between ${1 - co / no}`);
+});
+
+test('sward tile: no domes, the light relief is soft (slopes under .25)', () => {
+  const { data, size } = tile;
+  let max = 0;
+  for (let k = 0; k < size * size; k++) max = Math.max(max, Math.abs(data[k * 4 + 2] - 127.5), Math.abs(data[k * 4 + 3] - 127.5));
+  assert.ok(max / 255 * 2.5 < .25, `max slope ${max / 255 * 2.5}`);
 });
 
 test('hexTilingJS: weights sum to one, offsets in a unit square', () => {
