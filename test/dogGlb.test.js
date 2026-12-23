@@ -7,6 +7,7 @@ import { PART, VERTEX_STRIDE, VERTEX_OFFSETS, buildDogGeometry } from '../src/li
 import { quadrupedRig } from '../src/life/rig.js';
 import { createLife } from '../src/life/index.js';
 import { INSTANCE_OFFSETS } from '../src/life/dog/instances.js';
+import { CARD } from '../src/life/dog/fur.js';
 import * as THREE from 'three/webgpu';
 
 const file = new URL('../public/models/player-dog.glb', import.meta.url);
@@ -169,7 +170,8 @@ test('fetchDogModel: HTTP errors throw, a good response converts', async () => {
 const meta = { halfSizeM: 1000, defaultSpawn: { x: 3, z: 4 } };
 const scaleOf = mesh => mesh.geometry.getAttribute('lifeTilt').data.array[INSTANCE_OFFSETS.lifeTilt + 2];
 const procedural = buildDogGeometry(dog, rig);
-const vertexCount = mesh => mesh.geometry.getAttribute('position').count;
+// Model vertices drawn (the player's hair cards follow them in the same buffer).
+const vertexCount = mesh => mesh.geometry.getAttribute('position').count - CARD.count.high * 6;
 // The dog is drawn while it is the active controller (main.js without a ?view= preset).
 const control = life => life.createControls(new THREE.PerspectiveCamera(), null, { doc: null, win: null });
 

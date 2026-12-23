@@ -23,8 +23,8 @@ const len = (f, i) => f[i * FUR_STRIDE + 3];
 const k = dog.heightM / .6;
 
 test('fur layout: three vec4 per vertex; the shell triangle budget holds for the shipped dog model', () => {
-  assert.equal(FUR_STRIDE, 12);
-  assert.deepEqual(FUR_OFFSETS, { furDir: 0, furComb: 4, furTone: 8 });
+  assert.equal(FUR_STRIDE, 16);
+  assert.deepEqual(FUR_OFFSETS, { furDir: 0, furComb: 4, furTone: 8, furCard: 12 });
   assert.ok(glb.triangles <= TRIANGLE_RANGE[1]);
   // High draws the shells in the scene pass and the GTAO pre-pass, low (no GTAO) once.
   assert.ok(FUR_SHELLS.high * glb.triangles * 2 <= 30000, 'high: at most +30k triangles');

@@ -10,10 +10,13 @@
 //                painted edge becomes a hair-scale transition), w: 0.
 // Lengths: a dense winter coat, long on the ruff, the back, the breeches and the tail; short on the
 // face, ears and legs; none on the paws, the nose and the eyes (the darkest vertex colours).
-import { PART } from './model.js';
+import { PART, VERTEX_STRIDE, VERTEX_OFFSETS } from './model.js';
+import { randomGenerator } from '../../geo.js';
 
-export const FUR_STRIDE = 12;
-export const FUR_OFFSETS = Object.freeze({ furDir: 0, furComb: 4, furTone: 8 });
+export const FUR_STRIDE = 16;
+export const FUR_OFFSETS = Object.freeze({ furDir: 0, furComb: 4, furTone: 8, furCard: 12 });
+// Radius (m, at 0.6 m) of the zone edge the locks break up: 2..4 cm locks reach this far.
+export const EDGE_RADIUS = .035;
 // Radius (m, at 0.6 m) of the colour blend at zone edges.
 export const TONE_RADIUS = .03;
 // Shells drawn over the base coat (the base mesh is shell 0): high quality, low (phones). None since
@@ -121,7 +124,17 @@ export function buildFurAttributes(geometry, dog = { heightM: .6 }, { scale = 1 
     if (!byPart.has(e.part)) byPart.set(e.part, []);
     byPart.get(e.part).push(e);
   }
-  const r = TONE_RADIUS * k, tones = new Map();
+  const r = TONE_RADIUS * k, tones = new Map(), edges = new Map(), re = EDGE_RADIUS * k;
+  for (const [id, e] of places) {
+    let dark = e.c, light = e.c;
+    for (const o of byPart.get(e.part)) {
+      const d2 = (o.p[0] - e.p[0]) ** 2 + (o.p[1] - e.p[1]) ** 2 + (o.p[2] - e.p[2]) ** 2;
+      if (d2 > re * re || luma(...o.c) < BARE_LUMA) continue;
+      if (luma(...o.c) < luma(...dark)) dark = o.c;
+      if (luma(...o.c) > luma(...light)) light = o.c;
+    }
+    edges.set(id, [dark, light]);
+  }
   for (const [id, e] of places) {
     const t = [0, 0, 0];
     let w = 0;
@@ -157,6 +170,8 @@ export function buildFurAttributes(geometry, dog = { heightM: .6 }, { scale = 1 
     // Bare places (nose, eyes, paws) keep their own colour.
     const tone = len > 0 ? tones.get(key(i)) : [color[i * 3], color[i * 3 + 1], color[i * 3 + 2]];
     array[o + 8] = tone[0]; array[o + 9] = tone[1]; array[o + 10] = tone[2];
+    const [dark, light] = len > 0 ? edges.get(key(i)) : [tone, tone];
+    array[o + 11] = luma(...dark); array[o + 15] = luma(...light);
     maxLength = Math.max(maxLength, len);
   }
   return { array, maxLength };
@@ -172,4 +187,176 @@ export function shellHeights(n) {
 export function shellOffset(fur, i, h) {
   const o = i * FUR_STRIDE, len = fur[o + 3], bend = fur[o + 7] * h * h;
   return [0, 1, 2].map(c => (fur[o + c] * h + fur[o + 4 + c] * bend) * len);
+}
+
+// Hair cards: the soft outline of the winter coat. Small alpha-tested quads rooted in the skin,
+// each a lock of hairs (hairCardStrokes) lying along the comb and lifted off the coat, rolled at
+// random about its own length (some lie flat like shingles, some stand like fins), so the outline
+// breaks from any side. One-sided in geometry with the skin's smooth normal; the dog's material is
+// double-sided when it has cards and turns the normal back on a card's back face, so both sides
+// are lit like the coat under it. They carry the part and the joints of the skin under their root, so
+// every rig motion moves them with the body. Density follows the hair length; the tail is a
+// brush: the most cards, longer, fanned out from the curl.
+export const CARD = Object.freeze({
+  // Cards per dog by quality.
+  count: Object.freeze({ high: 600, low: 500 }),
+  // Card width (m, at 0.6 m tall), tail cards wider.
+  width: .03, tailWidth: .034,
+  // Card length = hair length x stretch (random 0.8..1.2 on top); tail cards their own length.
+  stretch: 1.3, tail: .052,
+  // Lift off the coat (rad): body, tail.
+  lift: Object.freeze([.2, .6]), tailLift: Object.freeze([.45, 1]),
+  // Hair length (m, at 0.6 m) from which a place gets cards (none below the first, full from the second).
+  from: Object.freeze([.012, .026]),
+  // Relative card density on the tail, and on the trunk's flanks against its outline lines.
+  tailDensity: 3.6, flank: .35,
+  // Elbow: the back of the upper forelegs, hair length (m, at 0.6 m) for the cards.
+  elbow: .028,
+  // Root sunk into the coat (m, at 0.6 m), so no card floats.
+  sink: .006,
+});
+// Lock columns side by side in the card picture (u 1/8..1, u < 1/16 is the stroke picture's solid strip).
+export const CARD_LOCKS = 4;
+export const CARD_U0 = 1 / 8;
+
+const FRONT_UPPER = new Set([PART.legFLu, PART.legFRu]);
+const v3 = {
+  sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+  add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+  mul: (a, s) => [a[0] * s, a[1] * s, a[2] * s],
+  dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+  norm: a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
+};
+
+// Length of the hair a card draws at a skin place (m, at 0.6 m): the coat's hair length, plus the
+// elbow tuft; 0 where no card grows.
+export function cardHair(part, p, n, length, k = 1) {
+  if (part === PART.tail) return length > 0 ? CARD.tail : 0;
+  if (FRONT_UPPER.has(part) && length > 0) return Math.max(length, CARD.elbow * smooth(.1, .6, n[2]) * smooth(.3, .4, p[1] / k));
+  return length;
+}
+
+// Card density weight (per m² of skin) of a hair length at a rest-pose place: on the trunk most on
+// the lines that make the outline from the side (back, belly line, ruff), CARD.flank on the flanks.
+export function cardDensity(part, hair, p = [0, 0, 0], n = [0, 1, 0], k = 1) {
+  const base = smooth(CARD.from[0], CARD.from[1], hair);
+  if (part === PART.tail) return base * CARD.tailDensity;
+  if (part !== PART.body) return base;
+  const ruff = smooth(-.12, -.3, p[2] / k) * smooth(.38, .5, p[1] / k);
+  const line = Math.max(smooth(.45, .8, n[1]), smooth(-.35, -.7, n[1]), ruff);
+  return base * (CARD.flank + (1 - CARD.flank) * line);
+}
+
+// The lock picture of a card (strokeLevels input): CARD_LOCKS locks side by side on u 1/8..1, roots at
+// y = 0 (rows bottom-up). A lock: 40..56 hairs from a wide root over the middle .86 of its column that
+// gather towards its tip (a pointed tuft, not a comb), ending at .5..1 of the height (ragged),
+// 5.5 texels wide at the root, 2.2 at the tip, tone (R) 175..255. One group per hair, so smaller mip
+// levels keep the longest and thickest.
+export function hairCardStrokes(S, random) {
+  const strokes = [], groups = [], col = (S * (1 - CARD_U0)) / CARD_LOCKS, x00 = S * CARD_U0;
+  for (let l = 0; l < CARD_LOCKS; l++) {
+    const cx = x00 + col * (l + .5), n = 40 + Math.floor(random() * 17), lean = (random() - .5) * col * .3;
+    for (let h = 0; h < n; h++) {
+      const id = groups.length;
+      const across = (random() - .5) * col * .86, x0 = cx + across, y0 = random() * S * .05;
+      const reach = .5 + .5 * Math.sqrt(random()), len = S * reach - y0;
+      // Long hairs gather to the lock's tip, short ones stay out at the side.
+      const fan = -across * (.15 + .55 * reach * random()) + lean * reach + (random() - .5) * col * .16;
+      const tone = 175 + random() * 80, segs = 3;
+      let x = x0, y = y0, size = 0;
+      for (let s = 0; s < segs; s++) {
+        const t = (s + 1) / segs;
+        const nx = Math.max(x00 + col * l + 4, Math.min(x00 + col * (l + 1) - 4, x0 + fan * t ** 1.5 + (random() - .5) * 2));
+        const ny = Math.min(S - 2, y0 + len * t), w = 5.5 - 3.3 * (s + .5) / segs;
+        strokes.push({ x0: x, y0: y, x1: nx, y1: ny, w, r: tone, g: 0, group: id });
+        size += w * Math.hypot(nx - x, ny - y);
+        x = nx; y = ny;
+      }
+      groups.push({ id, size, parent: -1 });
+    }
+  }
+  return { strokes, groups };
+}
+
+// Hair cards on a dog geometry (packGeometry layout) with its fur attributes (buildFurAttributes):
+// -> { interleaved (VERTEX_STRIDE floats a vertex), fur (FUR_STRIDE), vertices, cards }. Pure and
+// seeded: the same geometry gives the same cards. Two triangles a card.
+export function buildHairCards(geometry, fur, dog = { heightM: .6 }, { count = CARD.count.high, seed = 1, scale = 1 } = {}) {
+  const { position, color, part, vertices } = geometry, interleaved = geometry.interleaved;
+  const k = (dog.heightM ?? .6) / .6, random = randomGenerator(seed * 7919 + 13);
+  const get = (arr, i, stride, off) => [arr[i * stride + off], arr[i * stride + off + 1], arr[i * stride + off + 2]];
+  // Triangle weights: area x density of the card hair at its middle.
+  const tris = vertices / 3, weights = new Float64Array(tris);
+  let total = 0;
+  for (let t = 0; t < tris; t++) {
+    const a = get(position, t * 3, 3, 0), b = get(position, t * 3 + 1, 3, 0), c = get(position, t * 3 + 2, 3, 0);
+    const area = Math.hypot(...v3.cross(v3.sub(b, a), v3.sub(c, a))) / 2;
+    let h = 0, nn = [0, 0, 0], pp = [0, 0, 0];
+    for (let j = 0; j < 3; j++) {
+      const i = t * 3 + j;
+      h += fur[i * FUR_STRIDE + 3] / 3; nn = v3.add(nn, get(fur, i, FUR_STRIDE, 0)); pp = v3.add(pp, get(position, i, 3, 0));
+    }
+    const p0 = part[t * 3], hair = cardHair(p0, v3.mul(pp, 1 / 3), v3.norm(nn), h / (k * scale), k);
+    // A bare corner (nose, eye, paw) keeps the whole triangle bare.
+    const bare = [0, 1, 2].some(j => fur[(t * 3 + j) * FUR_STRIDE + 3] <= 0);
+    weights[t] = bare ? 0 : area * cardDensity(p0, hair, v3.mul(pp, 1 / 3), v3.norm(nn), k);
+    total += weights[t];
+  }
+  const cdf = new Float64Array(tris);
+  let acc = 0;
+  for (let t = 0; t < tris; t++) { acc += weights[t]; cdf[t] = acc / (total || 1); }
+  const pick = r => { let lo = 0, hi = tris - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (cdf[m] < r) lo = m + 1; else hi = m; } return lo; };
+  const n = total > 0 ? count : 0, perCard = 6;
+  const out = new Float32Array(n * perCard * VERTEX_STRIDE), outFur = new Float32Array(n * perCard * FUR_STRIDE);
+  const P = VERTEX_OFFSETS.position[0], N = VERTEX_OFFSETS.normal[0], C = VERTEX_OFFSETS.color[0];
+  const PA = VERTEX_OFFSETS.part[0], PV = VERTEX_OFFSETS.pivot[0], PV2 = VERTEX_OFFSETS.pivot2[0];
+  let v = 0;
+  for (let c = 0; c < n; c++) {
+    const t = pick(random());
+    // Uniform point in the triangle.
+    let r1 = random(), r2 = random();
+    if (r1 + r2 > 1) { r1 = 1 - r1; r2 = 1 - r2; }
+    const w = [1 - r1 - r2, r1, r2], ids = [t * 3, t * 3 + 1, t * 3 + 2];
+    const mix3 = (arr, stride, off) => [0, 1, 2].map(ch => w[0] * arr[ids[0] * stride + off + ch] + w[1] * arr[ids[1] * stride + off + ch] + w[2] * arr[ids[2] * stride + off + ch]);
+    const p = mix3(position, 3, 0), nrm = v3.norm(mix3(fur, FUR_STRIDE, 0)), comb0 = mix3(fur, FUR_STRIDE, 4);
+    const tone = mix3(fur, FUR_STRIDE, 8), col = mix3(color, 3, 0);
+    const mix1 = off => w[0] * fur[ids[0] * FUR_STRIDE + off] + w[1] * fur[ids[1] * FUR_STRIDE + off] + w[2] * fur[ids[2] * FUR_STRIDE + off];
+    const darkL = mix1(11), lightL = mix1(15);
+    const hairLen = w[0] * fur[ids[0] * FUR_STRIDE + 3] + w[1] * fur[ids[1] * FUR_STRIDE + 3] + w[2] * fur[ids[2] * FUR_STRIDE + 3];
+    // Joints of the corner nearest to the root.
+    const near = ids[w.indexOf(Math.max(...w))], pa = part[near];
+    const tail = pa === PART.tail;
+    const hair = cardHair(pa, p, nrm, hairLen / (k * scale), k) * k * scale;
+    // Card axes: d along the hair lifted off the coat, s across (rolled about d), both unit.
+    const comb = Math.hypot(...comb0) > 1e-4 ? v3.norm(comb0) : v3.norm(v3.cross(nrm, [1, 0, 0]));
+    const [l0, l1] = tail ? CARD.tailLift : CARD.lift, lift = l0 + (l1 - l0) * random();
+    const d = v3.norm(v3.add(v3.mul(comb, Math.cos(lift)), v3.mul(nrm, Math.sin(lift))));
+    const across = v3.norm(v3.cross(d, nrm)), up = v3.norm(v3.cross(across, d));
+    const roll = (random() - .5) * Math.PI;
+    const s = v3.add(v3.mul(across, Math.cos(roll)), v3.mul(up, Math.sin(roll)));
+    const length = (tail ? hair : hair * CARD.stretch) * (.8 + .4 * random());
+    const width = (tail ? CARD.tailWidth : CARD.width) * k * scale ** .5 * (.85 + .3 * random());
+    const root = v3.sub(p, v3.mul(nrm, CARD.sink * k));
+    const tip = v3.add(root, v3.mul(d, length));
+    const lock = Math.floor(random() * CARD_LOCKS), uw = (1 - CARD_U0) / CARD_LOCKS;
+    const u0 = CARD_U0 + uw * lock + uw * .02, u1 = CARD_U0 + uw * (lock + 1) - uw * .02;
+    const half = v3.mul(s, width / 2), tipHalf = v3.mul(s, width * .45);
+    const corners = [
+      [v3.sub(root, half), u0, 0], [v3.add(root, half), u1, 0],
+      [v3.add(tip, tipHalf), u1, 1], [v3.sub(tip, tipHalf), u0, 1],
+    ];
+    for (const q of [0, 1, 2, 0, 2, 3]) {
+      const [pos, u, vv] = corners[q], o = v * VERTEX_STRIDE, f = v * FUR_STRIDE;
+      out.set(pos, o + P); out.set(nrm, o + N); out.set(col, o + C);
+      out[o + PA] = pa;
+      for (let ch = 0; ch < 3; ch++) { out[o + PV + ch] = interleaved[near * VERTEX_STRIDE + PV + ch]; out[o + PV2 + ch] = interleaved[near * VERTEX_STRIDE + PV2 + ch]; }
+      outFur.set(nrm, f); outFur[f + 3] = Math.max(hairLen, .004 * k);
+      outFur.set(d, f + 4); outFur[f + 7] = 0;
+      outFur.set(tone, f + 8); outFur[f + 11] = darkL;
+      outFur[f + 12] = u; outFur[f + 13] = vv; outFur[f + 14] = 1; outFur[f + 15] = lightL;
+      v++;
+    }
+  }
+  return { interleaved: out, fur: outFur, vertices: v, cards: n };
 }
