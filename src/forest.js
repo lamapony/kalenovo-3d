@@ -16,7 +16,7 @@ import { season } from './season.js';
 import { forestAt } from './forestMap.js';
 import { createStands } from './forestStands.js';
 import { hash01, KIND, STAND } from './forestPlace.js';
-import { drawSpruce, drawSpruceSnow, meanMips, drawPine, drawBirch, coverageMips, strokeLevels, gardenTwigAtlas, twigAtlasLevels } from './cardTextures.js';
+import { drawSpruce, drawSpruceSnow, meanMips, drawPine, drawBirch, coverageMips, strokeLevels, gardenTwigStrokes, gardenTwigAtlas, twigAtlasLevels } from './cardTextures.js';
 import { addStandCover } from './canopy.js';
 import { createVillageWoods } from './villageWoods.js';
 import { fillCanopy } from './canopy.js';
@@ -233,8 +233,10 @@ function birchLeafTexture() {
 let twigTex = null;
 function twigTexture() {
   if (twigTex) return twigTex;
-  const S = 1024, pic = gardenTwigAtlas(S, randomGenerator(5353));
-  return twigTex = mipTexture(twigAtlasLevels(pic, S, { from: cardScale < 1 ? 1 : 0 }), false, THREE.RGFormat);
+  const S = 1024;
+  // The phone has no multisampling to spread a small alpha over: it keeps the alpha-tested picture.
+  if (cardScale < 1) return twigTex = mipTexture(strokeLevels(gardenTwigStrokes(S, randomGenerator(5353)), S, { from: 1 }), false);
+  return twigTex = mipTexture(twigAtlasLevels(gardenTwigAtlas(S, randomGenerator(5353)), S), false, THREE.RGFormat);
 }
 
 // A leaf card centred on t, facing out along yaw a (tilted up by tilt), rolled by phi about its
@@ -608,8 +610,21 @@ function materials() {
   // Tubes sample the solid wood strip (u < 1/16); their upper side carries a thin line of snow.
   // Cards: the twig net; every mip level is a drawing of its own (lines at least 1.3 texels, the
   // covered share of the first level), so a crown far off stays a fine net without a texel factor.
-  const bare = season.summer ? null : new THREE.MeshStandardNodeMaterial({ roughness: 1, side: THREE.DoubleSide });
-  if (bare) {
+  const bare = season.summer ? null : new THREE.MeshStandardNodeMaterial({ roughness: 1, side: THREE.DoubleSide, alphaTest: cardScale < 1 ? .5 : 0 });
+  if (bare && cardScale < 1) {
+    // The phone: one picture (R shade, G snow, premultiplied; A coverage) for both halves of the atlas's v,
+    // alpha-tested, every mip level a drawing of its own.
+    const ttex = texture(twigTexture(), vec2(uv().x, uv().y.mul(2).sub(step(.5, uv().y))));
+    const isWood = step(uv().x, float(.08)), cov = max(ttex.a, .02);
+    const woodSnow = smoothstep(.62, .86, normalWorld.y.add(mx_noise_float(positionWorld.mul(3.1)).mul(.25)));
+    const twigSnow = clamp(ttex.g.div(cov), 0, 1).mul(smoothstep(-.3, .4, normalWorld.y)).mul(.85);
+    const shade = clamp(ttex.r.div(cov), 0, 1).mul(.55).add(.6);
+    bare.colorNode = mix(vertexColor().mul(shade).mul(variation.mul(.4).add(.65)), color(SNOW_COLOR), mix(twigSnow, woodSnow.mul(.9), isWood));
+    bare.opacityNode = mix(ttex.a, float(1), isWood);
+    bare.normalNode = mix(normalViewGeometry.add(vec3(0, 0, .9)).normalize(), normalViewGeometry, isWood);
+    bare.name = 'bare garden tree';
+    addSnowFill(bare);
+  } else if (bare) {
     // Thin things grow transparent, not thick: the texture's alpha is the true coverage (a twig a
     // quarter of a pixel wide gives .25), drawn with MSAA alpha to coverage in the scene pass (opaque
     // pass, no sorting), the alpha spread by a screen-fixed dither of one sample so low alphas keep
@@ -634,12 +649,10 @@ function materials() {
     // Against the sun the twig haze glows warm (light through and round the thin wood).
     const toSun = max(dot(positionWorld.sub(cameraPosition).normalize(), fillSunDirection), 0);
     bare.emissiveNode = vec3(1, .62, .38).mul(toSun.pow(16).mul(fillStrength).mul(.05)).mul(float(1).sub(isWood));
-    // Opacity gain 2.2: 1.25 because the MSAA alpha to coverage maps alpha to samples by a floor
-    // (measured on east/013 and west/007: a fifth of the crown's mean coverage lost without it),
-    // times about 1.75 because the atlas twigs at their real widths cover .06..0.09 of a card where
-    // the old card covered .13: the crowns keep their density (measured on east/013 and west/007).
+    // Opacity gain 1.3: the MSAA alpha to coverage maps alpha to samples by a floor (measured on east/013
+    // and west/007: a fifth of the crown's mean coverage lost without it).
     bare.opacityNode = Fn(() => {
-      const a = mix(min(ttex.g.mul(2.2), 1), float(1), isWood).toVar();
+      const a = mix(min(ttex.g.mul(1.3), 1), float(1), isWood).toVar();
       a.lessThan(mix(ign, float(.004), msaa)).discard();
       return clamp(a.add(ign.mul(.25).mul(msaa)), 0, 1);
     })();

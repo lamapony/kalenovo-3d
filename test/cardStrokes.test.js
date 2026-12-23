@@ -103,6 +103,19 @@ test('garden twig card: true coverage at every level (alpha the box mean, no lea
   assert.equal(trueCoverageLevels(pic, 1024, { from: 1 })[0].width, 512);
 });
 
+test('twig atlas lines are as wide as they are meant, also over two texels', async () => {
+  const { twigAtlasLevel } = await import('../src/cardTextures.js');
+  for (const w of [.25, .8, 2, 6, 20]) {
+    const l = twigAtlasLevel({ strokes: [{ x0: 64, y0: 4, x1: 64, y1: 60, w, r: 0 }] }, 128, 128);
+    let sum = 0;
+    for (let x = 16; x < 128; x++) sum += l.data[(32 * 128 + x) * 2 + 1] / 255;
+    assert.ok(Math.abs(sum - w) < .03 + w * .02, `${w} texels wide, drawn ${sum.toFixed(2)}`);
+  }
+  // The thick base of the upper drawing does not show at the top of the lower one.
+  const { data } = twigAtlasLevel({ strokes: [{ x0: 64, y0: 129, x1: 64, y1: 190, w: 20, r: 0 }] }, 128, 128);
+  for (let y = 100; y < 128; y++) for (let x = 16; x < 128; x++) assert.equal(data[(y * 128 + x) * 2 + 1], 0);
+});
+
 test('garden twig atlas: apple and rods, thin twigs tapering to nothing, true coverage at every level', async () => {
   const { gardenTwigAtlas, twigAtlasLevels } = await import('../src/cardTextures.js');
   const S = 1024, MM = S / 1100, pic = gardenTwigAtlas(S, randomGenerator(5353));
@@ -114,15 +127,20 @@ test('garden twig atlas: apple and rods, thin twigs tapering to nothing, true co
     for (let y = 0; y < H; y++) for (let x = x0; x < W; x++) s[y < H / 2 ? 0 : 1] += data[(y * W + x) * 2 + 1] / 255;
     return s.map(v => v / (H / 2 * (W - x0)));
   };
-  const [apple, rods] = shares(levels[0]);
-  assert.ok(apple > .07 && apple < .2, `apple ${apple}`);
-  assert.ok(rods > .045 && rods < .2, `rods ${rods}`);
-  for (const l of levels.filter(l => l.width >= 16)) {
-    const [a, r] = shares(l);
-    assert.ok(Math.abs(a - apple) < .01 && Math.abs(r - rods) < .01, `level ${l.width}: ${a}, ${r}`);
+  // From near (levels 0, 1) only the main twigs: open, two fifths to three quarters of the whole net,
+  // which is there from level 4 on (about 13 m).
+  const near = shares(levels[0]), all = shares(levels[4]);
+  for (const [i, name, least] of [[0, 'apple', .06], [1, 'rods', .045]]) {
+    assert.ok(all[i] > least && all[i] < .2, `${name} ${all[i]}`);
+    assert.ok(near[i] > all[i] * .35 && near[i] < all[i] * .75, `${name} from near ${near[i]} of ${all[i]}`);
+    for (const l of levels.slice(1).filter(l => l.width >= 16)) {
+      const v = shares(l)[i], want = l.width >= 512 ? near[i] : l.width <= 64 ? all[i] : null;
+      if (want === null) assert.ok(v > near[i] - .005 && v < all[i] + .005, `${name} between, level ${l.width}: ${v}`);
+      else assert.ok(Math.abs(v - want) < .01, `${name} level ${l.width}: ${v}, want ${want}`);
+    }
   }
-  // Real twig widths: nothing wider than 10 mm, the thin ones taper to under 1 mm at their ends.
-  assert.ok(Math.max(...pic.strokes.map(s => s.w)) <= 10 * MM);
+  // Real twig widths: nothing wider than 34 mm (the base of a branch 1.1 m long that sits on a limb of 5 cm), the thin ones taper to under 1 mm at their ends.
+  assert.ok(Math.max(...pic.strokes.map(s => s.w)) <= 34 * MM);
   const tips = pic.strokes.filter(s => s.wb === 0).length;
   assert.ok(tips > 500, `${tips} pieces ending at nothing`);
   assert.ok(pic.strokes.every(s => s.wb <= s.wa + 1e-9), 'every segment tapers');
