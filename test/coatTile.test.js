@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { COAT_SCALE, drawCoatTile, meanMips } from '../src/cardTextures.js';
-import { drawHorseCoat, horseCoatTexture, HORSE_HAIR } from '../src/life/animals/mesh.js';
+import { coatTextureQualities, createAnimalMesh, drawHorseCoat, horseCoatTexture, HORSE_HAIR } from '../src/life/animals/mesh.js';
+import { buildHorseGeometry, HORSE_COATS, horseRig } from '../src/life/animals/horse.js';
 import { randomGenerator } from '../src/geo.js';
 
 // The horse's winter coat tile (cardTextures.js drawCoatTile, animals/mesh.js horseCoatTexture).
@@ -44,4 +45,9 @@ test('coat texture: neutral (factor 1) until drawn, then the tile with its mips,
   assert.ok(tex.userData.drawn && steps > 3 && ms >= 0);
   assert.equal(tex.mipmaps.length, 10);
   assert.ok(Math.abs(HORSE_HAIR.coat.summer / HORSE_HAIR.coat.winter - .25) < 1e-9);
+});
+
+test('coat texture on low quality: the skin and the points both take the low tile, no high one is allocated', () => {
+  createAnimalMesh({ name: 'test horses', data: buildHorseGeometry(), rig: horseRig(), coats: HORSE_COATS, hair: HORSE_HAIR, coatQuality: 'low' });
+  assert.deepEqual(coatTextureQualities(), ['low']);
 });

@@ -174,6 +174,8 @@ function bumpNormal(height, scale) {
 // once; drawHorseCoat() fills it in place after the first frame, a row of locks at a time.
 const coatTex = new Map();
 export const COAT_TEXELS = Object.freeze({ high: [1024, 512], low: [512, 256] });
+// The qualities whose coat texture exists (the phone allocates only 'low').
+export const coatTextureQualities = () => [...coatTex.keys()];
 export function horseCoatTexture(quality = 'high') {
   if (coatTex.has(quality)) return coatTex.get(quality);
   const [W, H] = COAT_TEXELS[quality] ?? COAT_TEXELS.high;
@@ -287,7 +289,7 @@ export function createAnimalMesh({ name, data, levels = [], rig, coats, coatMode
     // Hair cards carry lock + across in green, not a shade (the drawn lock gives the tone).
     const shadeY = hair ? mix(vc.y, float(1), step(vc.x, -1.5)) : vc.y;
     // Horses: the points (mask) end in ragged locks over 10..15 cm (horseHair `points`).
-    const mask = hair ? horsePoints(vc) : vc.z;
+    const mask = hair ? horsePoints(vc, horseCoatTexture(coatQuality)) : vc.z;
     baseColor = mix(vc, mix(a, b, mask).mul(shadeY), step(vc.x, -.5));
   } else {
     const a = pick(coats.map(c => c[0]), paint), b = pick(coats.map(c => c[1]), paint);
