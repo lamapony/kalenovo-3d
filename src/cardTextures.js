@@ -410,6 +410,38 @@ export function strokeLevels(pic, S, { from = 0, threshold = .5, stop = 32, shar
   return out;
 }
 
+// True-coverage chain (garden twig cards, drawn with alpha to coverage): level 0 drawn with the
+// strokes' own widths (no least width), every level below the plain box mean of premultiplied
+// RGBA, so a twig a quarter of a texel wide leaves alpha .25 and the mean alpha (the covered
+// share) is the same at every level. from: the level the chain starts at (1 on the phone).
+export function trueCoverageLevels(pic, S, { from = 0 } = {}) {
+  let cur = strokeLevel(pic, S, S, { minW: 0 });
+  const out = [cur];
+  while (cur.width > 1) { cur = halveMean(cur.data, cur.width, cur.height); out.push(cur); }
+  return out.slice(from);
+}
+
+// Half size, every channel the plain mean (premultiplied data: the right filter for R, G over A).
+export function halveMean(src, w, h, C = 4) {
+  const W = Math.max(1, w >> 1), H = Math.max(1, h >> 1), out = new Uint8Array(W * H * C);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const o = (y * W + x) * C;
+    for (let c = 0; c < C; c++) {
+      let s = 0;
+      for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) s += src[((Math.min(h - 1, y * 2 + dy)) * w + Math.min(w - 1, x * 2 + dx)) * C + c];
+      out[o + c] = Math.round(s / 4);
+    }
+  }
+  return { data: out, width: W, height: H };
+}
+
+// Mean alpha (0..1) of an RGBA level: its true covered share.
+export function meanAlpha(data) {
+  let s = 0;
+  for (let i = 3; i < data.length; i += 4) s += data[i];
+  return s / (data.length / 4) / 255;
+}
+
 // Share of texels whose alpha (0..255, RGBA data) is at or above the threshold (0..1).
 export function coveredShare(data, threshold) {
   const t = threshold * 255;

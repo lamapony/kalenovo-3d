@@ -84,3 +84,21 @@ test('birch card: levels after the first are drawn again from its strokes, same 
   for (const l of levels.filter(l => l.width >= 16)) assert.ok(Math.abs(coveredShare(l.data, .5) - share) <= .02, `level ${l.width}`);
   for (const l of levels.filter(l => l.width >= 32 && l.width < 1024)) assert.ok(thinnestCrossing(l) < .02, `level ${l.width}: specks`);
 });
+
+test('garden twig card: true coverage at every level (alpha the box mean, no least width)', async () => {
+  const { trueCoverageLevels, meanAlpha } = await import('../src/cardTextures.js');
+  const pic = gardenTwigStrokes(1024, randomGenerator(5353));
+  const levels = trueCoverageLevels(pic, 1024);
+  const m0 = meanAlpha(levels[0].data);
+  assert.ok(m0 > .1 && m0 < .3, `mean ${m0}`);
+  for (const l of levels) assert.ok(Math.abs(meanAlpha(l.data) - m0) < .01, `level ${l.width}: ${meanAlpha(l.data)} vs ${m0}`);
+  assert.equal(levels.length, 11);
+  // A line a quarter of a texel wide leaves about a quarter of alpha, no more.
+  const one = { strokes: [{ x0: 200, y0: 100.5, x1: 900, y1: 100.5, w: 1, r: 200, g: 0, group: 0 }], groups: [{ id: 0, parent: -1, size: 1 }] };
+  const q = trueCoverageLevels(one, 1024)[2];
+  let peak = 0;
+  for (let y = 0; y < q.height; y++) peak = Math.max(peak, q.data[(y * q.width + 100) * 4 + 3] / 255);
+  assert.ok(peak > .1 && peak < .45, `quarter-texel line peak ${peak}`);
+  // The phone chain starts at 512.
+  assert.equal(trueCoverageLevels(pic, 1024, { from: 1 })[0].width, 512);
+});

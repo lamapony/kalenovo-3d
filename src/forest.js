@@ -3,9 +3,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   texture, uv, vec2, vec3, float, mix, smoothstep, positionGeometry, positionWorld, normalWorld, mx_noise_float,
   attribute, color, hash, instanceIndex, normalMap, normalView, normalViewGeometry, abs, step, max, min, cameraViewMatrix, vec4,
-  clamp, vertexColor,
+  clamp, vertexColor, uniform, fract, dot, screenCoordinate, Fn, cameraPosition,
 } from 'three/tsl';
-import { addSnowFill } from './village/snowFill.js';
+import { addSnowFill, fillSunDirection, fillStrength } from './village/snowFill.js';
 import { segmentDistanceSq, randomGenerator } from './geo.js';
 import { inBuilding } from './buildings.js';
 import { inRect, wayLines } from './village/plan.js';
@@ -16,7 +16,7 @@ import { season } from './season.js';
 import { forestAt } from './forestMap.js';
 import { createStands } from './forestStands.js';
 import { hash01, KIND, STAND } from './forestPlace.js';
-import { drawSpruce, drawSpruceSnow, meanMips, drawPine, drawBirch, coverageMips, gardenTwigStrokes, strokeLevels } from './cardTextures.js';
+import { drawSpruce, drawSpruceSnow, meanMips, drawPine, drawBirch, coverageMips, gardenTwigStrokes, strokeLevels, trueCoverageLevels } from './cardTextures.js';
 import { addStandCover } from './canopy.js';
 import { createVillageWoods } from './villageWoods.js';
 import { fillCanopy } from './canopy.js';
@@ -234,7 +234,7 @@ let twigTex = null;
 function twigTexture() {
   if (twigTex) return twigTex;
   const S = 1024, pic = gardenTwigStrokes(S, randomGenerator(5353));
-  return twigTex = mipTexture(strokeLevels(pic, S, { from: cardScale < 1 ? 1 : 0 }), false);
+  return twigTex = mipTexture(trueCoverageLevels(pic, S, { from: cardScale < 1 ? 1 : 0 }), false);
 }
 
 // A leaf card centred on t, facing out along yaw a (tilted up by tilt), rolled by phi about its
@@ -608,8 +608,16 @@ function materials() {
   // Tubes sample the solid wood strip (u < 1/16); their upper side carries a thin line of snow.
   // Cards: the twig net; every mip level is a drawing of its own (lines at least 1.3 texels, the
   // covered share of the first level), so a crown far off stays a fine net without a texel factor.
-  const bare = season.summer ? null : new THREE.MeshStandardNodeMaterial({ roughness: 1, side: THREE.DoubleSide, alphaTest: .5 });
+  const bare = season.summer ? null : new THREE.MeshStandardNodeMaterial({ roughness: 1, side: THREE.DoubleSide });
   if (bare) {
+    // Thin things grow transparent, not thick: the texture's alpha is the true coverage (a twig a
+    // quarter of a pixel wide gives .25), drawn with MSAA alpha to coverage in the scene pass (opaque
+    // pass, no sorting), the alpha spread by a screen-fixed dither of one sample so low alphas keep
+    // their mean. A single-sampled pass (GTAO's pre-pass) discards against the same dither instead:
+    // the same mean coverage. msaa is set per render call from the pass's own sample count.
+    bare.alphaToCoverage = true;
+    const msaa = uniform(1).onRenderUpdate(({ renderer }) => renderer.currentSamples > 1 ? 1 : 0);
+    const ign = fract(float(52.9829189).mul(fract(dot(screenCoordinate.xy, vec2(.06711056, .00583715)))));
     const ttex = texture(twigTexture(), uv());
     const isWood = step(uv().x, float(.08));
     const nn = mx_noise_float(positionWorld.mul(3.1)).mul(.25);
@@ -618,9 +626,21 @@ function materials() {
     // twig's own shade and snow.
     const cov = max(ttex.a, .02);
     const twigSnow = clamp(ttex.g.div(cov), 0, 1).mul(smoothstep(-.3, .4, normalWorld.y)).mul(.85);
-    const shade = clamp(ttex.r.div(cov), 0, 1).mul(.55).add(.6);
-    bare.colorNode = mix(vertexColor().mul(shade).mul(variation.mul(.4).add(.65)), color(SNOW_COLOR), mix(twigSnow, woodSnow.mul(.9), isWood));
-    bare.opacityNode = mix(ttex.a, float(1), isWood);
+    const sr = clamp(ttex.r.div(cov), 0, 1), shade = sr.mul(.55).add(.6);
+    // Twigs grey-brown (never blacker than the wood), towards the tips lighter and a little redder.
+    const tipTone = mix(vec3(1.1, 1, .86), vec3(1.3, 1.12, .92), smoothstep(.6, 1, sr));
+    const twigTone = mix(tipTone, vec3(1), isWood);
+    bare.colorNode = mix(vertexColor().mul(shade).mul(twigTone).mul(variation.mul(.4).add(.65)), color(SNOW_COLOR), mix(twigSnow, woodSnow.mul(.9), isWood));
+    // Against the sun the twig haze glows warm (light through and round the thin wood).
+    const toSun = max(dot(positionWorld.sub(cameraPosition).normalize(), fillSunDirection), 0);
+    bare.emissiveNode = vec3(1, .62, .38).mul(toSun.pow(6).mul(fillStrength).mul(.3)).mul(float(1).sub(isWood));
+    // Opacity gain 1.25: the MSAA alpha-to-coverage maps alpha to samples by a floor, measured on
+    // east/013 and west/007 the crown lost about a fifth of its mean coverage without it.
+    bare.opacityNode = Fn(() => {
+      const a = mix(min(ttex.a.mul(1.25), 1), float(1), isWood).toVar();
+      a.lessThan(mix(ign, float(.004), msaa)).discard();
+      return clamp(a.add(ign.mul(.25).mul(msaa)), 0, 1);
+    })();
     // Cards keep their geometry normal (out of the crown and up) on both faces, like needles and
     // leaves; the wood is wound outwards, so its own normal is right on the faces one sees.
     // A twig is a thin round stick: from any side one sees its lit half when the sun is behind
