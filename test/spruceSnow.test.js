@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spruceStrokes, spruceSnowLumps, meanMips, SPRUCE_SNOW } from '../src/cardTextures.js';
+import { spruceStrokes, spruceSnowLumps, meanMips, snowShare, SPRUCE_SNOW } from '../src/cardTextures.js';
 import { randomGenerator } from '../src/geo.js';
 
 test('spruce snow on the twigs: cushions 3..8 cm from the base to .75 of each twig, the last 3 cm free', () => {
@@ -26,4 +26,20 @@ test('spruce snow picture mips keep the mean', () => {
   const mean = d => { let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i]; return s / (d.length / 4); };
   const m0 = mean(data);
   for (const { data: d } of meanMips(data, W, H)) assert.ok(Math.abs(mean(d) - m0) < 2, `${mean(d)} vs ${m0}`);
+});
+
+test('spruce snow share keeps the mean snow coverage over the mip levels (no threshold)', () => {
+  // Needles (a) and small snow cushions (r) of a few texels, as on the card: the snow drawn on the
+  // visible texels, weighted by their opacity, keeps its level-0 amount at every mip level.
+  const W = 64, H = 32, a = new Uint8Array(W * H * 4), r = new Uint8Array(W * H * 4), random = randomGenerator(5);
+  for (let i = 0; i < W * H; i++) { a[i * 4] = random() < .5 ? 255 : 0; r[i * 4] = a[i * 4] && random() < .25 ? 255 : 0; }
+  const ma = meanMips(a, W, H), mr = meanMips(r, W, H);
+  const snowAt = (la, lr, k) => { let s = 0; for (let i = 0; i < la.length; i += 4) { const av = la[i] / 255, rv = lr[i] / 255; s += Math.max(av, rv * k) * snowShare(rv, av, k); } return s / (la.length / 4); };
+  for (const k of [1, .6]) {
+    const s0 = snowAt(ma[0].data, mr[0].data, k);
+    for (let l = 1; l < 5; l++) {
+      const s = snowAt(ma[l].data, mr[l].data, k);
+      assert.ok(Math.abs(s - s0) / s0 < .03, `k ${k} level ${l}: ${s.toFixed(4)} vs ${s0.toFixed(4)}`);
+    }
+  }
 });

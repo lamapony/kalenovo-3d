@@ -541,9 +541,12 @@ function materials() {
   // bough's amount (g: none on a third of the boughs, .6..1 on the others).
   const snowPic = texture(spruceSnowTexture(), cuv);
   const faceUp = smoothstep(.35, .9, normalWorld.y);
-  const snowCover = snowPic.r.mul(faceUp).mul(min(sv.y, 1));
-  const onTwig = smoothstep(.45, .7, snowCover);
-  spruceNeedles.opacityNode = mix(max(stex.a, step(.5, snowCover)), stripIn, strip);
+  // Fractional (cardTextures.js snowShare): no threshold after the multiply, so the mean snow
+  // coverage survives the mip levels; opacity counts the snow where it overhangs the needles.
+  const twigK = faceUp.mul(min(sv.y, 1));
+  const snowCover = snowPic.r.mul(twigK);
+  const onTwig = snowPic.r.div(max(max(stex.a, snowPic.r), .05)).min(1).mul(smoothstep(.45, .75, twigK));
+  spruceNeedles.opacityNode = mix(max(stex.a, snowCover.mul(smoothstep(.45, .75, twigK))), stripIn, strip);
   // The panorama's spruce (east/033) is about L 14, C 11..16 in the crown. The card's own
   // blue-green to brown-green needles (cardTextures.js drawSpruce), the tone of the card corner
   // (.35 at the trunk .. 1 at the tips: the hollows between the tiers dark), darker on the

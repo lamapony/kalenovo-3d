@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { birchModel, winterBirchModel, birchShape, MODEL_H } from '../src/forestStands.js';
+import { birchModel, winterBirchModel, birchShape, villageTrees, MODEL_H } from '../src/forestStands.js';
+import { KIND } from '../src/forestPlace.js';
 
 const tris = g => g.attributes.position.count / 3;
 
@@ -31,4 +32,17 @@ test('winter stand birch: every third young and heights .75..1.1 by a hash of th
     assert.equal(birchShape({ x, z, h: 12 }).h, t.h);
   }
   assert.ok(Math.abs(young / n - 1 / 3) < .05, `young share ${young / n}`);
+});
+
+test('village birches: near chunks and far impostors share one shaped copy (no height jump at the handoff)', () => {
+  const extra = [{ x: 3, z: 9, h: 12, kind: KIND.birch }, { x: 40, z: -7, h: 10, kind: KIND.birch }, { x: 1, z: 1, h: 15, kind: KIND.pine }];
+  const winter = villageTrees(extra, false);
+  for (let i = 0; i < extra.length; i++) {
+    const want = extra[i].kind === KIND.birch ? birchShape({ ...extra[i] }).h : extra[i].h;
+    assert.equal(winter[i].h, want);
+    if (extra[i].kind === KIND.birch) assert.equal(birchShape(winter[i]).h, want, "shaped once");
+    assert.ok(winter[i].extra && !winter[i].edge);
+  }
+  assert.deepEqual(villageTrees(extra, true).map(t => t.h), extra.map(t => t.h));
+  assert.equal(extra[0].h, 12);
 });

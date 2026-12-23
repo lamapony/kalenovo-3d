@@ -131,6 +131,14 @@ export function drawSpruceSnow(g, W, H, random, snowRandom) {
     g.fillStyle = grad; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
   }
 }
+// Share of a visible spruce texel that is snow (forest.js mirrors it with nodes): the snow's own
+// coverage r over what is opaque there (needles a or snow), times how much the face takes snow k
+// (face up x the bough's amount, eased in from .45 to .75). No threshold on the texture, so the far
+// mip levels keep the mean snow coverage instead of losing the small cushions.
+export function snowShare(r, a, k) {
+  const t = Math.min(1, Math.max(0, (k - .45) / .3));
+  return Math.min(1, r / Math.max(a, r, .05)) * t * t * (3 - 2 * t);
+}
 // Mip levels that keep the mean (a plain box filter).
 export function meanMips(data, width, height) {
   const out = [{ data, width, height }];

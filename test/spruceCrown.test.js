@@ -127,3 +127,10 @@ test('spruce tufts: no tuft hangs in the air, its root at most 5 cm from a roof 
     assert.ok(n > 300, `${n} tufts`);
   }
 });
+
+test('spruce budget holds for every crown width the passports use (forest.js seed 5100, snow, trunk)', () => {
+  for (const lite of [false, true]) for (const width of [.8, .9, 1, 1.25, 1.3]) for (const base of [.5, 1.5, 2.5]) {
+    const tris = spruceCards(randomGenerator(5100), { width, lite, crownBase: base, snow: true }).length * 2 + TRUNK;
+    assert.ok(tris <= (lite ? 3200 : 9000), `width ${width} base ${base} lite ${lite}: ${tris} triangles`);
+  }
+});

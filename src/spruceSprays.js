@@ -131,7 +131,8 @@ export function spruceCards(random, { crownBase = .5, width = 1, lite = false, s
       const at = f => [ca * R * f, y - R * (sink * f - lift * f * f * f), sa * R * f];
       const slope = f => -(sink - 3 * lift * f * f); // dy / d(radius)
       // Roof: cards along the bough from .2 to 1, overlapping a third, a pair falling to both sides.
-      const len = Math.min(lite ? 1.2 : .8, Math.max(.35, R * .8)), wide = len * .55;
+      // Wider crowns (passport crownWidth over 1) take longer cards, not more: the same budget.
+      const wk = Math.max(1, width), len = Math.min((lite ? 1.2 : .8) * wk, Math.max(.35, R * .8)), wide = len * .55 / Math.sqrt(wk);
       const m = Math.max(1, Math.round((.8 * R - len) / (len * (lite ? .75 : .62))) + 1);
       for (let j = 0; j < m; j++) {
         const f1 = m === 1 ? 1 : .2 + (.8 - len / R) * j / (m - 1) + len / R, f0 = Math.max(.05, f1 - len / R);
@@ -156,7 +157,7 @@ export function spruceCards(random, { crownBase = .5, width = 1, lite = false, s
       tufts(cards, tr, at, a, R, y, lite, false, sn, roofEnd > 0 ? { from: roofFrom, to: roofEnd, ridge: ridgeOf(segs) } : { from: .05, to: .05, ridge: at }, bough);
       // The snow's thickness seen from the side: a low upright strip along the ridge.
       if (sn > (lite ? .9 : 0)) {
-        const segs = Math.max(lite ? 2 : 3, Math.ceil((SNOW_STRIP.to - SNOW_STRIP.from) * R / .7)), high = SNOW_STRIP.high[0] + sr() * (SNOW_STRIP.high[1] - SNOW_STRIP.high[0]), hash = sr();
+        const segs = Math.max(lite ? 2 : 3, Math.ceil((SNOW_STRIP.to - SNOW_STRIP.from) * R / (.7 * Math.max(1, width)))), high = SNOW_STRIP.high[0] + sr() * (SNOW_STRIP.high[1] - SNOW_STRIP.high[0]), hash = sr();
         const f0 = SNOW_STRIP.from + sr() * .06, f1 = SNOW_STRIP.to - sr() * .08;
         for (let j = 0; j < segs; j++) {
           const fa = f0 + (f1 - f0) * j / segs, fb = f0 + (f1 - f0) * (j + 1) / segs, pa = at(fa), pb = at(fb), lift = .025;
@@ -189,7 +190,7 @@ export function spruceCards(random, { crownBase = .5, width = 1, lite = false, s
     }
   }
   // The inner curtain round the trunk: the shaded needles between the boughs.
-  const inner = hangingSprays(whorls, random, (r, f) => r * (.3 * f - .12 * f * f * f), INNER_RINGS);
+  const inner = hangingSprays(whorls, random, (r, f) => r * (.3 * f - .12 * f * f * f), width > 1 ? [{ ...INNER_RINGS[0], wide: INNER_RINGS[0].wide * width }] : INNER_RINGS);
   // Never one surface: each card's radius .7..1.1 of its ring, turned up to 25 degrees out of the
   // round and tilted up to 15, its own tone .5..0.65, the picture at its true scale (1.2 m a card).
   for (const c of inner) {

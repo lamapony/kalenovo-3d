@@ -486,6 +486,13 @@ export function birchShape(t) {
   t.h *= (.75 + .35 * placeHash(t.x, t.z, 2)) * (t.young ? .8 : 1);
   return t;
 }
+// Village trees (createStands extra) as the stands use them: copies marked extra, the winter
+// birches shaped once (birchShape). The near chunks and the far impostors take the same objects.
+export function villageTrees(extra, summer) {
+  const out = extra.map(t => ({ ...t, extra: true, edge: false }));
+  if (!summer) for (const t of out) if (t.kind === KIND.birch) birchShape(t);
+  return out;
+}
 export function createStands({ map, keep, ground, needleTex, twigTex, leafTex, summer, quality = 'high', extra = [], farChunks = [], farBand = () => false }) {
   const mats = standMaterials({ needleTex, twigTex, leafTex, summer });
   // Models: six pines (two of them old flat-topped, two edge trees branched low), three birches,
@@ -566,17 +573,20 @@ export function createStands({ map, keep, ground, needleTex, twigTex, leafTex, s
     }
     return c;
   }
+  // One copy per village tree, shaped once (winter birches), shared by its near chunk and the far
+  // impostors: the same height on both sides of the handoff.
+  const extraTrees = villageTrees(extra, summer);
   const extraByChunk = new Map();
-  for (const t of extra) {
+  for (const t of extraTrees) {
     const key = chunkKey(Math.floor(t.x / STAND.chunk), Math.floor(t.z / STAND.chunk));
     if (!extraByChunk.has(key)) extraByChunk.set(key, []);
-    extraByChunk.get(key).push({ ...t, extra: true, edge: false });
+    extraByChunk.get(key).push(t);
   }
   // Village trees far off: one impostor mesh per FAR_CELL, always there (frustum culled), fading
   // in where the near chunks' impostors fade out.
   // Stand trees in the thinned band along the street (farChunks, farBand) have no canopy surface
   // under them either, so they join those far impostors.
-  const FAR_CELL = 800, farCells = new Map(), farTrees = extra.slice();
+  const FAR_CELL = 800, farCells = new Map(), farTrees = extraTrees.slice();
   for (const [cx, cz] of farChunks) for (const t of chunk(cx, cz).trees) if (!t.extra && farBand(t.x, t.z)) farTrees.push(t);
   for (const t of farTrees) {
     const key = `${Math.floor(t.x / FAR_CELL)},${Math.floor(t.z / FAR_CELL)}`;
