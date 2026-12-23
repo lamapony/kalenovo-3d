@@ -39,7 +39,7 @@ function silhouette(cards, phi, crownBase, width) {
 
 test('spruce crown: from 12 directions it fills 80 % of its cone below .85 H; .32..0.52 H wide at a third (median over a tier; the tufts make the outline ragged and sit back on their roof)', () => {
   for (const lite of [false, true]) for (const seed of [5100, 11, 12]) {
-    const cards = spruceCards(randomGenerator(seed), { lite });
+    const cards = spruceCards(randomGenerator(seed), { lite, winter: true });
     for (let d = 0; d < 12; d++) {
       const { fill, width } = silhouette(cards, d / 12 * Math.PI * 2 + .1, .5, 1);
       assert.ok(fill >= .8, `lite ${lite} seed ${seed} direction ${d}: fill ${fill.toFixed(3)}`);
@@ -50,7 +50,7 @@ test('spruce crown: from 12 directions it fills 80 % of its cone below .85 H; .3
 
 test('spruce crown: the trunk is covered, a level ray meets a card from 12 directions, two on 92 % of the rays, 1.5 m to .85 H', () => {
   for (const [base, width] of [[.5, 1], [.5, .8], [1.6, 1]]) for (const lite of [false, true]) {
-    const cards = spruceCards(randomGenerator(5100), { crownBase: base, width, lite });
+    const cards = spruceCards(randomGenerator(5100), { crownBase: base, width, lite, winter: true });
     let rays = 0, two = 0;
     for (let h = Math.max(1.5, base + .2); h <= SPRUCE.H * .85 + 1e-9; h += .25) {
       const trunk = .16 - (.16 - .012) * h / 11.85;
@@ -68,7 +68,7 @@ test('spruce crown: the trunk is covered, a level ray meets a card from 12 direc
 // The trunk: forest.js spruceVariant, a 6-sided cylinder of 2 rows with caps (36 triangles).
 const TRUNK = 36;
 test('spruce crown: with the trunk at most 9,000 triangles on the desktop, 3,200 on the phone; snow only on roofs and tufts', () => {
-  const desk = spruceCards(randomGenerator(5100)), phone = spruceCards(randomGenerator(5100), { lite: true });
+  const desk = spruceCards(randomGenerator(5100), { winter: true }), phone = spruceCards(randomGenerator(5100), { lite: true, winter: true });
   assert.ok(desk.length * 2 + TRUNK <= 9000, `desktop ${desk.length * 2}`);
   assert.ok(phone.length * 2 + TRUNK <= 3200, `phone ${phone.length * 2}`);
   for (const c of desk) {
@@ -80,7 +80,7 @@ test('spruce crown: with the trunk at most 9,000 triangles on the desktop, 3,200
 test('spruce snow: none on a third of the boughs, .6..1 on the others; strips 5..9 cm high along the snowy boughs; budgets with the strips; summer none', () => {
   for (const lite of [false, true]) for (const seed of [5100, 11]) {
     const cards = spruceCards(randomGenerator(seed), { lite, snow: true });
-    const bare = spruceCards(randomGenerator(seed), { lite });
+    const bare = spruceCards(randomGenerator(seed), { lite, winter: true });
     // The snow has its own stream: the cards stay where they are.
     assert.deepEqual(cards.filter(c => c.kind !== 'strip').map(c => c.corners), bare.map(c => c.corners));
     assert.ok(bare.every(c => c.snow === 0));
@@ -132,5 +132,19 @@ test('spruce budget holds for every crown width the passports use (forest.js see
   for (const lite of [false, true]) for (const width of [.8, .9, 1, 1.25, 1.3]) for (const base of [.5, 1.5, 2.5]) {
     const tris = spruceCards(randomGenerator(5100), { width, lite, crownBase: base, snow: true }).length * 2 + TRUNK;
     assert.ok(tris <= (lite ? 3200 : 9000), `width ${width} base ${base} lite ${lite}: ${tris} triangles`);
+  }
+});
+
+// Summer keeps the spruce of d470ac9 to the card: count and a weighted sum of corners, normal y and
+// tone, computed from that version's spruceCards (seed 5100, base .5).
+const SUMMER = [[false, .8, 4064, 81824.924721], [false, .9, 4109, 80103.251486], [false, 1, 4151, 80608.525084], [false, 1.25, 4406, 86063.105595], [false, 1.3, 4374, 83518.951183],
+  [true, .8, 1427, 28549.220807], [true, .9, 1415, 27842.484197], [true, 1, 1460, 28569.621113], [true, 1.25, 1489, 29224.472981], [true, 1.3, 1505, 29395.808067]];
+test('spruce summer: without snow the tree of d470ac9, card for card (the winter changes stay in winter)', () => {
+  for (const [lite, width, n, sum] of SUMMER) {
+    const cards = spruceCards(randomGenerator(5100), { width, lite });
+    assert.equal(cards.length, n, `lite ${lite} width ${width}`);
+    let s = 0;
+    for (const c of cards) for (const p of c.corners) s += p[0] * 1.3 + p[1] * .7 + p[2] * 1.9 + c.normal[1] + c.tone[0];
+    assert.ok(Math.abs(s - sum) < 1e-4, `lite ${lite} width ${width}: ${s} vs ${sum}`);
   }
 });

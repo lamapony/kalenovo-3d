@@ -99,7 +99,9 @@ export function spruceReach(t, width = 1) { return ((1 - t) ** .75 * SPRUCE.foot
 // ridge (kind 'strip', snow = 2 + amount, uv metres along x 0..1 up), 5..9 cm high, its edges
 // broken in the material. Without snow every card has snow 0 (summer).
 export const SNOW_STRIP = { high: [.05, .09], from: .28, to: .9, none: 1 / 3 };
-export function spruceCards(random, { crownBase = .5, width = 1, lite = false, snow = false, twigRandom = null, tuftRandom = null, snowRandom = null } = {}) {
+// winter: the winter tree (tufts rooted on their roof, wider crowns' longer cards, the inner curtain's
+// outside normal, no hanging comb on the phone); without it (summer) the tree of d470ac9, to the card.
+export function spruceCards(random, { crownBase = .5, width = 1, lite = false, snow = false, winter = snow, twigRandom = null, tuftRandom = null, snowRandom = null } = {}) {
   const tw = twigRandom ?? lcg(Math.round(crownBase * 1000 + width * 100) + (lite ? 7 : 0) + 4099);
   // Tufts and the short boughs have a stream of their own (tr), so the long boughs stay where they were.
   const sr = snowRandom ?? lcg(Math.round(crownBase * 1000 + width * 100) + (lite ? 7 : 0) + 3301);
@@ -132,7 +134,7 @@ export function spruceCards(random, { crownBase = .5, width = 1, lite = false, s
       const slope = f => -(sink - 3 * lift * f * f); // dy / d(radius)
       // Roof: cards along the bough from .2 to 1, overlapping a third, a pair falling to both sides.
       // Wider crowns (passport crownWidth over 1) take longer cards, not more: the same budget.
-      const wk = Math.max(1, width), len = Math.min((lite ? 1.2 : .8) * wk, Math.max(.35, R * .8)), wide = len * .55 / Math.sqrt(wk);
+      const wk = winter ? Math.max(1, width) : 1, len = Math.min((lite ? 1.2 : .8) * wk, Math.max(.35, R * .8)), wide = len * .55 / Math.sqrt(wk);
       const m = Math.max(1, Math.round((.8 * R - len) / (len * (lite ? .75 : .62))) + 1);
       for (let j = 0; j < m; j++) {
         const f1 = m === 1 ? 1 : .2 + (.8 - len / R) * j / (m - 1) + len / R, f0 = Math.max(.05, f1 - len / R);
@@ -147,17 +149,17 @@ export function spruceCards(random, { crownBase = .5, width = 1, lite = false, s
           if (side > 0) { const c = corners; [c[0], c[1], c[2], c[3]] = [c[1], c[0], c[3], c[2]]; }
           const toneA = .35 + .65 * f0 ** .8, toneB = .35 + .65 * f1 ** .8;
           // A bough of one roof card keeps it (else its tufts would have nothing to hang from).
-          if (f0 > (lite ? .65 : TUFT.roofTo) && m > 1) { random(); continue; }
+          if (f0 > (lite ? (winter ? .65 : .25) : TUFT.roofTo) && (m > 1 || !winter)) { random(); continue; }
           if (side < 0) { roofFrom = Math.min(roofFrom, f0); roofEnd = Math.max(roofEnd, f1); segs.push([f0, f1, p0, p1]); }
           card(corners, [ca * .5 + ox * .5 * Math.cos(fall), 1 - s * 0, sa * .5 + oz * .5 * Math.cos(fall)], [toneA, toneA * .8, toneB * .8, toneB], sn, 'roof');
         }
       }
       // Tufts: one at the end, two or three on the outer 60 %, left and right by turns.
       // Their roots on the drawn roof (none hangs in the sky beyond it).
-      tufts(cards, tr, at, a, R, y, lite, false, sn, roofEnd > 0 ? { from: roofFrom, to: roofEnd, ridge: ridgeOf(segs) } : { from: .05, to: .05, ridge: at }, bough);
+      tufts(cards, tr, at, a, R, y, lite, false, sn, !winter ? null : roofEnd > 0 ? { from: roofFrom, to: roofEnd, ridge: ridgeOf(segs) } : { from: .05, to: .05, ridge: at }, bough);
       // The snow's thickness seen from the side: a low upright strip along the ridge.
-      if (sn > (lite ? .9 : 0)) {
-        const segs = Math.max(lite ? 2 : 3, Math.ceil((SNOW_STRIP.to - SNOW_STRIP.from) * R / (.7 * Math.max(1, width)))), high = SNOW_STRIP.high[0] + sr() * (SNOW_STRIP.high[1] - SNOW_STRIP.high[0]), hash = sr();
+      if (sn > (lite ? (winter ? .9 : .8) : 0)) {
+        const segs = Math.max(lite ? 2 : 3, Math.ceil((SNOW_STRIP.to - SNOW_STRIP.from) * R / (.7 * (winter ? Math.max(1, width) : 1)))), high = SNOW_STRIP.high[0] + sr() * (SNOW_STRIP.high[1] - SNOW_STRIP.high[0]), hash = sr();
         const f0 = SNOW_STRIP.from + sr() * .06, f1 = SNOW_STRIP.to - sr() * .08;
         for (let j = 0; j < segs; j++) {
           const fa = f0 + (f1 - f0) * j / segs, fb = f0 + (f1 - f0) * (j + 1) / segs, pa = at(fa), pb = at(fb), lift = .025;
@@ -170,7 +172,7 @@ export function spruceCards(random, { crownBase = .5, width = 1, lite = false, s
       }
       // Hanging twigs: a fringe from .4 to .95 of the reach, on both sides of the bough: narrow
       // (8..14 cm) and long (25..45 cm), each a different length from its neighbour.
-      const h = 0;
+      const h = !winter && lite ? Math.max(1, Math.round(R * .55 / 2.4)) : 0;
       // Their own stream (tw), so the boughs stay where they were: the main stream takes the draws
       // of the old twigs (four each).
       for (let j = Math.max(1, Math.round(R * .6 / (lite ? .75 : .4))) * 4; j > 0; j--) random();
@@ -190,11 +192,11 @@ export function spruceCards(random, { crownBase = .5, width = 1, lite = false, s
     }
   }
   // The inner curtain round the trunk: the shaded needles between the boughs.
-  const inner = hangingSprays(whorls, random, (r, f) => r * (.3 * f - .12 * f * f * f), width > 1 ? [{ ...INNER_RINGS[0], wide: INNER_RINGS[0].wide * width }] : INNER_RINGS);
+  const inner = hangingSprays(whorls, random, (r, f) => r * (.3 * f - .12 * f * f * f), winter && width > 1 ? [{ ...INNER_RINGS[0], wide: INNER_RINGS[0].wide * width }] : INNER_RINGS);
   // Never one surface: each card's radius .7..1.1 of its ring, turned up to 25 degrees out of the
   // round and tilted up to 15, its own tone .5..0.65, the picture at its true scale (1.2 m a card).
   for (const c of inner) {
-    const k = .7 + tw() * .4, yaw = (tw() - .5) * 2 * 25 * Math.PI / 180, tilt = (tw() - .5) * 2 * 15 * Math.PI / 180, tone = .5 + tw() * .15;
+    const k = .7 + tw() * .4, yaw = (tw() - .5) * 2 * 25 * Math.PI / 180, tilt = (tw() - .5) * 2 * 15 * Math.PI / 180, tone = winter ? .5 + tw() * .15 : .8 + tw() * .2;
     const [p0, p1, , p3] = c.corners;
     const cx = (p0[0] + p1[0]) / 2, cy = p0[1], cz = (p0[2] + p1[2]) / 2;
     const ex = p1[0] - p0[0], ez = p1[2] - p0[2], el = Math.hypot(ex, ez), w = el, len = Math.hypot(p3[0] - p0[0], p3[1] - p0[1], p3[2] - p0[2]);
@@ -211,7 +213,8 @@ export function spruceCards(random, { crownBase = .5, width = 1, lite = false, s
     });
     // The crown's outside normal (away from the trunk, a third upwards), tone .5..0.65: needles in
     // the shade between the boughs, dark green, not a hole (looking down they drew black).
-    const ol = Math.hypot(cx, cz) || 1, normal = normalise([cx / ol, 1 / 3, cz / ol]);
+    const ol = Math.hypot(cx, cz) || 1, [nx, , nz] = c.normal;
+    const normal = winter ? normalise([cx / ol, 1 / 3, cz / ol]) : normalise([(nx * cyw - nz * syw) * .3, -1, (nx * syw + nz * cyw) * .3]);
     const us = Math.min(1, len / 1.2), vs = Math.min(1, w / 1.2), u0 = tw() * (1 - us), v0 = tw() * (1 - vs);
     cards.push({ corners, normal, tone: [tone, tone, tone, tone], snow: 0, hash: random(), kind: 'inner', uv: [[u0, v0], [u0, v0 + vs], [u0 + us, v0 + vs], [u0 + us, v0]] });
   }
