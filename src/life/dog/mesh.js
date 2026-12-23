@@ -73,7 +73,7 @@ export const HEAD = Object.freeze({
 export const SHELL = Object.freeze({
   alphaTest: .004, power: 1.6, strand: .004, strandTile: .02, strandAlong: .6, near: Object.freeze([1, 2]), ramp: .1, strandMix: .8,
   lockTile: .075, lockAlong: .5, lockLift: .2, ref: .004, span: 1, hair: Object.freeze([.003, .006]),
-  root: .75, tip: Object.freeze([1.04, 1.1]), plush: .35,
+  root: .72, tip: Object.freeze([.86, 1.06]), plush: .2,
   glow: 1.6, glowPower: 3, glowColor: Object.freeze([1, .78, .5]),
   // Distance (m): all shells to fade[0], thinning evenly to far shells at fade[1], none from fade[2]
   // (the last of them fading out over the metres before).
@@ -262,7 +262,7 @@ export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1
     // Plush: the shells' normal leans half way to the eye, so the light goes over the coat softly.
     shellMaterial.normalNode = normalize(normalView.add(normalize(positionView).negate().mul(SHELL.plush)));
     // Fuzz: sheen at grazing angles lights the outline against the sun (shadowed with the sun).
-    shellMaterial.sheenNode = coatLit.mul(COAT.sheen).mul(h);
+    shellMaterial.sheenNode = coatLit.mul(COAT.sheen * .5).mul(h);
     shellMaterial.sheenRoughnessNode = float(COAT.sheenRoughness);
     shellMaterial.positionNode = quadrupedPositionNode(rig, undefined, {
       // Mirrors fur.js shellOffset: (normal * h + comb * bend * h^2) * length * span.
