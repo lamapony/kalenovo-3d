@@ -102,3 +102,35 @@ test('garden twig card: true coverage at every level (alpha the box mean, no lea
   // The phone chain starts at 512.
   assert.equal(trueCoverageLevels(pic, 1024, { from: 1 })[0].width, 512);
 });
+
+test('garden twig atlas: apple and rods, thin twigs tapering to nothing, true coverage at every level', async () => {
+  const { gardenTwigAtlas, twigAtlasLevels } = await import('../src/cardTextures.js');
+  const S = 1024, MM = S / 1100, pic = gardenTwigAtlas(S, randomGenerator(5353));
+  const levels = twigAtlasLevels(pic, S);
+  assert.equal(levels[0].width, S); assert.equal(levels[0].height, 2 * S);
+  // Covered share (mean coverage) of each drawing's picture, the same at every level.
+  const shares = l => {
+    const { data, width: W, height: H } = l, s = [0, 0], x0 = Math.ceil(W / 8);
+    for (let y = 0; y < H; y++) for (let x = x0; x < W; x++) s[y < H / 2 ? 0 : 1] += data[(y * W + x) * 2 + 1] / 255;
+    return s.map(v => v / (H / 2 * (W - x0)));
+  };
+  const [apple, rods] = shares(levels[0]);
+  assert.ok(apple > .07 && apple < .2, `apple ${apple}`);
+  assert.ok(rods > .045 && rods < .2, `rods ${rods}`);
+  for (const l of levels.filter(l => l.width >= 16)) {
+    const [a, r] = shares(l);
+    assert.ok(Math.abs(a - apple) < .01 && Math.abs(r - rods) < .01, `level ${l.width}: ${a}, ${r}`);
+  }
+  // Real twig widths: nothing wider than 10 mm, the thin ones taper to under 1 mm at their ends.
+  assert.ok(Math.max(...pic.strokes.map(s => s.w)) <= 10 * MM);
+  const tips = pic.strokes.filter(s => s.wb === 0).length;
+  assert.ok(tips > 500, `${tips} pieces ending at nothing`);
+  assert.ok(pic.strokes.every(s => s.wb <= s.wa + 1e-9), 'every segment tapers');
+  // Every stroke inside its own half of the atlas (no bleeding of one drawing into the other).
+  for (const s of pic.strokes) {
+    const half = s.y0 < S ? 0 : 1;
+    assert.equal(s.y1 < S ? 0 : 1, half);
+  }
+  // The phone chain starts at 512 x 1024.
+  assert.equal(twigAtlasLevels(pic, S, { from: 1 })[0].width, 512);
+});

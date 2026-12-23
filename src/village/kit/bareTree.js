@@ -309,10 +309,11 @@ export function emitTube(b, sides, color, out, uvAt = [.03, .5]) {
 
 // Twig card: base at p, out along d (uv v 0 -> 1), across along s (u 0 -> 1); the normal points
 // out of the crown and up so the crown lights as a volume and its sunny edge is lighter.
-export function emitCard(c, centre, color, out, u0 = .125, u1 = 1) {
+// v0..v1: the drawing of the twig atlas (apple 0..0.5, rods .5..1).
+export function emitCard(c, centre, color, out, u0 = .125, u1 = 1, v0 = 0, v1 = 1) {
   const n = norm(add(norm(sub(add(c.p, c.d, c.h * .5), centre)), [0, 1, 0], .8));
   const corner = (u, v) => add(add(c.p, c.s, (u - .5) * c.w), c.d, v * c.h);
-  const q = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => ({ p: corner(u, v), u: u0 + (u1 - u0) * u, v }));
+  const q = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => ({ p: corner(u, v), u: u0 + (u1 - u0) * u, v: v0 + (v1 - v0) * v }));
   for (const i of [0, 1, 2, 0, 2, 3]) {
     const v = q[i];
     out.pos.push(v.p[0], v.p[1], v.p[2]); out.nor.push(n[0], n[1], n[2]); out.col.push(color[0], color[1], color[2]); out.uv.push(v.u, v.v);

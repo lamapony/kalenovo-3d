@@ -16,7 +16,7 @@ import { season } from './season.js';
 import { forestAt } from './forestMap.js';
 import { createStands } from './forestStands.js';
 import { hash01, KIND, STAND } from './forestPlace.js';
-import { drawSpruce, drawSpruceSnow, meanMips, drawPine, drawBirch, coverageMips, gardenTwigStrokes, strokeLevels, trueCoverageLevels } from './cardTextures.js';
+import { drawSpruce, drawSpruceSnow, meanMips, drawPine, drawBirch, coverageMips, strokeLevels, gardenTwigAtlas, twigAtlasLevels } from './cardTextures.js';
 import { addStandCover } from './canopy.js';
 import { createVillageWoods } from './villageWoods.js';
 import { fillCanopy } from './canopy.js';
@@ -113,9 +113,9 @@ function cardTexture(draw, W, H, seed, threshold, srgb) {
   const mips = pic?.strokes ? strokeLevels(pic, W, { threshold, level0: { data, width: W, height: H } }) : coverageMips(data, W, H, threshold);
   return mipTexture(mips, srgb);
 }
-function mipTexture(mips, srgb) {
+function mipTexture(mips, srgb, format = THREE.RGBAFormat) {
   const { data, width: W, height: H } = mips[0];
-  const tex = new THREE.DataTexture(data, W, H, THREE.RGBAFormat);
+  const tex = new THREE.DataTexture(data, W, H, format);
   tex.mipmaps = mips;
   tex.generateMipmaps = false;
   tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
@@ -233,8 +233,8 @@ function birchLeafTexture() {
 let twigTex = null;
 function twigTexture() {
   if (twigTex) return twigTex;
-  const S = 1024, pic = gardenTwigStrokes(S, randomGenerator(5353));
-  return twigTex = mipTexture(trueCoverageLevels(pic, S, { from: cardScale < 1 ? 1 : 0 }), false);
+  const S = 1024, pic = gardenTwigAtlas(S, randomGenerator(5353));
+  return twigTex = mipTexture(twigAtlasLevels(pic, S, { from: cardScale < 1 ? 1 : 0 }), false, THREE.RGFormat);
 }
 
 // A leaf card centred on t, facing out along yaw a (tilted up by tilt), rolled by phi about its
@@ -624,20 +624,22 @@ function materials() {
     const woodSnow = smoothstep(.62, .86, normalWorld.y.add(nn));
     // R and G over A: the texture keeps them premultiplied, so filtering at a twig's edge keeps the
     // twig's own shade and snow.
-    const cov = max(ttex.a, .02);
-    const twigSnow = clamp(ttex.g.div(cov), 0, 1).mul(smoothstep(-.3, .4, normalWorld.y)).mul(.85);
-    const sr = clamp(ttex.r.div(cov), 0, 1), shade = sr.mul(.55).add(.6);
+    // Atlas (cardTextures.js gardenTwigAtlas): R = tip share premultiplied, G = coverage. No snow
+    // on the twigs: first snow lies on the branch tubes (woodSnow).
+    const cov = max(ttex.g, .02), tip = clamp(ttex.r.div(cov), 0, 1);
     // Twigs grey-brown (never blacker than the wood), towards the tips lighter and a little redder.
-    const tipTone = mix(vec3(1.1, 1, .86), vec3(1.3, 1.12, .92), smoothstep(.6, 1, sr));
-    const twigTone = mix(tipTone, vec3(1), isWood);
-    bare.colorNode = mix(vertexColor().mul(shade).mul(twigTone).mul(variation.mul(.4).add(.65)), color(SNOW_COLOR), mix(twigSnow, woodSnow.mul(.9), isWood));
+    const tipTone = mix(vec3(.98, .88, .76), vec3(1.22, 1.05, .88), smoothstep(.3, 1, tip));
+    const twigTone = mix(tipTone, vec3(1.15), isWood);
+    bare.colorNode = mix(vertexColor().mul(twigTone).mul(variation.mul(.4).add(.65)), color(SNOW_COLOR), woodSnow.mul(.9).mul(isWood));
     // Against the sun the twig haze glows warm (light through and round the thin wood).
     const toSun = max(dot(positionWorld.sub(cameraPosition).normalize(), fillSunDirection), 0);
     bare.emissiveNode = vec3(1, .62, .38).mul(toSun.pow(6).mul(fillStrength).mul(.3)).mul(float(1).sub(isWood));
-    // Opacity gain 1.25: the MSAA alpha-to-coverage maps alpha to samples by a floor, measured on
-    // east/013 and west/007 the crown lost about a fifth of its mean coverage without it.
+    // Opacity gain 2.2: 1.25 because the MSAA alpha to coverage maps alpha to samples by a floor
+    // (measured on east/013 and west/007: a fifth of the crown's mean coverage lost without it),
+    // times about 1.75 because the atlas twigs at their real widths cover .06..0.09 of a card where
+    // the old card covered .13: the crowns keep their density (measured on east/013 and west/007).
     bare.opacityNode = Fn(() => {
-      const a = mix(min(ttex.a.mul(1.25), 1), float(1), isWood).toVar();
+      const a = mix(min(ttex.g.mul(2.2), 1), float(1), isWood).toVar();
       a.lessThan(mix(ign, float(.004), msaa)).discard();
       return clamp(a.add(ign.mul(.25).mul(msaa)), 0, 1);
     })();

@@ -218,7 +218,8 @@ function bareGarden(B, ground, r, random, { shrub, bush, s, y0, rot, lift, foot 
   const seed = r.local.seed ?? 1, thin = shrub || bush || !!r.local.clump;
   t.cards.forEach((c, i) => {
     const col = cardColor(c, i, seed, outline, thin);
-    if (col) emitCard(c, centre, col, fine);
+    // Apple trees take the knotty apple twig, shrubs and clumps (bird cherry, lilac) the rods.
+    if (col) emitCard(c, centre, col, fine, .125, 1, thin ? .5 : 0, thin ? 1 : .5);
   });
   for (const f of t.snow) emitFootSnow(f, fine);
   // Far: the summer crown's place and transform (forest.js impostor).

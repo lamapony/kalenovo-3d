@@ -410,6 +410,132 @@ export function strokeLevels(pic, S, { from = 0, threshold = .5, stop = 32, shar
   return out;
 }
 
+// Garden twig atlas (winter garden crowns, village/kit/bareTree.js cards): two drawings of a card
+// about 1.1 x 1.1 m stacked in one S x 2S texture, rows bottom-up: the apple (knotty, a few spurs)
+// on v 0..0.5, long straight rods (bird cherry, lilac, the shrubs) on v .5..1; the picture on
+// u 1/8..1 (u < 1/16 solid wood for the tubes). Each: one main twig from the bottom centre that
+// curves a little, 14..24 side twigs (a third to two thirds of the card long) at 25..40 degrees
+// (rods 20..32) bending up to the light, each with 3..6 finer ones; every piece tapers to nothing.
+// No snow on the twigs (first snow lies on the branch tubes). Pure: -> { strokes } in texels of S,
+// each { x0, y0, x1, y1, w, r }: w the width, r the tip share 0..1 (0 at the card's base wood).
+export function gardenTwigAtlas(S, random) {
+  const MM = S / 1100, strokes = [];
+  const draw = (oy, rods) => {
+    const x0 = S / 8 + 4, x1 = S - 4, y0 = oy + 3, y1 = oy + S - 4;
+    const inside = (x, y) => x > x0 && x < x1 && y > y0 && y < y1;
+    // A piece: from (x, y) along a, l mm, steps of `step` mm, a kink at every step, a turn up of
+    // `bend` per mm and a steady curve of `curve` per mm. Cut where it leaves the card; the width
+    // then tapers from w0 to nothing over the length actually drawn. onPoint(x, y, a, t, w) per step.
+    const piece = (x, y, a, l, w0, step, kink, bend, curve, tip0, tip1, onPoint) => {
+      // Room to the card edge straight ahead (and a little more upwards, where it bends to):
+      // the piece ends there tapered, never cut off at the edge.
+      const c = Math.cos(a), sn = Math.sin(a), room = Math.min(c > 1e-3 ? (x1 - x) / c : c < -1e-3 ? (x0 - x) / c : Infinity,
+        (y1 - y) / Math.max(sn, .35), sn < -1e-3 ? (y0 - y) / sn : Infinity) / MM;
+      l = Math.min(l, room * .92);
+      const pts = [[x, y, a]];
+      let d = 0;
+      while (d < l - 1e-6) {
+        const s = Math.min(l - d, step * (.7 + random() * .6));
+        const nx = x + Math.cos(a) * s * MM, ny = y + Math.sin(a) * s * MM;
+        if (!inside(nx, ny)) break;
+        x = nx; y = ny; d += s;
+        a += (random() - .5) * kink + curve * s + Math.atan2(Math.cos(a), Math.sin(a)) * bend * s;
+        pts.push([x, y, a]);
+      }
+      if (pts.length < 2) return;
+      const n = pts.length - 1;
+      for (let i = 0; i < n; i++) {
+        // Width tapers linearly along each segment, to nothing at the piece's end.
+        const t = (i + .5) / n, wa = w0 * Math.pow(1 - i / n, .3) * MM, wb = w0 * Math.pow(1 - (i + 1) / n, .3) * MM;
+        strokes.push({ x0: pts[i][0], y0: pts[i][1], x1: pts[i + 1][0], y1: pts[i + 1][1], w: (wa + wb) / 2, wa, wb, r: tip0 + (tip1 - tip0) * t });
+      }
+      if (onPoint) for (let i = 1; i < n; i++) onPoint(pts[i][0], pts[i][1], pts[i][2], i / n, w0 * Math.pow(1 - i / n, .3));
+    };
+    let side = random() < .5 ? 1 : -1;
+    const deg = Math.PI / 180;
+    // Finer twigs on a side twig: 3..6, alternating, 30..45 degrees off, up to the light.
+    // Each finer twig carries 2..4 twiglets (a third order), shorter, at 30..50 degrees.
+    const twiglet = (x, y, a, l, w) => piece(x, y, a, l, Math.min(w * .9, 2.6 + random() * .6), rods ? 30 : 16, rods ? .05 : .3,
+      rods ? .0008 : .0015, 0, .8, 1, null);
+    const fine = (x, y, a, t, w, l) => {
+      const nt = rods ? 2 + Math.floor(random() * 2) : 3 + Math.floor(random() * 3);
+      let k = 0, ts = random() < .5 ? 1 : -1;
+      piece(x, y, a, l, Math.min(w * .85, 3.6 + random() * .8), rods ? 40 : 22, rods ? .05 : .3, rods ? .0006 : .0012, 0, .55 + t * .2, .9,
+        (px, py, pa, u, pw) => {
+          if (k >= nt || u < .2 + .6 * k / nt) return;
+          k++; ts = -ts;
+          twiglet(px, py, pa + ts * (25 + random() * 15) * deg, (rods ? 90 + random() * 90 : 55 + random() * 80) * (1 - .4 * u), pw);
+        });
+    };
+    const sideTwig = (x, y, a, l, w) => {
+      const nf = rods ? 4 + Math.floor(random() * 2) : 5 + Math.floor(random() * 2), at = [];
+      for (let k = 0; k < nf; k++) at.push(.15 + .7 * (k + .3 + random() * .4) / nf);
+      let fs = random() < .5 ? 1 : -1, next = 0, spurs = 0;
+      piece(x, y, a, l, w, rods ? 45 : 26, rods ? .06 : .32, rods ? .0005 : .0011, 0, .25, .8, (px, py, pa, t, pw) => {
+        if (next < at.length && t >= at[next]) {
+          next++; fs = -fs;
+          const fl = l * (rods ? .4 + random() * .2 : .25 + random() * .15) * (1 - .3 * t);
+          fine(px, py, pa + fs * (30 + random() * 15) * deg, t, pw, fl);
+        } else if (!rods && spurs < 2 && random() < .18) {
+          // Apple: a short knotty spur, tapering too.
+          spurs++;
+          piece(px, py, pa - fs * (55 + random() * 25) * deg, 14 + random() * 16, Math.min(pw, 2.2), 6, .5, 0, 0, .6, .8, null);
+        }
+      });
+    };
+    // Main twig: bottom centre, up, a slow curve of its own.
+    const ns = 20 + Math.floor(random() * 5), at = [];
+    for (let k = 0; k < ns; k++) at.push(.06 + .84 * (k + .25 + random() * .5) / ns);
+    let next = 0;
+    piece(S * (9 / 16) + (random() - .5) * 30 * MM, y0 + 1, Math.PI / 2 + (random() - .5) * .2, 1060, 9 + random(), rods ? 30 : 18,
+      rods ? .03 : .16, 0, (random() - .5) * .0005, 0, .3, (px, py, pa, t, pw) => {
+        if (next >= at.length || t < at[next]) return;
+        next++; side = -side;
+        const off = (rods ? 20 + random() * 12 : 25 + random() * 15) * deg;
+        // A third to two thirds of the card, a little shorter towards the tip.
+        const l = 1100 * (rods ? .5 + random() * .17 : .4 + random() * .25) * (1 - .3 * t);
+        sideTwig(px, py, pa + side * off, l, Math.min(pw * .85, 5.4 + random() * 1));
+      });
+  };
+  draw(0, false);
+  draw(S, true);
+  return { strokes };
+}
+
+// Rasterises atlas strokes into an N x 2N two-channel level (R = tip share, G = coverage, R
+// premultiplied by G; rows bottom-up), N = S >> level. True coverage: a line narrower than a texel
+// leaves its width as alpha (no least width). u < 1/16 solid wood (R 0, G 255).
+export function twigAtlasLevel({ strokes }, S, N) {
+  const f = N / S, W = N, H = 2 * N, data = new Uint8Array(W * H * 2);
+  const strip = Math.ceil(N / 16);
+  for (let y = 0; y < H; y++) for (let x = 0; x < strip; x++) data[(y * W + x) * 2 + 1] = 255;
+  for (const s of strokes) {
+    const ax = s.x0 * f, ay = s.y0 * f, bx = s.x1 * f, by = s.y1 * f, hwa = (s.wa ?? s.w) * f / 2, hwb = (s.wb ?? s.w) * f / 2;
+    const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1e-9, hm = Math.max(hwa, hwb);
+    const xa = Math.max(0, Math.floor(Math.min(ax, bx) - hm - 1)), xb = Math.min(W - 1, Math.ceil(Math.max(ax, bx) + hm + 1));
+    const ya = Math.max(0, Math.floor(Math.min(ay, by) - hm - 1)), yb = Math.min(H - 1, Math.ceil(Math.max(ay, by) + hm + 1));
+    for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) {
+      const px = x + .5, py = y + .5, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2));
+      const ex = px - ax - dx * t, ey = py - ay - dy * t, d = Math.sqrt(ex * ex + ey * ey), hw = hwa + (hwb - hwa) * t;
+      const a = Math.min(1, hw - d + .5, 2 * hw * Math.max(0, 1 - d));
+      if (a <= 0) continue;
+      const A = Math.round(a * 255), i = (y * W + x) * 2;
+      if (A <= data[i + 1]) continue;
+      data[i] = Math.round(s.r * 255 * a); data[i + 1] = A;
+    }
+  }
+  return { data, width: W, height: H };
+}
+
+// The atlas mip chain: level 0 rasterised, every level below the plain box mean (true coverage,
+// the mean alpha the same at every level). from: the level the chain starts at (1 on the phone).
+export function twigAtlasLevels(pic, S, { from = 0 } = {}) {
+  let cur = twigAtlasLevel(pic, S, S);
+  const out = [cur];
+  while (cur.width > 1 || cur.height > 1) { cur = halveMean(cur.data, cur.width, cur.height, 2); out.push(cur); }
+  return out.slice(from);
+}
+
 // True-coverage chain (garden twig cards, drawn with alpha to coverage): level 0 drawn with the
 // strokes' own widths (no least width), every level below the plain box mean of premultiplied
 // RGBA, so a twig a quarter of a texel wide leaves alpha .25 and the mean alpha (the covered
