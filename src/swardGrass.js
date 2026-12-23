@@ -12,16 +12,16 @@ import { SWARD_TILE_M, SWARD_HEX, SWARD_SHARP, DEPTH_GAIN, COVER_EDGE, coverBias
 import { randomGenerator } from './geo.js';
 import { PLOT_IN, PLOT_BAND } from './village/kit/groundMask.js';
 
-export const GRASS_REACH = 20; // m: tufts out to here, grown from 14 m
+export const GRASS_REACH = 19; // m: tufts out to here, grown from 13.3 m (3,969 slots: under +.08 M triangles even drawn twice)
 const BLADES = { high: 9, low: 7 };
 
 // The cover the near ground shader draws at (x, z) for a given bias (hex blend, nearest texel).
-const taps = new Float64Array(9);
+const taps = new Float64Array(9), HEX = { cell: SWARD_HEX, sharpness: SWARD_SHARP };
 // The snow depth (tile G) at the last swardCoverAt: low in the families of grass.
 export let swardDepth = .5;
 export function swardCoverAt(tile, x, z, bias) {
   const { data, size } = tile;
-  hexTilingJS(x / SWARD_TILE_M, z / SWARD_TILE_M, { cell: SWARD_HEX, sharpness: SWARD_SHARP }, taps);
+  hexTilingJS(x / SWARD_TILE_M, z / SWARD_TILE_M, HEX, taps);
   let h = 0, d = 0;
   for (let t = 0; t < 9; t += 3) {
     const i = ((Math.floor(taps[t] * size) % size) + size) % size, j = ((Math.floor(taps[t + 1] * size) % size) + size) % size;
@@ -92,7 +92,7 @@ export function createSwardGrass({ tile, biasAt, free, height, quality = 'high' 
   const material = new THREE.MeshStandardNodeMaterial({ roughness: .95, metalness: 0, side: THREE.DoubleSide });
   const t = attribute('tuft', 'vec4'), seed = t.w;
   const dist = cameraPosition.xz.sub(t.xz).length();
-  const grow = smoothstep(reach, reach * .7, dist);
+  const grow = float(1).sub(smoothstep(reach * .7, reach, dist)); // ascending edges (descending ones are undefined in GLSL/WGSL)
   const shown = step(1e-4, seed).mul(grow);
   const bladeId = attribute('blade', 'float');
   const count = float(5).add(fract(seed.mul(3.7)).mul(blades - 4.01).floor());

@@ -94,7 +94,7 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
   if (swardOn) {
     const st = swardTexture(sward);
     const s4 = hexTiling(p.div(SWARD_TILE_M), { cell: SWARD_HEX, sharpness: SWARD_SHARP, sineFree: true }).sample(st);
-    swH = s4.r; swD = s4.g; swS = s4.ba.mul(2).sub(1).mul(SLOPE_SCALE);
+    swH = s4.r; swD = s4.g; swS = s4.ba.sub(.5).mul(SLOPE_SCALE); // encoded .5 + slope / SLOPE_SCALE
   }
 
   // Two-scale sampling; far away only the large, rotated scale remains.
@@ -137,7 +137,9 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
   // Edges of the thin patches broken by a 0.3..3 m noise near by (grass showing through); from
   // above (balloon, bird view) the patches keep less contrast, no blurred brown stains.
   // With the sward tile its slow field (.3..2 m patches) breaks them, else (summer, far) the noise.
-  const edgeBreak = (swardOn ? swD.sub(.5).mul(1.2) : far ? float(0) : mx_noise_float(vec3(p.mul(1.3), 4.7)).mul(.6)).add(fine.mul(.4)).mul(.14).mul(detailFade);
+  // Inside the sward its cover replaces this term (snowCover = mix(.., swardCover, vergeK)), so the
+  // plots, yards and stands keep the old noise.
+  const edgeBreak = (far ? float(0) : mx_noise_float(vec3(p.mul(1.3), 4.7)).mul(.6)).add(fine.mul(.4)).mul(.14).mul(detailFade);
   const thin = smoothstep(.66, .95, patch.add(grassHeight.mul(.22)).add(edgeBreak));
   const thinShow = season.summer ? float(.55) : mix(float(.55), float(.3), smoothstep(150, 700, distance));
   let snowCover = clamp(float(1).sub(onSlope).mul(float(1).sub(thin.mul(thinShow))), 0, 1);
@@ -179,7 +181,8 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
     const e = breakup.mul(.12).add(fine.mul(.1));
     hayK = smoothstep(.2, .45, l.r.add(e)); hayV = smoothstep(.62, .95, l.r);
     // B under the tracks: PLOT_IN inside the plots, up to PLOT_BAND round them (winter only).
-    const trackB = sward ? l.b.sub(PLOT_IN).max(0).div(1 - PLOT_IN) : l.b;
+    // Track values from .3 up (where the track shows) stay exactly as they were; [PLOT_IN, .3] maps to [0, .3].
+    const trackB = sward ? mix(l.b.sub(PLOT_IN).max(0).mul(.3 / (.3 - PLOT_IN)), l.b, step(.3, l.b)) : l.b;
     potK = smoothstep(.3, .6, l.g.add(e)); trackK = smoothstep(.3, .65, trackB.add(e.mul(1.5))); roughK = smoothstep(.25, .7, l.a.add(e));
     if (sward) {
       plotK = smoothstep(PLOT_IN * .55, PLOT_IN * .9, l.b);
@@ -379,7 +382,9 @@ export function createTerrainMaterial(textures, { lightDirection = new THREE.Vec
   // Snow: its creases calmed to flat, and in their place soft wind ripples (about 12 cm apart,
   // wandering, along the drifts), a slope of at most 2 %: no spot more than about 2 L darker.
   const windQ = p.x.mul(.38).add(p.y.mul(.92));
-  const ripplePhase = windQ.mul(52).add(swardOn ? swD.sub(.5).mul(12) : mx_noise_float(vec3(p.mul(.8), 2.3)).mul(6));
+  // The sward's slow field wanders them on the verge; elsewhere (plots, yards, stands) the old noise.
+  const oldWander = mx_noise_float(vec3(p.mul(.8), 2.3)).mul(6);
+  const ripplePhase = windQ.mul(52).add(swardOn ? mix(oldWander, swD.sub(.5).mul(12), vergeK) : oldWander);
   const ripple = vec3(cos(ripplePhase).mul(.02 * .38), cos(ripplePhase).mul(.02 * .92), 0).mul(float(1).sub(smoothstep(4, 25, distance)));
   const snowTn = mix(snowN.mul(vec3(.8, .8, 1)), vec3(0, 0, 1), creaseCalm).add(ripple);
   // On the verge the normal is the surface that is there: the sward's hummocks where it is bare,

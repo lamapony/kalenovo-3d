@@ -119,8 +119,10 @@ async function start() {
   // Winter: the grazed sward under the first snow (src/swardTile.js) lies outside the plots; the
   // plots and the lee of their fences go into the land mask's track channel under the tracks.
   const sward = season.summer ? null : bakeSwardTile({ size: params.quality === 'low' ? 256 : 512 });
-  const landBounds = maskBounds(land.shapes);
-  const landMask = rasterizeMask(sward ? [...plotShapes(street.main.plots, plan.plots, landBounds), ...land.shapes] : land.shapes, landBounds, LAND_RES);
+  // The mask spans every plot too, so none beyond the land cover gets the sward.
+  const plotMask = sward ? plotShapes(street.main.plots, plan.plots) : [];
+  const landBounds = maskBounds([...land.shapes, ...plotMask]);
+  const landMask = rasterizeMask([...plotMask, ...land.shapes], landBounds, LAND_RES);
   const canopy = createCanopyGrid(meta); // filled by createForest before the first frame
   const terrain = createTerrain(meta, dem, nearHeights, farHeights, { textures, lightDirection: keyLightDirection(params.tod), groundMask, landMask, canopy, farCanopy: forestMap ? coverTexture(forestMap.far) : null, sward }); scene.add(terrain.mesh);
   const ground = terrain.getGroundHeight;
