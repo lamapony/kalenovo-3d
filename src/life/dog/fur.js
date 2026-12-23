@@ -19,18 +19,18 @@ export const FUR_OFFSETS = Object.freeze({ furDir: 0, furComb: 4, furTone: 8, fu
 export const EDGE_RADIUS = .045;
 // Radius (m, at 0.6 m) of the colour blend at zone edges.
 export const TONE_RADIUS = .035;
-// Shells drawn over the base coat (the base mesh is shell 0): high quality, low (phones). None since
-// the polish round: at game distance shells either alias (5 mm strands) or show their layers edge-on
-// as a stepped outline (2 cm locks); the player keeps the lock shading of the base mesh. The shell
-// path stays in mesh.js (furShells). Budget if turned on: high draws them twice (scene and the GTAO
-// pre-pass), 7 x ~2000 x 2 stays under +30k triangles, low 4 under +10k.
-export const FUR_SHELLS = Object.freeze({ high: 0, low: 0 });
-// Hair length scale by quality: four shells stay dense only over shorter hair.
-export const FUR_SCALE = Object.freeze({ high: 1, low: .75 });
+// Shells drawn over the base coat (the base mesh is shell 0): high quality, low (phones). Third round:
+// shells again, close enough that no layer shows (high: 1.3 mm apart on the body, 3.2 mm on the
+// tail), each a coverage (the share of hair still standing at that height), blended inner to outer in
+// one draw (mesh.js). They are transparent, so the GTAO pre-pass skips them; no shadow casting.
+// 18 x ~2000 = +36k triangles on high, 6 x ~2000 = +12k on low.
+export const FUR_SHELLS = Object.freeze({ high: 18, low: 6 });
+// Hair length scale by quality.
+export const FUR_SCALE = Object.freeze({ high: 1, low: .85 });
 // Hair lengths in metres for a dog 0.6 m tall; scaled with heightM.
 export const FUR_LENGTH = Object.freeze({
-  body: .03, back: .034, belly: .018, ruff: .046, rump: .012, face: .004, skull: .012, neck: .024,
-  jaw: .004, ear: .003, upperLeg: .012, breeches: .034, lowerLeg: .006, tail: .05,
+  body: .023, back: .024, belly: .02, ruff: .04, rump: .012, face: .003, skull: .009, neck: .024,
+  jaw: .004, ear: .003, upperLeg: .014, breeches: .04, lowerLeg: .005, tail: .06,
 });
 // Vertex colours darker than this (linear luminance) are the nose and the eyes: no hair.
 export const BARE_LUMA = .03;
@@ -200,7 +200,7 @@ export function shellOffset(fur, i, h) {
 // 4.5..6.5 cm, breeches 4..5, ruff 3..4, belly line 2, back 1..1.5 (at 0.6 m tall).
 export const CARD = Object.freeze({
   // Cards per dog by quality.
-  count: Object.freeze({ high: 600, low: 500 }),
+  count: Object.freeze({ high: 0, low: 0 }),
   // Card width (m, at 0.6 m tall, along the root edge), tail cards wider.
   width: .026, tailWidth: .032,
   // Card lengths (m, at 0.6 m tall): [min, max] by region.

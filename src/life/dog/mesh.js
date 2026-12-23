@@ -16,7 +16,7 @@
 // the outline. Short hair (face, ears, legs, rump) gets no shells, only a quiet lock shading on
 // the base mesh, the undercoat.
 import * as THREE from 'three/webgpu';
-import { abs, attribute, faceDirection, cameraProjectionMatrix, clamp, cross, dFdx, dFdy, dot, float, fwidth, max, mix, normalize, normalView, normalWorld, positionGeometry, positionView, screenSize, sign, smoothstep, step, texture, texture3D, vec3, vec4 } from 'three/tsl';
+import { abs, attribute, uniform, pow, faceDirection, cameraProjectionMatrix, clamp, cross, dFdx, dFdy, dot, float, fwidth, max, mix, normalize, normalView, normalWorld, positionGeometry, positionView, screenSize, sign, smoothstep, step, texture, texture3D, vec3, vec4 } from 'three/tsl';
 import { strokeLevels } from '../../cardTextures.js';
 import { randomGenerator } from '../../geo.js';
 import { season } from '../../season.js';
@@ -52,6 +52,19 @@ export const COAT = Object.freeze({
 const SHELL_SLOT = INSTANCE_OFFSETS.lifePose + 2;
 
 const SNOW_FILL = [.62, .66, .74];
+// Shells (third round): alphaTest skips the nearly empty fragments; power: coverage (1 - h)^power;
+// strand: strand width (m, at 0.6 m), strandTile/strandAlong its noise tile and comb compression;
+// near: strand width in pixels from which the strands show (below: the plain share); ramp: least
+// half width of a strand's soft edge (noise units); strandMix: how far near strands replace the share; lockTile,
+// lockAlong, lockLift: locks of 12..18 mm lift or lower the tips by +-20 %; ref: slab thickness (m,
+// at 0.6 m) whose coverage is the share; span: shell reach as a share of the hair length; hair: hair
+// length (m, at 0.6 m) from which a place gets shells; root, tip: colour scale at the root and at
+// the tip (dark saddle .. light flank); plush: lean of the shell normal to the eye.
+export const SHELL = Object.freeze({
+  alphaTest: .004, power: 1.4, strand: .004, strandTile: .02, strandAlong: .6, near: Object.freeze([1, 2]), ramp: .14, strandMix: .6,
+  lockTile: .075, lockAlong: .5, lockLift: .2, ref: .004, span: 1, hair: Object.freeze([.003, .006]),
+  root: .75, tip: Object.freeze([1.04, 1.1]), plush: .35,
+});
 // Hair cards: picture size (texels; 256 x 256 RGBA with its drawn mip chain, ~350 KB), colour
 // scale of the darkest and lightest hair, tips lighter by tipLift (linear: 4..8 L on the coat);
 // fin: |n.v| of the skin under a card's root where its hairs start to go and where the last goes;
@@ -140,6 +153,8 @@ export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1
   // The coat is a physical material for its sheen (a lighter rim against the sun, shadowed with it).
   const matte = { roughness: .96, metalness: 0, envMapIntensity: season.summer ? .9 : 1.35 };
   const material = furry && COAT.sheenBase > 0 ? new THREE.MeshPhysicalNodeMaterial({ ...matte, specularIntensity: gloss }) : matteMaterial({ gloss, ...matte });
+  // Coat fade with distance (part B sets it per frame from the eye).
+  const shellFade = uniform(1);
   let shells = null, shellMaterial = null, noiseTex = null, cardTex = null, buffers = makeBuffers(data);
   // Coat nodes shared by the base mesh and the shells.
   let fur, comb, n4, tiny, grain, coat, coatLit;
@@ -224,30 +239,43 @@ export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1
   }
   if (furShells > 0) {
     const furComb = attribute('furComb', 'vec4');
-    // Shells.
+    // Shells: blended inner to outer in one draw (instance order), no depth write, so the outline
+    // ends in a soft haze with or without MSAA and the GTAO pre-pass (opaque only) never sees them.
     shellMaterial = new THREE.MeshPhysicalNodeMaterial({
-      roughness: 1, metalness: 0, envMapIntensity: season.summer ? .9 : 1.35, alphaTest: .5, alphaToCoverage: true,
+      roughness: 1, metalness: 0, envMapIntensity: season.summer ? .9 : 1.35,
+      transparent: true, depthWrite: false, alphaTest: SHELL.alphaTest,
     });
     const h = attribute('lifePose', 'vec4').z;
-    // Locks: the cut rises with the shell height (whole near the root, lock cores at the top),
-    // each lock ending a little higher or lower. The edge ramp is one pixel wide (screen
-    // derivative of the noise, at least 1/8 of the noise range): a soft ramp under alpha to
-    // coverage dithers into single dots.
-    const cut = mix(float(COAT.cut[0]), float(COAT.cut[1]), h).add(n4.a.sub(.5).mul(.24));
-    const lockA = n4.r.sub(cut).div(fwidth(n4.r).clamp(.002, .125)).mul(.8).add(.5);
-    // Far away the lower half of the shells stays whole and the rest go, instead of flickering.
-    const shelled = smoothstep(COAT.shellHair[0], COAT.shellHair[1], fur.w);
-    // Alpha test at .5 with alpha to coverage (three smooths the cut over a pixel).
-    shellMaterial.opacityNode = mix(lockA, float(.5).sub(h).mul(3).add(.5), tiny.mul(.75)).mul(shelled);
-    const shade = mix(float(COAT.root), float(COAT.tip), h).mul(grain);
+    const k = dog.heightM / .6;
+    // Locks (12..18 mm) only move the tips a little up or down (+-lockLift).
+    const lockN = texture3D(noiseTex, lockCoords(comb, SHELL.lockTile, SHELL.lockAlong)).g;
+    const hl = h.mul(lockN.sub(.5).mul(SHELL.lockLift * 2).add(1));
+    // Share of hair still standing at this height, never whole, never gone below the tips.
+    const share = pow(clamp(float(1).sub(hl), 0, 1), SHELL.power);
+    // Strands (3..5 mm): near, each strand is there or not with a ramp a pixel wide; as a strand
+    // gets under about 1.5 px the coverage turns into the plain share (no dots, no flicker).
+    const strandN = texture3D(noiseTex, lockCoords(comb, SHELL.strandTile, SHELL.strandAlong)).r;
+    const pixel = positionView.z.negate().mul(2).div(cameraProjectionMatrix.element(1).element(1).mul(screenSize.y));
+    const near = smoothstep(SHELL.near[0], SHELL.near[1], float(SHELL.strand * k).div(pixel));
+    const strand = clamp(strandN.sub(float(1).sub(share)).div(fwidth(strandN).max(SHELL.ramp)).add(.5), 0, 1);
+    // Per layer: the coverage of a slab as thick as the shell spacing (the same haze for 18 or 6 shells).
+    const layer = clamp(fur.w.mul(SHELL.span / furShells).div(SHELL.ref * k), .02, 1);
+    const shelled = smoothstep(SHELL.hair[0] * k, SHELL.hair[1] * k, fur.w);
+    shellMaterial.opacityNode = mix(share, strand, near.mul(SHELL.strandMix)).mul(layer).mul(shelled).mul(shellFade);
+    // Colour: roots darker, tips lighter; the dark saddle's tips a little darker than the flank's.
+    const toneL = dot(coat, vec3(.2126, .7152, .0722));
+    const tip = mix(float(SHELL.tip[0]), float(SHELL.tip[1]), smoothstep(.04, .3, toneL));
+    const shade = mix(float(SHELL.root), tip, smoothstep(0, 1, h)).mul(grain);
     shellMaterial.colorNode = coatLit.mul(shade);
     if (fill) shellMaterial.emissiveNode = fill(coat.mul(shade));
+    // Plush: the shells' normal leans half way to the eye, so the light goes over the coat softly.
+    shellMaterial.normalNode = normalize(normalView.add(normalize(positionView).negate().mul(SHELL.plush)));
     // Fuzz: sheen at grazing angles lights the outline against the sun (shadowed with the sun).
     shellMaterial.sheenNode = coatLit.mul(COAT.sheen).mul(h);
     shellMaterial.sheenRoughnessNode = float(COAT.sheenRoughness);
     shellMaterial.positionNode = quadrupedPositionNode(rig, undefined, {
-      // Mirrors fur.js shellOffset: (normal * h + comb * bend * h^2) * length.
-      displace: pose => fur.xyz.mul(pose.z).add(comb.mul(furComb.w.mul(pose.z).mul(pose.z))).mul(fur.w),
+      // Mirrors fur.js shellOffset: (normal * h + comb * bend * h^2) * length * span.
+      displace: pose => fur.xyz.mul(pose.z).add(comb.mul(furComb.w.mul(pose.z).mul(pose.z))).mul(fur.w.mul(SHELL.span)),
     });
     shellMaterial.name = 'life dog coat shells';
   } else if (!furry) {

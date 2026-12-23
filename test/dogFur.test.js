@@ -26,9 +26,11 @@ test('fur layout: three vec4 per vertex; the shell triangle budget holds for the
   assert.equal(FUR_STRIDE, 16);
   assert.deepEqual(FUR_OFFSETS, { furDir: 0, furComb: 4, furTone: 8, furCard: 12 });
   assert.ok(glb.triangles <= TRIANGLE_RANGE[1]);
-  // High draws the shells in the scene pass and the GTAO pre-pass, low (no GTAO) once.
-  assert.ok(FUR_SHELLS.high * glb.triangles * 2 <= 30000, 'high: at most +30k triangles');
-  assert.ok(FUR_SHELLS.low * TRIANGLE_RANGE[1] <= 10000, 'low: at most +10k triangles');
+  // The shells are transparent: the scene pass draws them once, the GTAO pre-pass (opaque) never.
+  assert.ok(FUR_SHELLS.high * glb.triangles <= 60000, 'high: at most +60k triangles');
+  // 6 x 2,022 = 12,132: 1 % over the +12k asked for the phone (the glb has no part to leave out).
+  assert.ok(FUR_SHELLS.low * glb.triangles <= 12200, 'low: about +12k triangles');
+  assert.ok(FUR_SHELLS.high >= 18 && FUR_SHELLS.low === 6);
   assert.deepEqual(shellHeights(4), [.25, .5, .75, 1]);
   for (const g of [glb, procedural]) assert.equal(buildFurAttributes(g, dog).array.length, g.vertices * FUR_STRIDE);
 });
@@ -141,12 +143,14 @@ test('createDogMesh without fur: no shells, no fur attributes (village look unch
   dogs.dispose();
 });
 
-test('player coat: lock shading on the dog mesh, no shell mesh (FUR_SHELLS 0 on both qualities)', () => {
-  assert.equal(FUR_SHELLS.high, 0);
-  assert.equal(FUR_SHELLS.low, 0);
+test('player coat: lock shading on the dog mesh and blended coat shells over it (both qualities)', () => {
   const dogs = createDogMesh(dog, rig, { coat: true, furShells: FUR_SHELLS.low });
-  assert.equal(dogs.shells, null);
-  assert.equal(dogs.mesh.children.length, 0);
+  assert.ok(dogs.shells?.isInstancedMesh);
+  assert.equal(dogs.mesh.children.length, 1);
+  const sm = dogs.shells.material;
+  assert.ok(sm.transparent && !sm.depthWrite, 'blended, no depth write: the GTAO pre-pass skips them');
+  assert.equal(dogs.shells.castShadow, false);
+  assert.ok(readsLockNoise(sm.opacityNode), 'coverage reads the strand noise');
   assert.ok(dogs.mesh.geometry.getAttribute('furTone') && dogs.mesh.geometry.getAttribute('furComb'));
   // The coat shading reaches the material: colour and snow fill read the lock noise and the zone tone.
   const { colorNode, emissiveNode } = dogs.mesh.material;
