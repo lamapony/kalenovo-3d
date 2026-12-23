@@ -633,7 +633,7 @@ function materials() {
     bare.colorNode = mix(vertexColor().mul(twigTone).mul(variation.mul(.4).add(.65)), color(SNOW_COLOR), woodSnow.mul(.9).mul(isWood));
     // Against the sun the twig haze glows warm (light through and round the thin wood).
     const toSun = max(dot(positionWorld.sub(cameraPosition).normalize(), fillSunDirection), 0);
-    bare.emissiveNode = vec3(1, .62, .38).mul(toSun.pow(6).mul(fillStrength).mul(.3)).mul(float(1).sub(isWood));
+    bare.emissiveNode = vec3(1, .62, .38).mul(toSun.pow(16).mul(fillStrength).mul(.05)).mul(float(1).sub(isWood));
     // Opacity gain 2.2: 1.25 because the MSAA alpha to coverage maps alpha to samples by a floor
     // (measured on east/013 and west/007: a fifth of the crown's mean coverage lost without it),
     // times about 1.75 because the atlas twigs at their real widths cover .06..0.09 of a card where
