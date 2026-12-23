@@ -8,7 +8,7 @@ import { PART, VERTEX_STRIDE, VERTEX_OFFSETS } from '../src/life/dog/model.js';
 import { quadrupedRig } from '../src/life/rig.js';
 import { createDogMesh } from '../src/life/dog/mesh.js';
 import { randomGenerator } from '../src/geo.js';
-import { CARD, CARD_LOCKS, CARD_U0, FUR_STRIDE, buildFurAttributes, buildHairCards, hairCardStrokes } from '../src/life/dog/fur.js';
+import { CARD, CARD_HAIRS, CARD_LOCKS, CARD_U0, FUR_STRIDE, buildFurAttributes, buildHairCards, hairCardStrokes } from '../src/life/dog/fur.js';
 
 const doc = JSON.parse(fs.readFileSync(new URL('../data/player-dog.json', import.meta.url), 'utf8'));
 const { dog } = validateDog(doc);
@@ -59,15 +59,18 @@ test('hair cards: on ruff, back, breeches, elbows and a tail brush; none on face
   assert.ok(count[PART.body] >= CARD.count.high * .3, 'ruff, back, belly line');
   assert.ok((count[PART.legHLu] ?? 0) + (count[PART.legHRu] ?? 0) >= 15, 'breeches');
   assert.ok((count[PART.legFLu] ?? 0) + (count[PART.legFRu] ?? 0) >= 3, 'elbows');
-  const max = id => Math.max(...len[id]);
-  assert.ok(max(PART.tail) <= CARD.tail * 1.2 * k + 1e-6 && max(PART.tail) >= CARD.tail * k * .9);
-  assert.ok(max(PART.body) <= .075 * k, 'ruff at most about 7 cm');
+  const max = id => Math.max(...len[id]), min = id => Math.min(...len[id]);
+  assert.ok(max(PART.tail) <= CARD.tail[1] * k + 1e-6 && min(PART.tail) >= CARD.tail[0] * k - 1e-6, 'tail 4.5..6.5 cm');
+  assert.ok(max(PART.body) <= CARD.ruff[1] * k + 1e-6, `ruff at most 4 cm: ${max(PART.body)} k ${k}`);
+  assert.ok(min(PART.body) >= CARD.back[0] * k - 1e-6, 'back at least 1 cm');
+  const breeches = [...(len[PART.legHLu] ?? []), ...(len[PART.legHRu] ?? [])];
+  assert.ok(Math.max(...breeches) >= CARD.breeches[0] * k * .95, 'breeches 4..5 cm');
 });
 
-test('hair card picture: locks in their own columns, roots at the bottom, ragged tips', () => {
+test('hair card picture: single hairs in their own columns, roots at the bottom, pointed, ragged tips, a rank each', () => {
   const S = 256, { strokes, groups } = hairCardStrokes(S, randomGenerator(4242));
   const col = S * (1 - CARD_U0) / CARD_LOCKS;
-  assert.ok(groups.length >= CARD_LOCKS * 40 && groups.length <= CARD_LOCKS * 56);
+  assert.ok(groups.length >= CARD_LOCKS * CARD_HAIRS[0] && groups.length <= CARD_LOCKS * CARD_HAIRS[1]);
   const tops = [];
   for (const g of groups) {
     const mine = strokes.filter(s => s.group === g.id);
@@ -76,6 +79,8 @@ test('hair card picture: locks in their own columns, roots at the bottom, ragged
       assert.ok(x >= S * CARD_U0 + col * lock && x <= S * CARD_U0 + col * (lock + 1), 'stays in its lock');
     }
     assert.ok(mine[0].y0 <= S * .06 + 1e-9, 'root at the bottom');
+    assert.ok(mine.at(-1).w <= mine[0].w * .3, 'runs to a point, no blunt end');
+    assert.ok(new Set(mine.map(s => s.g)).size === 1 && mine[0].g >= 0 && mine[0].g <= 255, 'one rank a hair');
     tops.push(Math.max(...mine.map(s => s.y1)) / S);
   }
   assert.ok(Math.min(...tops) < .65 && Math.max(...tops) > .95, 'tips end at different heights');

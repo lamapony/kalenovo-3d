@@ -47,8 +47,10 @@ const SHELL_SLOT = INSTANCE_OFFSETS.lifePose + 2;
 
 const SNOW_FILL = [.62, .66, .74];
 // Hair cards: picture size (texels; 256 x 256 RGBA with its drawn mip chain, ~350 KB), colour
-// scale of the darkest and lightest hair, tips lighter by tipLift.
-export const CARD_LOOK = Object.freeze({ size: 256, dark: .88, light: 1.06, tipLift: .05 });
+// scale of the darkest and lightest hair, tips lighter by tipLift (linear: 4..8 L on the coat);
+// fin: |n.v| of the skin under a card's root where its hairs start to go and where the last goes;
+// glow: sheen of the hairs against the sun (a lighting term: shadowed, none in the shade).
+export const CARD_LOOK = Object.freeze({ size: 256, dark: .94, light: 1.04, tipLift: .32, fin: Object.freeze([.22, .5]), glow: .9 });
 
 // Hair-card picture (R tone premultiplied, A coverage), every mip level drawn again from the
 // strokes (strokeLevels: lines at least 1.3 texels wide, level 0's covered share kept), so the
@@ -176,9 +178,16 @@ export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1
       const hairShade = mix(float(CARD_LOOK.dark), float(CARD_LOOK.light), shade).mul(card.y.mul(CARD_LOOK.tipLift).add(1));
       const scale = mix(float(1), hairShade, on);
       surface = surface.mul(scale); fillBase = fillBase.mul(scale);
+      // Fins: a card shows where the skin under its root turns away from the eye. Its hairs go one
+      // by one in their rank order (G of the picture), tips first, as the skin turns to face the
+      // eye, so the middle of the body shows the skin's own coat and nothing pops.
+      const ndv = abs(dot(normalize(normalView), normalize(positionView)));
+      const fin = float(1).sub(smoothstep(CARD_LOOK.fin[0], CARD_LOOK.fin[1], ndv));
+      const rank = pic.g.div(max(pic.a, 1 / 255));
+      const keep = clamp(fin.mul(1.15).sub(rank.mul(.9)).sub(card.y.mul(.15)).mul(8).add(.5), 0, 1);
       // A card seen edge-on would draw as a hard line: its coverage thins out below ~20 degrees.
       const face = abs(normalize(cross(dFdx(positionView), dFdy(positionView))).z);
-      const alpha = mix(float(1), pic.a.mul(smoothstep(.12, .4, face).mul(.5).add(.5)), on);
+      const alpha = mix(float(1), pic.a.mul(keep).mul(smoothstep(.12, .4, face).mul(.5).add(.5)), on);
       material.colorNode = vec4(surface, alpha);
       material.alphaTest = .5; material.alphaToCoverage = true;
       // One-sided cards, seen from both sides; the shadow pass keeps the body's back faces.
@@ -199,7 +208,9 @@ export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1
     } else if (cards) material.normalNode = nv;
     // Sheen: a lighter rim against the sun (lit and shadowed by the sun, so none in the shade).
     if (material.isMeshPhysicalNodeMaterial && COAT.sheenBase > 0) {
-      material.sheenNode = coatLit.mul(COAT.sheenBase).mul(haired);
+      // Hair cards glow more against the sun, most at their tips (fur looks alive).
+      const glow = cards ? mix(float(COAT.sheenBase), float(CARD_LOOK.glow), onCard.mul(attribute('furCard', 'vec4').y.mul(.6).add(.4))) : float(COAT.sheenBase);
+      material.sheenNode = coatLit.mul(glow).mul(haired);
       material.sheenRoughnessNode = float(COAT.sheenRoughness);
     }
   }

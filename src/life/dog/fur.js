@@ -189,35 +189,42 @@ export function shellOffset(fur, i, h) {
   return [0, 1, 2].map(c => (fur[o + c] * h + fur[o + 4 + c] * bend) * len);
 }
 
-// Hair cards: the soft outline of the winter coat. Small alpha-tested quads rooted in the skin,
-// each a lock of hairs (hairCardStrokes) lying along the comb and lifted off the coat, rolled at
-// random about its own length (some lie flat like shingles, some stand like fins), so the outline
-// breaks from any side. One-sided in geometry with the skin's smooth normal; the dog's material is
-// double-sided when it has cards and turns the normal back on a card's back face, so both sides
-// are lit like the coat under it. They carry the part and the joints of the skin under their root, so
-// every rig motion moves them with the body. Density follows the hair length; the tail is a
-// brush: the most cards, longer, fanned out from the curl.
+// Hair cards: the fuzz along the outline of the winter coat, the way games draw fur fins. Small
+// alpha-tested quads whose root edge lies in the skin along a surface tangent at a random yaw and
+// whose hairs stand out of the coat (lifted towards the normal, leaning along the comb). mesh.js
+// shows a card only where the skin under its root turns away from the eye (|n.v| under .22 full,
+// gone above .5, hair by hair), so the middle of the body and of the tail shows the skin's own coat
+// and only the outline is fuzz. One-sided in geometry with the skin's smooth normal; the dog's
+// material is double-sided when it has cards. They carry the part and the joints of the skin under
+// their root, so every rig motion moves them with the body. Lengths by region (cardLength): tail
+// 4.5..6.5 cm, breeches 4..5, ruff 3..4, belly line 2, back 1..1.5 (at 0.6 m tall).
 export const CARD = Object.freeze({
   // Cards per dog by quality.
   count: Object.freeze({ high: 600, low: 500 }),
-  // Card width (m, at 0.6 m tall), tail cards wider.
-  width: .03, tailWidth: .034,
-  // Card length = hair length x stretch (random 0.8..1.2 on top); tail cards their own length.
-  stretch: 1.3, tail: .052,
-  // Lift off the coat (rad): body, tail.
-  lift: Object.freeze([.2, .6]), tailLift: Object.freeze([.45, 1]),
+  // Card width (m, at 0.6 m tall, along the root edge), tail cards wider.
+  width: .026, tailWidth: .032,
+  // Card lengths (m, at 0.6 m tall): [min, max] by region.
+  tail: Object.freeze([.045, .065]), breeches: Object.freeze([.04, .05]), ruff: Object.freeze([.03, .04]),
+  belly: Object.freeze([.02, .022]), back: Object.freeze([.01, .015]), side: Object.freeze([.012, .016]),
+  elbow: Object.freeze([.018, .022]), neck: Object.freeze([.012, .015]),
+  // Lift of the hairs off the coat towards the normal (rad): body, tail.
+  lift: Object.freeze([.75, 1.25]), tailLift: Object.freeze([.6, 1.2]),
   // Hair length (m, at 0.6 m) from which a place gets cards (none below the first, full from the second).
   from: Object.freeze([.012, .026]),
   // Relative card density on the tail, and on the trunk's flanks against its outline lines.
-  tailDensity: 3.6, flank: .35,
+  tailDensity: 3.6, flank: .2,
   // Elbow: the back of the upper forelegs, hair length (m, at 0.6 m) for the cards.
-  elbow: .028,
-  // Root sunk into the coat (m, at 0.6 m), so no card floats.
-  sink: .006,
+  elbowHair: .028,
+  // Root edge sunk into the coat (m, at 0.6 m), so no card floats.
+  sink: .003,
 });
-// Lock columns side by side in the card picture (u 1/8..1, u < 1/16 is the stroke picture's solid strip).
-export const CARD_LOCKS = 4;
+// Picture columns side by side in the card picture (u 1/8..1, u < 1/16 is the stroke picture's
+// solid strip): each a different set of hairs, so neighbouring cards differ.
+export const CARD_LOCKS = 1;
 export const CARD_U0 = 1 / 8;
+// Hairs in one card picture column, and their width at the root (mm on a card CARD.width wide).
+export const CARD_HAIRS = Object.freeze([45, 70]);
+export const CARD_HAIR_MM = Object.freeze([.8, 1.4]);
 
 const FRONT_UPPER = new Set([PART.legFLu, PART.legFRu]);
 const v3 = {
@@ -229,12 +236,26 @@ const v3 = {
   norm: a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
 };
 
-// Length of the hair a card draws at a skin place (m, at 0.6 m): the coat's hair length, plus the
-// elbow tuft; 0 where no card grows.
+// Hair length (m, at 0.6 m) that decides where cards grow: the coat's hair length, plus the elbow
+// tuft; 0 where no card grows.
 export function cardHair(part, p, n, length, k = 1) {
-  if (part === PART.tail) return length > 0 ? CARD.tail : 0;
-  if (FRONT_UPPER.has(part) && length > 0) return Math.max(length, CARD.elbow * smooth(.1, .6, n[2]) * smooth(.3, .4, p[1] / k));
+  if (part === PART.tail) return length > 0 ? CARD.tail[0] : 0;
+  if (FRONT_UPPER.has(part) && length > 0) return Math.max(length, CARD.elbowHair * smooth(.1, .6, n[2]) * smooth(.3, .4, p[1] / k));
   return length;
+}
+
+// Card length (m, at 0.6 m) at a rest-pose place by region; t (0..1) picks within the range.
+export function cardLength(part, p, n, t, k = 1) {
+  const at = r => lerp(r[0], r[1], t);
+  if (part === PART.tail) return at(CARD.tail);
+  if (part === PART.body) {
+    const ruff = smooth(-.12, -.3, p[2] / k) * smooth(.38, .5, p[1] / k);
+    const top = smooth(.45, .8, n[1]), belly = smooth(-.35, -.7, n[1]);
+    return lerp(lerp(lerp(at(CARD.side), at(CARD.back), top), at(CARD.belly), belly), at(CARD.ruff), ruff);
+  }
+  if (HIND_UPPER.has(part)) return lerp(at(CARD.side), at(CARD.breeches), smooth(-.1, .5, n[2]) * smooth(.24, .36, p[1] / k));
+  if (FRONT_UPPER.has(part)) return at(CARD.elbow);
+  return at(CARD.neck);
 }
 
 // Card density weight (per m² of skin) of a hair length at a rest-pose place: on the trunk most on
@@ -248,28 +269,35 @@ export function cardDensity(part, hair, p = [0, 0, 0], n = [0, 1, 0], k = 1) {
   return base * (CARD.flank + (1 - CARD.flank) * line);
 }
 
-// The lock picture of a card (strokeLevels input): CARD_LOCKS locks side by side on u 1/8..1, roots at
-// y = 0 (rows bottom-up). A lock: 40..56 hairs from a wide root over the middle .86 of its column that
-// gather towards its tip (a pointed tuft, not a comb), ending at .5..1 of the height (ragged),
-// 5.5 texels wide at the root, 2.2 at the tip, tone (R) 175..255. One group per hair, so smaller mip
-// levels keep the longest and thickest.
+// The hair picture of a card (strokeLevels input): CARD_LOCKS columns side by side on u 1/8..1,
+// roots at y = 0 (rows bottom-up). A column: CARD_HAIRS single hairs in 5..8 loose bunches, roots
+// spread over the whole column (a dense base that joins the skin), each running to a point (four
+// segments narrowing to .15 of the root width) at .5..1 of the height, slightly curved, drawn
+// towards its bunch's tip. Root width CARD_HAIR_MM on a card CARD.width wide. R: tone 200..255;
+// G: the hair's rank 0..1 (mesh.js lets hairs go in rank order as a card turns to face the eye).
+// One group per hair, so smaller mip levels keep the longest and thickest.
 export function hairCardStrokes(S, random) {
   const strokes = [], groups = [], col = (S * (1 - CARD_U0)) / CARD_LOCKS, x00 = S * CARD_U0;
+  const perMm = col / (CARD.width * 1000), segs = 4;
   for (let l = 0; l < CARD_LOCKS; l++) {
-    const cx = x00 + col * (l + .5), n = 40 + Math.floor(random() * 17), lean = (random() - .5) * col * .3;
+    const left = x00 + col * l + 2, right = x00 + col * (l + 1) - 2;
+    const bunches = Array.from({ length: 5 + Math.floor(random() * 4) }, () => ({
+      x: left + 6 + random() * (right - left - 12), shift: (random() - .5) * col * .3, curve: (random() - .5) * col * .14,
+    }));
+    const n = CARD_HAIRS[0] + Math.floor(random() * (CARD_HAIRS[1] - CARD_HAIRS[0] + 1));
     for (let h = 0; h < n; h++) {
-      const id = groups.length;
-      const across = (random() - .5) * col * .86, x0 = cx + across, y0 = random() * S * .05;
+      const id = groups.length, b = bunches[Math.floor(random() * bunches.length)];
+      const x0 = Math.max(left, Math.min(right, b.x + (random() - .5) * col * .55)), y0 = random() * S * .03;
       const reach = .5 + .5 * Math.sqrt(random()), len = S * reach - y0;
-      // Long hairs gather to the lock's tip, short ones stay out at the side.
-      const fan = -across * (.15 + .55 * reach * random()) + lean * reach + (random() - .5) * col * .16;
-      const tone = 175 + random() * 80, segs = 3;
+      const pull = .08 + .27 * random(), tipX = x0 + (b.x + b.shift - x0) * pull;
+      const curve = b.curve * (.6 + .8 * random()), wr = perMm * (CARD_HAIR_MM[0] + (CARD_HAIR_MM[1] - CARD_HAIR_MM[0]) * random());
+      const tone = 200 + random() * 55, rank = random();
       let x = x0, y = y0, size = 0;
       for (let s = 0; s < segs; s++) {
         const t = (s + 1) / segs;
-        const nx = Math.max(x00 + col * l + 4, Math.min(x00 + col * (l + 1) - 4, x0 + fan * t ** 1.5 + (random() - .5) * 2));
-        const ny = Math.min(S - 2, y0 + len * t), w = 5.5 - 3.3 * (s + .5) / segs;
-        strokes.push({ x0: x, y0: y, x1: nx, y1: ny, w, r: tone, g: 0, group: id });
+        const nx = Math.max(left, Math.min(right, x0 + (tipX - x0) * t + curve * t * t)), ny = Math.min(S - 2, y0 + len * t);
+        const w = wr * (1 - .85 * (s + .5) / segs);
+        strokes.push({ x0: x, y0: y, x1: nx, y1: ny, w, r: tone, g: rank * 255, group: id });
         size += w * Math.hypot(nx - x, ny - y);
         x = nx; y = ny;
       }
@@ -327,21 +355,21 @@ export function buildHairCards(geometry, fur, dog = { heightM: .6 }, { count = C
     // Joints of the corner nearest to the root.
     const near = ids[w.indexOf(Math.max(...w))], pa = part[near];
     const tail = pa === PART.tail;
-    const hair = cardHair(pa, p, nrm, hairLen / (k * scale), k) * k * scale;
-    // Card axes: d along the hair lifted off the coat, s across (rolled about d), both unit.
+    // Card axes: the root edge s along a surface tangent at a random yaw (the outline is fuzz from
+    // any side), the hairs d stand out of the coat, leaning along the comb.
     const comb = Math.hypot(...comb0) > 1e-4 ? v3.norm(comb0) : v3.norm(v3.cross(nrm, [1, 0, 0]));
     const [l0, l1] = tail ? CARD.tailLift : CARD.lift, lift = l0 + (l1 - l0) * random();
     const d = v3.norm(v3.add(v3.mul(comb, Math.cos(lift)), v3.mul(nrm, Math.sin(lift))));
-    const across = v3.norm(v3.cross(d, nrm)), up = v3.norm(v3.cross(across, d));
-    const roll = (random() - .5) * Math.PI;
-    const s = v3.add(v3.mul(across, Math.cos(roll)), v3.mul(up, Math.sin(roll)));
-    const length = (tail ? hair : hair * CARD.stretch) * (.8 + .4 * random());
+    const side = v3.norm(v3.cross(nrm, comb)), yaw = random() * Math.PI;
+    const s = v3.norm(v3.add(v3.mul(comb, Math.cos(yaw)), v3.mul(side, Math.sin(yaw))));
+    const length = cardLength(pa, v3.mul(p, 1 / k), nrm, random()) * k * scale ** .5;
     const width = (tail ? CARD.tailWidth : CARD.width) * k * scale ** .5 * (.85 + .3 * random());
     const root = v3.sub(p, v3.mul(nrm, CARD.sink * k));
     const tip = v3.add(root, v3.mul(d, length));
-    const lock = Math.floor(random() * CARD_LOCKS), uw = (1 - CARD_U0) / CARD_LOCKS;
-    const u0 = CARD_U0 + uw * lock + uw * .02, u1 = CARD_U0 + uw * (lock + 1) - uw * .02;
-    const half = v3.mul(s, width / 2), tipHalf = v3.mul(s, width * .45);
+    const lock = Math.floor(random() * CARD_LOCKS), uw = (1 - CARD_U0) / CARD_LOCKS, flip = random() < .5;
+    let u0 = CARD_U0 + uw * lock + uw * .01, u1 = CARD_U0 + uw * (lock + 1) - uw * .01;
+    if (flip) [u0, u1] = [u1, u0];
+    const half = v3.mul(s, width / 2), tipHalf = v3.mul(s, width * .5);
     const corners = [
       [v3.sub(root, half), u0, 0], [v3.add(root, half), u1, 0],
       [v3.add(tip, tipHalf), u1, 1], [v3.sub(tip, tipHalf), u0, 1],
