@@ -29,7 +29,7 @@ import { buildFurAttributes, buildHairCards, hairCardStrokes, FUR_OFFSETS, FUR_S
 import { buildLockNoise, LOCK_NOISE_SIZE } from './lockNoise.js';
 
 // Coat look. tile: metres per noise tile (a lock is about 6 of its 32 voxels across, 2 cm); along:
-// compression along the comb (locks 1 / along times longer than wide); lock: locks per metre across
+// compression along the comb (locks 1 / along times longer than wide: about 3.5 cm); lock: locks per metre across
 // (for the sub-pixel fade); cut: lock threshold at the root and the top shell (0..1 of the even
 // noise spread: the top shell keeps about a third); shellHair: hair length (m) from which a place
 // gets shells (shorter: shading only); root, tip: colour scale at the root (and the base mesh) and
@@ -39,8 +39,8 @@ import { buildLockNoise, LOCK_NOISE_SIZE } from './lockNoise.js';
 // mesh, so the low sun lights one side of each lock (0: none); sheenBase: sheen of the base coat
 // (0: none, a standard material).
 export const COAT = Object.freeze({
-  tile: .11, along: .25, lock: 50, cut: [-.45, .66], shellHair: [.012, .016],
-  root: 1, tip: 1.07, grain: .07, sheen: .3, sheenRoughness: .6, edge: 0, edgeSoft: .06, bump: 0, sheenBase: 0,
+  tile: .11, along: .55, lock: 50, cut: [-.45, .66], shellHair: [.012, .016],
+  root: 1, tip: 1.07, grain: .1, sheen: .3, sheenRoughness: .6, edge: .3, edgeSoft: .2, bump: .003, sheenBase: .22,
 });
 // Offset of pose2 (the shell height) in an instance.
 const SHELL_SLOT = INSTANCE_OFFSETS.lifePose + 2;
@@ -192,7 +192,7 @@ export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1
     const onCard = cards ? attribute('furCard', 'vec4').z : float(0);
     const nv = cards ? normalView.mul(mix(float(1), faceDirection, onCard)) : normalView;
     if (COAT.bump > 0) {
-      const h = n4.g.mul(float(COAT.bump).mul(float(1).sub(tiny)).mul(haired).mul(float(1).sub(onCard)));
+      const h = n4.g.mul(float(COAT.bump).mul(float(1).sub(tiny)).mul(smoothstep(.008, .025, fur.w)).mul(float(1).sub(onCard)));
       const sx = dFdx(positionView), sy = dFdy(positionView), r1 = cross(sy, nv), r2 = cross(nv, sx);
       const det = dot(sx, r1), grad = dFdx(h).mul(r1).add(dFdy(h).mul(r2)).mul(sign(det));
       material.normalNode = normalize(abs(det).mul(nv).sub(grad).add(nv.mul(1e-12)));

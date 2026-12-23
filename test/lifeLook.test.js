@@ -26,5 +26,6 @@ test('winter afternoon: coats and clothes reflect as little as their colours are
 });
 
 test('sunset and night: the plain material', () => {
-  for (const key of ['sunset', 'night']) for (const [name, value] of Object.entries(glossOf(LOOKS[key], 2.9))) assert.equal(value, undefined, `${key}: ${name}`);
+  // The player's coat is a physical material for its sheen: specularIntensity 1 is the plain reflection.
+  for (const key of ['sunset', 'night']) for (const [name, value] of Object.entries(glossOf(LOOKS[key], 2.9))) assert.equal(value, name === 'life dogs' ? 1 : undefined, `${key}: ${name}`);
 });

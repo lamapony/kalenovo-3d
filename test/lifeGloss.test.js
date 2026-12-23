@@ -31,7 +31,8 @@ test('dog, animals and people take the gloss of the look', () => {
   };
   for (const [name, create] of Object.entries(make)) {
     const old = create({}), now = create({ gloss: .38, albedo: .1, snowFill: .3 });
-    assert.equal(old.mesh.material.specularIntensity, undefined, name);
+    // The player's coat is a physical material for its sheen: specularIntensity 1 is the plain reflection.
+    assert.equal(old.mesh.material.specularIntensity, name === 'dog' ? 1 : undefined, name);
     assert.equal(now.mesh.material.specularIntensity, .38, name);
     old.dispose(); now.dispose();
   }
