@@ -7,7 +7,8 @@ import { validateDog } from '../src/life/dog/params.js';
 import { PART, buildDogGeometry } from '../src/life/dog/model.js';
 import { quadrupedRig } from '../src/life/rig.js';
 import { INSTANCE_OFFSETS, INSTANCE_STRIDE } from '../src/life/dog/instances.js';
-import { createDogMesh, shellsAt, SHELL } from '../src/life/dog/mesh.js';
+import { createDogMesh, shellLayers, shellsAt, SHELL } from '../src/life/dog/mesh.js';
+import { sunLitOnly } from '../src/snow/decal.js';
 import { buildLockNoise, LOCK_NOISE_SIZE } from '../src/life/dog/lockNoise.js';
 import {
   BARE_LUMA, FUR_LENGTH, FUR_OFFSETS, FUR_SCALE, FUR_SHELLS, FUR_STRIDE, PAW, buildFurAttributes, shellHeights, shellOffset,
@@ -114,6 +115,7 @@ test('createDogMesh coat: one shell mesh child, no shadow casting, the player in
   for (let s = 0; s < 5; s++) {
     for (let j = 0; j < INSTANCE_STRIDE; j++) {
       if (j === INSTANCE_OFFSETS.lifePose + 2) assert.ok(Math.abs(arr[s * INSTANCE_STRIDE + j] - (s + 1) / 5) < 1e-6, 'shell height in pose2');
+      else if (j === INSTANCE_OFFSETS.lifePose + 3) assert.equal(arr[s * INSTANCE_STRIDE + j], 1, 'whole shells: weight 1 in pose3');
       else assert.equal(arr[s * INSTANCE_STRIDE + j], base[j], 'same pose as the player');
     }
   }
@@ -224,5 +226,36 @@ test('coat shells thin out with distance: all near, evenly to 8 from 6 to 14 m, 
   assert.equal(dogs.shells.count, 18, 'no eye: all shells');
   // Against the light: the glow reads the sun's direction and the sun shadow (none in the shade).
   assert.ok(someNode(dogs.shells.material.emissiveNode, n => n.isUniformNode && n.value?.isVector3), 'emissive reads the sun direction');
+  // Without a shadow node (low quality) the glow is off, not a fixed share that glows in the shade.
+  assert.ok(someNode(dogs.shells.material.emissiveNode, n => n.shaderNode && n.shaderNode === sunLitOnly().shaderNode), 'glow: sun shadow or none');
+  dogs.dispose();
+});
+
+test('coat shells: heights and weights move continuously with the eye distance (no jump between layers)', () => {
+  const dogs = createDogMesh(dog, rig, { coat: true, furShells: 18 });
+  const state = { x: 0, y: 0, z: 0, yaw: 0, phase: 0, amount: 1, tuck: 0, squash: 0, seed: .5 };
+  const buf = dogs.shells.geometry.getAttribute('lifePose').data.array, base = INSTANCE_OFFSETS.lifePose;
+  const read = () => {
+    const out = [];
+    for (let s = 0; s < dogs.shells.count; s++) out.push([buf[s * INSTANCE_STRIDE + base + 2], buf[s * INSTANCE_STRIDE + base + 3]]);
+    return out;
+  };
+  let last = null, worst = 0;
+  for (let d = 4; d < 15.9; d += .01) {
+    dogs.update([state], { x: 0, y: 0, z: d });
+    const now = read(), c = shellLayers(d, 18);
+    assert.ok(now.every(([h, w], s) => h > 0 && h <= 1 && w > 0 && w <= 1 && (s === 0 || h >= now[s - 1][0])), 'heights rise inner to outer, up to the tip');
+    assert.ok(Math.abs(now.reduce((a, [, w]) => a + w, 0) - c) < 1e-5, 'weights add up to the layers');
+    if (last) {
+      for (let s = 0; s < Math.max(now.length, last.length); s++) {
+        const [h0, w0] = last[s] ?? [1, 0], [h1, w1] = now[s] ?? [1, 0];
+        worst = Math.max(worst, Math.abs(h1 - h0), Math.abs(w1 - w0));
+      }
+    }
+    last = now;
+  }
+  // 1 cm of distance moves no shell by more than 2 % of the hair length or of its weight (the layers
+  // change by 1.25 a metre; whole shells used to come and go at once, a weight step of 1).
+  assert.ok(worst < .02, `largest step ${worst.toFixed(4)}`);
   dogs.dispose();
 });

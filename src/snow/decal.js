@@ -28,6 +28,9 @@ export function relight(nWorld, grey, lift = 1.1) {
 const sunShadow = { node: null, fallback: .6 };
 export function setDecalShadow(node) { sunShadow.node = node ?? null; }
 export const sunShadowed = Fn(() => (sunShadow.node ? float(nodeObject(sunShadow.node).x) : float(sunShadow.fallback)));
+// The same shadow for light that must never show in the shade (the dog's backlit coat): without
+// the shadow node (low quality) 0, so nothing glows in a house's shade.
+export const sunLitOnly = Fn(() => (sunShadow.node ? float(nodeObject(sunShadow.node).x) : float(0)));
 
 export function decalMaterial(name) {
   const m = new THREE.MeshBasicNodeMaterial({
