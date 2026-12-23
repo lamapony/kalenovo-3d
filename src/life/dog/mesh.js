@@ -16,7 +16,7 @@
 // the outline. Short hair (face, ears, legs, rump) gets no shells, only a quiet lock shading on
 // the base mesh, the undercoat.
 import * as THREE from 'three/webgpu';
-import { abs, attribute, uniform, pow, cameraPosition, positionWorld, min, faceDirection, cameraProjectionMatrix, clamp, cross, dFdx, dFdy, dot, float, fwidth, max, mix, normalize, normalView, normalWorld, positionGeometry, positionView, screenSize, sign, smoothstep, step, texture, texture3D, vec3, vec4 } from 'three/tsl';
+import { abs, attribute, uniform, pow, cameraPosition, positionWorld, min, faceDirection, cameraProjectionMatrix, clamp, cross, dFdx, dFdy, dot, float, fwidth, max, mix, normalGeometry, normalize, normalView, normalWorld, positionGeometry, positionView, screenSize, sign, smoothstep, step, texture, texture3D, vec3, vec4 } from 'three/tsl';
 import { strokeLevels } from '../../cardTextures.js';
 import { randomGenerator } from '../../geo.js';
 import { season } from '../../season.js';
@@ -54,6 +54,16 @@ export const COAT = Object.freeze({
 const SHELL_SLOT = INSTANCE_OFFSETS.lifePose + 2;
 
 const SNOW_FILL = [.62, .66, .74];
+// Head drawing (rest pose of the player's glb, at 0.6 m tall; linear colours): eyes (centre, radius,
+// the way they look), iris and rim, the catchlight; the nose with a soft light on top; the mouth line
+// on the top of the jaw; the inside of the ears paler with hair lines.
+export const HEAD = Object.freeze({
+  eye: Object.freeze({ x: .053, y: .724, z: -.47, r: .0095, look: Object.freeze([.55, .12, -.83]) }),
+  iris: Object.freeze([.05, .022, .009]), rim: Object.freeze([.004, .003, .003]), rimAt: Object.freeze([.5, .72]),
+  catchlight: .6, nose: Object.freeze([.011, .010, .011]), noseTop: Object.freeze([.045, .043, .045]),
+  mouth: Object.freeze({ y: Object.freeze([.649, .658]), z: -.49, dark: .6 }), earInner: 1.12, earLines: .18,
+  roughness: Object.freeze({ eye: .25, nose: .55 }),
+});
 // Shells (third round): alphaTest skips the nearly empty fragments; power: coverage (1 - h)^power;
 // strand: strand width (m, at 0.6 m), strandTile/strandAlong its noise tile and comb compression;
 // near: strand width in pixels from which the strands show (below: the plain share); ramp: least
@@ -170,7 +180,7 @@ export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1
   const shellFade = uniform(1), shellCount = uniform(furShells);
   let shells = null, shellMaterial = null, noiseTex = null, cardTex = null, buffers = makeBuffers(data);
   // Coat nodes shared by the base mesh and the shells.
-  let fur, comb, n4, tiny, grain, coat, coatLit;
+  let fur, comb, n4, tiny, grain, coat, coatLit, catchlight;
   if (furry) {
     fur = attribute('furDir', 'vec4'); comb = attribute('furComb', 'vec4').xyz;
     const haired = smoothstep(.0008, .003, fur.w);
@@ -205,6 +215,24 @@ export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1
     // Base mesh = undercoat with the lock shading (bare parts keep their colour).
     const under = mix(float(1), grain.mul(COAT.root), haired);
     let surface = mix(lit, coatLit, haired).mul(under), fillBase = mix(baseColor, coat, haired).mul(under);
+    // Head drawing on the bare vertex colours (the glb's own eyes, nose, jaw and ears; rest pose).
+    const partA = attribute('part', 'float'), isPart = id => float(1).sub(step(.5, abs(partA.sub(id))));
+    const p = positionGeometry, E = HEAD.eye, rawL = lum(attribute('color', 'vec3'));
+    const bare = float(1).sub(step(.02, rawL)).mul(isPart(1));
+    const eyeMask = bare.mul(step(.705 * k, p.y)).mul(step(.03 * k, abs(p.x)));
+    const noseMask = bare.mul(float(1).sub(step(-.55 * k, p.z)));
+    const sx = sign(p.x), q = normalize(p.sub(vec3(sx.mul(E.x * k), E.y * k, E.z * k)));
+    const look = normalize(vec3(sx.mul(E.look[0]), E.look[1], E.look[2]));
+    const eyeCol = mix(vec3(...HEAD.iris), vec3(...HEAD.rim), float(1).sub(smoothstep(HEAD.rimAt[0], HEAD.rimAt[1], dot(q, look))));
+    const catchSpot = smoothstep(.975, .992, dot(q, normalize(look.add(vec3(sx.mul(-.1), .5, 0))))).mul(eyeMask);
+    const noseCol = mix(vec3(...HEAD.nose), vec3(...HEAD.noseTop), smoothstep(.25, .85, normalGeometry.y).mul(.7));
+    const mouth = isPart(2).mul(smoothstep(HEAD.mouth.y[0] * k, HEAD.mouth.y[1] * k, p.y)).mul(float(1).sub(step(HEAD.mouth.z * k, p.z)));
+    const earIn = isPart(3).add(isPart(4)).mul(step(.2, rawL));
+    const head = float(1).sub(mouth.mul(1 - HEAD.mouth.dark)).mul(float(1).add(earIn.mul(n4.g.sub(.5).mul(HEAD.earLines * 2).add(HEAD.earInner - 1))));
+    surface = mix(surface.mul(head), eyeCol.mul(albedo), eyeMask); surface = mix(surface, noseCol.mul(albedo), noseMask);
+    fillBase = mix(mix(fillBase.mul(head), eyeCol, eyeMask), noseCol, noseMask);
+    material.roughnessNode = mix(mix(float(matte.roughness), float(HEAD.roughness.eye), eyeMask), float(HEAD.roughness.nose), noseMask);
+    catchlight = catchSpot.mul(HEAD.catchlight);
     if (cards) {
       // Hair cards: their lock picture's tone (R over A) scales the coat, tips a little lighter;
       // the alpha test cuts the hairs (the shadow pass cuts the same picture).
@@ -230,7 +258,7 @@ export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1
       material.side = THREE.DoubleSide; material.shadowSide = THREE.BackSide;
       material.maskShadowNode = alpha.greaterThan(.5);
     } else material.colorNode = surface;
-    if (fill) material.emissiveNode = fill(fillBase);
+    material.emissiveNode = fill ? fill(fillBase).add(catchlight) : vec3(catchlight);
     // Lock relief (Mikkelsen's surface-gradient bump of the lock value): each lock has a lit and a
     // shaded side towards the sun; none on the cards and on bare parts, none once under a pixel.
     // A card's back face keeps the skin normal (double-sided material: normalView is turned there).
