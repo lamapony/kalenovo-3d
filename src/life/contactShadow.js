@@ -81,7 +81,7 @@ export function createContactShadows(capacity) {
   const corner = attribute('csCorner', 'vec2'), u = corner.x, v = corner.y, h = A.w;
   const ax = sin(h).mul(v.mul(B.x)).add(cos(h).mul(u.mul(B.y)));
   const az = cos(h).mul(v.mul(B.x)).sub(sin(h).mul(u.mul(B.y)));
-  const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+  const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   material.positionNode = vec3(A.x.add(ax), A.y.add(ax.mul(B.z)).add(az.mul(B.w)).add(LIFT), A.z.add(az));
   const q = varying(vec2(u, v)), shape = varying(Cc.y), peak = varying(Cc.x);
   const size = varying(vec2(B.x, B.y)), wheel = varying(vec2(Cc.z, Cc.w));

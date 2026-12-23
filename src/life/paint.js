@@ -20,8 +20,11 @@ export const calm = (color, k = PAINT_CHROMA) => mix(vec3(dot(color, LUMA)), col
 // how saturated the coat is (warmth), so white, grey and black coats keep theirs.
 export const COAT_ADAPT = 1, COAT_WARM = [.35, .6];
 export const coatWarmth = c => smoothstep(COAT_WARM[0], COAT_WARM[1], max(c.x, max(c.y, c.z)).sub(min(c.x, min(c.y, c.z))).div(max(max(c.x, max(c.y, c.z)), 1e-4)));
-export function keepOwnHue(material, color) {
-  const own = max(dot(color, LUMA), 1e-4);
-  const target = color.mul(dot(output.rgb, LUMA).div(own));
-  material.outputNode = vec4(mix(output.rgb, target, coatWarmth(color).mul(COAT_ADAPT)), output.a);
+// own: an extra weight (0..1) for surfaces that keep their colour even when grey (the horse's
+// hooves: grey-brown horn drew blue, C 16 h 291, from the sky and the cool fill).
+export function keepOwnHue(material, color, own = null) {
+  const lum = max(dot(color, LUMA), 1e-4);
+  const target = color.mul(dot(output.rgb, LUMA).div(lum));
+  const weight = own ? max(coatWarmth(color), own) : coatWarmth(color);
+  material.outputNode = vec4(mix(output.rgb, target, weight.mul(COAT_ADAPT)), output.a);
 }
