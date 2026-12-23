@@ -5,7 +5,7 @@ import { quadrupedRig } from './rig.js';
 import { validateDog, coatLook, lifeGain, lifeLook } from './dog/params.js';
 import { createDogPlayer, createEmitter, dogIntent } from './dog/player.js';
 import { createDogMesh } from './dog/mesh.js';
-import { CARD, FUR_SCALE, FUR_SHELLS } from './dog/fur.js';
+import { FUR_SCALE, FUR_SHELLS } from './dog/fur.js';
 import { createDogControls } from './dog/controller.js';
 import { buildLaneGraph, roadWays } from './graph/laneGraph.js';
 import { createTraffic, fleetSize } from './traffic/traffic.js';
@@ -236,7 +236,7 @@ export function createLife({ params = {}, meta, ground = () => 0, surface = null
     // The reflection keeps the lower life gain, not the coat's: it is what greys the dark saddle.
     dogs = createDogMesh(dog, rig, {
       snowFill: look.snowFill * coat.gain / gain, albedo: look.albedo * coat.gain / gain, gloss: look.gloss, chroma: coat.chroma,
-      coat: true, furShells: FUR_SHELLS[coatQuality], furScale: FUR_SCALE[coatQuality], cards: CARD.count[coatQuality],
+      coat: true, furShells: FUR_SHELLS[coatQuality], furScale: FUR_SCALE[coatQuality],
     });
     group.add(dogs.mesh);
     const loading = loadDogModel(dog);

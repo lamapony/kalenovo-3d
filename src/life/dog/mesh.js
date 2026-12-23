@@ -16,16 +16,14 @@
 // the outline. Short hair (face, ears, legs, rump) gets no shells, only a quiet lock shading on
 // the base mesh, the undercoat.
 import * as THREE from 'three/webgpu';
-import { abs, attribute, uniform, pow, cameraPosition, positionWorld, min, faceDirection, cameraProjectionMatrix, clamp, cross, dFdx, dFdy, dot, float, fwidth, max, mix, normalGeometry, normalize, normalView, normalWorld, positionGeometry, positionView, screenSize, sign, smoothstep, step, texture, texture3D, vec3, vec4 } from 'three/tsl';
-import { strokeLevels } from '../../cardTextures.js';
-import { randomGenerator } from '../../geo.js';
+import { abs, attribute, uniform, pow, cameraPosition, positionWorld, min, cameraProjectionMatrix, clamp, cross, dFdx, dFdy, dot, float, fwidth, max, mix, normalGeometry, normalize, normalView, normalWorld, positionGeometry, positionView, screenSize, sign, smoothstep, step, texture3D, vec3 } from 'three/tsl';
 import { season } from '../../season.js';
 import { matteMaterial } from '../matte.js';
 import { calm } from '../paint.js';
 import { buildDogGeometry, VERTEX_STRIDE, VERTEX_OFFSETS } from './model.js';
 import { quadrupedPositionNode } from './rigNode.js';
 import { createInstanceArray, writeInstance, INSTANCE_OFFSETS, INSTANCE_STRIDE } from './instances.js';
-import { buildFurAttributes, buildHairCards, hairCardStrokes, FUR_OFFSETS, FUR_STRIDE } from './fur.js';
+import { buildFurAttributes, FUR_OFFSETS, FUR_STRIDE } from './fur.js';
 import { buildLockNoise, LOCK_NOISE_SIZE } from './lockNoise.js';
 import { fillSunDirection, fillStrength } from '../../village/snowFill.js';
 import { sunShadowed } from '../../snow/decal.js';
@@ -88,25 +86,6 @@ export function shellsAt(d, furShells) {
   const far = Math.min(SHELL.far, furShells), t = Math.max(0, Math.min(1, (d - SHELL.fade[0]) / (SHELL.fade[1] - SHELL.fade[0])));
   return Math.round(furShells + (far - furShells) * t);
 }
-// Hair cards: picture size (texels; 256 x 256 RGBA with its drawn mip chain, ~350 KB), colour
-// scale of the darkest and lightest hair, tips lighter by tipLift (linear: 4..8 L on the coat);
-// fin: |n.v| of the skin under a card's root where its hairs start to go and where the last goes;
-// glow: sheen of the hairs against the sun (a lighting term: shadowed, none in the shade).
-export const CARD_LOOK = Object.freeze({ size: 256, dark: .94, light: 1.04, tipLift: .32, fin: Object.freeze([.22, .5]), glow: .9 });
-
-// Hair-card picture (R tone premultiplied, A coverage), every mip level drawn again from the
-// strokes (strokeLevels: lines at least 1.3 texels wide, level 0's covered share kept), so the
-// locks neither thin out nor turn to a solid sheet far away.
-function hairCardTexture() {
-  const S = CARD_LOOK.size, mips = strokeLevels(hairCardStrokes(S, randomGenerator(4242)), S);
-  const t = new THREE.DataTexture(mips[0].data, S, S, THREE.RGBAFormat);
-  t.mipmaps = mips; t.generateMipmaps = false;
-  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
-  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4;
-  t.needsUpdate = true;
-  return t;
-}
-
 // Rest-pose lock coordinates in noise tiles, compressed along the comb (the hair lies that way,
 // so the features are long locks).
 function lockCoords(comb, tile = COAT.tile, along = COAT.along) {
@@ -130,9 +109,7 @@ function lockNoiseTexture() {
 // coat: the player's coat shading (lock shading, soft zone edges) on the base mesh; furShells: coat
 // shells over it (0: none; the player draws none since the polish round); furScale: hair length scale.
 // Without coat and shells: the smooth coat, no fur data (village look).
-// cards: hair cards along the outline (fur.js buildHairCards; 0: none), drawn in the same mesh and
-// draw call as the body: card vertices are appended to the body's, alpha-tested by their picture.
-export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1, gloss = 1, chroma = 1, coat: coatOn = false, furShells = 0, furScale = 1, cards = 0 } = {}) {
+export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1, gloss = 1, chroma = 1, coat: coatOn = false, furShells = 0, furScale = 1 } = {}) {
   const furry = coatOn || furShells > 0;
   let data = buildDogGeometry(dog, rig);
   const array = createInstanceArray(capacity);
@@ -142,15 +119,9 @@ export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1
   const radius = Math.max(dog.lengthM, dog.heightM) * 1.4;
   // Vertex buffers (WebGPU allows 8 per pipeline): per vertex, fur per vertex, per instance.
   const makeBuffers = next => {
-    if (!furry) return { vertex: new THREE.InterleavedBuffer(next.interleaved, VERTEX_STRIDE), fur: null, cards: 0 };
+    if (!furry) return { vertex: new THREE.InterleavedBuffer(next.interleaved, VERTEX_STRIDE), fur: null };
     const fur = buildFurAttributes(next, dog, { scale: furScale }).array;
-    if (!cards) return { vertex: new THREE.InterleavedBuffer(next.interleaved, VERTEX_STRIDE), fur: new THREE.InterleavedBuffer(fur, FUR_STRIDE), cards: 0 };
-    const hair = buildHairCards(next, fur, dog, { count: cards, scale: furScale });
-    const vertex = new Float32Array(next.interleaved.length + hair.interleaved.length);
-    vertex.set(next.interleaved); vertex.set(hair.interleaved, next.interleaved.length);
-    const furAll = new Float32Array(fur.length + hair.fur.length);
-    furAll.set(fur); furAll.set(hair.fur, fur.length);
-    return { vertex: new THREE.InterleavedBuffer(vertex, VERTEX_STRIDE), fur: new THREE.InterleavedBuffer(furAll, FUR_STRIDE), cards: hair.vertices / 3 };
+    return { vertex: new THREE.InterleavedBuffer(next.interleaved, VERTEX_STRIDE), fur: new THREE.InterleavedBuffer(fur, FUR_STRIDE) };
   };
   const makeGeometry = (buffers, instances) => {
     const g = new THREE.BufferGeometry();
@@ -178,7 +149,7 @@ export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1
   const material = furry && COAT.sheenBase > 0 ? new THREE.MeshPhysicalNodeMaterial({ ...matte, specularIntensity: gloss }) : matteMaterial({ gloss, ...matte });
   // Coat fade with distance and the shells drawn (update() sets both from the eye).
   const shellFade = uniform(1), shellCount = uniform(furShells);
-  let shells = null, shellMaterial = null, noiseTex = null, cardTex = null, buffers = makeBuffers(data);
+  let shells = null, shellMaterial = null, noiseTex = null, buffers = makeBuffers(data);
   // Coat nodes shared by the base mesh and the shells.
   let fur, comb, n4, tiny, grain, coat, coatLit, catchlight;
   if (furry) {
@@ -233,48 +204,20 @@ export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1
     fillBase = mix(mix(fillBase.mul(head), eyeCol, eyeMask), noseCol, noseMask);
     material.roughnessNode = mix(mix(float(matte.roughness), float(HEAD.roughness.eye), eyeMask), float(HEAD.roughness.nose), noseMask);
     catchlight = catchSpot.mul(HEAD.catchlight);
-    if (cards) {
-      // Hair cards: their lock picture's tone (R over A) scales the coat, tips a little lighter;
-      // the alpha test cuts the hairs (the shadow pass cuts the same picture).
-      cardTex = hairCardTexture();
-      const card = attribute('furCard', 'vec4'), pic = texture(cardTex, card.xy);
-      const on = card.z, shade = pic.r.div(max(pic.a, 1 / 255));
-      const hairShade = mix(float(CARD_LOOK.dark), float(CARD_LOOK.light), shade).mul(card.y.mul(CARD_LOOK.tipLift).add(1));
-      const scale = mix(float(1), hairShade, on);
-      surface = surface.mul(scale); fillBase = fillBase.mul(scale);
-      // Fins: a card shows where the skin under its root turns away from the eye. Its hairs go one
-      // by one in their rank order (G of the picture), tips first, as the skin turns to face the
-      // eye, so the middle of the body shows the skin's own coat and nothing pops.
-      const ndv = abs(dot(normalize(normalView), normalize(positionView)));
-      const fin = float(1).sub(smoothstep(CARD_LOOK.fin[0], CARD_LOOK.fin[1], ndv));
-      const rank = pic.g.div(max(pic.a, 1 / 255));
-      const keep = clamp(fin.mul(1.15).sub(rank.mul(.9)).sub(card.y.mul(.15)).mul(8).add(.5), 0, 1);
-      // A card seen edge-on would draw as a hard line: its coverage thins out below ~20 degrees.
-      const face = abs(normalize(cross(dFdx(positionView), dFdy(positionView))).z);
-      const alpha = mix(float(1), pic.a.mul(keep).mul(smoothstep(.12, .4, face).mul(.5).add(.5)), on);
-      material.colorNode = vec4(surface, alpha);
-      material.alphaTest = .5; material.alphaToCoverage = true;
-      // One-sided cards, seen from both sides; the shadow pass keeps the body's back faces.
-      material.side = THREE.DoubleSide; material.shadowSide = THREE.BackSide;
-      material.maskShadowNode = alpha.greaterThan(.5);
-    } else material.colorNode = surface;
+    material.colorNode = surface;
     material.emissiveNode = fill ? fill(fillBase).add(catchlight) : vec3(catchlight);
     // Lock relief (Mikkelsen's surface-gradient bump of the lock value): each lock has a lit and a
-    // shaded side towards the sun; none on the cards and on bare parts, none once under a pixel.
-    // A card's back face keeps the skin normal (double-sided material: normalView is turned there).
-    const onCard = cards ? attribute('furCard', 'vec4').z : float(0);
-    const nv = cards ? normalView.mul(mix(float(1), faceDirection, onCard)) : normalView;
+    // shaded side towards the sun; none on bare parts, none once under a pixel.
+    const nv = normalView;
     if (COAT.bump > 0) {
-      const h = tuftN.mul(float(COAT.bump).mul(tufted).mul(float(1).sub(onCard)));
+      const h = tuftN.mul(float(COAT.bump).mul(tufted));
       const sx = dFdx(positionView), sy = dFdy(positionView), r1 = cross(sy, nv), r2 = cross(nv, sx);
       const det = dot(sx, r1), grad = dFdx(h).mul(r1).add(dFdy(h).mul(r2)).mul(sign(det));
       material.normalNode = normalize(abs(det).mul(nv).sub(grad).add(nv.mul(1e-12)));
-    } else if (cards) material.normalNode = nv;
+    }
     // Sheen: a lighter rim against the sun (lit and shadowed by the sun, so none in the shade).
     if (material.isMeshPhysicalNodeMaterial && COAT.sheenBase > 0) {
-      // Hair cards glow more against the sun, most at their tips (fur looks alive).
-      const glow = cards ? mix(float(COAT.sheenBase), float(CARD_LOOK.glow), onCard.mul(attribute('furCard', 'vec4').y.mul(.6).add(.4))) : float(COAT.sheenBase);
-      material.sheenNode = coatLit.mul(glow).mul(haired);
+      material.sheenNode = coatLit.mul(COAT.sheenBase).mul(haired);
       material.sheenRoughnessNode = float(COAT.sheenRoughness);
     }
   }
@@ -352,8 +295,6 @@ export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1
   return {
     mesh, shells,
     get triangles() { return data.triangles; },
-    // Hair-card triangles drawn on top of the model's (both sides counted).
-    get cardTriangles() { return buffers.cards; },
     get pending() { return pending; },
     // Hold every instance at scale 0 (still drawn) until the model is settled.
     setPending(value) { pending = !!value; },
@@ -404,7 +345,7 @@ export function createDogMesh(dog, rig, { capacity = 8, snowFill = 1, albedo = 1
     dispose() {
       mesh.geometry.dispose(); material.dispose();
       if (shells) { mesh.remove(shells); shells.geometry.dispose(); shellMaterial.dispose(); }
-      noiseTex?.dispose(); cardTex?.dispose();
+      noiseTex?.dispose();
     },
   };
 }
