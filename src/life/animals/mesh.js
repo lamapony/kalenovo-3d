@@ -90,6 +90,8 @@ export const HORSE_HAIR = Object.freeze({
   tuftFar: .5, tuftFarM: 25, tuftPix: Object.freeze([.35, .75]),
   // Cards: the coverage gain of mane, forelock and tail (from m, gain, to m) and the fringe's fade (m).
   close: Object.freeze([5, 1.9, 14]), fringe: Object.freeze([6, 9]),
+  // A soft shade round the eye (rest position, |x|): from `r[1]` m in to `r[0]` m down to `tone`.
+  eye: Object.freeze({ at: Object.freeze([.118, 1.67, -1.186]), r: Object.freeze([.02, .085]), tone: .62 }),
 });
 // The horse's form in its coat (as COW_FORM for the cows; the fill from snow and sky is unshadowed
 // and proportional to the colour, so without it the body drew one flat value): by the rest height
@@ -111,6 +113,10 @@ export function horseFormAt(x, y, z, f = HORSE_FORM) {
   return k;
 }
 const isPart = (part, id) => step(id - .5, part).sub(step(id + .5, part));
+// The horse's head and face by part AND place: the part number blends over a triangle, from trunk (0)
+// to a leg (5..12) it passes the head's (1) and the jaw's (2), and a term by part alone drew thin light
+// lines round shoulder and barrel. The horse faces -z, the head lies ahead of -.85 m.
+const horseFace = (part, rest) => isPart(part, PART.jaw).mul(step(rest.z, -.85));
 // Coordinates of the coat tile in one plane: a, b the rest position in it, fa, fb the flow in it;
 // the tile's v (its hair, root -> tip) along the flow, u across it.
 function planeUv(a, b, fa, fb) {
@@ -121,7 +127,7 @@ export function horseHair(base, vc, hair = HORSE_HAIR, map = horseHairTexture(),
   const rest = attribute('restPosition', 'vec3'), n0 = attribute('normal', 'vec3');
   const part = floor(attribute('part', 'float').add(.5));
   const card = step(vc.x, -1.5), v = clamp(vc.x.negate().sub(2), 0, 1);
-  const neck = isPart(part, PART.head), face = isPart(part, PART.jaw), tail = isPart(part, PART.tail);
+  const neck = isPart(part, PART.head).mul(step(rest.z, -.4)), face = horseFace(part, rest), tail = isPart(part, PART.tail);
   const leg = step(PART.legFLu - .5, part).mul(step(part, PART.legHRl + .5));
   // Flow: the body back and down; a whorl in front of the hip; the neck down to the withers; the
   // face down to the muzzle; the legs and tail down.
@@ -184,6 +190,8 @@ export function horseHair(base, vc, hair = HORSE_HAIR, map = horseHairTexture(),
   const form = mix(trunkForm, neckForm, neckW).mul(float(1).sub(face)).add(face);
   // Cards too (by their root's rest position): a fringe lighter than the skin it hangs on drew a line.
   bay = bay.mul(form);
+  const E = hair.eye, eyeFar = length(vec3(abs(rest.x), rest.y, rest.z).sub(vec3(...E.at)));
+  bay = bay.mul(mix(float(1), mix(float(E.tone), float(1), smoothstep(E.r[0], E.r[1], eyeFar)), face.mul(float(1).sub(card))));
   const facing = abs(dot(normalView, normalize(positionView.negate())));
   // Against the light (the sun ahead of the view) a thin warm edge along back, croup and crest; in
   // the colour, so the house's shadow (direct light) takes it away again.
@@ -211,7 +219,11 @@ export function horseHair(base, vc, hair = HORSE_HAIR, map = horseHairTexture(),
 // vertex mask drew a hard black edge at the mid level's knee ring), the edge `top` m (front: above
 // the knee, hind: at the hock) ragged by the coat tile's locks and the tufts over `width` (m).
 // Elsewhere (mane, muzzle, the procedural mane) the vertex mask b with its edge broken into locks.
-export const HORSE_POINTS = Object.freeze({ front: .53, hind: .5, width: .2, jag: .08, crest: Object.freeze([.28, .48]) });
+export const HORSE_POINTS = Object.freeze({
+  front: .53, hind: .5, width: .2, jag: .08, crest: Object.freeze([.16, .36]),
+  // The muzzle: dark along the line from the poll (rest y, z) to the lips, between these lengths (m).
+  poll: Object.freeze([1.8, -1.05]), down: Object.freeze([-.774, -.633]), muzzle: Object.freeze([.46, .66]),
+});
 // The neck by rest position (no part: the glb blends neck and trunk over the shoulder) and its
 // axis height (from the withers' front, z -.55 y 1.02, up and forward to the poll).
 const horseNeck = rest => float(1).sub(smoothstep(-.78, -.5, rest.z)).mul(smoothstep(.72, .92, rest.y));
@@ -228,9 +240,17 @@ export function horsePoints(vc, coatMap = horseCoatTexture(), P = HORSE_POINTS) 
   // The crest: dark hair along the neck's top line on both sides (the mid level's mane cards hang
   // on one side only; from the other the neck drew bald), 7..12 cm down, its lower edge ragged.
   const n0 = attribute('normal', 'vec3');
-  const crest = horseNeck(rest).mul(float(1).sub(isPart(part, PART.jaw))).mul(smoothstep(P.crest[0], P.crest[1], n0.y.add(jag.mul(.12))))
-    .mul(smoothstep(horseNeckAxis(rest).sub(.08), horseNeckAxis(rest).add(.02), rest.y));
-  return mix(max(mix(edge, legDark, leg), crest), vc.z, step(vc.x, -1.5));
+  const face = horseFace(part, rest);
+  const crest = horseNeck(rest).mul(float(1).sub(face)).mul(smoothstep(P.crest[0], P.crest[1], n0.y.add(jag.mul(.12))))
+    .mul(smoothstep(horseNeckAxis(rest).sub(.02), horseNeckAxis(rest).add(.06), rest.y));
+  const along = dot(vec2(rest.y, rest.z).sub(vec2(...P.poll)), vec2(...P.down));
+  const muzzle = smoothstep(P.muzzle[0], P.muzzle[1], along.add(jag.mul(.02))).mul(face).mul(.85);
+  // legs: the share of the legs' colour; mane: of the mane's (crest, muzzle, the tail's skin, the cards).
+  const card = step(vc.x, -1.5);
+  return {
+    legs: mix(mix(edge, legDark, leg), vc.z, card),
+    mane: mix(max(max(crest, muzzle), isPart(part, PART.tail).mul(edge)), vc.z, card),
+  };
 }
 
 // Bump from a height node by its screen derivatives (Mikkelsen, as three's BumpMapNode, which needs
@@ -363,8 +383,10 @@ export function createAnimalMesh({ name, data, levels = [], rig, coats, coatMode
     // Hair cards carry lock + across in green, not a shade (the drawn lock gives the tone).
     const shadeY = hair ? mix(vc.y, float(1), step(vc.x, -1.5)) : vc.y;
     // Horses: the points (mask) end in ragged locks over 10..15 cm (horseHair `points`).
-    pointsMask = hair ? horsePoints(vc, horseCoatTexture(coatQuality)) : vc.z;
-    baseColor = mix(vc, mix(a, b, pointsMask).mul(shadeY), step(vc.x, -.5));
+    const points = hair ? horsePoints(vc, horseCoatTexture(coatQuality)) : null;
+    pointsMask = hair ? max(points.legs, points.mane) : vc.z;
+    const coat = hair ? mix(mix(a, b, points.legs), pick(coats.map(c => c[2] ?? c[1]), paint), points.mane) : mix(a, b, vc.z);
+    baseColor = mix(vc, coat.mul(shadeY), step(vc.x, -.5));
   } else {
     const a = pick(coats.map(c => c[0]), paint), b = pick(coats.map(c => c[1]), paint);
     baseColor = mix(a, b, smoothstep(luma[0], luma[1], dot(vc, vec3(...LUMA))));

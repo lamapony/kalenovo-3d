@@ -46,7 +46,7 @@ test('horse geometry: every part, at most 1,000 triangles (round trunk and thigh
   // Second colour (mane, tail, lower legs) is a real share of the coat.
   assert.ok(second / coat > .2 && second / coat < .6, `second colour share ${second / coat}`);
   assert.equal(HORSE_COATS.length, HORSE_PAINTS);
-  assert.ok(HORSE_COATS.every(c => c.length === 2 && c.flat().every(v => v >= 0 && v <= 1)));
+  assert.ok(HORSE_COATS.every(c => (c.length === 2 || c.length === 3) && c.flat().every(v => v >= 0 && v <= 1)));
   // Joint chain: lower legs carry the upper pivot as pivot2; head (jaw part) hinges at the poll under the neck.
   const pivots = part => { const i = [...g.part].indexOf(part); return [[...g.pivot.slice(i * 3, i * 3 + 3)], [...g.pivot2.slice(i * 3, i * 3 + 3)]]; };
   assert.deepEqual(pivots(PART.legHLl)[1], pivots(PART.legHLu)[0]);

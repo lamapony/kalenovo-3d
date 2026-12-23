@@ -21,7 +21,8 @@ import { hexToLinear } from '../vehicles/model.js';
 
 // Withers height and body length (point of shoulder to buttock), metres: a sturdy village horse.
 export const HORSE_DIMS = Object.freeze({ height: 1.4, length: 1.6 });
-// Winter coats [body, mane / tail / lower legs] (linear): bay, chestnut, dark brown, light grey.
+// Winter coats [body, lower legs, mane / forelock / tail / muzzle if another colour] (linear): bay,
+// chestnut, dark brown, light grey. A bay's mane is near black, its legs are dark brown.
 // Bay: a warm brown body (hue about 60, measured off winter photographs) with black mane, forelock,
 // tail, ear rims and legs to the knee and hock; each animal lighter or darker (mesh.js shade, the
 // look's seed: HORSE_SHADE).
@@ -31,7 +32,7 @@ export const HORSE_DIMS = Object.freeze({ height: 1.4, length: 1.6 });
 // warm low sun, with a dark brown mane). Round horse4: bay hue 70 and chestnut 63 here (sRGB Lab),
 // because light, AgX and the coat shift them about 10 towards red: 55..63 and 50..58 on screen.
 export const HORSE_COATS = Object.freeze([
-  ['#7a5a38', '#4a3727'],
+  ['#7a5a38', '#4a3727', '#2b1f18'],
   ['#6c4e36', '#765240'],
   ['#45321f', '#1f1915'],
   ['#9d9a94', '#5f5c58'],
