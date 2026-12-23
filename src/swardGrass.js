@@ -17,6 +17,8 @@ const BLADES = { high: 9, low: 7 };
 
 // The cover the near ground shader draws at (x, z) for a given bias (hex blend, nearest texel).
 const taps = new Float64Array(9);
+// The snow depth (tile G) at the last swardCoverAt: low in the families of grass.
+export let swardDepth = .5;
 export function swardCoverAt(tile, x, z, bias) {
   const { data, size } = tile;
   hexTilingJS(x / SWARD_TILE_M, z / SWARD_TILE_M, { cell: SWARD_HEX, sharpness: SWARD_SHARP }, taps);
@@ -26,6 +28,7 @@ export function swardCoverAt(tile, x, z, bias) {
     const k = (j * size + i) * 4;
     h += data[k] / 255 * taps[t + 2]; d += data[k + 1] / 255 * taps[t + 2];
   }
+  swardDepth = d;
   const v = Math.min(1, Math.max(0, (d * DEPTH_GAIN + bias - h + COVER_EDGE) / (2 * COVER_EDGE)));
   return v * v * (3 - 2 * v);
 }
@@ -38,13 +41,15 @@ export function cellHash(i, j, salt) {
 }
 
 // Where in a cell a tuft stands, or -1: the first of three hashed spots whose cover is brown
-// enough (with the margin the shader's large-scale bias term can add) and that `free` allows.
+// enough (with the margin the shader's large-scale bias term can add), inside a family of grass
+// (more often where its snow is shallowest) and that `free` allows.
 export function tuftSpot(tile, i, j, cell, biasAt, free) {
   for (let t = 0; t < 3; t++) {
     const x = (i + .1 + cellHash(i, j, 11 + t) * .8) * cell, z = (j + .1 + cellHash(i, j, 23 + t) * .8) * cell;
     const bias = biasAt(x, z);
     if (bias == null) return -1;
-    if (swardCoverAt(tile, x, z, bias + .05) < .25 && free(x, z)) return t;
+    // Only in the families (shallow snow), thicker in their middle.
+    if (swardCoverAt(tile, x, z, bias + .05) < .25 && swardDepth < .52 && cellHash(i, j, 31 + t) < (.52 - swardDepth) / .14 && free(x, z)) return t;
   }
   return -1;
 }
@@ -53,7 +58,7 @@ export function tuftSpot(tile, i, j, cell, biasAt, free) {
 // for the per-instance blade count; the last blade is the tall stalk (shown on one tuft in six).
 export function tuftBlades(count, seed = 5) {
   const random = randomGenerator(seed), pos = [], col = [], blade = [];
-  const FOOT = [.06, .048, .03], STRAW = [.34, .28, .17], FROST = [.42, .4, .36];
+  const FOOT = [.3, .27, .21], STRAW = [.55, .5, .41], FROST = [.62, .6, .56]; // the ground's pale straw
   for (let b = 0; b <= count; b++) {
     const tall = b === count, a = b / count * Math.PI * 2 + random() * .6;
     const h = tall ? .15 + random() * .1 : .45 + random() * .55, w = tall ? .0025 : .06 + random() * .04;

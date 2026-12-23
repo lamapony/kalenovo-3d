@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bakeSwardTile, coverBias, SWARD_SHARE } from '../src/swardTile.js';
-import { swardCoverAt, tuftSpot, tuftBlades, cellHash, swardPlaces, createSwardGrass } from '../src/swardGrass.js';
+import { swardCoverAt, swardDepth, tuftSpot, tuftBlades, cellHash, swardPlaces, createSwardGrass } from '../src/swardGrass.js';
 
 const tile = bakeSwardTile({ size: 256 });
 const bias = coverBias(tile, SWARD_SHARE.verge);
@@ -12,7 +12,7 @@ test('sward grass: the hex cover has about the share of snow asked for', () => {
   assert.ok(Math.abs(c / n - SWARD_SHARE.verge) < .08, `${c / n}`);
 });
 
-test('sward grass: every tuft stands on a brown spot, never where free() says no', () => {
+test('sward grass: every tuft stands on a brown spot inside a family, never where free() says no', () => {
   const cell = .62;
   let placed = 0;
   for (let j = 0; j < 40; j++) for (let i = 0; i < 40; i++) {
@@ -22,8 +22,9 @@ test('sward grass: every tuft stands on a brown spot, never where free() says no
     const x = (i + .1 + cellHash(i, j, 11 + t) * .8) * cell, z = (j + .1 + cellHash(i, j, 23 + t) * .8) * cell;
     assert.ok(x > 5);
     assert.ok(swardCoverAt(tile, x, z, bias) < .25);
+    assert.ok(swardDepth < .52, `tuft outside a family of grass: depth ${swardDepth}`); // swardDepth: a live binding
   }
-  assert.ok(placed > 100 && placed < 1600, `${placed}`);
+  assert.ok(placed > 30 && placed < 1600, `${placed}`);
   assert.equal(tuftSpot(tile, 3, 3, cell, () => null, () => true), -1);
 });
 
