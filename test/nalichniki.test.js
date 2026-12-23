@@ -233,13 +233,15 @@ test('neighbours: a crown keeps within its half, 8 cm between two crowns', async
 });
 
 test('crown under the eaves: 5 cm free above the apex, frieze and gable shrink together', () => {
-  for (const name of NALICHNIK_TYPE_NAMES) for (const extra of [.12, .2, .3, .45, 2]) {
+  for (const name of NALICHNIK_TYPE_NAMES) for (const extra of [.05, .08, .12, .2, .3, .45, 2]) {
     const ww = .92, wh = 1.22, room = wh + .06 + extra, full = nalichnikParts(name, ww, wh), got = nalichnikParts(name, ww, wh, room);
-    assert.ok(got.top <= Math.max(room - .05, wh + .06 + .2 * (full.top - wh - .06)) + 1e-6, `${name} room ${extra}: top ${got.top.toFixed(3)}`);
+    assert.ok(got.top <= room - .05 + 1e-6, `${name} room ${extra}: top ${got.top.toFixed(3)}`);
+    // Measured on what is emitted: no crown part reaches into the eaves.
+    for (const p of got.parts) if (partBounds(p)[1] >= wh + .06 - 1e-6) assert.ok(partBounds(p)[3] <= room - .05 + 1e-6, `${name} room ${extra}: ${p.tag ?? p.kind} in the eaves`);
     if (full.top <= room - .05) assert.deepEqual(got, full, `${name}: untouched when there is room`);
     // Below the frieze nothing moves.
-    const low = full.parts.map((p, i) => partBounds(p)[1] < wh + .06 - 1e-6 ? i : -1).filter(i => i >= 0);
-    for (const i of low) assert.deepEqual(got.parts[i], full.parts[i], name);
+    const isLow = p => partBounds(p)[1] < wh + .06 - 1e-6;
+    for (const q of full.parts.filter(isLow)) assert.ok(got.parts.some(p => JSON.stringify(p) === JSON.stringify(q)), name);
     const field = got.parts.find(p => p.tag === 'frieze');
     // (Strokes keep their width: on a crown squashed under half its height the fretwork may touch the edge.)
     if (NALICHNIK_TYPES[name].ped && extra >= .3) for (const p of got.parts.filter(p => p.role === 'insert' && !['moulding', 'moulding-step', 'line', 'drop'].includes(p.tag))) {

@@ -3,7 +3,7 @@
 // looking down and the lower edges), grey wood where the paint is gone. Only where the uv carries
 // the casing mark (nalichniki.js casingU: u >= 500); every other painted surface keeps its
 // colour and roughness exactly (the branch is skipped).
-import { Fn, If, uv, vec3, vec4, float, floor, clamp, smoothstep, abs, dot, normalize, mix, length, fwidth, positionWorld, normalWorld, mx_noise_float } from 'three/tsl';
+import { Fn, If, uv, vec3, vec4, float, floor, clamp, max, smoothstep, abs, dot, normalize, mix, length, fwidth, positionWorld, normalWorld, mx_noise_float } from 'three/tsl';
 import { CASING_U, HORIZONTAL_U, WEAR_LEVELS } from './nalichniki.js';
 
 // Weather side: south-south-west (sun and the winter wind; local +z is south).
@@ -32,7 +32,9 @@ export const casingWear = Fn(([albedo, tint]) => {
     const brush = mx_noise_float(vec3(across.mul(160), along.mul(2.2), 3.1)).mul(.06).mul(float(1).sub(smoothstep(.002, .006, fp)));
     // Cracks along the grain, thin, more with age.
     const crackN = abs(mx_noise_float(vec3(across.mul(38), along.mul(.9), 11.7)));
-    const crack = float(1).sub(smoothstep(0, wear.mul(.045), crackN)).mul(wear.greaterThan(0).select(float(1), float(0)))
+    // (Fresh paint: wear 0 would make both smoothstep edges 0, undefined on the GPU; the edge
+    // never goes under 1e-4 and the wear factor still takes the cracks out.)
+    const crack = float(1).sub(smoothstep(0, max(wear.mul(.045), 1e-4), crackN)).mul(wear.greaterThan(0).select(float(1), float(0)))
       .mul(float(1).sub(smoothstep(.006, .02, fp)));
     // Chips: where two octaves of noise rise over a threshold lowered by age, weather and faces
     // looking down.

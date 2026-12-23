@@ -164,6 +164,14 @@ export function nalichnikParts(typeName, ww, wh, room = Infinity, half = Infinit
     if (p.h != null && p.kind !== 'box') p.h *= k;
   }
   out.top = sq(out.top);
+  // Not even the squashed crown fits (k at its floor, strokes keep their width): drop the crown
+  // parts that still reach into the eaves, measured on the emitted bounds, and take the top from
+  // what is left.
+  const lim = room - CROWN_CLEAR + 1e-6;
+  if (out.parts.some(p => partBounds(p)[1] >= yF - 1e-6 && partBounds(p)[3] > lim)) {
+    out.parts = out.parts.filter(p => partBounds(p)[1] < yF - 1e-6 || partBounds(p)[3] <= lim);
+    out.top = Math.max(yF, ...out.parts.filter(p => partBounds(p)[1] >= yF - 1e-6).map(p => partBounds(p)[3]));
+  }
   return out;
 }
 function nalichnikParts1(typeName, ww, wh, half = Infinity) {

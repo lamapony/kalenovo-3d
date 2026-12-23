@@ -124,6 +124,14 @@ test('validator rejects bad enums, colours, duplicates and missing parts', () =>
   assert.ok(errs.some(e => e.includes('roof.shape')));
   assert.ok(errs.some(e => e.includes('wall.color')));
   assert.ok(errs.some(e => e.includes('side')));
+  // nalichnik.roles must be an object (true or an array is not silently ignored).
+  const withNal = structuredClone(doc.houses.find(p => p.house?.windows?.nalichnik?.roles));
+  assert.deepEqual(validatePassport(withNal), []);
+  for (const r of [true, ['#ffffff'], 'x']) {
+    const x = structuredClone(withNal);
+    x.house.windows.nalichnik.roles = r;
+    assert.ok(validatePassport(x).some(e => e.includes('nalichnik.roles')), JSON.stringify(r));
+  }
   const noParts = { ...structuredClone(good), house: null, fence: null };
   assert.ok(validatePassport(noParts).some(e => e.includes('house or a fence')));
   const dup = { ...doc, houses: [good, good] };

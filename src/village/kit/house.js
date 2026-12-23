@@ -213,7 +213,7 @@ export function sashColor(W) {
   if (nal.roles?.sash) return nal.roles.sash;
   const light = [nal.color, nal.insert, W.shutters?.panelColor].filter(c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) && luma(c) > .78);
   if (light.length) return light.sort((a, b) => luma(b) - luma(a))[0];
-  const c = parseInt(W.frame.slice(1), 16), rgb = [c >> 16, c >> 8 & 255, c & 255], k = Math.max(1, 236 / Math.max(...rgb));
+  const c = parseInt(W.frame.slice(1), 16), rgb = [c >> 16, c >> 8 & 255, c & 255], k = Math.max(1, 236 / Math.max(1, ...rgb));
   return '#' + rgb.map(v => Math.min(255, Math.round(v * k)).toString(16).padStart(2, '0')).join('');
 }
 
@@ -377,7 +377,7 @@ function kitWindow(ctx, frameM, x, y0, ww, wh, spec, { surf, log = false, lit = 
   const sh = W.shutters;
   const panels = sh?.panels ?? (typed ? NALICHNIK_TYPES[typed].panels : 'raised');
   if (sh && shutters && sh.type === 'wooden' && typed) {
-    typedShutters(ctx, at, x, y0, z, ww, wh, nal.roles ? { ...sh, color: nal.roles.leaf ?? sh.color, panelColor: (panels === 'inset' ? nal.roles.panelField : nal.roles.panelFrame) ?? sh.panelColor } : sh, panels, NALICHNIK_TYPES[typed].rows ?? 3, surf, wear, NALICHNIK_TYPES[typed].border, lr, NALICHNIK_TYPES[typed].leafFrame);
+    typedShutters(ctx, at, x, y0, z, ww, wh, nal.roles ? { ...sh, color: nal.roles.leaf ?? sh.color, panelColor: (panels === 'inset' ? nal.roles.panelField : nal.roles.panelFrame) ?? sh.panelColor, panelFrame: nal.roles.panelFrame, panelField: nal.roles.panelField } : sh, panels, NALICHNIK_TYPES[typed].rows ?? 3, surf, wear, NALICHNIK_TYPES[typed].border, lr, NALICHNIK_TYPES[typed].leafFrame);
   } else if (sh && shutters && sh.type === 'wooden' && panels !== 'raised') {
     // Shutters of plain casings: plain boarded leaves, leaves with three outlined
     // panels (white or a second colour), or leaves with three filled inset panels.
@@ -521,12 +521,22 @@ function roleOf(p) {
 // moulding round each, tall, low, tall in the proportion 3:2:3 (two equal panels for rows 2);
 // plain: boards with two battens. Open leaves are as high as the sash and cover the side
 // boards of the casing; closed ones meet in a 4 mm joint, an iron bar across (not on raised).
+// Role colours a typed leaf draws beside its leaf and panel colour: an inset leaf's stiles and
+// rails (panelFrame), an outlined leaf's field inside the ring (panelField, when unlike the leaf).
+export function shutterRoles(sh, panels) {
+  return {
+    frame: panels === 'inset' && sh.panelFrame ? sh.panelFrame : null,
+    field: panels === 'outlined' && sh.panelField && sh.panelField.toLowerCase() !== sh.color.toLowerCase() ? sh.panelField : null,
+  };
+}
 const OUTLINE_ROWS = [.36, .16, .33];
 export const JOINT_DARK = [.006, .005, .004];
 function typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, rows, surf, wear, border, lr = [Infinity, Infinity], leafFrame = 0) {
   const UV = casingU(wear, false), UH = casingU(wear, true);
   const shC = paintTint(sh.color), closed = !!sh.closed, pw = ww / 2 - (closed ? .002 : 0), ph = wh, fd = .035;
   const pc = paintTint(sh.panelColor ?? (panels === 'inset' ? '#e6d4b4' : '#e6e5df'));
+  // Roles: an inset leaf's stiles and rails take panelFrame, an outlined leaf's field panelField.
+  const roleHex = shutterRoles(sh, panels), frameC = roleHex.frame ? paintTint(roleHex.frame) : shC, fieldC = roleHex.field ? paintTint(roleHex.field) : null;
   // Raised: no line at all, the recessed panel shows by its shadow.
   const mould = panels === 'raised' ? shC : pc;
   const zz = closed ? surf + .004 : z + .004 + CASING.depth + .004;
@@ -557,13 +567,15 @@ function typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, rows, surf, wear, 
       // ring .12 of the leaf's width (broad border types) or a thin line .1 of it, the field
       // inside .45 of the width. All in shares of the leaf, so a narrower leaf keeps the picture.
       emitTris(leaf, boxTris({ x: cx, y: 0, w: pw, h: ph, d: fd, z: 0 }), UV);
-      dd.setColor(pc);
       const shares = rows === 2 ? [.42, .42] : OUTLINE_ROWS, gap = (1 - shares.reduce((a, v) => a + v, 0)) / (shares.length + 1);
       const t = (border ? .12 : .1) * pw, ow = .45 * pw + 2 * t, a = cx - ow / 2, b2 = cx + ow / 2;
       const side2 = { sides: false }, d = .004;
       let py = ph * gap;
       for (const s of shares) {
         const h = ph * s;
+        // A field of its own colour (roles.panelField unlike the leaf) inside the ring.
+        if (fieldC) { dd.setColor(fieldC); emitTris(dd, shapeTris([[a + t, py + t], [b2 - t, py + t], [b2 - t, py + h - t], [a + t, py + h - t]], fd, d * .5, side2), UV); }
+        dd.setColor(pc);
         emitTris(dd, shapeTris([[a, py], [b2, py], [b2, py + t], [a, py + t]], fd, d, side2), UH);
         emitTris(dd, shapeTris([[a, py + h - t], [b2, py + h - t], [b2, py + h], [a, py + h]], fd, d, side2), UH);
         emitTris(dd, shapeTris([[a, py + t], [a + t, py + t], [a + t, py + h - t], [a, py + h - t]], fd, d, side2), UV);
@@ -579,11 +591,11 @@ function typedShutters(ctx, at, x, y0, z, ww, wh, sh, panels, rows, surf, wear, 
     // the frame of stiles and rails laid on it.
     const pz = fd - .017, iw = pw - 2 * sw;
     emitTris(leaf, boxTris({ x: cx, y: 0, w: pw, h: ph, d: pz, z: 0 }), UV);
-    dd.setColor(shC);
+    dd.setColor(frameC);
     for (const s of [-1, 1]) emitTris(dd, boxTris({ x: cx + s * (pw / 2 - sw / 2), y: 0, w: sw, h: ph, d: .017, z: pz }), UV);
     let y = 0;
     for (let i = 0; i <= share.length; i++) {
-      dd.setColor(shC);
+      dd.setColor(frameC);
       emitTris(dd, boxTris({ x: cx, y, w: iw, h: rh, d: .017, z: pz }), UH);
       if (i === share.length) break;
       const h = inner * share[i] / sum, py = y + rh, a = cx - iw / 2, b2 = cx + iw / 2;

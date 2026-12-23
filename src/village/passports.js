@@ -228,7 +228,7 @@ export function validatePassport(p) {
           opt(u.topGapM, v => num(v, 'windows.upper.topGapM', .05, 2));
           opt(u.panes, v => { if (!(Number.isInteger(v) && v >= 1 && v <= 4)) err('windows.upper.panes must be 1..4'); });
         });
-        opt(w?.nalichnik, n => { oneOf(n.style, ENUMS.nalichnik, 'nalichnik.style'); hex(n.color, 'nalichnik.color'); opt(n.crownColor, v => hex(v, 'nalichnik.crownColor')); opt(n.crownShape, v => oneOf(v, ENUMS.crownShape, 'nalichnik.crownShape')); opt(n.type, v => oneOf(v, ENUMS.nalichnikType, 'nalichnik.type')); opt(n.insertColor, v => hex(v, 'nalichnik.insertColor')); opt(n.roles, r => { for (const [k, v] of Object.entries(r)) { oneOf(k, ROLE_KEYS, 'nalichnik.roles'); hex(v, `nalichnik.roles.${k}`); } }); });
+        opt(w?.nalichnik, n => { oneOf(n.style, ENUMS.nalichnik, 'nalichnik.style'); hex(n.color, 'nalichnik.color'); opt(n.crownColor, v => hex(v, 'nalichnik.crownColor')); opt(n.crownShape, v => oneOf(v, ENUMS.crownShape, 'nalichnik.crownShape')); opt(n.type, v => oneOf(v, ENUMS.nalichnikType, 'nalichnik.type')); opt(n.insertColor, v => hex(v, 'nalichnik.insertColor')); opt(n.roles, r => { if (!r || typeof r !== 'object' || Array.isArray(r)) return err('nalichnik.roles must be an object'); for (const [k, v] of Object.entries(r)) { oneOf(k, ROLE_KEYS, 'nalichnik.roles'); hex(v, `nalichnik.roles.${k}`); } }); });
         opt(w?.shutters, s => {
           oneOf(s.type, ENUMS.shutters, 'shutters.type'); hex(s.color, 'shutters.color');
           opt(s.closed, v => { if (typeof v !== 'boolean') err('shutters.closed must be boolean'); });

@@ -1554,6 +1554,8 @@ test('sash paint: the casing white, else the frame colour raised', async () => {
   assert.equal(sashColor({ frame: '#bfc0ba', nalichnik: { color: '#24968d', insert: '#e8dcc4' }, shutters: { panelColor: '#e8d4b0' } }), '#e8dcc4');
   assert.equal(sashColor({ frame: '#bdb9ac', nalichnik: { color: '#1c5a7c' } }), '#ece7d7');
   assert.equal(sashColor({ frame: '#bdb9ac', nalichnik: { color: '#1c5a7c', roles: { sash: '#ffffff' } } }), '#ffffff');
+  // A black frame: no division by zero.
+  assert.match(sashColor({ frame: '#000000', nalichnik: { color: '#1c5a7c' } }), /^#[0-9a-f]{6}$/);
 });
 
 // Windows second round, part 5: colours by role from the passport (nalichnik.roles); east-005 and
@@ -1569,4 +1571,12 @@ test('casing colours by role: white field and blue carving on east-005 and east-
   }
   assert.ok(doc.houses.filter(h => h.house?.windows?.nalichnik?.roles).length >= 12);
   if (validatePassports) assert.doesNotThrow(() => validatePassports(doc));
+});
+
+test('typed leaves: panelFrame reaches inset stiles, panelField the outlined field', async () => {
+  const { shutterRoles } = await import('../src/village/kit/house.js');
+  assert.deepEqual(shutterRoles({ color: '#24968d', panelFrame: '#ffffff', panelField: '#e8d4b0' }, 'inset'), { frame: '#ffffff', field: null });
+  assert.deepEqual(shutterRoles({ color: '#e2b430', panelFrame: '#e2703a', panelField: '#3060a0' }, 'outlined'), { frame: null, field: '#3060a0' });
+  assert.deepEqual(shutterRoles({ color: '#e2b430', panelFrame: '#e2703a', panelField: '#E2B430' }, 'outlined'), { frame: null, field: null });
+  assert.deepEqual(shutterRoles({ color: '#e2b430' }, 'raised'), { frame: null, field: null });
 });
